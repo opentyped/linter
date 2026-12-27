@@ -14,9 +14,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Area, Finding, Path, Programs, Reference, Repository, Setting, Verdict, code::Shape};
+use sdk::{Area, Context, Finding, Path, Reference, Repository, Verdict, code::Shape};
 
-fn check(_: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { area, repository, .. } = ctx;
     let mut used: BTreeMap<Path, BTreeSet<String>> = BTreeMap::new();
     for path in &area.sources {
         let Some(package) = repository.file(path).package else { continue };

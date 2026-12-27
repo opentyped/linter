@@ -19,18 +19,25 @@ impl Store {
     /// What it is called, in the directory it is kept in.
     pub const FILE: &str = "arch.db";
 
-    /// Prepare the database directory without replacing a project's existing ignore rules.
+    /// Open a prepared directory, importing cached notes only on first creation.
     ///
     /// # Errors
-    /// On a symlinked database or inaccessible directory.
-    pub fn prepare(directory: &Path) -> Result<()> {
-        anyhow::ensure!(
-            !directory.is_symlink() && !directory.join(Self::FILE).is_symlink(),
-            "expected local database at {}",
-            directory.display()
-        );
-        std::fs::create_dir_all(directory)?;
-        ignore_database(directory)
+    /// Returns an error if the directory cannot be locked or the database cannot be copied or opened.
+    pub fn open_in(directory: &Path, previous: Option<&Path>) -> Result<Self> {
+        let lock = std::fs::File::open(directory)?;
+        lock.lock()?;
+        let path = directory.join(Self::FILE);
+        anyhow::ensure!(!path.is_symlink(), "expected local database");
+        if !path.try_exists()?
+            && let Some(cache) = previous
+        {
+            let source = cache.join(Self::FILE);
+            anyhow::ensure!(!cache.is_symlink() && !source.is_symlink(), "expected local cache");
+            if source.try_exists()? {
+                Self::open(&source)?.copy(&path)?;
+            }
+        }
+        Self::open(&path)
     }
 
     /// Opens the one at `path`, made when it is not there.
@@ -67,6 +74,7 @@ impl Store {
     ///
     /// When it cannot be written.
     pub fn keep(&self, snapshot: &Snapshot, encoder: Option<&impl Encoder>) -> Result<()> {
+        snapshot.validate()?;
         let Snapshot { fingerprint, graph, documents, mentions } = *snapshot;
         let digests = DigestMap::from(documents);
         self.database.write(|on| {
@@ -148,63 +156,4 @@ impl Store {
     pub fn notes(&self) -> Notes<'_> {
         Notes::from(&self.database)
     }
-}
-
-/// Create local storage and ignore the entire architecture directory.
-///
-/// # Errors
-/// If project storage or ignore rules cannot be prepared.
-pub fn init(root: &Path) -> Result<()> {
-    let directory = root.join("arch");
-    let path = directory.join(Store::FILE);
-    anyhow::ensure!(
-        !directory.is_symlink() && !path.is_symlink(),
-        "expected local project storage"
-    );
-    std::fs::create_dir_all(&directory)?;
-    anyhow::ensure!(!path.try_exists()? || path.is_file(), "expected a database file");
-    ignore(root)?;
-    if !path.try_exists()? {
-        Store::open(&path)?;
-    }
-    Ok(())
-}
-
-fn ignore_database(directory: &Path) -> Result<()> {
-    let ignore = directory.join(".gitignore");
-    match std::fs::File::create_new(ignore) {
-        Ok(mut file) => {
-            use std::io::Write as _;
-            writeln!(file, "/.gitignore\n/{}*", Store::FILE)?;
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-        Err(e) => return Err(e.into()),
-    }
-    Ok(())
-}
-
-fn ignore(root: &Path) -> Result<()> {
-    use std::{
-        fs,
-        io::{ErrorKind, Write as _},
-    };
-    let path = root.join(".gitignore");
-    anyhow::ensure!(!path.is_symlink(), "refusing symlinked .gitignore");
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
-        Err(error) => return Err(error.into()),
-    };
-    if bytes
-        .split(|b| *b == b'\n')
-        .any(|line| matches!(line.strip_suffix(b"\r").unwrap_or(line), b"/arch/" | b"arch/"))
-    {
-        return Ok(());
-    }
-    let mut file = fs::OpenOptions::new().create(true).append(true).open(path)?;
-    if !bytes.is_empty() && !bytes.ends_with(b"\n") {
-        writeln!(file)?;
-    }
-    writeln!(file, "/arch/")?;
-    Ok(())
 }

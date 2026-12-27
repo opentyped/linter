@@ -5,15 +5,13 @@
 //! layer "page" "ui" { prettier "src" }
 //! ```
 
-use sdk::{Area, Finding, Programs, Repository, Setting, Verdict, programs::Command};
-
-/// What Prettier ends with when all it has to say is which files differ.
-const DIFFER: i32 = 1;
+use sdk::{Context, Verdict, programs::Command};
 
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/prettier";
 
-fn check(setting: &Setting, area: &Area, _: &Repository, programs: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, programs, .. } = ctx;
     let paths = setting.texts()?;
     if paths.is_empty() {
         return Err("`prettier` takes what it is to look at".into());
@@ -23,17 +21,14 @@ fn check(setting: &Setting, area: &Area, _: &Repository, programs: &Programs) ->
     let mut found = Vec::new();
     for directory in &area.instances {
         let run = programs.run(Command::new(PROGRAM, &args, directory))?;
-        if !matches!(run.status, Some(0 | DIFFER)) {
-            found.push(run.failure());
-        }
-        let files = run.printed.lines().filter(|line| !line.is_empty());
-        let wrong = |path| {
-            let command = format!("{PROGRAM} --write {path}");
-            Finding::unformatted(&run.locate(path), command)
-        };
-        found.extend(files.map(wrong));
+        found.extend(run.unformatted(&area.files, fix));
     }
     Ok(found)
+}
+
+fn fix(path: &str) -> String {
+    let quoted = path.replace('\'', "'\\''");
+    format!("{PROGRAM} --write -- '{quoted}'")
 }
 
 sdk::rule!(check);

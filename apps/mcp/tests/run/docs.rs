@@ -74,6 +74,12 @@ fn standalone_documents_have_no_source_dependencies() -> Result<()> {
     let place = empty_repository("docs-independent")?;
     let mut agent = Agent::at(&place)?;
     agent.refused("docs_templates_read", &json!({"id":"missing"}), "unknown")?;
+    let (text, failed) = agent.call("docs_templates_read", &json!({"extra":"private-value"}))?;
+    assert!(failed && text.contains("unknown"));
+    assert!(!text.contains("private-value"));
+    let error: Value = serde_json::from_str(&text)?;
+    assert_eq!(error["kind"], "invalid_argument");
+    assert_eq!(error["details"]["fields"][0]["field"], "extra");
     for (id, body) in [("process", PROCESS), ("objective", OBJECTIVE)] {
         let template = agent.reply("docs_templates_read", &json!({"id":id}))?;
         assert_eq!(template["id"], id);
@@ -213,11 +219,21 @@ fn review_requires_the_latest_document_and_file_revision() -> Result<()> {
     let mut args = note();
     let first = agent.reply("docs_save", &args)?;
     args["body"] = json!("Check each caller.");
-    agent.refused("docs_save", &args, "revision")?;
+    let (text, failed) = agent.call("docs_save", &args)?;
+    let duplicate: Value = serde_json::from_str(&text)?;
+    assert!(failed && text.contains("revision"));
+    assert_eq!(duplicate["kind"], "already_exists");
+    assert_eq!(duplicate["reason"], "missing_revision");
+    assert_eq!(duplicate["details"]["metadata"]["id"], "api/auth");
     args["revision"].clone_from(&first["revision"]);
     let second = agent.reply("docs_save", &args)?;
     args["body"] = json!("Check every transfer.");
-    agent.refused("docs_save", &args, "revision")?;
+    let (text, failed) = agent.call("docs_save", &args)?;
+    let conflict: Value = serde_json::from_str(&text)?;
+    assert!(failed && text.contains("revision"));
+    assert_eq!(conflict["kind"], "aborted");
+    assert_eq!(conflict["reason"], "stale_revision");
+    assert_eq!(conflict["details"]["metadata"]["id"], "api/auth");
     args["revision"].clone_from(&second["revision"]);
     write(&source, "balance = 2")?;
     agent.refused("docs_save", &args, "revision")?;
@@ -290,7 +306,12 @@ fn check_finish(name: &str, mut args: Value, path: &str, body: &str) -> Result<(
     let mut mark = json!({"run":run,"position":1,"note":"Payment callers reviewed."});
     for status in ["done", "skipped"] {
         mark["status"] = json!(status);
-        agent.refused("workflow_mark", &mark, id)?;
+        let (text, failed) = agent.call("workflow_mark", &mark)?;
+        assert!(failed && text.contains(id));
+        let error: Value = serde_json::from_str(&text)?;
+        assert_eq!(error["kind"], "failed_precondition");
+        assert_eq!(error["reason"], "stale_document");
+        assert_eq!(error["details"]["metadata"]["id"], id);
         let current = agent.reply("workflow_status", &json!({"run":run}))?;
         assert_eq!(current["checklist"], first["checklist"]);
         assert_eq!(current["current"], first["current"]);
@@ -426,5 +447,140 @@ fn package_review_tracks_edits_deletions_and_new_visible_files() -> Result<()> {
     assert_eq!(reviewed["stale"], false);
     remove_file(place.join(added))?;
     assert_eq!(agent.reply("docs_read", &read)?["stale"], true);
+    Ok(())
+}
+
+#[test]
+fn tracked_source_beside_the_database_is_searchable_and_reviewable() -> Result<()> {
+    let place = made("docs-database-neighbor")?;
+    let file = "arch/arch.db_helpers.py";
+    write(place.join(file), "def ledger_total(): return 1\n")?;
+    let repo = git2::Repository::open(&place)?;
+    let mut index = repo.index()?;
+    index.add_path(Path::new(file))?;
+    index.write()?;
+    let mut agent = Agent::at(&place)?;
+    let query = json!({"targets":[format!("{file}:1")]});
+    let first = agent.reply("code_expand", &query)?;
+    assert_eq!(item(&first, "selected")?["source"], "def ledger_total(): return 1");
+    let mut input = note();
+    input["files"] = json!([file]);
+    agent.reply("docs_save", &input)?;
+    write(place.join(file), "def ledger_total(): return 22\n")?;
+    let after = agent.reply("code_expand", &query)?;
+    assert_eq!(item(&after, "selected")?["source"], "def ledger_total(): return 22");
+    let doc = agent.reply("docs_read", &json!({"id":"api/auth"}))?;
+    assert_eq!(doc["changed"], json!([file]));
+    Ok(())
+}
+
+#[test]
+fn package_review_skips_local_database_state_even_without_git_ignores() -> Result<()> {
+    let place = made("docs-visible-state")?;
+    write(place.join(".gitignore"), "")?;
+    write(place.join("arch/.gitignore"), "")?;
+    write(place.join("Cargo.toml"), "")?;
+    write(place.join("arch/arch.db.apply"), "")?;
+    write(place.join("arch/arch.db.proposal.53.tmp"), "draft")?;
+    let mut agent = Agent::at(&place)?;
+    for file in [
+        "arch.db",
+        "arch.db-shm",
+        "arch.db-wal",
+        "arch.db-journal",
+        "arch.db.apply",
+        "arch.db.proposal.53.tmp",
+    ] {
+        let mut explicit = note();
+        explicit["files"] = json!([format!("arch/{file}")]);
+        let (error, rejected) = agent.call("docs_save", &explicit)?;
+        assert!(rejected, "{file}");
+        let failure: Value = serde_json::from_str(&error)?;
+        assert_eq!(failure["kind"], "invalid_argument");
+        assert_eq!(failure["reason"], "internal_file");
+    }
+    let input = json!({"id":"review","template":"process","package":"Cargo.toml","body":PROCESS});
+    agent.reply("docs_save", &input)?;
+    write(place.join("arch/arch.db.proposal.53.tmp"), "other")?;
+    let read = json!({"id":"review"});
+    assert_eq!(agent.reply("docs_read", &read)?["stale"], false);
+    write(place.join("arch/arch.db_helpers.py"), "pass")?;
+    assert_eq!(agent.reply("docs_read", &read)?["changed"], json!(["arch/arch.db_helpers.py"]));
+    Ok(())
+}
+
+#[test]
+fn a_broken_link_points_to_the_submitted_position() -> Result<()> {
+    let place = made("docs-link-errors")?;
+    let mut agent = Agent::at(&place)?;
+    let mut input = json!({"id":"billing","template":"process","body":PROCESS});
+    for (files, expected) in [
+        (json!(["bank.py", "bank.py", "z.py", "a.py"]), "files[2]"),
+        (json!(["bank.py", "../private", "a.py"]), "files[1]"),
+        (json!(["bank.py", "arch/arch.db"]), "files[1]"),
+    ] {
+        input["files"] = files;
+        let (text, failed) = agent.call("docs_save", &input)?;
+        assert!(failed && !text.contains("private"), "{text}");
+        let error: Value = serde_json::from_str(&text)?;
+        assert_eq!(error["details"]["fields"][0]["field"], expected, "{text}");
+        if expected == "files[2]" {
+            assert_eq!(error["reason"], "missing_file");
+            assert_eq!(error["details"]["metadata"]["path"], "z.py");
+        }
+    }
+    input["files"] = json!(["bank.py"]);
+    input["package"] = json!("bank.py");
+    let (text, failed) = agent.call("docs_save", &input)?;
+    assert!(failed);
+    assert_eq!(serde_json::from_str::<Value>(&text)?["reason"], "missing_package");
+    input["files"] = json!([]);
+    input["package"] = json!("lost/Cargo.toml");
+    let (text, failed) = agent.call("docs_save", &input)?;
+    assert!(failed);
+    let error: Value = serde_json::from_str(&text)?;
+    assert_eq!(error["reason"], "missing_package");
+    assert_eq!(error["details"]["fields"][0]["field"], "package");
+    Ok(())
+}
+
+#[test]
+fn relinking_a_deleted_file_still_requires_the_reviewed_revision() -> Result<()> {
+    let place = made("docs-repair")?;
+    let mut agent = Agent::at(&place)?;
+    let mut input = note();
+    let saved = agent.reply("docs_save", &input)?;
+    remove_file(place.join("bank.py"))?;
+    input["body"] = json!("Review transfers in the replacement.");
+    input["files"] = json!(["new.py"]);
+    let read = json!({"id":"api/auth"});
+    let current = agent.reply("docs_read", &read)?;
+    for (revision, reason) in
+        [(&saved["revision"], "stale_revision"), (&current["revision"], "missing_file")]
+    {
+        input["revision"].clone_from(revision);
+        let (text, failed) = agent.call("docs_save", &input)?;
+        assert!(failed);
+        assert_eq!(serde_json::from_str::<Value>(&text)?["reason"], reason);
+        assert_eq!(agent.reply("docs_read", &read)?, current);
+    }
+    write(place.join("new.py"), "pass")?;
+    let repaired = agent.reply("docs_save", &input)?;
+    assert_eq!(repaired["files"], json!(["new.py"]));
+    assert_eq!(repaired["stale"], false);
+    Ok(())
+}
+
+#[test]
+fn reordering_links_does_not_require_rewriting_the_document() -> Result<()> {
+    let place = made("docs-order")?;
+    write(place.join("a.py"), "pass")?;
+    let mut agent = Agent::at(&place)?;
+    let mut input = json!({"id":"build","template":"process","body":PROCESS,"files":["bank.py","a.py","bank.py"]});
+    let first = agent.reply("docs_save", &input)?;
+    assert_eq!(first["files"], json!(["a.py", "bank.py"]));
+    input["revision"].clone_from(&first["revision"]);
+    input["files"] = json!(["bank.py", "a.py"]);
+    assert_eq!(agent.reply("docs_save", &input)?["files"], first["files"]);
     Ok(())
 }

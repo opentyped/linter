@@ -5,13 +5,12 @@
 //! origins "registry" "directory"
 //! ```
 
-use sdk::{
-    Area, Dependency, Finding, Path, Programs, Repository, Setting, Verdict, dependency::Source,
-};
+use sdk::{Context, Dependency, Finding, Path, Repository, Verdict, dependency::Source};
 
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let allowed = setting.texts()?;
     if let Some(odd) = allowed.iter().find(|origin| !ALL.contains(&origin.as_str())) {
         return Err(format!("`{odd}` is no origin: {}", ALL.join(", ")).into());

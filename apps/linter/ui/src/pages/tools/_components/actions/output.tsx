@@ -84,7 +84,7 @@ function Progress({ brief }: { brief: Brief }) {
           <p>
             <b>Done when</b> {item.task.done}
           </p>
-          {item.lessons?.map((skill) => (
+          {item.lessons.map((skill) => (
             <details key={skill.id}>
               <summary>{skill.id}</summary>
               <MarkdownPreview value={skill.body} />

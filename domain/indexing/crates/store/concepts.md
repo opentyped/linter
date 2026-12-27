@@ -93,8 +93,10 @@ fails.
   the schema, and every connection knows sqlite-vec: `register_vectors`), `read` (in one transaction, so of one
   state of the file), `write`, `copy(to)`.
 - **`database::schema`** — the tables as `schema.sql` makes them; its form is a number taken from the SHA-256 of
-  that text. `is_current`, and `remake`: the tables the file has go, those of `schema.sql` are made, and the
-  survivors (`embedding`, `note`) come back with the columns both forms have.
+  that text. When `is_current` is false, `remake` rebuilds the tables named in `INDEX` and `SURVIVORS`.
+  The survivors (`embedding`, `note`) come back with the columns both forms have. For retired tables,
+  `retired` checks the definition in `sqlite_schema` against earlier versions of `schema.sql`. All other
+  tables stay in place regardless of their names.
 - **`database::statement`** — what sea-query builds, run on a connection: `rows`, `row`, `run`, `fill`, `clear`; a
   value of a kind the store never gives `SQLite` is an error; and `line`, a Line read back from a column of a row.
 
@@ -109,6 +111,9 @@ fails.
 
 ### The whole
 
+- **`local::is_internal`** identifies the project database, SQLite sidecars, workflow lock and numbered
+  proposal drafts. Indexing and package evidence skip these files. Direct document links return
+  `invalid_argument` with reason `internal_file`.
 - **`Store`** — the file `arch.db` (`Store::FILE`, which who keeps it asks for to find it and to leave it out of
   the code). Holds the Database. Asked: `open`, `copy`, `is_of(Fingerprint)`, `keep(Snapshot, Encoder?)`,
   `about(question, Encoder?, max)`, and the collections that are read: `files`, `declarations`, `references`,

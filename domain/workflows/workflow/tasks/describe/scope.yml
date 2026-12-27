@@ -1,7 +1,7 @@
 description: "Bound the requested work and its consumers."
 when: >-
   Setup, review or development needs the ownership boundary.
-skills: [process/scope, process/review, process/compliance]
+skills: [process/conventions, process/scope, process/review, process/compliance]
 goal: |
   Start from the request and identify the entrypoints, files, tests and direct consumers affected.
   For setup cover the repository.

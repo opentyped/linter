@@ -12,14 +12,19 @@ Given from below, not designed here; only what is asked of them is named:
   there, from the root (`path`, `existing`), and an `Excerpt` of a file's lines, shown numbered, or its text.
 - **Cache** (`download::Cache`): whether it holds a blob by its SHA-256; an `Address` loads one, fetched where it is
   not there.
-- **Reader** (`source::Code`, `graph`): reads files into code: declarations, uses, texts, mentions. Its version
-  is `Builtins::fingerprint`.
+- **Reader** (`source::Builtins`) retains one engine and the last active grammars per open index.
+  A rebuild reads current package modules and recomputes the entire graph. `Languages::fingerprint`
+  covers embedded definitions. `Builtins::reader_fingerprint` hashes the bytes of active unpinned local
+  package readers. A replacement triggers a rebuild on the next refresh, even without a project edit.
+  The toolbox keeps the latest successfully opened directory. Switching releases the previous index
+  when its last query finishes.
 - **Store** (`store::Store`): one file; keeps a Snapshot of the code under its `Fingerprint` (`is_of`, `keep`), the
   notes, and finds: `about` (words, and meaning with an `Encoder`), `files`, `declarations` (`get_named`,
   `find_by_name`, `find_outline`, `find_in_file`, `find_unused`, `count`), `references`, `mentions`,
   `dependents` (`find_of`, `find_tests`, `find_tests_mentioning`), `notes`. It gives `Declaration` (a file is one too),
   `Reference`, `Mention`, `Dependent`, `Note`.
-- **Changes** (`notify`): what changes on disk under a directory, one by one.
+- **Changes** (`notify`): the native callback queues the first relevant timestamp in a single slot.
+  A pending refresh covers the whole repository. Events arriving during indexing can wake the next refresh.
 - The linter's version.
 
 ## 1. The concepts
@@ -28,13 +33,12 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
 
 ### Values
 
-- **Fingerprint** (`store::Fingerprint`, made by `fingerprint::of`): what the code was as of one reading. · Whether
-  to read it again. · The SHA-256 of: the linter's version, the Reader's, whether the model is there, and each
-  file's path, size and time. · `fingerprint::of(root, files, model)`; the store keeps it and is asked `is_of`. ·
-  Store.
-- **QUIET**, **LIMIT** (the watcher's constants, with its function `settle`): when a burst of changes on disk is
-  over. · Quiet 200 ms, at most 1 s from the first change. · Two durations. · `settle(changes)`: what else comes
-  until then, or none when nothing says what changes any more. · Nothing.
+- **Fingerprint** (`store::Fingerprint`) lets the index skip unchanged repositories. `fingerprint::of` hashes
+  the linter and reader versions, model availability and each path, size and modification time. Unix also
+  includes device, inode and change time. Other platforms include creation time when available. Identical
+  metadata can hide a content change.
+- **QUIET**, **LIMIT**: wait for 200 ms of quiet or 1 s from the first notification, whichever comes first.
+  `settle` drains signals without keeping the paths.
 - **Budget** (explore's own): the room left for code in an exploration. · The 24 000 (`ROOM`), counted in
   characters. · Characters left. · `take(text) -> Code` (`Whole`, or `NoRoom` taking nothing). · Code.
 - **Download** (`embedding::Download`): one of the model's three files. · Whether that file is the one meant. ·
@@ -45,7 +49,8 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
 - **Storage**: where the index of a repository is kept, of two kinds (§5). · Which file is the index, and which
   files of the repository are its own. · Its directory. · `of(root, cache)`, `arch(root)`, `cache(root, cache)`,
   `has_arch(directory)` (its `arch/` holds `arch.spec` or an index), `directory`, `file`, `holds(path)`,
-  `prepare()` (makes the directory and a `.gitignore` of `arch.db*`, unless there is one). · Cache, Store.
+  `prepare()` (creates the directory and a local `.gitignore` if absent). The ignore pattern `arch.db*`
+  protects untracked data. For Git-visible files, `holds` asks `store::local::is_internal` about the exact path.
 - **Lock**: the right to write the index where it is kept. · Only one writes at a time; the others wait. · The
   directory, locked, as `SQLite` has locks of its own on the file. · `take(storage)`, given up when dropped. ·
   Storage.
@@ -170,13 +175,18 @@ Index.of(root, storage, cache, model):
   index.refresh()
 
 Index.refresh():
-  files = Git's files of root, without those storage.holds
-  now = fingerprint::of(root, files, has_model())
-  if store.is_of(now): return false
-  with Lock.take(storage):                             -- the others wait here
-    if store.is_of(now): return false                  -- another read it while we waited
-    store.keep(Snapshot(now, the code read), the Model where has_model())
-  return true
+  if store.is_of(capture().fingerprint): return false
+  with Lock.take(storage):
+    inputs = capture()                     -- Git files excluding storage, fingerprint and reader identities
+    twice at most:
+      if store.is_of(inputs.fingerprint): return false
+      snapshot = read(inputs)
+      current = capture()
+      if current.fingerprint == inputs.fingerprint:
+        store.keep(snapshot, model)
+        return true
+      inputs = current
+    fail aborted
 
 Index.has_moved():  storage != Storage.of(root, cache)
 
@@ -203,14 +213,18 @@ Question.answer(index):
   notes(dir = "."): every note under it, as a Note: whether its whole name is still declared in its file
   status(): index.status()
 
-Watcher.new(index): watch root
+Watcher.new(index): watch recursively or poll every 2 seconds if unavailable
+  native callback:
+    wake on rescan, missing paths, watcher errors or any path outside Git metadata and index files
+    keep one pending wakeup, never block
 Watcher.run(listener):
-  if index.refresh() and not listener(): stop
   loop:
-    first = the next change                            or stop: nothing says what changes any more
-    more = settle(changes)                             or stop
-    if one of them may be of the code (none in `.git`, none storage.holds; one not said is one)
-      and index.refresh() and not listener(): stop
+    refresh now
+    if aborted: wait for quiet or deadline, then retry without waiting for another event
+    propagate other errors
+    if published and not listener(): stop
+    wait for the next settled burst or timer tick
+    stop if disconnected
 ```
 
 ## 5. Where the cases differ

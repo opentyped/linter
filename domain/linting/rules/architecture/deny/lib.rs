@@ -6,9 +6,10 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Area, Finding, Programs, Repository, Setting, Verdict, name::Pattern};
+use sdk::{Context, Finding, Verdict, name::Pattern};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let denied = Pattern::from(setting.texts()?);
     let hint: Option<String> = setting.property("hint")?;
     if denied.is_empty() {

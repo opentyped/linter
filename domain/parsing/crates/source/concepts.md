@@ -1,7 +1,7 @@
 # Concepts: the source of the code
 
 Designed from `requirements.md`, then built; this says the code as it is. Each namespace is a module of the crate:
-`repository`, `root`, `excerpt`, `languages`, `code`. Their types are named at the crate's root (`source::Root`).
+`repository`, `root`, `excerpt`, `builtins`, `languages`, `code`. Their types are named at the crate's root (`source::Root`).
 Where the code departs from the first design, the entry says so and why. What the first design put in `path`,
 `syntax`, `package` and `language` is not here: a path is the text `/` joins (relative-path reads it), a tree is
 `lang::Unit`, a package and its reader are `packaging`'s, and a definition, its grammars, its globs and its parser
@@ -38,17 +38,14 @@ Each entry gives what it is, what it alone answers for, what it holds, what it c
   inside, or not UTF-8), `existing(said)`, `read(path)` (the one way the code read is read under it; the error
   names the path), `text(path)` (refused when not UTF-8), `lines(path, Lines) -> Excerpt` (lossy). *Needs:*
   `Repository`. A module under it is read by `wasm`, from its `directory`: `wasm` is below this crate.
-- **`Languages`**: the languages of one reading, in order, and the packs of those with packages. *Alone:* refusing
-  two of one name, naming the second's location; which one reads a path (the first); which definitions the program
-  was built with. *Asked:* `load(definitions, root, cache, runtime)`, `builtin(entries, root, cache, runtime)` (the
-  built-in definitions some file of the entries is in, each at the path its file had when built, loaded as `load`
-  does), `fingerprint() -> hash::Sha256` (over the built-in definitions' bytes, each told apart from the next by
-  `Sha256::of_parts`: it changes whenever one does), `reading(path)`, `iter()` and `IntoIterator`. Each grammar and pack a definition names is a `wasm::module::Pin`
-  at `location.beside(module)`, loaded from the root's directory or the `download::Cache`; one at an address
-  without a SHA-256 is refused (`<definition> gives no sha256 of <module>`). The definitions are given each with
-  its `wasm::module::Location`. *Departs:* the design's `Builtins` is no type: it only carried the definitions from
-  reading them to picking them, and `Languages::builtin` does both. The runtime is not kept: who loads the
-  languages passes the same one to `Code::read`.
+- **`Builtins`** owns a project's runtime and the verified grammars used by its last successful read.
+  `read(entries, root, cache)` selects embedded definitions in order and reuses grammars by definition
+  path. It reloads package readers, discovers packages and tests, and parses current files on every call.
+  A failed read leaves the previous grammars available for retry.
+- **`Languages`** holds ordered languages and package readers for one read. `reading(path)` selects the
+  first match. Duplicate names fail. `load` accepts custom definitions and `builtin` selects embedded
+  definitions. Both require the same engine as `Code::read`. Remote modules require a SHA-256 pin.
+  `fingerprint()` identifies the embedded definition bytes, including file boundaries.
 - **`File`**: one file as read: its path, its language or none, whether it is test code, and its `lang::Unit`.
   *Asked:* `read(path, test, language, root, parser)` (a symbolic link is broken at line 0, with no language),
   `unread(path, test, packages)` (nothing, but a manifest is one node of kind file named as its package says).

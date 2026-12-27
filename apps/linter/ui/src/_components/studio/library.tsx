@@ -1,9 +1,9 @@
 import * as S from "./styles";
 import { Button, TextField } from "@mui/material";
 import { useState } from "react";
-import { current, type Catalog, type Kind } from "./model";
+import { type RunSummary, type Catalog, type Kind } from "./model";
 export type View = Kind | "run";
-export function records(catalog: Catalog, view: View) {
+export function records(catalog: Catalog, view: Kind) {
   switch (view) {
     case "skill":
       return catalog.skills;
@@ -11,19 +11,18 @@ export function records(catalog: Catalog, view: View) {
       return catalog.workflows;
     case "task":
       return catalog.tasks;
-    case "run":
-      return catalog.runs.toSorted((a, b) => b.id - a.id);
   }
 }
 type Props = {
   catalog: Catalog;
   view: View;
+  runs: RunSummary[];
   selected?: string | number;
   pick: (id?: string | number, group?: string) => void;
 };
-export function Library({ catalog, view, selected, pick }: Props) {
+export function Library({ catalog, view, runs, selected, pick }: Props) {
   const [search, set] = useState("");
-  const rows = matches(catalog, view, search);
+  const rows = matches(catalog, view, runs, search);
   const groups = Object.groupBy(rows, (row) => row.group);
   return (
     <>
@@ -88,15 +87,15 @@ export function Library({ catalog, view, selected, pick }: Props) {
     </>
   );
 }
-function matches(catalog: Catalog, view: View, search: string) {
-  const rows = records(catalog, view)
+function matches(catalog: Catalog, view: View, runs: RunSummary[], search: string) {
+  const rows = (view === "run" ? runs : records(catalog, view))
     .map((item) => {
-      if ("items" in item)
+      if ("status" in item)
         return {
           id: item.id,
           label: "#" + String(item.id) + " · " + item.name,
           group: "",
-          detail: current(item)?.status ?? "Complete",
+          detail: item.status === "complete" ? "Complete" : item.status,
         };
       const [group, label] = item.id.split("/");
       return {

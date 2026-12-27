@@ -140,12 +140,15 @@ fn value(entry: &KdlEntry) -> Result<Value, String> {
 }
 
 /// A declaration, check or nested setting, with values formatted for display.
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(as = SpecNode)]
 pub struct Statement {
     name: String,
+    #[schema(value_type = u32)]
     line: position::Line,
     args: Vec<String>,
     props: BTreeMap<String, String>,
+    #[schema(no_recursion)]
     children: Vec<Self>,
 }
 

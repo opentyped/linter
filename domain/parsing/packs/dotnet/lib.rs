@@ -3,38 +3,31 @@
 //! What it takes from a `Directory.Build.props` or a file it imports is not here.
 
 use anyhow::Result;
-use pack::{
-    Dependency, Line, Manifest, Name, Pack, Requirement, Source, Text, Version, Visibility,
-};
+use pack::{Dependency, Line, Manifest, Name, Requirement, Source, Text, Version, Visibility};
 use roxmltree::{Document, Node};
 
-/// .NET, as its projects say.
-struct Dotnet;
-
-impl Pack for Dotnet {
-    /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
-        let document = Document::parse(text.content())?;
-        let root = document.root_element();
-        let all = |name: &'static str| {
-            let named = move |node: &Node| node.is_element() && node.tag_name().name() == name;
-            root.descendants().filter(named)
-        };
-        let packages = all("PackageReference").filter_map(package);
-        let projects = all("ProjectReference").filter_map(project);
-        let version = said(root, "Version").and_then(known);
-        Ok(Manifest {
-            // Code names namespaces, whatever project they are in.
-            called: None,
-            version: Version::written(version).unwrap_or(Version::Unknown),
-            dependencies: packages.chain(projects).collect(),
-            visibility: Visibility::Transitive,
-            ..Manifest::named(None)
-        })
-    }
+/// What the manifest that is `text` says.
+fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+    let document = Document::parse(text.content())?;
+    let root = document.root_element();
+    let all = |name: &'static str| {
+        let named = move |node: &Node| node.is_element() && node.tag_name().name() == name;
+        root.descendants().filter(named)
+    };
+    let packages = all("PackageReference").filter_map(package);
+    let projects = all("ProjectReference").filter_map(project);
+    let version = said(root, "Version").and_then(known);
+    Ok(Manifest {
+        // Code names namespaces, whatever project they are in.
+        called: None,
+        version: Version::written(version).unwrap_or(Version::Unknown),
+        dependencies: packages.chain(projects).collect(),
+        visibility: Visibility::Transitive,
+        ..Manifest::named(None)
+    })
 }
 
-pack::guest!(Dotnet);
+pack::guest!(manifest);
 
 fn package(one: Node) -> Option<Dependency> {
     let version = said(one, "VersionOverride").or_else(|| said(one, "Version"));
@@ -81,13 +74,11 @@ fn line(node: Node) -> Line {
 mod tests {
     use pack::{Requirement, Source, Text};
 
-    use pack::Pack as _;
-
-    use super::Dotnet;
+    use super::manifest;
 
     #[test]
     fn says_what_a_project_needs() -> anyhow::Result<()> {
-        let said = Dotnet::manifest(
+        let said = manifest(
             &Text::from(
                 r#"<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>

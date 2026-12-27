@@ -4,8 +4,8 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Layout, Line, Manifest, Members, Name, Pack, Pattern, Purpose, Replacement,
-    Requirement, Source, Text, Workspace,
+    Dependency, Layout, Line, Manifest, Members, Name, Pattern, Purpose, Replacement, Requirement,
+    Source, Text, Workspace,
     toml::{Item, Root},
 };
 
@@ -29,43 +29,38 @@ const POETRY: [(&[&str], Purpose); 2] = [
     (&["tool", "poetry", "dev-dependencies"], Purpose::Development),
 ];
 
-/// Python's packagers, as `pyproject.toml` says.
-struct Pyproject;
-
-impl Pack for Pyproject {
-    /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
-        let document = Root::read(text)?;
-        let document = document.item();
-        let workspace = document.at(&["tool", "uv", "workspace"]).map(|workspace| {
-            let texts = |key| workspace.at(&[key]).into_iter().flat_map(Item::texts);
-            let out = texts("exclude").map(|path| Pattern::Exclude(path.to_owned()));
-            let members = texts("members").map(|path| Pattern::Include(path.to_owned()));
-            // Those of the root are for all that do not say it themselves.
-            let sources = document.at(SOURCES).into_iter().flat_map(Item::entries);
-            let sources = sources.flat_map(|(key, how)| sourced(&named(key.name, key.line), how));
-            Workspace {
-                replacements: sources.map(Replacement::of).collect(),
-                ..Workspace::of(Members::of(members.chain(out)))
-            }
-        });
-        let instead = document.at(&["tool", "uv", "override-dependencies"]).into_iter();
-        let instead = instead.flat_map(listed).map(Replacement::of);
-        let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
-        let name = text_at(&["project", "name"]).or_else(|| text_at(&["tool", "poetry", "name"]));
-        Ok(Manifest {
-            // `PyYAML` is `yaml` in code, and only an installed one says so.
-            called: None,
-            layout: Layout { roots: vec![String::new(), "src".to_owned()], ..Layout::default() },
-            dependencies: needed(document),
-            workspace,
-            replacements: instead.collect(),
-            ..Manifest::named(name.map(normal))
-        })
-    }
+/// What the manifest that is `text` says.
+fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+    let document = Root::read(text)?;
+    let document = document.item();
+    let workspace = document.at(&["tool", "uv", "workspace"]).map(|workspace| {
+        let texts = |key| workspace.at(&[key]).into_iter().flat_map(Item::texts);
+        let out = texts("exclude").map(|path| Pattern::Exclude(path.to_owned()));
+        let members = texts("members").map(|path| Pattern::Include(path.to_owned()));
+        // Those of the root are for all that do not say it themselves.
+        let sources = document.at(SOURCES).into_iter().flat_map(Item::entries);
+        let sources = sources.flat_map(|(key, how)| sourced(&named(key.name, key.line), how));
+        Workspace {
+            replacements: sources.map(Replacement::of).collect(),
+            ..Workspace::of(Members::of(members.chain(out)))
+        }
+    });
+    let instead = document.at(&["tool", "uv", "override-dependencies"]).into_iter();
+    let instead = instead.flat_map(listed).map(Replacement::of);
+    let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
+    let name = text_at(&["project", "name"]).or_else(|| text_at(&["tool", "poetry", "name"]));
+    Ok(Manifest {
+        // `PyYAML` is `yaml` in code, and only an installed one says so.
+        called: None,
+        layout: Layout { roots: vec![String::new(), "src".to_owned()], ..Layout::default() },
+        dependencies: needed(document),
+        workspace,
+        replacements: instead.collect(),
+        ..Manifest::named(name.map(normal))
+    })
 }
 
-pack::guest!(Pyproject);
+pack::guest!(manifest);
 
 /// All that `document` needs, in whichever table it is said.
 fn needed(document: Item) -> Vec<Dependency> {
@@ -187,9 +182,7 @@ mod tests {
     use anyhow::Result;
     use pack::{Line, Purpose, Requirement, Source, Text};
 
-    use pack::Pack as _;
-
-    use super::{Pyproject, dependency};
+    use super::{dependency, manifest};
 
     #[test]
     fn takes_a_requirement_apart() {
@@ -221,7 +214,7 @@ mod tests {
             python = "^3"
             far = { git = "https://x.y/far" }
         "#;
-        let said = Pyproject::manifest(&Text::from(text), &[])?;
+        let said = manifest(&Text::from(text), &[])?;
         assert_eq!(said.name.as_deref(), Some("my-app"));
         let all = said.dependencies.iter().map(|one| (&*one.package, &one.source, one.purpose));
         assert_eq!(

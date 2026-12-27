@@ -1,24 +1,20 @@
-//! `empty`: a type that holds something, or is something: it has a field, a variant, or a trait,
-//! an interface or a class it is made for.
+//! `empty`: require a field in every struct, including tuple structs and trait implementors.
+//! Other selected types may also define variants or implement an interface.
 //!
 //! ```kdl
 //! empty "struct|enum" path="**/*.rs"
 //! ```
 //!
-//! One with neither is a name for its functions, which a module is already. Where it is there for
-//! the compiler, as a state another type is in, the code says so: `linter:allow empty -- <why>`.
-//!
-//! `own=#true` asks for something of its own: one that has nothing but a reference to another type
-//! of the project is functions about that one, and they are its.
+//! `own=#true` also reports types whose only field borrows another project type.
 
 use sdk::{
-    Area, Declaration, Filter, Finding, Programs, Reference, Repository, Setting, Verdict,
-    declaration::{Id, Kind, Kinds},
+    Context, Declaration, Filter, Finding, Reference, Repository, Verdict,
+    declaration::{Id, Kind},
 };
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = setting.argument()?.parse()?;
-    repository.languages().admit(&kinds, area)?;
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
+    let kinds = ctx.kinds()?;
     let path: Option<String> = setting.property("path")?;
     let own = setting.property::<Option<bool>>("own")?.unwrap_or_default();
     let filter = Filter::from(path);
@@ -44,16 +40,18 @@ fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) 
                 format!("what it does is for `{other}` to do, or give it something of its own");
             Finding::at(path, declaration.span.first, message).hint(hint)
         }));
-        // What is written for one in a function is not known of it.
+        let structs = declarations.iter().filter(|d| d.symbol.kind == Kind::Struct);
+        found.extend(structs.filter_map(|d| empty_struct(repository, d)));
+        // A local type's implementations may be unavailable. Its fields are known.
         let functions =
             all.iter().filter(|one| matches!(one.symbol.kind, Kind::Function | Kind::Method));
         let functions: Vec<Id> = functions.map(|one| one.id).collect();
         let in_function = |declaration: &&Declaration| {
             declaration.parent.is_some_and(|id| functions.contains(&id))
         };
-        let empty = declarations
-            .iter()
-            .filter(|declaration| !in_function(declaration) && is_empty(repository, declaration));
+        let empty = declarations.iter().filter(|d| {
+            d.symbol.kind != Kind::Struct && !in_function(d) && is_empty(repository, d)
+        });
         found.extend(empty.map(|declaration| {
             let message =
                 format!("`{}` holds nothing, and is made for nothing", declaration.symbol.name);
@@ -62,6 +60,17 @@ fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) 
         }));
     }
     Ok(found)
+}
+
+fn empty_struct(repository: &Repository, declaration: &Declaration) -> Option<Finding> {
+    if repository.members(declaration).iter().any(|d| d.symbol.kind == Kind::Field) {
+        return None;
+    }
+    let message = format!("`{}` has no fields", declaration.symbol.name);
+    Some(
+        Finding::at(&declaration.symbol.path, declaration.span.first, message)
+            .hint("move stateless functions to the module or remove the struct"),
+    )
 }
 
 /// The type of the project that all `declaration` has is a reference to: one of those `named` in its file.

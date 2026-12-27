@@ -1,8 +1,11 @@
 use anyhow::{Context as _, Result, ensure};
+use error::Kind;
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize)]
-pub(super) struct Template {
+/// Editor prompts and validation limits from the project's template catalog.
+#[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(as = DocumentTemplate)]
+pub struct Template {
     pub(super) id: String,
     description: String,
     starter: String,
@@ -33,7 +36,10 @@ impl Template {
     }
 
     pub(super) fn named(items: Vec<Self>, id: &str) -> Result<Self> {
-        items.into_iter().find(|t| t.id == id).context("unknown document template")
+        items
+            .into_iter()
+            .find(|t| t.id == id)
+            .context(Kind::NotFound.message("unknown document template"))
     }
 
     fn note() -> Self {
@@ -94,13 +100,7 @@ pub(super) fn defaults() -> [Template; 6] {
 }
 impl Template {
     pub(super) fn validate(&self, id: &str, count: usize, body: &str) -> Result<()> {
-        ensure!((id == "goal") == (self.id == "goal"), "use id goal for the project goal only");
-        ensure!(
-            (self.min_files..=self.max_files).contains(&count),
-            "expected {} to {} files",
-            self.min_files,
-            self.max_files
-        );
+        self.validate_target(id, count)?;
         self.text(body)?;
         if !self.sections.is_empty() {
             self.headings(body)?;
@@ -108,59 +108,125 @@ impl Template {
         Ok(())
     }
 
+    fn validate_target(&self, id: &str, count: usize) -> Result<()> {
+        ensure!(
+            (id == "goal") == (self.id == "goal"),
+            Kind::InvalidArgument.message("use id goal for the project goal only")
+        );
+        ensure!(
+            (self.min_files..=self.max_files).contains(&count),
+            Kind::InvalidArgument
+                .message(format!("expected {} to {} files", self.min_files, self.max_files))
+        );
+        Ok(())
+    }
+
     fn text(&self, body: &str) -> Result<()> {
         ensure!(
-            body.len() <= 4 * self.max_chars
+            body.len() <= self.max_chars.saturating_mul(4)
                 && body.chars().count() <= self.max_chars
                 && !body.trim().is_empty()
                 && !body.contains('\0'),
-            "expected 1 to {} characters",
-            self.max_chars
+            Kind::InvalidArgument.message(format!("expected 1 to {} characters", self.max_chars))
         );
         Ok(())
     }
 
     fn headings(&self, body: &str) -> Result<()> {
-        let mut lines = prose(body);
-        let heading = lines.next().unwrap_or_default();
+        let mut lines = document_lines(body);
+        let Some(Line::Title(heading)) = lines.next() else {
+            anyhow::bail!(Kind::InvalidArgument.message("expected # Title"));
+        };
+        ensure!(!heading[1..].trim().is_empty(), Kind::InvalidArgument.message("expected # Title"));
         ensure!(
-            heading.strip_prefix("# ").is_some_and(|s| !s.trim().is_empty()),
-            "expected # Title"
+            self.id != "goal" || heading == "# Goal",
+            Kind::InvalidArgument.message("expected # Goal")
         );
-        ensure!(self.id != "goal" || heading == "# Goal", "expected # Goal");
         self.check_sections(lines)
     }
 
-    fn check_sections<'a>(&self, lines: impl Iterator<Item = &'a str>) -> Result<()> {
-        let mut sections = self.sections.iter().map(String::as_str);
+    fn check_sections<'a>(&self, lines: impl Iterator<Item = Line<'a>>) -> Result<()> {
+        let mut sections = self.sections.iter();
         let mut pending = false;
         for line in lines {
-            if let Some(name) = line.strip_prefix("## ") {
-                ensure!(!pending, "empty required section before {name}");
-                pending = self.sections.iter().any(|s| s == name);
-                ensure!(!pending || sections.next() == Some(name), "unexpected section {name}");
-            } else {
-                ensure!(!line.starts_with("# "), "expected a single title");
-                pending = false;
+            match line {
+                Line::Title(_) => {
+                    anyhow::bail!(Kind::InvalidArgument.message("expected a single title"))
+                }
+                Line::Section(name) => {
+                    pending = self.section_heading(name, pending, &mut sections)?;
+                }
+                Line::Content => pending = false,
+                Line::Marker => {}
             }
         }
-        ensure!(!pending && sections.next().is_none(), "fill in sections {:?}", self.sections);
+        ensure!(
+            !pending && sections.next().is_none(),
+            Kind::InvalidArgument.message(format!("fill in sections {:?}", self.sections))
+        );
         Ok(())
+    }
+
+    fn section_heading(
+        &self,
+        name: &str,
+        pending: bool,
+        sections: &mut std::slice::Iter<'_, String>,
+    ) -> Result<bool> {
+        ensure!(!pending, Kind::InvalidArgument.message("empty required section"));
+        let required = self.sections.iter().any(|s| s == name);
+        ensure!(
+            !required || sections.next().map(String::as_str) == Some(name),
+            Kind::InvalidArgument.message("unexpected required section order")
+        );
+        Ok(required)
     }
 }
 
-fn prose(body: &str) -> impl Iterator<Item = &str> {
+enum Line<'a> {
+    Title(&'a str),
+    Section(&'a str),
+    Marker,
+    Content,
+}
+
+fn document_lines(body: &str) -> impl Iterator<Item = Line<'_>> {
     let mut fence = None;
-    body.lines().map(str::trim).filter(move |&line| {
-        if let Some(marker) = fence {
-            if line == marker {
+    body.lines().map(str::trim_end).filter(|line| !line.is_empty()).map(move |raw| {
+        let line = raw.trim_start_matches(' ');
+        if raw.len() - line.len() > 3 {
+            return Line::Content;
+        }
+        if let Some((marker, width)) = fence {
+            if line.len() >= width && line.trim_start_matches(marker).is_empty() {
                 fence = None;
+                return Line::Marker;
             }
-            return false;
+            return Line::Content;
         }
-        if line.starts_with("```") || line.starts_with("~~~") {
-            fence = Some(&line[..3]);
+        if let Some(marker @ ('`' | '~')) = line.chars().next() {
+            let width = line.len() - line.trim_start_matches(marker).len();
+            if width >= 3 {
+                fence = Some((marker, width));
+                return Line::Marker;
+            }
         }
-        !line.is_empty()
+        Line::parse(line)
     })
+}
+
+impl<'a> Line<'a> {
+    fn parse(line: &'a str) -> Self {
+        let hashes = line.bytes().take_while(|&byte| byte == b'#').count();
+        let rest = &line[hashes..];
+        if !rest.is_empty() && !rest.starts_with([' ', '\t']) {
+            return Line::Content;
+        }
+        match hashes {
+            1 => Line::Title(line),
+            2 => Line::Section(rest.trim_start()),
+            3..=6 => Line::Marker,
+            _ => Line::Content,
+        }
+    }
 }

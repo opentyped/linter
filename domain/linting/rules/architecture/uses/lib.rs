@@ -13,13 +13,14 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Area, Finding, Layer, Path, Programs, Reference, Refusal, Repository, Setting, Verdict};
+use sdk::{Area, Context, Finding, Layer, Path, Reference, Refusal, Repository, Verdict};
 
 /// Where a name leads, in another instance beside the file's own: the layers from there on, and the innermost
 /// instance.
 type There = (Layer, Path);
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let allowed = setting.texts()?;
     let layer = area.layer.name().ok_or("`uses` belongs in a layer")?;
     let beside: Vec<String> = area.beside.iter().map(ToString::to_string).collect();

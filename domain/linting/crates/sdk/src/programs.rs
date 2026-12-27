@@ -8,18 +8,19 @@ pub use command::Command;
 use root::Root;
 pub use run::Run;
 
+use std::sync::OnceLock;
+
 use crate::{Refusal, contract::process};
 
 /// The programs the spec lets a rule run, which the linter runs for it.
 #[derive(Clone, Debug)]
 pub struct Programs {
-    root: Root,
+    root: OnceLock<Root>,
 }
 
 impl Programs {
-    /// Those of this run, as the linter tells where the repository is.
-    pub(crate) fn told() -> Self {
-        Self { root: Root::from(process::root()) }
+    pub(crate) fn new() -> Self {
+        Self { root: OnceLock::new() }
     }
 
     /// Runs `command`, when the spec lets this rule.
@@ -29,6 +30,7 @@ impl Programs {
     /// When it does not, or the program does not start.
     pub fn run(&self, command: Command) -> Result<Run, Refusal> {
         let output = process::run(command.program(), command.args(), command.directory().text())?;
-        Ok(Run::new(command, output, self.root.clone()))
+        let root = self.root.get_or_init(|| Root::from(process::root()));
+        Ok(Run::new(command, output, root.clone()))
     }
 }

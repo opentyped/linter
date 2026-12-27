@@ -8,7 +8,7 @@ use std::{
 };
 use store::{
     Store,
-    docs::{Input, read, save, stale, stale_in},
+    docs::{Input, read, stale, stale_in},
 };
 
 fn project(name: &str) -> Result<PathBuf> {
@@ -25,6 +25,11 @@ fn project(name: &str) -> Result<PathBuf> {
     store::docs::seed_in(&tx)?;
     tx.commit()?;
     Ok(root)
+}
+
+// Compare serialized replies with the CLI and MCP wire format.
+fn save(root: &Path, input: Input) -> Result<Value> {
+    Ok(serde_json::to_value(store::docs::save(root, input)?)?)
 }
 
 fn note(file: &str, body: &str, review: &Value) -> Input {
@@ -104,8 +109,38 @@ fn a_goal_can_start_without_files_but_a_note_needs_one() -> Result<()> {
 }
 
 #[test]
+fn storage_names_are_reserved_only_in_the_project_directory() {
+    for name in [
+        "arch.db",
+        "arch.db-wal",
+        "arch.db-shm",
+        "arch.db-journal",
+        "arch.db.apply",
+        "arch.db.proposal.42.tmp",
+    ] {
+        assert!(store::local::is_internal(&Path::new("arch").join(name)), "{name}");
+        assert!(!store::local::is_internal(&Path::new("src/arch").join(name)), "{name}");
+    }
+    assert!(store::local::is_internal(Path::new("ARCH/ARCH.DB-WAL")));
+    for name in [
+        "arch/arch.db_helpers.py",
+        "arch/arch.db.models.ts",
+        "arch/arch.db/app.rs",
+        "arch/arch.db.proposal.test.tmp",
+        "arch/arch.db.proposal.053.tmp",
+        "arch/arch.db.proposal.+53.tmp",
+        "arch/arch.db.proposal.-0.tmp",
+    ] {
+        assert!(!store::local::is_internal(Path::new(name)), "{name}");
+    }
+}
+
+#[test]
 fn unsafe_evidence_is_rejected() -> Result<()> {
     let root = project("docs-files")?;
+    fs::write(root.join("arch/arch.db.apply"), "")?;
+    fs::write(root.join("arch/arch.db.proposal.23.tmp"), "draft")?;
+    fs::write(root.join("arch/arch.db.bak"), b"SQLite format 3\0")?;
     fs::create_dir(root.join("dir"))?;
     fs::write(root.join("dir/file"), "x")?;
     #[cfg(unix)]
@@ -116,6 +151,9 @@ fn unsafe_evidence_is_rejected() -> Result<()> {
         "dir/../dir/file",
         "/etc/passwd",
         "arch/arch.db",
+        "arch/arch.db.apply",
+        "arch/arch.db.proposal.23.tmp",
+        "arch/arch.db.bak",
         "dir",
         "link/file",
         ".git/config",

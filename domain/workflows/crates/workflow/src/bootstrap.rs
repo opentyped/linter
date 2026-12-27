@@ -4,10 +4,11 @@ use crate::{
     catalog::COMPLIANCE,
     setup::{INDEPENDENT, REPORT},
 };
+use ::error::Error;
 use anyhow::{Context as _, Result, ensure};
 use include_dir::{Dir, File, include_dir};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
 static SOURCE: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../workflow");
@@ -26,6 +27,10 @@ pub(crate) struct Bootstrap {
 
 impl Bootstrap {
     pub(crate) fn seed() -> Result<Catalog> {
+        Self::load().context(Error::internal("could not load bundled workflow catalog"))
+    }
+
+    fn load() -> Result<Catalog> {
         let skills =
             Self::grouped("skills")?.map(|entry| entry.map(Self::skill)).collect::<Result<_>>()?;
         let tasks = Self::grouped("tasks")?
@@ -66,10 +71,11 @@ impl Bootstrap {
     }
 
     fn task(self) -> Result<Task> {
-        let mut item: Value = serde_saphyr::from_str(self.text).with_context(|| self.id.clone())?;
-        item["delegate"] = json!(self.delegate());
-        item["id"] = json!(self.id);
-        Ok(serde_json::from_value(item)?)
+        let mut item: Map<String, Value> =
+            serde_saphyr::from_str(self.text).with_context(|| self.id.clone())?;
+        item.insert("delegate".into(), json!(self.delegate()));
+        item.insert("id".into(), json!(self.id));
+        Ok(serde_json::from_value(Value::Object(item))?)
     }
 
     fn workflow(self) -> Result<Workflow> {
@@ -81,5 +87,19 @@ impl Bootstrap {
             steps.push(Step { name, tasks });
         }
         Ok(Workflow { id: self.id, description: layout.description, steps })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn non_mapping_task_preserves_the_source_id_internally() -> Result<()> {
+        let entry = Bootstrap { id: "evaluate/example".into(), text: "- unexpected sequence" };
+        let error = entry.task().err().context("accepted a sequence as a task")?;
+        assert_eq!(error.to_string(), "evaluate/example");
+        assert_ne!(error.root_cause().to_string(), "evaluate/example");
+        Ok(())
     }
 }

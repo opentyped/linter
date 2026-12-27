@@ -9,11 +9,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Area, Declaration, Finding, Programs, Repository, Setting, Verdict,
+    Context, Declaration, Finding, Verdict,
     declaration::{Id, Kind},
 };
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let fields: Option<usize> = setting.property("fields")?;
     let members: Option<usize> = setting.property("members")?;
     if fields.or(members).is_none() {

@@ -1,7 +1,8 @@
 use serde::Serialize;
 use store::Declaration;
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, utoipa::ToSchema)]
+#[schema(as = CodeItem)]
 pub(super) struct Item {
     #[serde(skip)]
     pub(super) path: String,
@@ -9,8 +10,10 @@ pub(super) struct Item {
     pub(super) label: String,
     pub(super) role: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     pub(super) line: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     pub(super) source: Option<String>,
 }
 
@@ -102,22 +105,33 @@ fn boundary(rest: &str) -> usize {
     rest[..end].rfind('\n').map_or(end, |n| n + 1)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(as = CodeGroup)]
 struct Group {
     path: String,
     items: Vec<Item>,
 }
 
-#[derive(Default, Serialize)]
-pub(super) struct Page {
+/// A bounded page of declarations grouped by source file.
+#[derive(Default, Serialize, utoipa::ToSchema)]
+#[schema(as = CodePage)]
+pub struct Page {
     files: Vec<Group>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     next: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     pub(super) notice: Option<&'static str>,
 }
 
 impl Page {
+    /// Whether this page contains no matching files.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.files.is_empty()
+    }
+
     pub(super) fn outline(items: Vec<Item>, offset: Option<usize>) -> Self {
         Self::new(items, offset.unwrap_or_default(), 100, 12000)
     }

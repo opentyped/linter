@@ -1,11 +1,13 @@
 //! What a rule is written with. A rule is a check and one line:
 //!
 //! ```ignore
-//! fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
-//!     let max: u32 = setting.property("max")?;
+//! use sdk::{Context, Finding, Verdict};
+//!
+//! fn check(ctx: &Context) -> Verdict {
+//!     let max: u32 = ctx.setting.property("max")?;
 //!     let mut found = Vec::new();
-//!     for path in &area.sources {
-//!         let long = repository.code(path).declarations().into_iter().filter(|it| it.span.lines > max);
+//!     for path in &ctx.area.sources {
+//!         let long = ctx.repository.code(path).declarations().into_iter().filter(|it| it.span.lines > max);
 //!         found.extend(long.map(|it| Finding::at(path, it.span.first, "is too long")));
 //!     }
 //!     Ok(found)
@@ -64,9 +66,9 @@ pub use programs::Programs;
 pub use reference::Reference;
 pub use refusal::Refusal;
 pub use repository::Repository;
-pub use rule::about;
 #[doc(hidden)]
 pub use rule::serve;
+pub use rule::{Context, about};
 pub use setting::{Setting, Value};
 pub use symbol::Symbol;
 pub use verdict::Verdict;

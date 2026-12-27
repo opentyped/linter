@@ -4,7 +4,7 @@ use anyhow::{Context as _, Result};
 use source::{Repository, Root};
 use spec::{Lock, Spec, Stored as _};
 
-use crate::Accepted;
+use crate::{Accepted, errors::directory_error};
 
 /// Where a spec was up to 0.1.3: at the root, not in `arch/`.
 pub(crate) const OLD_SPEC: &str = "arch.spec";
@@ -26,10 +26,19 @@ pub fn upgrade(directory: &Path) -> Result<bool> {
     let is_old = |above: &Path| {
         above.join(OLD_SPEC).is_file() && !above.join(Spec::FILE).exists() && !is_arch(above)
     };
-    let Some(Root { directory, .. }) = Root::nearest(directory, is_old)? else { return Ok(false) };
-    fs::create_dir_all(directory.join("arch"))?;
-    for (from, to) in MOVES.iter().filter(|(from, _)| directory.join(from).is_file()) {
-        fs::rename(directory.join(from), directory.join(to)).with_context(|| (*from).to_owned())?;
-    }
+    let Some(Root { directory, .. }) = Root::nearest(directory, is_old)? else {
+        return Ok(false);
+    };
+    move_files(&directory)?;
     Ok(true)
+}
+
+fn move_files(directory: &Path) -> Result<()> {
+    fs::create_dir_all(directory.join("arch")).map_err(|e| directory_error(e.into()))?;
+    for (from, to) in MOVES.iter().filter(|(from, _)| directory.join(from).is_file()) {
+        fs::rename(directory.join(from), directory.join(to))
+            .map_err(|e| directory_error(e.into()))
+            .with_context(|| (*from).to_owned())?;
+    }
+    Ok(())
 }

@@ -1,8 +1,9 @@
 description: "Check the finished project against its rules."
 when: >-
   Setup, policy work or an implementation increment is ready for verification.
-skills: [process/compliance, process/testing, structure/modules]
+skills: [process/conventions, process/compliance, process/testing, structure/modules]
 goal: |
+  Test new conventions with a passing and a failing fixture. Report any unenforced convention.
   Run the applicable build, tests, language tools and architecture checks. Check spec formatting
   without rewriting, lock validity, coverage, CI and exclusions where relevant.
   Distinguish new violations, earlier findings, skipped checks and tool errors. Never accept

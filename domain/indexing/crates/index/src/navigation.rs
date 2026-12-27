@@ -8,12 +8,14 @@ mod search;
 
 use crate::Index;
 use anyhow::{Result, ensure};
-use page::{Item, Page};
+use error::Kind;
+use page::Item;
+pub use page::Page;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
 /// Public navigation requests. All returned targets are relative to the repository root.
-#[derive(Deserialize, JsonSchema)]
+#[derive(Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Navigation {
     /// Find code by symbol, path or intent (for example, "entry point"). Use a qualified name for one exact target. Pass targets to `code_expand` for source. Use next as offset.
@@ -23,13 +25,19 @@ pub enum Navigation {
         /// Restrict to this file or directory.
         within: Option<String>,
         /// Results per page, 1–100. Default 20.
+        #[schema(minimum = 1, maximum = 100)]
+        #[schemars(range(min = 1, max = 100))]
         limit: Option<usize>,
         /// Previous page's next value.
+        #[schema(minimum = 0, maximum = 100_000)]
+        #[schemars(range(min = 0, max = 100_000))]
         offset: Option<usize>,
     },
     /// Browse directories, files or types without source. Use `["."]` for the root or kind="function" for package functions. Use next as offset.
     CodeOutline {
         /// Repository paths or selections from another result.
+        #[schema(min_items = 1, max_items = 25)]
+        #[schemars(length(min = 1, max = 25))]
         targets: Vec<String>,
         /// Declaration kind, file or directory.
         kind: Option<String>,
@@ -41,8 +49,12 @@ pub enum Navigation {
     /// Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches. Use next as offset.
     CodeExpand {
         /// Files, qualified names or path:line selections. Up to 25.
+        #[schema(min_items = 1, max_items = 25)]
+        #[schemars(length(min = 1, max = 25))]
         targets: Vec<String>,
         /// Dependency levels of source beyond the selection, 0–3. Default 0.
+        #[schema(minimum = 0, maximum = 3)]
+        #[schemars(range(min = 0, max = 3))]
         depth: Option<u32>,
         /// Previous page's next value.
         offset: Option<usize>,
@@ -50,8 +62,12 @@ pub enum Navigation {
     /// Trace downstream consumers and affected tests before changing selected files or symbols. Use next as offset.
     CodeImpact {
         /// Repository paths or selections from another result.
+        #[schema(min_items = 1, max_items = 25)]
+        #[schemars(length(min = 1, max = 25))]
         targets: Vec<String>,
         /// Consumer depth, 1–10. Default 3.
+        #[schema(minimum = 1, maximum = 10)]
+        #[schemars(range(min = 1, max = 10))]
         depth: Option<u32>,
         /// Previous page's next value.
         offset: Option<usize>,
@@ -59,11 +75,12 @@ pub enum Navigation {
 }
 
 impl Navigation {
-    /// Return a complete JSON page, including continuation when more items exist.
+    /// Return a complete page, including continuation when more items exist.
     ///
     /// # Errors
     /// Invalid selection or unavailable index.
-    pub fn answer(self, index: &Index) -> Result<String> {
+    pub fn answer(self, index: &Index) -> Result<Page> {
+        let _snapshot = crate::lock::Lock::read(&index.storage)?;
         let page = match self {
             Self::CodeSearch { query, within, limit, offset } => search::page(
                 index,
@@ -79,25 +96,28 @@ impl Navigation {
             Self::CodeExpand { targets, depth, offset } => {
                 validate(&targets)?;
                 let depth = depth.unwrap_or_default();
-                ensure!(depth <= 3, "source depth must be 0–3");
+                ensure!(depth <= 3, Kind::InvalidArgument.message("source depth must be 0–3"));
                 let (items, limited) = expand::answer(index, &targets, depth)?;
                 Page::source(items, offset, limited)
             }
             Self::CodeImpact { targets, depth, offset } => {
                 validate(&targets)?;
                 let depth = depth.unwrap_or(3);
-                ensure!((1..=10).contains(&depth), "consumer depth must be 1–10");
+                ensure!(
+                    (1..=10).contains(&depth),
+                    Kind::InvalidArgument.message("consumer depth must be 1–10")
+                );
                 Page::outline(impact::answer(index, &targets, depth)?, offset)
             }
         };
-        Ok(serde_json::to_string(&page)?)
+        Ok(page)
     }
 }
 
 fn validate(targets: &[String]) -> Result<()> {
     ensure!(
         (1..=25).contains(&targets.len()) && targets.iter().all(|s| !s.trim().is_empty()),
-        "select 1–25 targets"
+        Kind::InvalidArgument.message("select 1–25 targets")
     );
     Ok(())
 }

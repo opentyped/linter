@@ -1,0 +1,21 @@
+[package]
+name = "error"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Project failure kinds and safe messages for callers"
+
+[features]
+utoipa = ["dep:utoipa"]
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+strum.workspace = true
+utoipa = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

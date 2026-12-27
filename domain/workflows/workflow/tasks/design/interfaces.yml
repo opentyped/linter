@@ -2,8 +2,11 @@ description: "Propose the smallest usable public contract."
 when: >-
   Setup defines capabilities, an operation needs a contract or a shared capability is proposed.
 skills:
+  - process/conventions
   - structure/interfaces
   - structure/api
+  - structure/middleware
+  - process/compiler
   - structure/isolation
   - behavior/errors
   - representation/code

@@ -1,12 +1,6 @@
-// What the GPU draws, back to front: for each depth its arrows, then its boxes over them,
-// then the files, what is looked at, and the names there is room for.
-
-import type { PickingInfo } from "@deck.gl/core";
-import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
-
 import type { File, Tie } from "@/api";
 import type { Color, Theme } from "@/theme";
-import { curve, type Point } from "./curve";
+import { curve } from "./curve";
 import { type Cell, type Layout, type Rect, TITLE } from "./layout";
 import type { Box, Flow } from "./tree";
 
@@ -32,235 +26,242 @@ export type Scene = {
 /** What is looked at: a file, a box, or all. */
 export type Picked = { file: File | null; box: Box | null };
 
-export function draw(scene: Scene) {
-  const { layout, file, box } = scene;
-  const near = box && !file ? beside(layout, box) : null;
-  const depths = Math.max(0, ...layout.boxes.map((box) => box.depth));
-  const back = Array.from({ length: depths }, (_, at) => [
-    ...arrows(scene, at + 1),
-    ...boxes(scene, at + 1, near),
-  ]);
-  return [
-    ...back.flat(),
-    ...cells(scene, near),
-    ...(file ? ties(scene, file) : []),
-    ...names(scene),
-  ];
-}
-
-/** The file at the point of `info` and the innermost box around it, or the box there. */
-export function pick({ layer, object }: PickingInfo, layout: Layout): Picked {
-  if (layer?.id === "cells" && object) {
-    const { file } = object as Cell;
-    return { file, box: layout.boxes.findLast((box) => box.files.includes(file)) ?? null };
-  }
-  return { file: null, box: layer?.id.startsWith("fill") && object ? (object as Box) : null };
-}
-
 /** `box`, what is in it and around it, and what it uses or is used by. */
 function beside({ flows, boxes }: Layout, box: Box): ReadonlySet<File> {
   const ends = flows.flatMap(({ from, to }) => (from === box ? [to] : to === box ? [from] : []));
   return new Set([box, ...ends.filter((end) => boxes.includes(end))].flatMap((box) => box.files));
 }
 
-const corners = ({ x, y, w, h }: Rect): Point[] => [
-  [x, y],
-  [x + w, y],
-  [x + w, y + h],
-  [x, y + h],
-];
+const paint = (color: Color, alpha = 255) => `rgba(${color.join(",")},${alpha / 255})`;
 
-const faint = (scene: Scene, files: File[], near: ReadonlySet<File> | null) =>
-  scene.file !== null || (near !== null && !files.some((file) => near.has(file)));
+// Panning and zooming leave the order and geometry of the arrows alone.
+const paths = new WeakMap<Flow, ReturnType<typeof curve>>();
+const ordered = new WeakMap<Layout, { box: Box | null; depths: Map<number, Flow[]> }>();
 
-function boxes(scene: Scene, depth: number, near: ReadonlySet<File> | null) {
-  const { layout, theme } = scene;
-  const hue = (box: Box) =>
-    box.layer === null ? theme.edge : (theme.layers.get(box.layer) ?? theme.edge);
-  const data = layout.boxes.filter((box) => box.depth === depth);
-  return [
-    // What is behind is told by this fill, so that the arrows of this depth pass under boxes.
-    new SolidPolygonLayer<Box>({
-      id: `fill ${depth}`,
-      data,
-      getPolygon: corners,
-      getFillColor: theme.surface,
-      pickable: true,
-      updateTriggers: { getFillColor: theme },
-    }),
-    new PathLayer<Box>({
-      id: `boxes ${depth}`,
-      data,
-      getPath: (box) => [...corners(box), [box.x, box.y]],
-      getColor: (box) => [...hue(box), faint(scene, box.files, near) ? 60 : 255],
-      getWidth: scene.box && !scene.file ? (box: Box) => (box === scene.box ? 3 : 1.3) : 1.3,
-      widthUnits: "pixels",
-      updateTriggers: { getColor: [theme, near, scene.file], getWidth: scene.box },
-    }),
-  ];
-}
-
-function arrows(scene: Scene, depth: number) {
-  const { layout, theme, box, file } = scene;
+function flows(layout: Layout, box: Box | null) {
+  const last = ordered.get(layout);
+  if (last?.box === box) return last.depths;
   const mine = ({ from, to }: Flow) => from === box || to === box;
-  const data = layout.flows
-    .filter((flow) => flow.from.depth === depth)
-    // All of them for what is looked at; else those that say something of their own.
-    .filter((flow) => mine(flow) || layout.up.has(flow) || layout.plain.has(flow))
-    .toSorted((a, b) => Number(mine(b)) - Number(mine(a)) || b.count - a.count)
-    .slice(0, FLOWS)
-    .map((flow) => ({ flow, ...curve(flow) }));
-  type One = (typeof data)[number];
-  const color = ({ flow }: One): [...Color, number] => {
-    if (file) return [...theme.edge, 40];
-    if (box && mine(flow)) return [...(flow.from === box ? theme.ink : theme.focus), 255];
-    if (layout.up.has(flow)) return [...theme.critical, box ? 60 : 255];
-    return [...theme.edge, box ? 40 : 190];
-  };
-  const updateTriggers = { getColor: [theme, box, file], getFillColor: [theme, box, file] };
-  return [
-    new PathLayer<One>({
-      id: `arrows ${depth}`,
-      data,
-      getPath: (one) => one.path,
-      getColor: color,
-      getWidth: (one) => one.wide,
-      widthMinPixels: 0.6,
-      updateTriggers,
-    }),
-    new SolidPolygonLayer<One>({
-      id: `heads ${depth}`,
-      data,
-      getPolygon: (one) => one.head,
-      getFillColor: color,
-      updateTriggers,
-    }),
-  ];
-}
-
-function cells(scene: Scene, near: ReadonlySet<File> | null) {
-  const { layout, theme, wrong, file } = scene;
-  const data = [...layout.cells.values()];
-  const tied = new Set(file && [file, ...[...file.uses, ...file.usedBy].map((tie) => tie.file)]);
-  const shown = (cell: Cell) => (file ? tied.has(cell.file) : !near || near.has(cell.file));
-  const hue = (cell: Cell) => theme.layers.get(cell.file.layer) ?? theme.soft;
-  const fill = (cell: Cell): [...Color, number] => [...hue(cell), shown(cell) ? 70 : 16];
-  const bad = data.filter((cell) => wrong.has(cell.file.path));
-  return [
-    new SolidPolygonLayer<Cell>({
-      id: "cells",
-      data,
-      getPolygon: corners,
-      getFillColor: fill,
-      pickable: true,
-      updateTriggers: { getFillColor: [theme, near, file] },
-    }),
-    new PathLayer<Cell>({
-      id: "wrong",
-      data: bad,
-      getPath: (cell) => [...corners(cell), [cell.x, cell.y]],
-      getColor: (cell) => [...theme.critical, shown(cell) ? 255 : 60],
-      getWidth: 1.8,
-      widthUnits: "pixels",
-      updateTriggers: { getColor: [theme, near, file] },
-    }),
-  ];
-}
-
-/** Lines from `file` to what it uses, and to it from what uses it. */
-function ties({ layout, theme }: Scene, file: File) {
-  const self = layout.cells.get(file);
-  if (!self) return [];
-  const middle = ({ x, y, w, h }: Rect): Point => [x + w / 2, y + h / 2];
-  const near = (ties: Tie[]) =>
-    ties.filter((tie) => tie.sure).flatMap((tie) => layout.cells.get(tie.file) ?? []);
-  const line = (id: string, data: Cell[], color: Color) =>
-    new PathLayer<Cell>({
-      id,
-      data,
-      getPath: (cell) => [middle(self), middle(cell)],
-      getColor: color,
-      getWidth: 1.5,
-      widthUnits: "pixels",
-      updateTriggers: { getPath: file, getColor: theme },
-    });
-  return [
-    line("used by", near(file.usedBy), theme.focus),
-    line("uses", near(file.uses), theme.ink),
-    new PathLayer<Cell>({
-      id: "self",
-      data: [self],
-      getPath: (cell) => [...corners(cell), [cell.x, cell.y]],
-      getColor: theme.ink,
-      getWidth: 3,
-      widthUnits: "pixels",
-      updateTriggers: { getPath: file, getColor: theme },
-    }),
-  ];
-}
-
-type Name = { text: string; x: number; y: number; size: number; strong: boolean };
-
-/** The names of boxes there is room for: in a line of their own, or written over what is inside. */
-function titles({ layout, scale }: Scene): { inside: Name[]; over: Name[] } {
-  const named = layout.boxes.flatMap((box) => {
-    const strong = box.depth === 1;
-    const full = strong ? 13 : 11;
-    const last = box.name.split("/").at(-1) ?? "";
-    // The size its width leaves room for: the whole name at full size, or the last of it at any
-    // that can be read.
-    const room = (text: string) => (box.w * scale) / (text.length * 0.6);
-    const [text, size] =
-      room(box.name) >= full ? [box.name, full] : [last, Math.min(full, room(last))];
-    return size >= SMALLEST ? [{ box, text, size, strong }] : [];
-  });
-  if (TITLE * scale >= 13) {
-    const inside = named.map(({ box, ...name }) => {
-      return { ...name, x: box.x + 7, y: box.y + TITLE / 2 + 2 };
-    });
-    return { inside, over: [] };
+  const depths = Map.groupBy(
+    layout.flows.filter((flow) => mine(flow) || layout.up.has(flow) || layout.plain.has(flow)),
+    (flow) => flow.from.depth,
+  );
+  for (const group of depths.values()) {
+    group.sort((a, b) => Number(mine(b)) - Number(mine(a)) || b.count - a.count);
+    if (group.length > FLOWS) group.length = FLOWS;
   }
-  // Written over the files inside; over the edge of a box that has boxes with names of theirs.
-  const over = named.map(({ box, ...name }) => {
-    return { ...name, x: box.x + box.w / 2, y: box.boxes.length ? box.y : box.y + box.h / 2 };
-  });
-  return { inside: [], over };
+  ordered.set(layout, { box, depths });
+  return depths;
 }
 
-/** The names of files that fit in their cells. */
-function files({ layout, scale }: Scene): Name[] {
-  const named = [...layout.cells.values()].flatMap(({ file, x, y, w, h }) => {
-    const name = file.path.split("/").at(-1) ?? "";
-    const fit = (text: string) => h * scale >= 14 && text.length * 6.2 + 8 <= w * scale;
-    const text = [name, name.split(".")[0] ?? ""].find(fit);
-    return text ? [{ text, x: x + 4, y: y + 4 + 6 / scale, size: 11, strong: false }] : [];
-  });
-  return named.slice(0, NAMES);
+export function draw(ctx: CanvasRenderingContext2D, scene: Scene): void {
+  const { layout, box, file, scale } = scene;
+  const near = box && !file ? beside(layout, box) : null;
+  const { a, d, e, f } = ctx.getTransform();
+  const left = -e / a - 16 / scale,
+    right = (ctx.canvas.width - e) / a + 16 / scale;
+  const top = -f / d - 16 / scale,
+    bottom = (ctx.canvas.height - f) / d + 16 / scale;
+  const visible = ({ x, y, w, h }: Rect) =>
+    x + w >= left && x <= right && y + h >= top && y <= bottom;
+  const boxes = Map.groupBy(layout.boxes.filter(visible), (b) => b.depth);
+  const groups = flows(layout, box);
+  const depths = new Set([...boxes.keys(), ...groups.keys()]);
+  ctx.save();
+  for (const depth of [...depths].sort((a, b) => a - b)) {
+    arrows(ctx, scene, groups.get(depth) ?? []);
+    drawBoxes(ctx, scene, boxes.get(depth) ?? [], near);
+  }
+  const cells: Cell[] = [];
+  for (const cell of layout.cells.values()) if (visible(cell)) cells.push(cell);
+  drawCells(ctx, scene, cells, near);
+  if (file) ties(ctx, scene, file);
+  names(ctx, scene, boxes, cells);
+  ctx.restore();
 }
 
-function names(scene: Scene) {
-  const { theme } = scene;
-  const { inside, over } = titles(scene);
-  const layer = (id: string, data: Name[], centered: boolean) =>
-    new TextLayer<Name>({
-      id,
-      data,
-      characterSet: "auto",
-      fontFamily: "system-ui, sans-serif",
-      fontWeight: centered ? 600 : 500,
-      getText: (name) => name.text,
-      getPosition: (name) => [name.x, name.y],
-      getSize: (name) => name.size,
-      getColor: theme.ink,
-      getTextAnchor: centered ? "middle" : "start",
-      getAlignmentBaseline: "center",
-      background: centered,
-      getBackgroundColor: [...theme.surface, 225],
-      backgroundPadding: [4, 2],
-      updateTriggers: { getColor: theme, getBackgroundColor: theme },
-    });
-  return [
-    layer("names", over.length ? [] : [...inside, ...files(scene)], false),
-    layer("names over", over, true),
-  ];
+function drawBoxes(
+  ctx: CanvasRenderingContext2D,
+  { theme, box, file, scale }: Scene,
+  row: Box[],
+  near: ReadonlySet<File> | null,
+) {
+  ctx.fillStyle = paint(theme.surface);
+  for (const b of row) ctx.fillRect(b.x, b.y, b.w, b.h);
+  for (const b of row) {
+    const hue = b.layer === null ? theme.edge : (theme.layers.get(b.layer) ?? theme.edge);
+    const faint = file !== null || (near && !b.files.some((item) => near.has(item)));
+    ctx.strokeStyle = paint(hue, faint ? 60 : 255);
+    ctx.lineWidth = (b === box && !file ? 3 : 1.3) / scale;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+  }
+}
+
+function arrows(
+  ctx: CanvasRenderingContext2D,
+  { layout, theme, box, file, scale }: Scene,
+  group: Flow[],
+) {
+  const color = (flow: Flow) => {
+    if (file) return paint(theme.edge, 40);
+    if (flow.from === box) return paint(theme.ink);
+    if (flow.to === box) return paint(theme.focus);
+    if (layout.up.has(flow)) return paint(theme.critical, box ? 60 : 255);
+    return paint(theme.edge, box ? 40 : 190);
+  };
+  const heads = [];
+  for (const flow of group) {
+    let shape = paths.get(flow);
+    if (!shape) {
+      shape = curve(flow);
+      paths.set(flow, shape);
+    }
+    const hue = color(flow);
+    ctx.strokeStyle = hue;
+    ctx.lineWidth = Math.max(shape.wide, 0.6 / scale);
+    ctx.stroke(shape.path);
+    heads.push({ head: shape.head, hue });
+  }
+  for (const { head, hue } of heads) {
+    ctx.fillStyle = hue;
+    ctx.fill(head);
+  }
+}
+
+function drawCells(
+  ctx: CanvasRenderingContext2D,
+  { theme, wrong, file, scale }: Scene,
+  cells: Cell[],
+  near: ReadonlySet<File> | null,
+) {
+  const shown = file
+    ? new Set([file, ...file.uses.map((t) => t.file), ...file.usedBy.map((t) => t.file)])
+    : near;
+  const bad = [];
+  for (const cell of cells) {
+    const hue = theme.layers.get(cell.file.layer) ?? theme.soft;
+    ctx.fillStyle = paint(hue, !shown || shown.has(cell.file) ? 70 : 16);
+    ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
+    if (wrong.has(cell.file.path)) bad.push(cell);
+  }
+  ctx.lineWidth = 1.8 / scale;
+  for (const cell of bad) {
+    ctx.strokeStyle = paint(theme.critical, !shown || shown.has(cell.file) ? 255 : 60);
+    ctx.strokeRect(cell.x, cell.y, cell.w, cell.h);
+  }
+}
+
+function ties(ctx: CanvasRenderingContext2D, { layout, theme, scale }: Scene, file: File) {
+  const self = layout.cells.get(file);
+  if (!self) return;
+  const lines = (ties: Tie[], color: Color) => {
+    ctx.beginPath();
+    for (const tie of ties) {
+      if (!tie.sure) continue;
+      const cell = layout.cells.get(tie.file);
+      if (!cell) continue;
+      ctx.moveTo(self.x + self.w / 2, self.y + self.h / 2);
+      ctx.lineTo(cell.x + cell.w / 2, cell.y + cell.h / 2);
+    }
+    ctx.strokeStyle = paint(color);
+    ctx.stroke();
+  };
+  ctx.lineWidth = 1.5 / scale;
+  lines(file.usedBy, theme.focus);
+  lines(file.uses, theme.ink);
+  ctx.lineWidth = 3 / scale;
+  ctx.strokeRect(self.x, self.y, self.w, self.h);
+}
+
+// At small scales a parent's name can cover a child's. Give outer boxes first choice.
+function reserve(rows: Map<number, Rect[]>, rect: Rect) {
+  const { x, y, w, h } = rect;
+  const first = Math.floor(y / 20),
+    last = Math.floor((y + h) / 20);
+  for (let i = first; i <= last; i++) {
+    if (rows.get(i)?.some((r) => r.x < x + w && r.x + r.w > x && r.y < y + h && r.y + r.h > y))
+      return false;
+  }
+  for (let i = first; i <= last; i++) {
+    const row = rows.get(i) ?? [];
+    row.push(rect);
+    rows.set(i, row);
+  }
+  return true;
+}
+
+function fitTitle(
+  ctx: CanvasRenderingContext2D,
+  box: Box,
+  scale: number,
+  over: boolean,
+  full: number,
+) {
+  const room = box.w * scale - (over ? 8 : 10 * scale);
+  if (room <= 0) return null;
+  let text = box.name;
+  let width = ctx.measureText(text).width;
+  if (width > room) {
+    text = text.slice(text.lastIndexOf("/") + 1);
+    width = ctx.measureText(text).width;
+  }
+  if (!width) return null;
+  const size = Math.min(full, (full * room) / width);
+  if (size < SMALLEST) return null;
+  return { width, room, text, size };
+}
+
+function names(
+  ctx: CanvasRenderingContext2D,
+  { theme, scale }: Scene,
+  boxes: Map<number, Box[]>,
+  cells: Cell[],
+) {
+  // Work in CSS pixels for type and padding, retaining the device pixel ratio.
+  ctx.scale(1 / scale, 1 / scale);
+  const over = TITLE * scale < 13;
+  const rows = new Map<number, Rect[]>();
+  const ink = paint(theme.ink);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = over ? "center" : "left";
+  ctx.fillStyle = ink;
+  for (const depth of [...boxes.keys()].sort((a, b) => a - b)) {
+    const full = depth === 1 ? 13 : 11;
+    const font = (size: number) => `${over ? 600 : 500} ${size}px system-ui, sans-serif`;
+    ctx.font = font(full);
+    for (const box of boxes.get(depth) ?? []) title(box);
+    function title(box: Box) {
+      const label = fitTitle(ctx, box, scale, over, full);
+      if (!label) return;
+      const { width, room, text, size } = label;
+      const x = (box.x + (over ? box.w / 2 : 7)) * scale;
+      const y = (box.y + (over ? (box.boxes.length ? 0 : box.h / 2) : TITLE / 2 + 2)) * scale;
+      if (over) {
+        const w = Math.min(width, room) + 8,
+          h = size + 4;
+        if (!reserve(rows, { x: x - w / 2, y: y - h / 2, w, h })) return;
+        ctx.fillStyle = paint(theme.surface, 225);
+        ctx.fillRect(x - w / 2, y - h / 2, w, h);
+        ctx.fillStyle = ink;
+      }
+      if (size < full) ctx.font = font(size);
+      ctx.fillText(text, x, y, room);
+      if (size < full) ctx.font = font(full);
+    }
+  }
+  if (!over) fileNames(ctx, cells, scale);
+}
+
+function fileNames(ctx: CanvasRenderingContext2D, cells: Cell[], scale: number) {
+  ctx.font = "500 11px system-ui, sans-serif";
+  let count = 0;
+  for (const { file, x, y, w, h } of cells) {
+    const room = (w - 8) * scale;
+    if (h * scale < 14 || room <= 0) continue;
+    const name = file.path.slice(file.path.lastIndexOf("/") + 1);
+    const text = ctx.measureText(name).width <= room ? name : name.split(".")[0];
+    if (!text || ctx.measureText(text).width > room) continue;
+    ctx.fillText(text, (x + 4) * scale, y * scale + Math.min(4 * scale + 6, (h * scale) / 2));
+    if (++count === NAMES) break;
+  }
 }

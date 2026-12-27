@@ -10,13 +10,13 @@
 //! which of the two it belongs to is not for a rule to say. Nor is it when a type is not written.
 
 use sdk::{
-    Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Symbol, Verdict,
+    Context, Declaration, Filter, Finding, Path, Repository, Symbol, Verdict,
     declaration::{Kind, Kinds},
 };
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = setting.argument()?.parse()?;
-    repository.languages().admit(&kinds, area)?;
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
+    let kinds = ctx.kinds()?;
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);
     let mut found = filter.faults(&area.sources);

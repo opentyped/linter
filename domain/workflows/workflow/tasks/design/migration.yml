@@ -1,7 +1,8 @@
 description: "Plan a safe transition between supported states."
 when: "Existing callers, stored data or deployed versions must cross a compatibility boundary."
-skills: [process/refactoring]
+skills: [process/migrations, process/refactoring]
 goal: |
+  For database changes, record whether the team needs coordinated upgrades and what data must survive.
   Identify old and new consumers, formats and the period of coexistence. Order compatibility
   changes, data movement and retirement. Define rollback or recovery before irreversible work.
 done: >-

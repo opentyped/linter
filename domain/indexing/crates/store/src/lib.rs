@@ -10,6 +10,7 @@ mod database;
 pub mod docs;
 mod document;
 mod embedding;
+pub mod local;
 mod note;
 mod notes;
 mod search;
@@ -20,9 +21,11 @@ pub use code::{
     Declaration, Declarations, Dependents, Directory, File, Files, Fingerprint, Mention, Mentions,
     Reference, References, declaration, dependents, reference,
 };
+pub use database::database_error;
 pub use document::Document;
 pub use embedding::Encoder;
+pub use local::init;
 pub use note::Note;
 pub use notes::Notes;
 pub use snapshot::Snapshot;
-pub use store::{Store, init};
+pub use store::Store;

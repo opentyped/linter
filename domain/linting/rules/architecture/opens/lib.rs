@@ -5,9 +5,10 @@
 //! opens "react"
 //! ```
 
-use sdk::{Area, Finding, Programs, Repository, Setting, Verdict, name::Pattern};
+use sdk::{Context, Finding, Verdict, name::Pattern};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let allowed = Pattern::from(setting.texts()?);
     let mut found = Vec::new();
     for path in &area.sources {

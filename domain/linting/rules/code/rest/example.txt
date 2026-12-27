@@ -1,0 +1,61 @@
+-- arch/arch.spec --
+language "rust"
+rule "rest"
+
+rest path="routes/*.rs" reply="Reply" {
+    get "list" "read"
+    post "create"
+    put "put"
+    patch "patch"
+    delete "delete"
+    response "User" "Team"
+}
+-- routes/users.rs --
+#[utoipa::path(
+    post, path = "/users", request_body = NewUser,
+    responses((status = 201, body = inline(Saved)), (status = 400, body = Error))
+)]
+async fn create() {}
+
+#[utoipa::path(get, path = "/users", responses((status = 200, body = [User])))]
+async fn fetch_users() {}
+
+#[utoipa::path(get, path = "/users", responses((status = 200, body = [User])))]
+async fn list() -> api::Reply<Vec<models::User>> { todo!() }
+
+#[utoipa::path(delete, path = "/users/{id}", responses((status = 204)))]
+async fn delete() {}
+
+#[utoipa::path(patch, request_body(content = Option<PatchRequest>), responses((status = 200, body = PatchResponse)))]
+async fn patch() {}
+
+fn helper() {}
+
+impl Users {
+    #[utoipa::path(get, responses((status = 200, body = inline(User))))]
+    fn read() -> Reply<Box<User>> { todo!() }
+
+    #[utoipa::path(get, responses((status = 200, body = [User])))]
+    fn list() -> Reply<User> { todo!() }
+}
+
+#[utoipa::path(get, responses((status = 200, body = User)))]
+fn read() -> Reply<Team> { todo!() }
+
+#[utoipa::path(put, responses((status = 204)))]
+fn put() -> Reply<User> { todo!() }
+
+#[utoipa::path(get, responses((status = 200, body = User), (status = 204)))]
+fn read() -> Reply<User> { todo!() }
+
+#[utoipa::path(get, responses((status = 200, body = [User])))]
+fn list() -> Reply<Vec<Option<User>>> { todo!() }
+-- findings --
+routes/users.rs:5: `create` request body `NewUser`: expected `CreateRequest`
+routes/users.rs:5: `create` response body `Saved`: expected `CreateResponse`
+routes/users.rs:8: GET handler `fetch_users`: expected list or read
+routes/users.rs:26: `list` returns `User` but documents `[User]`
+routes/users.rs:30: `read` returns `Team` but documents `User`
+routes/users.rs:33: `put` needs an explicit body for every 2xx response
+routes/users.rs:36: `read` needs an explicit body for every 2xx response
+routes/users.rs:39: `list` returns `[Option<User>]` but documents `[User]`

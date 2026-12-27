@@ -9,6 +9,7 @@ mod subject;
 
 use anyhow::{Result, ensure};
 use clap::Subcommand;
+use error::Kind;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use store::{Declaration, Directory};
@@ -142,6 +143,7 @@ impl Question {
     ///
     /// When nothing is, or several things are, called as is asked; or the index cannot be read.
     pub fn answer(&self, index: &Index) -> Result<Answer> {
+        let _snapshot = crate::lock::Lock::read(&index.storage)?;
         let named = |name: &str| Subject::named(index, name);
         let list = |found: &[Declaration]| Answer::Declarations(found.into());
         let directory = |path: &str| index.root.existing(path).map(Directory::from);
@@ -156,7 +158,10 @@ impl Question {
             Self::Show { name } => Answer::Detail(Box::new(named(name)?.detail()?)),
             Self::Outline { file } => {
                 let found = declarations.find_outline(&index.root.existing(file)?)?;
-                ensure!(!found.is_empty(), "nothing is declared in {file}");
+                ensure!(
+                    !found.is_empty(),
+                    Kind::NotFound.message(format!("nothing is declared in {file}"))
+                );
                 list(&found)
             }
             Self::Files { within } => {
@@ -182,6 +187,9 @@ impl Question {
 /// The `max` things that `question` is most about.
 fn about(index: &Index, question: &str, max: u32) -> Result<Vec<Declaration>> {
     let found = index.about(question, max as usize)?;
-    ensure!(!found.is_empty(), "nothing here is about that: ask in other words");
+    ensure!(
+        !found.is_empty(),
+        Kind::NotFound.message("nothing here is about that: ask in other words")
+    );
     Ok(found)
 }

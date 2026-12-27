@@ -1,12 +1,12 @@
 use relative_path::RelativePath;
 use serde::Serialize;
 use spec::Spec;
-use ts_rs::TS;
+use utoipa::ToSchema;
 
 use crate::finding::Finding;
 
 /// All that a lint of the repository says.
-#[derive(Debug, Default, Serialize, TS)]
+#[derive(Debug, Default, Serialize, ToSchema)]
 pub struct Report {
     /// What has to be fixed.
     pub findings: Vec<Finding>,

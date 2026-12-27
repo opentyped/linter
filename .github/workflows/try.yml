@@ -39,7 +39,7 @@ jobs:
           touch arch/arch.spec
           linter add typescript uses
           printf 'layer "domain" "src/domain" { uses }\nlayer "db" "src/db" { uses }\n' >> arch/arch.spec
-          linter lock
+          linter fmt
           # What is wrong is found, and it is this.
           code=0; linter check > found || code=$?
           cat found

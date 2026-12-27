@@ -12,3 +12,9 @@ export const Lineup = styled.div`
 
 export type Reports = { arch: Resource<Architecture>; problems: Resource<Problem[]> };
 export const acceptedLabel = "Accepted flaws";
+
+export function PartialChecks({ skipped }: { skipped: string[] }) {
+  if (!skipped.length) return null;
+  const reason = `Automatic checks skipped these rules: ${skipped.join(", ")}`;
+  return <small title={reason}> (partial)</small>;
+}

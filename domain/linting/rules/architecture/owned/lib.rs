@@ -6,9 +6,10 @@
 //! layer "sdk" "sdk/*" { owned }
 //! ```
 
-use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
+use sdk::{Context, Finding, Path, Verdict};
 
-fn check(_: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { area, repository, .. } = ctx;
     let depth = area.layer.depth();
     let lost = area.sources.iter().filter(|path| repository.file(path).instances.len() <= depth);
     let tell = |path: &Path| {

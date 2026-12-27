@@ -1,6 +1,7 @@
 description: "Propose boundaries and allowed dependencies."
 when: "Setup is requested or ownership, external access or dependency direction must change."
 skills:
+  - process/migrations
   - structure/architecture
   - structure/packages
   - structure/ports
@@ -9,6 +10,7 @@ skills:
   - structure/services
   - structure/modules
   - structure/api
+  - structure/middleware
   - structure/ownership
   - structure/components
   - representation/documentation
@@ -23,7 +25,7 @@ goal: |
   Derive domain subjects from the goal and public operations. Test shared work for a more general
   home. Give each domain a purpose, allowed uses and the references that would cross the new boundary.
   Include services, build output, deployment and generated clients where present.
-  Use architecture() and outline(targets) for owned top-level folders when available. Compare similar work across
+  Use arch_overview() and code_outline(targets) for owned top-level folders when available. Compare similar work across
   domains before drawing borders. Separate startup, transport, use cases, domain invariants and
   reusable packages. Apply the language's module boundaries.
   For each program identify its operator, lifetime, machine, entrypoint, error audience, restart

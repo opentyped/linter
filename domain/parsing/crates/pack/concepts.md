@@ -2,7 +2,7 @@
 
 A pack is one package manager taught to the linter. This crate holds what every pack shares: the texts it is given,
 the readers of JSON and TOML, the answers it gives and how they are made where it says nothing, and the guest the
-linter runs. Each pack is a kind of `Pack`, and says only what is its own manager's.
+linter runs. Each pack registers its supported functions in a `Pack`.
 
 The answers are the records of `domain/parsing/package.wit`, the contract between a pack and the linter, in the
 words of this crate: the bindings made from it declare them in `contract.rs`, and the makers and defaults a pack
@@ -169,7 +169,7 @@ library's.
   `text` is a `Text`; `above` are the `Text`s of the manifests it is under, nearest first, as the linter found
   them; `name` is the file's name, which is how a pack tells `tsconfig.json` from `remappings.txt`. `fits` takes
   the texts of a `Version` and a `Requirement` that the pack said.
-- **The guest** (`guest.rs`): what the linter runs in its sandbox, made of one `Pack` by `pack::guest!(Pack)`.
+- **The guest** (`guest.rs`): what the linter runs in its sandbox, registered with e.g. `pack::guest!(manifest, fits)`.
   It is given texts, never the disk or the network. It has the four entry points of `package.wit`, one per
   question and named as it is (`alias-file` there): each makes the `Text`s, asks its pack, and sends the answer, an error as its text
   with every cause. It is the only part that knows the sandbox's boundary.

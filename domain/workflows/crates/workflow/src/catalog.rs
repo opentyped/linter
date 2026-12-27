@@ -1,5 +1,6 @@
 //! Editable definitions. A definition may only refer to entries in the layer below it.
 use crate::setup::{APPLY, APPROVAL, INDEPENDENT, INTERVIEW, PROPOSAL, is_setup};
+use ::error::Error;
 use anyhow::{Context as _, Result, ensure};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -7,7 +8,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 /// One Markdown lesson. The first segment of its ID is its group.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Skill {
     /// group/name
@@ -17,7 +18,7 @@ pub struct Skill {
 }
 
 /// A reusable assignment with a checkable result.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Task {
     /// category/name
@@ -37,7 +38,7 @@ pub struct Task {
 }
 
 /// A named group of sequential assignments.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
     /// Stage name.
@@ -47,7 +48,7 @@ pub struct Step {
 }
 
 /// A sequence of stages.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Workflow {
     /// Short name used to start a run.
@@ -56,6 +57,30 @@ pub struct Workflow {
     pub description: String,
     /// In execution order.
     pub steps: Vec<Step>,
+}
+
+/// Definitions are distinguished by their required fields.
+#[derive(Deserialize, Serialize, JsonSchema, utoipa::ToSchema)]
+#[serde(untagged)]
+pub enum Definition {
+    /// Markdown lesson.
+    Skill(Skill),
+    /// Task assignment.
+    Task(Task),
+    /// Ordered stages.
+    Workflow(Workflow),
+}
+
+impl Definition {
+    /// The storage key is determined by the definition itself.
+    #[must_use]
+    pub fn key(&self) -> (&'static str, &str) {
+        match self {
+            Self::Skill(item) => ("skill", &item.id),
+            Self::Task(item) => ("task", &item.id),
+            Self::Workflow(item) => ("workflow", &item.id),
+        }
+    }
 }
 
 /// The editable part of the catalog.
@@ -69,7 +94,7 @@ pub struct Catalog {
     pub workflows: Vec<Workflow>,
 }
 
-fn identifier(id: &str, parts: usize) -> Result<()> {
+fn identifier(field: &str, id: &str, parts: usize) -> Result<()> {
     ensure!(
         id.len() <= 120
             && id.split('/').count() == parts
@@ -77,28 +102,44 @@ fn identifier(id: &str, parts: usize) -> Result<()> {
                 && part.bytes().all(|b| b.is_ascii_lowercase()
                     || b.is_ascii_digit()
                     || matches!(b, b'-' | b'_'))),
-        "invalid id '{id}': use {} with lowercase letters, digits, '-' or '_'",
-        if parts == 1 { "name" } else { "group/name" }
+        Error::invalid_argument(format!(
+            "invalid id: use {} (at most 120 bytes) with lowercase letters, digits, '-' or '_'",
+            if parts == 1 { "name" } else { "group/name" }
+        ))
+        .field(field, "invalid identifier")
     );
     Ok(())
 }
 
+pub(crate) const NOT_BLANK: &str = "must not be blank";
+pub(crate) const EXPECTED_KIND: &str = "expected skill, task or workflow";
 pub(crate) const COMPLIANCE: &str = "evaluate/compliance";
 
 impl Task {
     fn validate(&self, skills: &BTreeSet<&str>) -> Result<()> {
-        identifier(&self.id, 2)?;
+        identifier("id", &self.id, 2)?;
         let fields = [&self.description, &self.when, &self.goal, &self.done];
         ensure!(
             fields.iter().all(|s| !s.trim().is_empty()),
-            "{} needs description, when, goal and done",
-            self.id
+            Error::invalid_argument(format!("{} needs description, when, goal and done", self.id))
         );
-        ensure!(self.id != INDEPENDENT || self.delegate, "blind design requires a fresh agent");
+        ensure!(
+            self.id != INDEPENDENT || self.delegate,
+            Error::invalid_argument("blind design requires a fresh agent")
+                .field("delegate", "required for blind design")
+        );
         let mut seen = BTreeSet::new();
         for id in &self.skills {
-            ensure!(skills.contains(id.as_str()), "skill {id} required by {}", self.id);
-            ensure!(seen.insert(id), "duplicate skill {id} on {}", self.id);
+            identifier("skills", id, 2)?;
+            ensure!(
+                skills.contains(id.as_str()),
+                Error::failed_precondition(format!("skill {id} required by {}", self.id))
+            );
+            ensure!(
+                seen.insert(id),
+                Error::invalid_argument(format!("duplicate skill {id} on {}", self.id))
+                    .field("skills", "duplicate skill")
+            );
         }
         Ok(())
     }
@@ -106,11 +147,10 @@ impl Task {
 
 impl Workflow {
     fn validate(&self, tasks: &BTreeSet<&str>) -> Result<()> {
-        identifier(&self.id, 1)?;
+        identifier("id", &self.id, 1)?;
         ensure!(
             !self.description.trim().is_empty() && !self.steps.is_empty(),
-            "{} needs description and steps",
-            self.id
+            Error::invalid_argument(format!("{} needs description and steps", self.id))
         );
         self.validate_stages(tasks)?;
         if is_setup(&self.id) {
@@ -122,11 +162,23 @@ impl Workflow {
     fn validate_stages(&self, tasks: &BTreeSet<&str>) -> Result<()> {
         let mut stages = BTreeSet::new();
         for step in &self.steps {
-            identifier(&step.name, 1)?;
-            ensure!(stages.insert(&step.name), "duplicate stage {}", step.name);
-            ensure!(!step.tasks.is_empty(), "{} needs nonempty stages", self.id);
+            identifier("steps.name", &step.name, 1)?;
+            ensure!(
+                stages.insert(&step.name),
+                Error::invalid_argument(format!("duplicate stage {}", step.name))
+                    .field("steps.name", "duplicate stage")
+            );
+            ensure!(
+                !step.tasks.is_empty(),
+                Error::invalid_argument(format!("{} needs nonempty stages", self.id))
+                    .field("steps.tasks", "must not be empty")
+            );
             for id in &step.tasks {
-                ensure!(tasks.contains(id.as_str()), "task {id} required by {}", self.id);
+                identifier("steps.tasks", id, 2)?;
+                ensure!(
+                    tasks.contains(id.as_str()),
+                    Error::failed_precondition(format!("task {id} required by {}", self.id))
+                );
             }
         }
         Ok(())
@@ -135,18 +187,33 @@ impl Workflow {
     fn validate_setup(&self) -> Result<()> {
         let ids: Vec<_> =
             self.steps.iter().flat_map(|step| &step.tasks).map(String::as_str).collect();
-        ensure!(ids.first() == Some(&INTERVIEW), "setup must start with {INTERVIEW}");
+        ensure!(
+            ids.first() == Some(&INTERVIEW),
+            Error::invalid_argument(format!("setup must start with {INTERVIEW}"))
+                .field("steps", "interview must come first")
+        );
         let required = [INTERVIEW, PROPOSAL, APPROVAL, APPLY];
         let milestones = ids.iter().copied().filter(|id| required.contains(id));
         ensure!(
             milestones.eq(required),
-            "setup requires exactly one of each in order: {}",
-            required.join(", ")
+            Error::invalid_argument(format!(
+                "setup requires exactly one of each in order: {}",
+                required.join(", ")
+            ))
+            .field("steps", "invalid setup milestone sequence")
         );
         let mut before = ids.iter().take_while(|&&id| id != APPROVAL);
-        ensure!(!before.any(|id| id.starts_with("change/")), "no changes before {APPROVAL}");
+        ensure!(
+            !before.any(|id| id.starts_with("change/")),
+            Error::invalid_argument(format!("no changes before {APPROVAL}"))
+                .field("steps", "changes require prior approval")
+        );
         let mut after = ids.iter().skip_while(|&&id| id != APPLY);
-        ensure!(after.any(|&id| id == COMPLIANCE), "setup requires {COMPLIANCE} after {APPLY}");
+        ensure!(
+            after.any(|&id| id == COMPLIANCE),
+            Error::invalid_argument(format!("setup requires {COMPLIANCE} after {APPLY}"))
+                .field("steps", "missing compliance check after applying the spec")
+        );
         Ok(())
     }
 }
@@ -164,7 +231,10 @@ impl Catalog {
         let tasks = self.task_ids(&skills)?;
         let mut names = BTreeSet::new();
         for flow in &self.workflows {
-            ensure!(names.insert(&flow.id), "duplicate workflow {}", flow.id);
+            ensure!(
+                names.insert(&flow.id),
+                Error::already_exists(format!("duplicate workflow {}", flow.id))
+            );
             flow.validate(&tasks)?;
         }
         Ok(())
@@ -173,11 +243,15 @@ impl Catalog {
     fn skill_ids(&self) -> Result<BTreeSet<&str>> {
         let mut skills = BTreeSet::new();
         for skill in &self.skills {
-            identifier(&skill.id, 2)?;
+            identifier("id", &skill.id, 2)?;
             ensure!(
-                !skill.body.trim().is_empty() && skills.insert(skill.id.as_str()),
-                "empty or duplicate skill {}",
-                skill.id
+                !skill.body.trim().is_empty(),
+                Error::invalid_argument(format!("empty skill {}", skill.id))
+                    .field("body", NOT_BLANK)
+            );
+            ensure!(
+                skills.insert(skill.id.as_str()),
+                Error::already_exists(format!("duplicate skill {}", skill.id))
             );
         }
         Ok(skills)
@@ -187,7 +261,10 @@ impl Catalog {
         let mut tasks = BTreeSet::new();
         for task in &self.tasks {
             task.validate(skills)?;
-            ensure!(tasks.insert(task.id.as_str()), "duplicate task {}", task.id);
+            ensure!(
+                tasks.insert(task.id.as_str()),
+                Error::already_exists(format!("duplicate task {}", task.id))
+            );
         }
         Ok(tasks)
     }
@@ -195,27 +272,36 @@ impl Catalog {
     /// Read one definition or compact summaries, optionally filtered by kind.
     ///
     /// # Errors
-    /// On an invalid kind or missing ID.
+    /// An ID requires a kind. Invalid selectors are invalid arguments. A missing
+    /// definition returns `NotFound`, while a list with no matches returns `[]`.
     pub fn inspect(&self, kind: Option<&str>, id: Option<&str>) -> Result<Value> {
         ensure!(
             matches!(kind, None | Some("skill" | "task" | "workflow")),
-            "unknown catalog kind: choose skill, task or workflow"
+            Error::invalid_argument("unknown catalog kind: choose skill, task or workflow")
+                .field("kind", EXPECTED_KIND)
         );
         if let Some(id) = id {
-            return self.definition(kind.context("supply kind with id")?, id);
+            let kind = kind.with_context(|| {
+                Error::invalid_argument("supply kind with id").field("kind", "required with id")
+            })?;
+            return self.definition(kind, id);
         }
         let entries: Vec<_> =
             self.summaries().filter(|entry| kind.is_none_or(|k| k == entry.kind)).collect();
-        Ok(serde_json::to_value(entries)?)
+        serde_json::to_value(entries)
+            .context(Error::internal("could not serialize catalog summaries"))
     }
 
     fn definition(&self, kind: &str, id: &str) -> Result<Value> {
+        identifier("id", id, if kind == "workflow" { 1 } else { 2 })?;
         let entry = match kind {
             "skill" => self.skills.iter().find(|s| s.id == id).map(serde_json::to_value),
             "task" => self.tasks.iter().find(|t| t.id == id).map(serde_json::to_value),
             _ => self.workflows.iter().find(|w| w.id == id).map(serde_json::to_value),
         };
-        Ok(entry.with_context(|| format!("unknown definition {id}"))??)
+        entry
+            .with_context(|| Error::not_found(format!("unknown {kind} {id}")))?
+            .context(Error::internal("could not serialize catalog definition"))
     }
 
     fn summaries(&self) -> impl Iterator<Item = Summary<'_>> {
@@ -235,5 +321,55 @@ impl Catalog {
             description: &w.description,
         });
         skills.chain(tasks).chain(workflows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::error::Kind;
+
+    fn rejected<T>(result: Result<T>) -> Result<Error> {
+        Ok(Error::from(result.err().context("expected catalog rejection")?))
+    }
+
+    #[test]
+    fn inspection_distinguishes_empty_lists_invalid_queries_and_missing_entries() -> Result<()> {
+        let catalog = Catalog::default();
+        assert_eq!(catalog.inspect(Some("task"), None)?, serde_json::json!([]));
+        for (kind, id) in
+            [(Some("other"), None), (None, Some("design")), (Some("task"), Some("invalid"))]
+        {
+            assert_eq!(rejected(catalog.inspect(kind, id))?.kind, Kind::InvalidArgument);
+        }
+        let missing = rejected(catalog.inspect(Some("task"), Some("design/example")))?;
+        assert_eq!(missing.kind, Kind::NotFound);
+        assert!(missing.message.contains("design/example"));
+        Ok(())
+    }
+
+    #[test]
+    fn empty_body_and_duplicate_id_require_different_corrections() -> Result<()> {
+        let mut catalog = Catalog::default();
+        let mut skill = Skill { id: "behavior/errors".into(), body: " ".into() };
+        catalog.skills.push(skill.clone());
+        assert_eq!(rejected(catalog.validate())?.kind, Kind::InvalidArgument);
+        skill.body = "Lesson".into();
+        catalog.skills = vec![skill.clone(), skill];
+        assert_eq!(rejected(catalog.validate())?.kind, Kind::AlreadyExists);
+        Ok(())
+    }
+
+    #[test]
+    fn missing_dependency_blocks_a_valid_workflow_until_the_task_exists() -> Result<()> {
+        let workflow = Workflow {
+            id: "example".into(),
+            description: "Example".into(),
+            steps: vec![Step { name: "review".into(), tasks: vec!["evaluate/tests".into()] }],
+        };
+        let missing = rejected(workflow.validate(&BTreeSet::new()))?;
+        assert_eq!(missing.kind, Kind::FailedPrecondition);
+        assert!(missing.message.contains("evaluate/tests"));
+        workflow.validate(&BTreeSet::from(["evaluate/tests"]))
     }
 }

@@ -1,32 +1,26 @@
-import { request } from "@/api/http";
+import {
+  applyRun,
+  deleteCatalogItem,
+  getCatalog,
+  markRun,
+  saveCatalogItem,
+  startRun,
+  type Kind,
+  type Schema,
+} from "@/api/http";
 
-export type Skill = { id: string; body: string };
-export type Task = {
-  id: string;
-  description: string;
-  when: string;
-  goal: string;
-  done: string;
-  skills: string[];
-  delegate: boolean;
-};
-export type Step = { name: string; tasks: string[] };
-export type Workflow = { id: string; description: string; steps: Step[] };
-export type Item = {
-  operation?: "interview" | "proposal" | "approval" | "goal" | "apply" | "verify" | null;
-  position: number;
-  stage: string;
-  task: Task;
-  status: string;
-  note: string;
-  lessons?: Skill[];
-};
-export type Run = { id: number; name: string; request: string; items: Item[] };
-export type Catalog = { skills: Skill[]; tasks: Task[]; workflows: Workflow[]; runs: Run[] };
-export type Kind = "skill" | "task" | "workflow";
-export type Document = Skill | Task | Workflow;
-export type Mark = "active" | "done" | "blocked" | "skipped";
-export type Progress = { run: number; position: number; status: Mark; note: string };
+export type Skill = Schema["Skill"];
+export type Task = Schema["Task"];
+export type Step = Schema["Step"];
+export type Workflow = Schema["Workflow"];
+export type Item = Schema["Item"];
+export type RunSummary = Schema["RunSummary"];
+export type Run = Schema["Run"];
+export type Catalog = Schema["Catalog"];
+export type { Kind } from "@/api/http";
+export type Document = Schema["Definition"];
+export type Progress = Schema["Mark"];
+export type Mark = Progress["status"];
 
 export function blank(kind: Kind, group = ""): Document {
   const id = group ? group + "/" : "";
@@ -43,6 +37,20 @@ export function validId(id: string, kind: Kind) {
 export function current(run: Run) {
   return run.items.find((item) => item.status !== "done" && item.status !== "skipped");
 }
-export function api<T>(path: string, body?: unknown, remove = false): Promise<T> {
-  return request<T>("/api/" + path, body, remove ? "DELETE" : "POST");
+
+export {
+  getCatalog as readCatalog,
+  deleteCatalogItem as deleteDefinition,
+  saveCatalogItem as saveDefinition,
+};
+
+export type RunCommand =
+  | { action: "start"; body: Schema["Start"] }
+  | { action: "mark"; body: Progress }
+  | { action: "apply"; body: Schema["Apply"] };
+
+export function executeRun({ action, body }: RunCommand) {
+  if (action === "start") return startRun(body);
+  if (action === "mark") return markRun(body);
+  return applyRun(body);
 }

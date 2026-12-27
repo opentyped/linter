@@ -19,13 +19,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use grain::Grain;
 use pathfinding::prelude::{bfs_loop, strongly_connected_components};
-use sdk::{
-    Area, File, Finding, Path, Programs, Reference, Repository, Setting, Verdict, reference::Target,
-};
+use sdk::{Context, File, Finding, Path, Reference, Repository, Verdict, reference::Target};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let grain = Grain::read(setting, area)?;
     let files: Vec<File> = area.sources.iter().map(|path| repository.file(path)).collect();
     let mut uses = Uses::new();

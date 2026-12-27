@@ -5,10 +5,7 @@ use std::{
 
 use anyhow::{Context as _, Result, anyhow};
 use spec::{layer::Places, rule::Permission};
-use wasmtime::{
-    Engine, Store,
-    component::{Component, Linker},
-};
+use wasmtime::{Engine, Store, component::Linker};
 use wasmtime_wasi::p2::add_to_linker_sync;
 
 use crate::{
@@ -33,7 +30,8 @@ impl Module {
     /// When it is not a rule: not a component, or not of this version's contract.
     pub(crate) fn load(engine: &Engine, rule: &spec::Rule, wasm: &[u8]) -> Result<Self> {
         let name = rule.name().to_string();
-        let component = Component::new(engine, wasm).map_err(|error| told(&error));
+        let component =
+            wasm::runtime::compile_component(engine, wasm).map_err(|error| told(&error));
         let component = component.with_context(|| Rejection::NotAComponent(name.clone()))?;
         let link = || -> wasmtime::Result<RulePre<Guest>> {
             let mut linker = Linker::new(engine);
@@ -53,14 +51,14 @@ impl Module {
         repository: &Arc<Repository>,
         places: &Arc<Places>,
         request: &Request,
-    ) -> Result<Verdict> {
+    ) -> Result<Result<Verdict, String>> {
         let ask = || -> wasmtime::Result<_> {
             let guest = Guest::new(repository, places, &self.permissions)?;
             let mut store = Store::new(self.ready.engine(), guest);
             let found = self.ready.instantiate(&mut store)?.call_check(&mut store, request)?;
             Ok(found.map(|found| Verdict { found, used: store.into_data().used() }))
         };
-        ask().map_err(|error| told(&error))?.map_err(|error| anyhow!(error))
+        ask().map_err(|error| told(&error))
     }
 }
 
@@ -72,7 +70,7 @@ impl Module {
 /// When it is not a rule.
 pub fn describe(engine: &Engine, wasm: &[u8]) -> Result<String> {
     let ask = || -> wasmtime::Result<String> {
-        let component = Component::new(engine, wasm)?;
+        let component = wasm::runtime::compile_component(engine, wasm)?;
         let mut linker = Linker::new(engine);
         linker.define_unknown_imports_as_traps(&component)?;
         let mut store = Store::new(engine, ());

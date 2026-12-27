@@ -1,4 +1,5 @@
 use anyhow::{Result, ensure};
+use error::Kind as FailureKind;
 use graph::Kind;
 use store::Declaration;
 
@@ -30,7 +31,7 @@ impl<'a> Subject<'a> {
         let (path, own) =
             name.rsplit_once(':').map_or((name.as_str(), None), |(path, own)| (path, Some(own)));
         // What is no path is a name.
-        let full = index.root.existing(path).ok();
+        let full = crate::lookup::optional(index.root.existing(path))?;
         let name = match (full, own) {
             (Some(path), Some(own)) => format!("{path}:{own}"),
             (Some(path), None) => path,
@@ -114,7 +115,10 @@ impl<'a> Subject<'a> {
             same && other.id != one.id && !one.holds(other) && !other.holds(one)
         });
         let found: Vec<Declaration> = found.take(max).collect();
-        ensure!(!found.is_empty(), "nothing else here is like `{}`", one.name);
+        ensure!(
+            !found.is_empty(),
+            FailureKind::NotFound.message(format!("nothing else here is like `{}`", one.name))
+        );
         Ok(found)
     }
 
@@ -150,7 +154,10 @@ impl<'a> Subject<'a> {
     ///
     /// When `text` says nothing, or the index cannot be written.
     pub(crate) fn note(&self, text: &str, author: &str) -> Result<()> {
-        ensure!(!text.trim().is_empty(), "there is nothing to note");
+        ensure!(
+            !text.trim().is_empty(),
+            FailureKind::InvalidArgument.message("there is nothing to note")
+        );
         let Declaration { path, qualified, .. } = self.declaration.clone();
         let (author, text) = (author.to_owned(), text.to_owned());
         self.index.store.notes().add(&store::Note { path, qualified, author, text })

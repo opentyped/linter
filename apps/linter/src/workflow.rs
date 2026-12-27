@@ -1,12 +1,13 @@
 //! Human workflow controls. Approval deliberately has no MCP equivalent.
 use anyhow::{Result, ensure};
 use clap::{Args, Subcommand};
+use error::Kind;
 use std::{
-    io::{Write, stdout},
+    io::{IsTerminal, Write, stderr, stdout},
     path::Path,
     process::ExitCode,
 };
-use workflow::{Catalog, Item, Project, Run};
+use workflow::{Catalog, Item, Progress, Project, Run, Update};
 
 #[derive(Args)]
 pub(crate) struct Workflow {
@@ -32,7 +33,7 @@ struct StartArgs {
 struct ProgressArgs {
     #[command(flatten)]
     target: Target,
-    #[arg(value_parser=["active","done","skipped","blocked"])]
+    #[arg(value_parser=clap::builder::PossibleValuesParser::new(Progress::NAMES.iter().copied()))]
     status: String,
     note: Option<String>,
 }
@@ -64,7 +65,9 @@ impl Workflow {
             Action::Feature { request } => project.start("design", request, "full".into())?,
             Action::Status { run } => project.status(run)?,
             Action::Mark(args) => args.mark(&mut project)?,
-            Action::Approve(Target { run, position }) => approve(&mut project, run, position)?,
+            Action::Approve(Target { run, position }) => {
+                approve(&mut project, run, position, json)?
+            }
             Action::Apply { run } => {
                 project.apply(run)?;
                 project.status(Some(run))?
@@ -84,7 +87,7 @@ impl StartArgs {
 impl ProgressArgs {
     fn mark(self, project: &mut Project) -> Result<Run> {
         let Target { run, position } = self.target;
-        project.mark((run, position), &self.status, self.note.unwrap_or_default(), false)
+        project.mark((run, position), Update::Mark(&self.status), self.note.unwrap_or_default())
     }
 }
 
@@ -104,20 +107,19 @@ fn display(run: &Run, json: bool) -> Result<ExitCode> {
     if json {
         writeln!(stdout(), "{}", serde_json::to_string_pretty(&run.brief())?)?;
     } else {
-        show(run)?;
+        show(&mut stdout().lock(), run)?;
     }
     Ok(ExitCode::SUCCESS)
 }
 
-fn show(run: &Run) -> Result<()> {
-    let mut out = stdout().lock();
+fn show(out: &mut impl Write, run: &Run) -> Result<()> {
     writeln!(out, "#{}  {}  ({})  {}", run.id, run.name, run.mode, run.request)?;
-    checklist(&mut out, &run.items)?;
+    checklist(out, &run.items)?;
     let brief = run.brief();
     writeln!(out, "\n{}", brief["action"].as_str().unwrap_or_default())?;
     if let Some(item) = run.current() {
-        assignment(&mut out, item)?;
-        guidance(&mut out, run, item.position, &brief)?;
+        assignment(out, item)?;
+        guidance(out, run, item.position, &brief)?;
     }
     Ok(())
 }
@@ -130,13 +132,10 @@ fn guidance(
 ) -> Result<()> {
     if run.awaiting_approval() {
         writeln!(out, "{}", brief["next"].as_str().unwrap_or_default())?;
-    } else {
-        writeln!(
-            out,
-            "linter workflow mark {} {position} <active|blocked|skipped|done> [note]",
-            run.id
-        )?;
     }
+    let marks = run.marks();
+    let choices = marks.iter().map(AsRef::as_ref).collect::<Vec<&str>>().join("|");
+    writeln!(out, "linter workflow mark {} {position} <{choices}> [note]", run.id)?;
     Ok(())
 }
 
@@ -164,16 +163,35 @@ fn assignment(out: &mut impl Write, item: &Item) -> Result<()> {
     Ok(())
 }
 
-fn approve(project: &mut Project, run: i64, position: usize) -> Result<Run> {
+fn approve(project: &mut Project, run: i64, position: usize, json: bool) -> Result<Run> {
     let pending = project.status(Some(run))?;
-    ensure!(
-        pending.awaiting_approval() && pending.current().is_some_and(|i| i.position == position),
-        "no pending approval at that position"
-    );
-    show(&pending)?;
-    writeln!(stdout(), "Approve this exact proposal? Type approve to confirm.")?;
+    pending.require_approval(position)?;
+    let subject = if pending.items.iter().any(|item| item.operation.as_deref() == Some("proposal"))
+    {
+        "exact proposal"
+    } else {
+        "task"
+    };
+    if json {
+        ensure!(
+            stderr().is_terminal(),
+            Kind::FailedPrecondition.message(
+                "Approval needs a visible prompt. Leave stderr on the terminal or run without --json.",
+            )
+        );
+        prompt(&mut stderr().lock(), &pending, subject)?;
+    } else {
+        prompt(&mut stdout().lock(), &pending, subject)?;
+    }
     let mut input = String::new();
     std::io::stdin().read_line(&mut input)?;
-    ensure!(input.trim() == "approve", "approval cancelled");
-    project.mark((run, position), "done", "User approved the proposal via CLI".into(), true)
+    ensure!(input.trim() == "approve", Kind::Aborted.message("approval cancelled"));
+    project.mark((run, position), Update::Approve, format!("User approved the {subject} via CLI"))
+}
+
+fn prompt(out: &mut impl Write, pending: &Run, subject: &str) -> Result<()> {
+    show(out, pending)?;
+    writeln!(out, "Approve this {subject}? Type approve to confirm.")?;
+    out.flush()?;
+    Ok(())
 }

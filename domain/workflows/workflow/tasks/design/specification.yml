@@ -3,6 +3,7 @@ when: >-
   Setup, requested policy work or changed architectural boundaries, entities or decomposed parts
   require a policy proposal.
 skills:
+  - process/conventions
   - process/compliance
   - process/asking
   - representation/naming
@@ -13,6 +14,7 @@ skills:
   - representation/code
   - process/refactoring
 goal: |
+  For each recurring convention name the enforcing check, its scope and a failing example.
   Use the ownership inventory, proposed graph, entity promises and public questions. Use rules() and
   rules(names) for syntax. For each applicable group in process/compliance specify the required
   rules, scope, settings and a representative mistake caught. Include languages, package resolution,

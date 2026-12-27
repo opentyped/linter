@@ -1,0 +1,143 @@
+use super::*;
+
+#[test]
+fn missing_and_corrupt_runs_are_distinct() -> Result<()> {
+    let db = Connection::open_in_memory()?;
+    schema::install(&db)?;
+    let missing = read_run(&db, Some(1)).err().context("expected missing run")?;
+    assert_eq!(Error::from(missing).kind, Kind::NotFound);
+    db.execute("INSERT INTO workflow_run(content) VALUES('private data')", [])?;
+    let invalid = read_run(&db, None).err().context("expected corrupt run")?;
+    let failure = Error::from(invalid);
+    assert_eq!(failure.kind, Kind::Internal);
+    assert!(!failure.message.contains("private"));
+    Ok(())
+}
+
+#[test]
+fn database_contention_keeps_the_private_cause() {
+    let busy = rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY);
+    let error = storage(rusqlite::Error::SqliteFailure(busy, Some("private".into())));
+    let failure = Error::from(error);
+    let driver = failure.find::<rusqlite::Error>();
+    assert_eq!(
+        driver.and_then(rusqlite::Error::sqlite_error_code),
+        Some(rusqlite::ErrorCode::DatabaseBusy)
+    );
+    assert_eq!(failure.kind, Kind::Unavailable);
+    assert!(!failure.message.contains("private"));
+}
+
+fn previous_project() -> Result<Project> {
+    let db = Connection::open_in_memory()?;
+    db.execute_batch(
+        "CREATE TABLE workflow_run (id INTEGER PRIMARY KEY, content TEXT NOT NULL) STRICT;",
+    )?;
+    let catalog = bootstrap::Bootstrap::seed()?;
+    let mut run = Run::start(&catalog, "refactor", "previous".into(), "full".into())?;
+    run.id = 1;
+    db.execute("INSERT INTO workflow_run VALUES(1,?1)", [serde_json::to_string(&run)?])?;
+    Ok(Project { db, directory: PathBuf::new() })
+}
+
+#[test]
+fn cached_reads_preserve_old_snapshots() -> Result<()> {
+    let project = previous_project()?;
+    let db = &project.db;
+    let original: String = db.query_row("SELECT content FROM workflow_run", [], |r| r.get(0))?;
+    assert_eq!(project.runs()?[0].status, "pending");
+    assert!(db.table_exists(None, "workflow_progress")?);
+    let snapshot: String = db.query_row("SELECT content FROM workflow_run", [], |r| r.get(0))?;
+    assert_eq!(original, snapshot);
+    let before = db.total_changes();
+    db.execute_batch("PRAGMA query_only=ON;")?;
+    assert_eq!(project.runs()?[0].name, "refactor");
+    db.execute_batch("PRAGMA query_only=OFF;")?;
+    assert_eq!(db.total_changes(), before);
+    Ok(())
+}
+
+#[test]
+fn old_writers_invalidate_only_the_updated_run() -> Result<()> {
+    let project = previous_project()?;
+    let db = &project.db;
+    project.runs()?;
+    db.execute(
+        "INSERT INTO workflow_run SELECT 2,json_set(content,'$.id',2) FROM workflow_run WHERE id=1",
+        [],
+    )?;
+    assert_eq!(project.runs()?[0].id, 2);
+    db.execute("UPDATE workflow_run SET content=json_set(content,'$.items[0].status','blocked') WHERE id=1",[])?;
+    assert_eq!(db.query_row("SELECT id FROM workflow_progress", [], |r| r.get::<_, i64>(0))?, 2);
+    let summaries = project.runs()?;
+    assert_eq!(summaries[0].status, "pending");
+    assert_eq!(summaries[1].status, "blocked");
+    db.execute("DELETE FROM workflow_run", [])?;
+    assert!(project.runs()?.is_empty());
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM workflow_progress", [], |r| r.get::<_, i64>(0))?,
+        0
+    );
+    Ok(())
+}
+
+#[test]
+fn rejected_backfill_never_commits_partial_results() -> Result<()> {
+    let project = previous_project()?;
+    project.db.execute("INSERT INTO workflow_run VALUES(2,'broken')", [])?;
+    assert!(project.runs().is_err());
+    assert!(!project.db.table_exists(None, "workflow_progress")?);
+    project.db.execute("DELETE FROM workflow_run WHERE id=2", [])?;
+    assert_eq!(project.runs()?.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn transaction_owns_snapshot_and_progress_together() -> Result<()> {
+    let mut project = previous_project()?;
+    project.runs()?;
+    let mut run = project.status(Some(1))?;
+    run.items[0].status = "blocked".into();
+    let tx = project.db.transaction()?;
+    store(&tx, &run)?;
+    assert_eq!(history::list(&tx)?[0].status, "blocked");
+    tx.rollback()?;
+    assert_eq!(project.status(Some(1))?.items[0].status, "pending");
+    assert_eq!(project.runs()?[0].status, "pending");
+    Ok(())
+}
+
+#[test]
+fn legacy_setup_recovers_operations_without_rewriting_the_snapshot() -> Result<()> {
+    let project = previous_project()?;
+    let db = &project.db;
+    let mut setup =
+        Run::start(&bootstrap::Bootstrap::seed()?, "start_new", "setup".into(), "full".into())?;
+    setup.id = 1;
+    let mut stored = serde_json::to_value(setup)?;
+    for item in stored["items"].as_array_mut().context("missing items")? {
+        item.as_object_mut().context("missing item")?.remove("operation");
+    }
+    let original = stored.to_string();
+    db.execute("UPDATE workflow_run SET content=?1 WHERE id=1", [&original])?;
+    let restored = project.status(Some(1))?;
+    assert_eq!(restored.items[0].operation.as_deref(), Some("interview"));
+    assert!(!restored.marks().contains(&crate::Progress::Skipped));
+    let after: String =
+        db.query_row("SELECT content FROM workflow_run WHERE id=1", [], |r| r.get(0))?;
+    assert_eq!(after, original);
+    Ok(())
+}
+
+#[test]
+fn confirmation_cannot_finish_an_ordinary_assignment() -> Result<()> {
+    let mut project = previous_project()?;
+    let before = project.status(Some(1))?.brief();
+    let error = project
+        .mark((1, 1), crate::Update::Approve, "confirmed".into())
+        .err()
+        .context("completed ordinary task")?;
+    assert_eq!(Error::from(error).kind, Kind::FailedPrecondition);
+    assert_eq!(project.status(Some(1))?.brief(), before);
+    Ok(())
+}

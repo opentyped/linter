@@ -14,12 +14,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Area, Declaration, Filter, Finding, Path, Programs, Refusal, Repository, Setting, Verdict,
+    Context, Declaration, Filter, Finding, Path, Refusal, Repository, Verdict,
     declaration::{Id, Kind},
     name::Bearer,
 };
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let but: Option<String> = setting.property("but")?;
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);

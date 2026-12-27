@@ -10,13 +10,13 @@ anyhow.workspace = true
 clap.workspace = true
 download.workspace = true
 rmcp.workspace = true
+serde_json.workspace = true
 toolbox.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
 workflow.workspace = true
 arch.workspace = true
-serde_json.workspace = true
 git2.workspace = true
 
 [lints]

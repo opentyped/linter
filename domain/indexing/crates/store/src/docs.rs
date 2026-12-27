@@ -2,12 +2,14 @@
 mod evidence;
 mod files;
 mod input;
+mod rejection;
 mod reviewed;
 mod seed;
 mod storage;
 mod template;
 
 use anyhow::{Context as _, Result, ensure};
+use error::Kind;
 use rusqlite::{Connection, TransactionBehavior};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -16,7 +18,42 @@ use std::path::Path;
 use evidence::Sources;
 pub use input::Input;
 use reviewed::ReviewedDoc;
+pub use reviewed::Summary;
 pub use seed::{seed_in, seeded};
+pub use template::Template;
+
+/// Metadata for the document browser, without Markdown bodies.
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct DocumentList {
+    documents: Vec<Summary>,
+    packages: Vec<String>,
+}
+
+/// A document with Markdown and its current revision.
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+#[schema(as = Document)]
+pub struct Markdown {
+    /// Evidence and revision used when editing.
+    #[serde(flatten)]
+    pub summary: Summary,
+    body: String,
+}
+
+impl Markdown {
+    /// Read one document and check its current dependencies.
+    ///
+    /// # Errors
+    /// Invalid or unknown ID, unreadable project or database.
+    pub fn read(root: &Path, id: &str) -> Result<Self> {
+        let id = input::slug(id)?;
+        let doc = load(root, Some(id))?
+            .pop()
+            .with_context(|| Kind::NotFound.message(format!("document not found: {id}")))?;
+        let mut sources = Sources::new(root, doc.evidence.links.package.is_some())?;
+        let live = sources.observe(&doc.evidence);
+        Ok(Self { summary: doc.summary(&live)?, body: doc.body })
+    }
+}
 
 /// A document whose evidence changed.
 #[derive(Debug, Serialize)]
@@ -30,12 +67,30 @@ pub struct Stale {
 /// List built-in document templates or return one template by id.
 ///
 /// # Errors
-/// Returns an error for an unknown template.
+/// Unknown template, missing catalog or storage failure.
 pub fn templates(root: &Path, id: Option<&str>) -> Result<Value> {
-    let db = storage::connect(root, false)?;
+    let templates = all_templates(root)?;
     match id {
-        Some(id) => Ok(json!(template::Template::named(seed::list(db.as_ref())?, id)?)),
-        None => Ok(json!({"templates":seed::list(db.as_ref())?})),
+        Some(id) => Ok(json!(Template::named(templates, id)?)),
+        None => Ok(json!({"templates":templates})),
+    }
+}
+
+/// Return all seeded templates in display order.
+///
+/// # Errors
+/// Missing template catalog or unreadable project database.
+pub fn all_templates(root: &Path) -> Result<Vec<Template>> {
+    seed::list(storage::connect(root, false)?.as_ref())
+}
+
+impl DocumentList {
+    /// List documents and available package manifests.
+    ///
+    /// # Errors
+    /// When the database or repository cannot be read.
+    pub fn load(root: &Path) -> Result<Self> {
+        Filters::default().list(root)
     }
 }
 
@@ -50,14 +105,12 @@ pub fn read(
     stale: Option<bool>,
     package: Option<&str>,
 ) -> Result<Value> {
+    let filters = Filters { path, stale, package };
     if let Some(id) = id {
-        ensure!(
-            path.is_none() && stale.is_none() && package.is_none(),
-            "id cannot be combined with path, stale or package"
-        );
-        return full(root, input::slug(id)?);
+        filters.require_empty()?;
+        return Ok(serde_json::to_value(Markdown::read(root, id)?)?);
     }
-    list(root, path, stale, package)
+    Ok(serde_json::to_value(filters.list(root)?)?)
 }
 
 fn load(root: &Path, id: Option<&str>) -> Result<Vec<ReviewedDoc>> {
@@ -67,71 +120,88 @@ fn load(root: &Path, id: Option<&str>) -> Result<Vec<ReviewedDoc>> {
     }
 }
 
-fn full(root: &Path, id: &str) -> Result<Value> {
-    let doc = load(root, Some(id))?.pop().context("document not found")?;
-    let mut sources = Sources::new(root, doc.evidence.package.is_some())?;
-    doc.view(&sources.observe(&doc.evidence), true)
+#[derive(Default)]
+struct Filters<'a> {
+    path: Option<&'a str>,
+    stale: Option<bool>,
+    package: Option<&'a str>,
 }
 
-fn list(
-    root: &Path,
-    path: Option<&str>,
-    stale: Option<bool>,
-    package: Option<&str>,
-) -> Result<Value> {
-    ensure!(path.is_none() || package.is_none(), "choose either path or package");
-    if let Some(filter) = path.or(package) {
-        files::validate(filter)?;
+impl Filters<'_> {
+    fn require_empty(&self) -> Result<()> {
+        ensure!(
+            self.path.is_none() && self.stale.is_none() && self.package.is_none(),
+            Kind::InvalidArgument.message("id cannot be combined with path, stale or package")
+        );
+        Ok(())
     }
-    let mut sources = Sources::new(root, true)?;
-    let docs = load(root, None)?;
-    let documents = summaries(docs, &mut sources, path, stale, package)?;
-    Ok(json!({"documents":documents,"packages":sources.manifests()}))
-}
 
-fn summaries(
-    docs: Vec<ReviewedDoc>,
-    sources: &mut Sources<'_>,
-    path: Option<&str>,
-    stale: Option<bool>,
-    package: Option<&str>,
-) -> Result<Vec<Value>> {
-    let mut documents = Vec::new();
-    for doc in docs {
-        if package.is_some() && doc.evidence.package.as_deref() != package {
-            continue;
+    fn validate(&self) -> Result<()> {
+        ensure!(
+            self.path.is_none() || self.package.is_none(),
+            Kind::InvalidArgument.message("choose either path or package")
+        );
+        if let Some(filter) = self.path.or(self.package) {
+            files::validate(filter)?;
+        }
+        Ok(())
+    }
+
+    fn list(&self, root: &Path) -> Result<DocumentList> {
+        self.validate()?;
+        let mut sources = Sources::new(root, true)?;
+        let mut documents = Vec::new();
+        for doc in load(root, None)? {
+            if let Some(summary) = self.summary(&doc, &mut sources)? {
+                documents.push(summary);
+            }
+        }
+        Ok(DocumentList { documents, packages: sources.manifests() })
+    }
+
+    fn summary(&self, doc: &ReviewedDoc, sources: &mut Sources<'_>) -> Result<Option<Summary>> {
+        if self.package.is_some() && doc.evidence.links.package.as_deref() != self.package {
+            return Ok(None);
         }
         let live = sources.observe(&doc.evidence);
-        if doc.evidence.matches(&live, path, stale) {
-            documents.push(doc.view(&live, false)?);
+        if doc.evidence.matches(&live, self.path, self.stale) {
+            return doc.summary(&live).map(Some);
         }
+        Ok(None)
     }
-    Ok(documents)
 }
 
 /// Saves a reviewed document and its evidence atomically.
 ///
 /// # Errors
 /// Invalid input, unsafe or missing files, revision conflicts or storage failures.
-pub fn save(root: &Path, mut input: Input) -> Result<Value> {
-    let mut db = storage::connect(root, true)?
-        .context("missing database. Run `linter init` then `linter seed`")?;
-    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    input.validate(&tx)?;
-    let previous = storage::load(&tx, Some(&input.id))?.pop();
-    let discover =
-        input.package.is_some() || previous.as_ref().is_some_and(|d| d.evidence.package.is_some());
-    let mut sources = Sources::new(root, discover)?;
-    let doc = ReviewedDoc::replace(previous.as_ref(), input, &mut sources)?;
+pub fn save(root: &Path, input: Input) -> Result<Markdown> {
+    let mut db = storage::connect(root, true)?.context(
+        Kind::FailedPrecondition.message("missing database. Run `linter init` then `linter seed`"),
+    )?;
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(crate::database_error)?;
+    let doc = prepare_review(root, &tx, input)?;
     storage::put(&tx, &doc)?;
-    tx.commit()?;
-    doc.view(&doc.evidence.hashes, true)
+    let saved = Markdown { summary: doc.summary(&doc.evidence.hashes)?, body: doc.body };
+    tx.commit().map_err(crate::database_error)?;
+    Ok(saved)
+}
+
+fn prepare_review(root: &Path, db: &Connection, mut input: Input) -> Result<ReviewedDoc> {
+    input.validate(db)?;
+    let previous = storage::load(db, Some(&input.id))?.pop();
+    let discover = input.package.is_some()
+        || previous.as_ref().is_some_and(|d| d.evidence.links.package.is_some());
+    let mut sources = Sources::new(root, discover)?;
+    ReviewedDoc::replace(previous.as_ref(), input, &mut sources)
 }
 
 /// Lists invalidated documents without preparing or creating a database.
 ///
 /// # Errors
-/// When an existing database cannot be read.
+/// When an existing database or package membership cannot be read.
 pub fn stale(root: &Path) -> Result<Vec<Stale>> {
     match storage::connect(root, false)? {
         Some(db) => stale_in(&db, root),
@@ -142,11 +212,12 @@ pub fn stale(root: &Path) -> Result<Vec<Stale>> {
 /// Checks evidence within the caller's existing transaction.
 ///
 /// # Errors
-/// When the document table cannot be read.
+/// When the document table or package membership cannot be read.
 pub fn stale_in(db: &Connection, root: &Path) -> Result<Vec<Stale>> {
     let mut result = Vec::new();
     let docs = storage::load(db, None)?;
-    let mut sources = Sources::new(root, docs.iter().any(|doc| doc.evidence.package.is_some()))?;
+    let mut sources =
+        Sources::new(root, docs.iter().any(|doc| doc.evidence.links.package.is_some()))?;
     for doc in docs {
         let changed = doc.evidence.changed(&sources.observe(&doc.evidence));
         if !changed.is_empty() {

@@ -7,55 +7,49 @@ mod pom;
 use anyhow::Result;
 use chain::{Chain, Managed};
 use pack::{
-    Dependency, Fit, Line, Manifest, Members, Name, Pack, Parent, Pattern, Place, Purpose,
-    Requirement, Source, Text, Version, Workspace,
+    Dependency, Fit, Line, Manifest, Members, Name, Parent, Pattern, Place, Purpose, Requirement,
+    Source, Text, Version, Workspace,
 };
 use pom::Element;
 use roxmltree::{Document, Node};
 
-/// Maven, as its projects say.
-struct Maven;
+/// What the manifest that is `text`, and inherits from those `above`, says.
+fn manifest(text: &Text, above: &[Text]) -> Result<Manifest> {
+    let texts = std::iter::once(text).chain(above).map(Text::content);
+    let documents: Vec<Document> = texts.map(Document::parse).collect::<Result<_, _>>()?;
+    let chain = Chain::of(&documents);
+    let project = documents[0].root_element();
+    // What a profile adds is there when it is on: who reads this cannot know that it is not.
+    let parts: Vec<Node> = std::iter::once(project).chain(project.profiles()).collect();
+    let needed = parts.iter().flat_map(Element::needed);
+    let modules = parts.iter().flat_map(|part| {
+        // Maven 4 calls them so.
+        [part.listed("modules", "module"), part.listed("subprojects", "subproject")].concat()
+    });
+    let modules = modules.filter_map(|module| Some(Pattern::Include(module.said()?.to_owned())));
+    let name = chain.own("groupId").zip(chain.own("artifactId"));
+    let version = Version::written(chain.own("version").as_deref());
+    Ok(Manifest {
+        // Code names packages of classes, whatever their artifact is called.
+        called: None,
+        version: version.unwrap_or(Version::Unknown),
+        inherits: project.child("parent").map(parent),
+        workspace: Some(Workspace::of(Members::of(modules))),
+        dependencies: needed.map(|one| dependency(&chain, one)).collect(),
+        ..Manifest::named(name.map(|(group, name)| format!("{group}:{name}")))
+    })
+}
 
-impl Pack for Maven {
-    /// What the manifest that is `text`, and inherits from those `above`, says.
-    fn manifest(text: &Text, above: &[Text]) -> Result<Manifest> {
-        let texts = std::iter::once(text).chain(above).map(Text::content);
-        let documents: Vec<Document> = texts.map(Document::parse).collect::<Result<_, _>>()?;
-        let chain = Chain::of(&documents);
-        let project = documents[0].root_element();
-        // What a profile adds is there when it is on: who reads this cannot know that it is not.
-        let parts: Vec<Node> = std::iter::once(project).chain(project.profiles()).collect();
-        let needed = parts.iter().flat_map(Element::needed);
-        let modules = parts.iter().flat_map(|part| {
-            // Maven 4 calls them so.
-            [part.listed("modules", "module"), part.listed("subprojects", "subproject")].concat()
-        });
-        let modules =
-            modules.filter_map(|module| Some(Pattern::Include(module.said()?.to_owned())));
-        let name = chain.own("groupId").zip(chain.own("artifactId"));
-        let version = Version::written(chain.own("version").as_deref());
-        Ok(Manifest {
-            // Code names packages of classes, whatever their artifact is called.
-            called: None,
-            version: version.unwrap_or(Version::Unknown),
-            inherits: project.child("parent").map(parent),
-            workspace: Some(Workspace::of(Members::of(modules))),
-            dependencies: needed.map(|one| dependency(&chain, one)).collect(),
-            ..Manifest::named(name.map(|(group, name)| format!("{group}:{name}")))
-        })
-    }
-
-    /// A module is taken from here when it is of that very version: a range may be any.
-    fn fits(version: Option<&str>, requirement: &str) -> Fit {
-        if requirement.contains(['[', '(', ',']) {
-            Fit::Unknown
-        } else {
-            (version == Some(requirement)).into()
-        }
+/// A module is taken from here when it is of that very version: a range may be any.
+fn fits(version: Option<&str>, requirement: &str) -> Fit {
+    if requirement.contains(['[', '(', ',']) {
+        Fit::Unknown
+    } else {
+        (version == Some(requirement)).into()
     }
 }
 
-pack::guest!(Maven);
+pack::guest!(manifest, fits);
 
 /// The one in the directory above when nothing is said, and only if it is the one named.
 fn parent(parent: Node) -> Parent {
@@ -106,9 +100,7 @@ mod tests {
     use anyhow::Result;
     use pack::{Parent, Place, Purpose, Requirement, Text};
 
-    use pack::Pack as _;
-
-    use super::Maven;
+    use super::manifest;
 
     const TEXT: &str = r#"<project xmlns="http://maven.apache.org/POM/4.0.0">
   <parent><groupId>org.shop</groupId><artifactId>all</artifactId><version>2</version></parent>
@@ -137,7 +129,7 @@ mod tests {
 
     #[test]
     fn fills_in_what_it_says_itself() -> Result<()> {
-        let said = Maven::manifest(&Text::from(TEXT), &[])?;
+        let said = manifest(&Text::from(TEXT), &[])?;
         assert_eq!(said.name.as_deref(), Some("org.shop:api"));
         let parent = Parent::At(Place {
             path: "..".into(),
@@ -162,7 +154,7 @@ mod tests {
 
     #[test]
     fn inherits_first_and_fills_in_then() -> Result<()> {
-        let said = Maven::manifest(&Text::from(TEXT), &[Text::from(ABOVE)])?;
+        let said = manifest(&Text::from(TEXT), &[Text::from(ABOVE)])?;
         let versions = said.dependencies.iter().map(|one| one.requirement.clone());
         let versions: Vec<_> = versions.collect();
         // `c` is its own in what is managed above, too; with another classifier it is not managed.

@@ -1,0 +1,20 @@
+[package]
+name = "rule-rest"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Enforce REST handler and body names on Rust utoipa operations"
+
+[lib]
+name = "rest"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+sdk.workspace = true
+syn = { workspace = true, features = ["full", "visit"] }
+text.workspace = true
+
+[lints]
+workspace = true

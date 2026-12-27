@@ -6,9 +6,10 @@
 //!
 //! Where a language has macros, a call inside a macro's arguments is not seen.
 
-use sdk::{Area, Finding, Programs, Repository, Setting, Verdict, code::Shape, name::Pattern};
+use sdk::{Context, Finding, Verdict, code::Shape, name::Pattern};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let denied = Pattern::from(setting.texts()?);
     let hint: Option<String> = setting.property("hint")?;
     if denied.is_empty() {

@@ -9,6 +9,7 @@ use arch::{
     catalog::{Catalog, Entry, Example},
 };
 use download::Cache;
+use error::{Error as Failure, Kind};
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 use spec::Glossary;
 
@@ -83,7 +84,7 @@ impl Description {
             (Ok(Some(about)), _) => (about, Origin::Spec),
             (Ok(None), Some(entry)) => (entry.about(), Origin::Release(None)),
             (Err(error), Some(entry)) => {
-                (entry.about(), Origin::Release(Some(format!("{error:#}"))))
+                (entry.about(), Origin::Release(Some(Failure::from(error).message)))
             }
             (Err(error), None) => return Err(error),
             (Ok(None), None) => return Self::word(name),
@@ -95,7 +96,9 @@ impl Description {
     /// What arch.spec says of `name`, one of the words it is written with.
     fn word(name: &str) -> Result<Self> {
         let about = Glossary::default().about(name).with_context(|| {
-            format!("no rule or language, and no word of arch.spec, is called `{name}`")
+            Kind::NotFound.message(format!(
+                "no rule or language, and no word of arch.spec, is called `{name}`"
+            ))
         })?;
         Ok(Self::glossary(name, about))
     }

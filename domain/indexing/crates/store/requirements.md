@@ -7,7 +7,9 @@ the architects, which read and forget notes and list the files of a directory.
 ## What it is given
 
 - Where its file is. Its name is `arch.db`, and who keeps it asks for that name: to find it, and to leave it out of
-  the code.
+  the code. Exclude the database, SQLite sidecars, workflow apply lock and numbered proposal drafts from
+  automatic package evidence. Reject explicit links to these files. Git-visible source beside the database
+  remains eligible even when its name starts with `arch.db`.
 - The code as read, given whole each time, with a stamp: a text that says which state of the code that is.
   - Files: each by its path from the root, the language it is written in when that is known, and whether it is a
     file of tests.
@@ -33,11 +35,18 @@ the architects, which read and forget notes and list the files of a directory.
 - Opening a file that is not there makes it. One that was kept in another form than this one's is made anew: what
   was read is gone, and the stamp with it, so the code is read again; notes and meanings stay, with what of them
   both forms have (a note keeps its path, name, author and text, whatever else it had). Of several that open it at
-  once, one makes it anew.
+  once, one makes it anew. Only current index tables are rebuilt. Remove a retired index table only when
+  its definition matches a historical one. Preserve all other tables and their rows, including documents,
+  workflows, architecture decisions and unrelated data that happens to use an old index name.
 - Several may read while one keeps. Who reads waits for nobody; who keeps waits for another who keeps, up to a
   minute, then fails.
-- Keeping code replaces all that was read before, at once: who reads meanwhile has the old or the new, never part of
-  either, and a keeping that fails changes nothing. After it, the store is of that stamp and no other.
+- Replace the code, references and fingerprint in one transaction. A reader sees one complete snapshot.
+  Reject missing reference targets, invalid declaration parents and search entries without owners.
+  A failed write preserves the previous snapshot.
+- The caller supplies the complete graph, including updated references from unchanged files. Declaration IDs
+  belong to one snapshot. Notes retain their original path and symbol when code moves.
+- When replacing declarations, use indexed foreign-key lookups. Scanning all mentions or references for
+  each declaration makes refresh time grow with the product of the row counts.
 - With a model, each text is kept by its meaning under the model's name. A text that is kept already is not given to
   the model again, and two declarations with the same text are one. Meanings of another model, and of texts no
   longer there, are dropped. Without a model, the meanings kept stay as they were.

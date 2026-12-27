@@ -5,12 +5,13 @@
 //! untracked max=20
 //! ```
 
-use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
+use sdk::{Context, Finding, Path, Verdict};
 
 /// How many files are told by name: enough to know what they are.
 const TOLD: usize = 5;
 
-fn check(setting: &Setting, area: &Area, _: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, .. } = ctx;
     let max: usize = setting.property("max")?;
     let files = &area.untracked;
     if files.len() <= max {

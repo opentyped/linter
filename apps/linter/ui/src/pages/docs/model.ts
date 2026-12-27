@@ -1,50 +1,18 @@
-import { request } from "@/api/http";
+import { ApiError, getDoc, listDocs, listTemplates, putDoc, type Schema } from "@/api/http";
 
-export type Draft = {
-  id: string;
-  template: string;
-  body: string;
-  files: string[];
-  package: string | null;
-};
-export type Summary = Omit<Draft, "body"> & {
-  title: string;
-  stale: boolean;
-  changed: string[];
-  revision: string;
-};
-export type Document = Summary & Draft;
-export type Template = {
-  id: string;
-  description: string;
-  starter: string;
-  sections: string[];
-  max_chars: number;
-  min_files: number;
-  max_files: number;
-  package_allowed: boolean;
-};
-export type Catalog = { documents: Summary[]; templates: Template[]; packages: string[] };
+export type Document = Schema["Document"];
+export type Summary = Schema["DocumentSummary"];
+export type Template = Schema["DocumentTemplate"];
+export type Draft = Pick<Document, "id" | "template" | "body" | "files" | "package">;
+export type Catalog = Schema["DocumentList"] & { templates: Template[] };
 export type Session = { draft: Draft; base?: Document; incoming?: Document };
 
-async function tool<T>(name: string, args: unknown) {
-  const { result } = await request<{ result: string }>(`/api/tools/docs_${name}`, args);
-  return JSON.parse(result) as T;
-}
-
-export function list() {
-  return tool<Pick<Catalog, "documents" | "packages">>("read", {});
-}
-export async function templates() {
-  const data = await tool<Pick<Catalog, "templates">>("templates_read", {});
-  return data.templates;
-}
-export const read = (id: string) => tool<Document>("read", { id });
+export { getDoc as read, listDocs as list, listTemplates as templates };
 export const slug = (id: string) => id.trim().replace(/\.md$/, "");
 
-export function save({ draft, base }: Session) {
+function write({ draft, base }: Session) {
   const { id, template, body, files } = draft;
-  return tool<Document>("save", {
+  return putDoc({
     id: slug(id),
     template,
     body,
@@ -54,6 +22,42 @@ export function save({ draft, base }: Session) {
   });
 }
 
+function missingPackage(error: ApiError, draft: Draft) {
+  return (
+    !!draft.package &&
+    error.kind === "not_found" &&
+    error.reason === "missing_package" &&
+    error.details.metadata?.path === draft.package
+  );
+}
+
+export async function save(session: Session) {
+  try {
+    const saved = await write(session);
+    return { base: saved, draft: saved, incoming: undefined };
+  } catch (error) {
+    const { base, draft } = session;
+    if (!(error instanceof ApiError)) throw error;
+    if (missingPackage(error, draft)) {
+      const { packages } = await listDocs();
+      return { error, packages };
+    }
+    if (
+      !base ||
+      error.kind !== "aborted" ||
+      error.reason !== "stale_revision" ||
+      error.details.metadata?.id !== base.id
+    )
+      throw error;
+    const incoming = await getDoc(base.id);
+    if (base.package || draft.package || incoming.package) {
+      const { packages } = await listDocs();
+      return { base, draft, incoming, packages };
+    }
+    return { base, draft, incoming };
+  }
+}
+
 export function start(template: Template): Session {
   const id = template.id === "goal" ? "goal" : "";
   return { draft: { id, template: template.id, body: template.starter, files: [], package: null } };
@@ -61,7 +65,9 @@ export function start(template: Template): Session {
 
 export function dirty({ base, draft }: Session) {
   if (!base) return true;
-  return draft.body !== base.body || associationsChanged(base, draft);
+  return (
+    draft.template !== base.template || draft.body !== base.body || associationsChanged(base, draft)
+  );
 }
 
 export function reconcile(session: Session, current: Document): Session {
@@ -73,7 +79,7 @@ export function reconcile(session: Session, current: Document): Session {
 export function validPath(path: string) {
   return (
     new TextEncoder().encode(path).length <= 4096 &&
-    !/[\\:\p{Cc}]|^arch\/arch\.db|\.(db|sqlite3?)$/iu.test(path) &&
+    !/[\\:\p{Cc}]|\.(db|sqlite3?)$/iu.test(path) &&
     path.split("/").every((part) => part && !/[. ]$/.test(part) && part.toLowerCase() !== ".git")
   );
 }
@@ -81,34 +87,49 @@ export function validPath(path: string) {
 function structure(body: string, template: Template) {
   if (!body.trim() || body.includes("\0")) return "Enter nonempty text without null characters.";
   if (!template.sections.length) return;
-  const [heading, ...lines] = body
-    .trim()
-    .split("\n")
-    .map((line) => line.trim());
-  if (!heading?.startsWith("# ")) return "Start with # followed by a title.";
-  if (template.id === "goal" && heading !== "# Goal") return "Start with # Goal.";
-  return checkSections(lines, template.sections);
+  const lines = body.split(/\r?\n/);
+  const first = lines.findIndex((line) => line.trim() !== "");
+  const title = lines[first]?.trimEnd() ?? "";
+  const { level, name } = headingOrContent(title);
+  if (level !== 1 || !name) return "Start with # followed by a title.";
+  if (template.id === "goal" && title.trimStart() !== "# Goal") return "Start with # Goal.";
+  return checkSections(lines.slice(first + 1), template.sections);
+}
+
+function* sectionLines(lines: string[]) {
+  let fence = "";
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const marker = /^ {0,3}(```+|~~~+)/.exec(line)?.[1];
+    if (fence) {
+      if (marker?.startsWith(fence) && line.trim() === marker) fence = "";
+      else yield { level: 0, name: "" };
+    } else if (marker) {
+      fence = marker;
+    } else {
+      yield headingOrContent(line);
+    }
+  }
+}
+
+function headingOrContent(line: string) {
+  const heading = /^ {0,3}(#{1,6})(?:[ \t]|$)/.exec(line);
+  if (!heading?.[1]) return { level: 0, name: "" };
+  return { level: heading[1].length, name: line.slice(heading[0].length).trim() };
 }
 
 function checkSections(lines: string[], sections: string[]) {
   let index = 0;
   let pending = "";
-  let fence = "";
-  for (const line of lines) {
-    if (fence) {
-      if (line === fence) fence = "";
-    } else if (/^(```|~~~)/.test(line)) {
-      fence = line.slice(0, 3);
-    } else if (line.startsWith("## ")) {
+  for (const { level, name } of sectionLines(lines)) {
+    if (level === 1) return "Use a single title.";
+    if (level === 0) pending = "";
+    if (level === 2) {
       if (pending) return "Add content under ## " + pending;
-      const name = line.slice(3);
       if (!sections.includes(name)) continue;
       if (name !== sections[index++])
         return "Use these sections once, in order — " + sections.join(", ");
       pending = name;
-    } else if (line) {
-      if (line.startsWith("# ")) return "Use a single title.";
-      pending = "";
     }
   }
   return pending ? "Add content under ## " + pending : missingSection(sections[index]);

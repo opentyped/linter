@@ -42,6 +42,7 @@ rule "copies" "target/wasm32-wasip2/release/copies.wasm"
 rule "agree" "target/wasm32-wasip2/release/agree.wasm"
 rule "whole" "target/wasm32-wasip2/release/whole.wasm"
 rule "slim" "target/wasm32-wasip2/release/slim.wasm"
+rule "rest" "target/wasm32-wasip2/release/rest.wasm"
 
 ignore "domain/indexing/crates/graph/tests/programs/*/**" \
     reason="repositories of their own: what languages are tested on"
@@ -62,7 +63,7 @@ confine "std::process::Command" "std::os::*::process" \
 }
 confine "cacache" hint="what is fetched is pinned" { to "domain/parsing/download" }
 confine "ureq" hint="code is fetched in one place" { to "domain/parsing/download" }
-confine "std::net" "tiny_http" hint="only the page has an address" { to "apps" }
+confine "std::net" "axum" "tokio::net" hint="only the page has an address" { to "apps" }
 confine "std::fs" hint="take the text, and leave reading to who gets it" { to "domain" }
 confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" "apps" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
@@ -74,6 +75,16 @@ confine "rusqlite" hint="only the index and project storage adapters access SQLi
 confine "tree_sitter" hint="syntax is for `lang` to read" { to "domain/parsing" }
 confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "domain/parsing" "domain/linting" }
 
+// Name resource actions by method. The local workflow and tool command endpoints use POST.
+rest path="apps/linter/src/page/api/routes/**/*.rs" reply="Reply" {
+    get "list" "read"
+    post "create" "start" "mark" "apply" "call"
+    put "put"
+    patch "patch"
+    delete "delete"
+    request "Start" "Apply" "HashMap" "Value"
+    response "Run" "Report" "Tool" "Object"
+}
 flow
 untracked max=20
 unused
@@ -105,7 +116,9 @@ unsaid "fact" "facts" path="domain/**|apps/**|packages/**|**/*.md" hint="say wha
 // What would fit anything says nothing of what it is.
 vague "fact" "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" "misc" "stuff" \
     "thing" "things" "data" "info" "manager" "various" "general" "base" hint="name what it does, or what it is of"
-unique "struct|enum|trait|union|class"
+unique "struct|enum|trait|union|class" {
+    local "*Request" "*Response" path="apps/linter/src/page/api/routes/**/*.rs"
+}
 versions
 inherit
 opens
@@ -115,7 +128,7 @@ twins fields=4 members=5
 nesting max=3
 copies lines=8
 agree hint="one runtime runs all modules" {
-    in "Cargo.toml" "\nwasmtime = { version = \"{}\"" "\nwasmtime-wasi = \"{}\""
+    in "Cargo.toml" "\nwasmtime = { version = \"{}\"" "\nwasmtime-wasi = { version = \"{}\""
 }
 agree hint="it is one plugin" {
     in "apps/mcp/plugin/plugin.json" "\"name\": \"{}\",\n  \"version\""
@@ -226,7 +239,10 @@ layer "domain" "domain" {
                 file "Cargo.toml" "lib.rs" required=#true
                 file "*.rs" case="snake" words=1
             }
-            each "file" name="lib" { has "impl" min=1 max=1 hint="it is one `pack::Pack`" }
+            each "file" name="lib" {
+                has "function" name="manifest|workspace|alias_file|fits" min=1 max=4 \
+                    hint="register the reader functions with pack::guest!"
+            }
             deny "sdk" hint="a pack is written with `pack`"
             deny "std::time" hint="a module is given what it needs"
             deny "std::collections::HashMap" "std::collections::HashSet" \
@@ -272,7 +288,8 @@ layer "domain" "domain" {
     layer "workflows" "workflows" {
         describe "defines workflows, tasks and skills and guides agents through each run"
         uses "parsing" "indexing" "linting"
-        layer "storage" "crates/workflow/Cargo.toml" "crates/workflow/src/database.rs" {
+        layer "storage" "crates/workflow/Cargo.toml" "crates/workflow/src/database.rs" "crates/workflow/src/database" \
+            "crates/workflow/src/schema.rs" "crates/workflow/src/schema.sql" {
             describe "stores project definitions and run snapshots"
         }
     }

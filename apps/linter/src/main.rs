@@ -1,5 +1,6 @@
 //! Check a codebase against its `arch.spec`, explore it and guide agents through it.
 
+mod diagnostic;
 mod docs;
 mod page;
 mod project;
@@ -7,7 +8,7 @@ mod search;
 mod workflow;
 
 use std::{
-    io::{Write as _, stderr, stdout},
+    io::stdout,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -16,6 +17,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use command::Command;
 use download::Cache;
+use error::Error;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -46,6 +48,8 @@ enum Task {
     Docs(toolbox::Docs),
     /// Run an agent workflow.
     Workflow(workflow::Workflow),
+    /// Print the UI server `OpenAPI` document without opening a project.
+    Openapi,
     /// Show it as a page on this machine: files, how they depend and cluster, and what is wrong.
     Ui {
         /// Where to serve it.
@@ -54,16 +58,21 @@ enum Task {
     },
 }
 
-/// Checks return 1 for findings and 2 for errors. Search returns 1 for errors.
+/// Checks return 1 for findings and search returns 1 for command errors.
+/// Other errors, including failures to write diagnostics, return 2.
 fn main() -> ExitCode {
-    let arguments = Arguments::parse();
+    let arguments = match Arguments::try_parse() {
+        Ok(args) => args,
+        Err(error) => return diagnostic::parse_error(&error).unwrap_or_else(|_| ExitCode::from(2)),
+    };
+    let json = arguments.json;
     let failure = match arguments.task {
         Task::Search(_) => ExitCode::FAILURE,
         _ => ExitCode::from(2),
     };
-    arguments.run().unwrap_or_else(|error| {
-        drop(writeln!(stderr(), "error: {error:#}"));
-        failure
+    arguments.run().unwrap_or_else(|error| match diagnostic::report(&Error::from(error), json) {
+        Ok(()) => failure,
+        Err(_) => ExitCode::from(2),
     })
 }
 
@@ -77,6 +86,10 @@ impl Arguments {
             Task::Search(search) => search.run(&directory, json).map(|()| ExitCode::SUCCESS),
             Task::Docs(action) => docs::run(action, &directory, json).map(|()| ExitCode::SUCCESS),
             Task::Workflow(workflow) => workflow.run(&directory, json),
+            Task::Openapi => {
+                io::line(&mut stdout(), &serde_json::to_string_pretty(&page::openapi())?)?;
+                Ok(ExitCode::SUCCESS)
+            }
             Task::Ui { port } => {
                 page::serve(&directory, &Cache::locate()?, port).map(|()| ExitCode::SUCCESS)
             }

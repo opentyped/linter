@@ -1,6 +1,6 @@
 import * as S from "./styles";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { useDeferredValue, useLayoutEffect, useEffectEvent, useRef } from "react";
 import Preview from "./preview";
@@ -19,19 +19,23 @@ function useSource({ value, label, readOnly = false, onChange }: MarkdownProps) 
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const notify = useEffectEvent(onChange);
-  const sync = useRef<((text: string) => void) | null>(null);
+  const sync = useRef<((text: string, locked: boolean) => void) | null>(null);
   useLayoutEffect(() => {
     if (!host.current) return;
-    const extensions = [
-      language,
-      EditorView.lineWrapping,
+    const access = new Compartment();
+    const permissions = (locked: boolean) => [
       EditorView.contentAttributes.of({
         "aria-label": label,
-        "aria-readonly": String(readOnly),
+        "aria-readonly": String(locked),
         tabindex: "0",
       }),
-      EditorState.readOnly.of(readOnly),
-      EditorView.editable.of(!readOnly),
+      EditorState.readOnly.of(locked),
+      EditorView.editable.of(!locked),
+    ];
+    const extensions = (locked: boolean) => [
+      language,
+      EditorView.lineWrapping,
+      access.of(permissions(locked)),
       history(),
       keymap.of([...controls.filter((c) => c.key), ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of((update) => {
@@ -40,23 +44,26 @@ function useSource({ value, label, readOnly = false, onChange }: MarkdownProps) 
     ];
     const editor = new EditorView({
       parent: host.current,
-      extensions,
+      extensions: extensions(false),
     });
     view.current = editor;
-    sync.current = (text) => {
-      if (editor.state.doc.toString() === text) return;
-      // External replacements (including Reset) start a clean undo history.
-      editor.setState(EditorState.create({ doc: text, extensions }));
+    sync.current = (text, locked) => {
+      if (editor.state.doc.toString() !== text) {
+        // External replacements (including Reset) start a clean undo history.
+        editor.setState(EditorState.create({ doc: text, extensions: extensions(locked) }));
+      } else if (editor.state.readOnly !== locked) {
+        editor.dispatch({ effects: access.reconfigure(permissions(locked)) });
+      }
     };
     return () => {
       sync.current = null;
       view.current = null;
       editor.destroy();
     };
-  }, [label, readOnly]);
+  }, [label]);
 
   useLayoutEffect(() => {
-    sync.current?.(value);
+    sync.current?.(value, readOnly);
   }, [value, label, readOnly]);
   return { host, view };
 }

@@ -1,3 +1,4 @@
+import { PartialChecks } from "@/_components/report";
 import styled from "@emotion/styled";
 import { useMemo, useState } from "react";
 
@@ -60,8 +61,26 @@ const MapLayout = styled.main`
     height: 100%;
     overflow: hidden;
   }
+  .map canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    &.over {
+      cursor: pointer;
+    }
+    &:active {
+      cursor: grabbing;
+    }
+  }
   .tip {
-    max-width: 420px;
+    position: absolute;
+    pointer-events: none;
+    width: max-content;
+    max-width: min(420px, 100%);
+    overflow-wrap: anywhere;
+    z-index: 1;
     padding: 5px 8px;
     border: 1px solid var(--edge);
     border-radius: 6px;
@@ -188,13 +207,14 @@ const Details = styled.aside`
 
 type LookProps = {
   address: string;
+  skipped: string[];
   problemError?: string;
   repo: Repo;
   problems: Problem[] | null;
   onReload: () => void;
 };
 
-export function Look({ repo, problems, onReload, address, problemError }: LookProps) {
+export function Look({ repo, problems, skipped, onReload, address, problemError }: LookProps) {
   const [by, setBy] = useState<Grouping>(address === "clusters" ? "cluster" : "package");
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [at, setAt] = useState(address);
@@ -221,7 +241,12 @@ export function Look({ repo, problems, onReload, address, problemError }: LookPr
   };
   return (
     <Visual className="visual">
-      <MapToolbar {...{ repo, problems, by, query, onReload }} onBy={setBy} onQuery={setQuery} />
+      <MapToolbar
+        {...{ repo, problems, by, query, onReload }}
+        checkNote={<PartialChecks skipped={skipped} />}
+        onBy={setBy}
+        onQuery={setQuery}
+      />
       <MapLayout>
         <div className="stage">
           <Canvas {...{ layout, wrong }} theme={palette} picked={{ file, box }} onPick={pick} />
@@ -232,7 +257,7 @@ export function Look({ repo, problems, onReload, address, problemError }: LookPr
             <Search repo={repo} query={query} onSelect={open} />
           ) : (
             <Beside
-              {...{ repo, layout, problems, problemError, by, file, box }}
+              {...{ repo, layout, problems, skipped, problemError, by, file, box }}
               onSelect={select}
             />
           )}
@@ -243,6 +268,7 @@ export function Look({ repo, problems, onReload, address, problemError }: LookPr
 }
 
 type BesideProps = Picked & {
+  skipped: string[];
   repo: Repo;
   layout: Layout;
   problems: Problem[] | null;
@@ -255,7 +281,17 @@ type BesideProps = Picked & {
  * The map in words, or what is looked at; then what is wrong there, and the files other packages
  * pull on.
  */
-function Beside({ repo, layout, problems, problemError, by, file, box, onSelect }: BesideProps) {
+function Beside({
+  repo,
+  layout,
+  problems,
+  skipped,
+  problemError,
+  by,
+  file,
+  box,
+  onSelect,
+}: BesideProps) {
   const open = (file: File | null) => {
     onSelect(file?.path ?? "");
   };
@@ -279,7 +315,7 @@ function Beside({ repo, layout, problems, problemError, by, file, box, onSelect 
       {problemError ? (
         <Status error={problemError} />
       ) : (
-        <Problems problems={problems} files={files} onSelect={onSelect} />
+        <Problems skipped={skipped} problems={problems} files={files} onSelect={onSelect} />
       )}
       <Pulls repo={repo} files={files} onSelect={open} />
     </>

@@ -6,9 +6,10 @@
 //!
 //! `*` is one name, or part of one. The other may be a file that is ignored.
 
-use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
+use sdk::{Context, Finding, Path, Verdict};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let (words, hint) = (setting.texts()?, setting.property::<Option<String>>("hint")?);
     let [one, other] = words.as_slice() else {
         return Err("`pair` takes a path, and the path of what belongs to it".into());

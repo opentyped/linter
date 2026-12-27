@@ -10,7 +10,7 @@ create table if not exists file(
 create table if not exists declaration(
     id integer primary key,
     file integer not null references file(id),
-    parent integer,
+    parent integer references declaration(id),
     kind text not null,
     name text not null,
     -- The same in small letters: SQLite knows those of English alone.
@@ -31,12 +31,14 @@ create index if not exists declaration_name on declaration(name);
 
 create index if not exists declaration_file on declaration(file);
 
+create index if not exists declaration_parent on declaration(parent);
+
 create table if not exists reference(
     by integer not null references declaration(id),
     line integer not null,
     name text not null,
-    declaration integer,
-    file integer,
+    declaration integer references declaration(id),
+    file integer references file(id),
     external text,
     library text
 ) strict;
@@ -56,6 +58,9 @@ create table if not exists mention(
 ) strict;
 
 create index if not exists mention_name on mention(name);
+
+-- Deleting a declaration checks every foreign key that points to it.
+create index if not exists mention_by on mention(by);
 
 -- Which state of the code was read, as who read it tells it.
 create table if not exists fingerprint(text text not null) strict;

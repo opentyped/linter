@@ -1,56 +1,53 @@
-//! HTTP transport. Domain validation and execution are shared with the CLI and MCP.
-mod architecture;
-mod catalog;
-mod run;
-mod tools;
+//! Register each operation once for both the local server and the CLI export.
+mod error;
+mod extract;
+mod middleware;
+mod reply;
+mod routes;
+mod state;
 
-use anyhow::{Result, bail, ensure};
+use anyhow::Result;
+use axum::{Router, middleware::from_fn_with_state};
 use download::Cache;
-use serde_json::Value;
-use std::{io::Read as _, path::Path};
-use tiny_http::{Method, Request};
-use toolbox::Toolbox;
+use state::AppState;
+use std::{path::PathBuf, sync::Arc};
+use utoipa::openapi::{Info, OpenApi};
 
-pub(super) struct Api<'a> {
-    pub directory: &'a Path,
-    pub cache: &'a Cache,
-    tools: Toolbox,
+fn assemble() -> (Router<Arc<AppState>>, OpenApi) {
+    let (router, mut document) = routes::all().split_for_parts();
+    document.merge(<error::Error as utoipa::OpenApi>::openapi());
+    document
+        .extensions
+        .get_or_insert_default()
+        .insert("x-error-statuses".into(), error::Error::statuses());
+    document.info = Info::new("Linter", clap::crate_version!());
+    document.info.description = Some(
+        concat!(
+            "Local project only. Host must match the loopback server and Origin, if present, ",
+            "must match Host. Writes require application/json (maximum 2 MiB)."
+        )
+        .into(),
+    );
+    // Axum denotes a raw multi-segment parameter with a star; OpenAPI uses the bare name.
+    document.paths.paths = document
+        .paths
+        .paths
+        .into_iter()
+        .map(|(path, item)| (path.replace("{*", "{"), item))
+        .collect();
+    (router, document)
 }
 
-impl<'a> Api<'a> {
-    pub(super) fn new(directory: &'a Path, cache: &'a Cache) -> Self {
-        let tools = Toolbox::new(Some(directory.to_owned()), cache.clone());
-        Self { directory, cache, tools }
-    }
-
-    pub(super) fn answer(&self, request: &mut Request) -> Result<Value> {
-        let body = payload(request)?;
-        let method = request.method();
-        let path = request.url().trim_start_matches("/api/");
-        let (resource, tail) = path.split_once('/').unwrap_or((path, ""));
-        match resource {
-            "tools" => tools::answer(&self.tools, method, tail, body),
-            "architecture" if tail.is_empty() && *method == Method::Get => {
-                architecture::read(self.directory, self.cache)
-            }
-            "catalog" => catalog::answer(self.directory, method, tail),
-            "run" if *method == Method::Post => run::answer(self.directory, tail, body),
-            _ => bail!("unknown API route"),
-        }
-    }
+pub(crate) fn openapi() -> OpenApi {
+    assemble().1
 }
 
-fn payload(request: &mut Request) -> Result<Value> {
-    const MAX: u64 = 2 * 1024 * 1024;
-    if *request.method() == Method::Get {
-        return Ok(Value::Null);
-    }
-    let mut bytes = Vec::new();
-    request.as_reader().take(MAX + 1).read_to_end(&mut bytes)?;
-    ensure!(bytes.len() as u64 <= MAX, "request exceeds 2 MiB");
-    if bytes.is_empty() && *request.method() == Method::Delete {
-        Ok(Value::Null)
-    } else {
-        Ok(serde_json::from_slice(&bytes)?)
-    }
+pub(super) fn router(directory: PathBuf, cache: Cache, port: u16) -> Result<Router> {
+    let (router, document) = assemble();
+    let state = Arc::new(AppState::new(directory, cache, serde_json::to_string(&document)?));
+    let inner = router
+        .fallback(routes::missing)
+        .method_not_allowed_fallback(routes::missing)
+        .with_state(state);
+    Ok(Router::new().fallback_service(inner).layer(from_fn_with_state(port, middleware::local)))
 }

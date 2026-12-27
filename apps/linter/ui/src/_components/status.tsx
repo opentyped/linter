@@ -1,22 +1,10 @@
 import Alert from "@mui/material/Alert";
 import LinearProgress from "@mui/material/LinearProgress";
+import type { Schema, getArchitecture } from "@/api/http";
 export const scrollable = "scrollable";
 
-export type SpecNode = {
-  name: string;
-  args: string[];
-  props: Record<string, string>;
-  line: number;
-  children: SpecNode[];
-};
-export type Architecture = {
-  specTree: SpecNode[];
-  specError?: string;
-  spec: string;
-  accepted: { rule: string; path: string; message: string }[];
-  locked: boolean;
-  project: string;
-};
+export type SpecNode = Schema["SpecNode"];
+export type Architecture = Awaited<ReturnType<typeof getArchitecture>>;
 export type Resource<T> = { data?: T; error?: string };
 
 export function Status({ error }: { error?: string }) {

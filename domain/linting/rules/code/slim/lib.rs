@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Area, Declaration, Filter, Finding, Line, Path, Programs, Repository, Setting, Verdict,
+    Context, Declaration, Filter, Finding, Line, Path, Repository, Verdict,
     code::{Piece, Shape},
     declaration::Kind,
 };
@@ -28,7 +28,8 @@ struct Weight {
     decisions: usize,
 }
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let (lines, decisions, most): (u32, usize, usize) =
         (setting.property("lines")?, setting.property("decisions")?, setting.property("most")?);
     let path: Option<String> = setting.property("path")?;

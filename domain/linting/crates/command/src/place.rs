@@ -53,7 +53,7 @@ impl Placement {
     ///
     /// When the path is outside the repository, or the spec, the lock or a language does not read.
     pub(crate) fn of(arch: &Arch, path: &str) -> Result<Self> {
-        let (spec, path) = (arch.text().parse::<Spec>()?.finished()?, arch.root.path(path)?);
+        let (spec, path) = (arch::finished(arch.text())?, arch.root.path(path)?);
         let places = spec.layers().place(&Linter::last_locked(arch)?.file(&path)?);
         let enclosure = |instance: &Instance| Enclosure {
             name: instance.level.map_or_else(
@@ -116,5 +116,27 @@ impl Display for Exemption {
 impl Serialize for Exemption {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use anyhow::{Context as _, Result};
+    use arch::Arch;
+    use download::Cache;
+    use error::{Error as Failure, Kind};
+
+    use super::Placement;
+
+    #[test]
+    fn malformed_spec() -> Result<()> {
+        let arch = Arch::proposed(Path::new("."), &Cache::locate()?, "\nlayer\n".to_owned())?;
+        let error = Placement::of(&arch, "file").err().context("accepted a nameless layer")?;
+        let failure = Failure::from(error);
+        assert_eq!(failure.kind, Kind::InvalidArgument);
+        assert!(failure.message.contains("arch.spec:2"), "{failure}");
+        Ok(())
     }
 }

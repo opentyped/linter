@@ -43,14 +43,11 @@ export function Library({ documents, templates, selected, busy, open, create, re
 
 type GroupProps = Pick<Props, "selected" | "busy" | "open"> & { name: string; docs: Summary[] };
 function Group({ name, docs, selected, busy, open }: GroupProps) {
-  if (!docs.length) return null;
   return (
-    <section>
-      {(docs.length > 1 || docs[0]?.title.toLowerCase() !== name.toLowerCase()) && (
-        <div className="docs-group">
-          {name} <span>{docs.length}</span>
-        </div>
-      )}
+    <details open>
+      <summary className="docs-group">
+        {name} <span>{docs.length}</span>
+      </summary>
       {docs.map((doc) => (
         <button
           className="docs-item"
@@ -68,7 +65,7 @@ function Group({ name, docs, selected, busy, open }: GroupProps) {
           {doc.title && doc.title.toLowerCase() !== doc.id.toLowerCase() && <small>{doc.id}</small>}
         </button>
       ))}
-    </section>
+    </details>
   );
 }
 

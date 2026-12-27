@@ -1,31 +1,26 @@
 import * as S from "./styles";
 import { Alert, Button, LinearProgress, Snackbar, Tab, Tabs } from "@mui/material";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Editor } from "./editor";
 import { Library, records, type View } from "./library";
-import { api, type Catalog, type Document, type Run } from "./model";
+import {
+  deleteDefinition,
+  executeRun,
+  readCatalog,
+  saveDefinition,
+  type Catalog,
+  type Document,
+  type RunCommand,
+} from "./model";
+import { useHistory, useRead } from "./history";
 import { Status } from "./runs";
+import { useRejectedMark } from "./recovery";
 
 type Props = { views: [View, ...View[]] };
 type Selection = { view: View; id?: string | number; group?: string };
 export function Studio({ views }: Props) {
-  const [catalog, set] = useState<Catalog>();
-  const [error, fail] = useState("");
   const [attempt, retry] = useState(0);
-  useEffect(() => {
-    let live = true;
-    void api<Catalog>("catalog").then(
-      (data) => {
-        if (live) set(data);
-      },
-      (reason: unknown) => {
-        if (live) fail(String(reason));
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [attempt]);
+  const { data: catalog, error } = useRead(readCatalog, attempt);
   if (!catalog)
     return error ? (
       <Alert
@@ -33,7 +28,6 @@ export function Studio({ views }: Props) {
         action={
           <Button
             onClick={() => {
-              fail("");
               retry(attempt + 1);
             }}
           >
@@ -49,13 +43,8 @@ export function Studio({ views }: Props) {
   return <Workspace views={views} initial={catalog} />;
 }
 
-async function saveDefinition(item: Document) {
-  const reply = await api<{ result: string }>("tools/catalog_save", { item });
-  return JSON.parse(reply.result) as Document;
-}
-
 function first(catalog: Catalog, view: View): Selection {
-  return { view, id: records(catalog, view)[0]?.id };
+  return { view, id: view === "run" ? undefined : records(catalog, view)[0]?.id };
 }
 function useWorkspace(views: Props["views"], initial: Catalog) {
   const [catalog, set] = useState(initial);
@@ -64,27 +53,28 @@ function useWorkspace(views: Props["views"], initial: Catalog) {
   const [dirty, edit] = useState(false);
   const { busy, error, fail, execute } = useRequest();
   const [message, notify] = useState("");
+  const { notice, recover } = useRejectedMark();
   const { view, id, group = "" } = selection;
-  const item = records(catalog, view).find((d) => d.id === id);
+  const history = useHistory(view === "run", typeof id === "number" ? id : undefined);
+  const item = view === "run" ? undefined : records(catalog, view).find((d) => d.id === id);
   function navigate(next: Selection) {
     if (dirty && !confirm("Discard unsaved changes?")) return;
     edit(false);
     fail("");
+    if (view === "run" && next.id !== history.id) history.clearDetail();
     select(next);
     bump((n) => n + 1);
   }
   function write(value: Document, remove = false) {
     void execute(async () => {
-      const path = "catalog/" + view;
+      if (view === "run") return;
       const key = view === "skill" ? "skills" : view === "task" ? "tasks" : "workflows";
       const others = records(catalog, view).filter((d) => d.id !== value.id);
-      if (remove) await api(path + "/" + value.id, {}, true);
-      const saved = remove ? undefined : await saveDefinition(value);
+      if (remove) await deleteDefinition(view, value.id);
+      const saved = remove ? undefined : await saveDefinition(view, value);
       const data = {
         ...catalog,
-        [key]: saved
-          ? [saved, ...others].sort((a, b) => String(a.id).localeCompare(String(b.id)))
-          : others,
+        [key]: saved ? [saved, ...others].sort((a, b) => a.id.localeCompare(b.id)) : others,
       };
       set(data);
       bump((n) => n + 1);
@@ -93,20 +83,18 @@ function useWorkspace(views: Props["views"], initial: Catalog) {
       notify(remove ? "Deleted " + value.id : "Saved " + value.id);
     });
   }
-  function run(action: string, body: unknown) {
+  function run(command: RunCommand) {
     void execute(async () => {
-      const result = await api<Run>("run/" + action, body);
-      set({ ...catalog, runs: [result, ...catalog.runs.filter((r) => r.id !== result.id)] });
+      const result = await executeRun(command).catch((error: unknown) => {
+        if (command.action !== "mark" || !recover(error, command.body)) throw error;
+        select({ view: "run", id: command.body.run });
+        history.refresh();
+      });
+      if (!result) return;
+      history.accept(result);
       select({ view: "run", id: result.id });
-      if (action === "apply")
+      if (command.action === "apply")
         notify("Specification applied. Verify the lock and coverage before marking done.");
-    });
-  }
-  function refresh() {
-    void execute(async () => {
-      const data = await api<Catalog>("catalog");
-      set(data);
-      if (!data.runs.some((r) => r.id === id)) select(first(data, view));
     });
   }
   return {
@@ -120,18 +108,23 @@ function useWorkspace(views: Props["views"], initial: Catalog) {
     navigate,
     write,
     run,
-    refresh,
+    history,
+    refresh: () => {
+      select({ view: "run", id: history.id ?? id });
+      history.refresh();
+    },
     busy,
     error,
     fail,
     edit,
     message,
+    notice,
     notify,
   };
 }
 function Workspace({ views, initial }: Props & { initial: Catalog }) {
   const state = useWorkspace(views, initial);
-  const { revision, catalog, view, id, group, item, navigate, write, run } = state;
+  const { revision, catalog, view, id, group, item, write, run } = state;
   const { busy, error, fail, edit, message, notify } = state;
   return (
     <S.Root inert={busy} aria-busy={busy}>
@@ -148,40 +141,23 @@ function Workspace({ views, initial }: Props & { initial: Catalog }) {
             {error}
           </Alert>
         )}
+        {view === "run" && state.notice}
         {view === "run" ? (
-          item && "items" in item ? (
-            <Status
-              key={item.id}
-              run={item}
-              apply={() => {
-                run("apply", { run: item.id });
-              }}
-              mark={(body) => {
-                run("mark", body);
-              }}
-            />
-          ) : (
-            <Button
-              onClick={() => {
-                navigate(first(catalog, "workflow"));
-              }}
-            >
-              Choose a workflow
-            </Button>
-          )
+          <RunPanel {...state} />
         ) : (
           <Editor
             key={revision}
             kind={view}
-            original={item && !("items" in item) ? item : undefined}
+            original={item}
             {...{ group, catalog }}
             dirty={edit}
             save={write}
             remove={() => {
-              if (item && !("items" in item)) write(item, true);
+              if (item) write(item, true);
             }}
             start={(request, mode) => {
-              run("start", { name: id, request, mode });
+              if (typeof id === "string")
+                run({ action: "start", body: { name: id, request, mode } });
             }}
           />
         )}
@@ -197,7 +173,48 @@ function Workspace({ views, initial }: Props & { initial: Catalog }) {
     </S.Root>
   );
 }
-function Side({ views, view, catalog, id, navigate, refresh }: ReturnType<typeof useWorkspace>) {
+function RunPanel({ history, refresh, navigate, catalog, run }: ReturnType<typeof useWorkspace>) {
+  if (history.error)
+    return (
+      <Alert severity="error" action={<Button onClick={refresh}>Retry</Button>}>
+        {history.error}
+      </Alert>
+    );
+  if (history.loading) return <LinearProgress />;
+  const detail = history.data;
+  if (!detail)
+    return (
+      <Button
+        onClick={() => {
+          navigate(first(catalog, "workflow"));
+        }}
+      >
+        Choose a workflow
+      </Button>
+    );
+  return (
+    <Status
+      key={detail.id}
+      run={detail}
+      apply={() => {
+        run({ action: "apply", body: { run: detail.id } });
+      }}
+      mark={(body) => {
+        run({ action: "mark", body });
+      }}
+    />
+  );
+}
+
+function Side({
+  views,
+  view,
+  catalog,
+  id,
+  navigate,
+  history,
+  refresh,
+}: ReturnType<typeof useWorkspace>) {
   return (
     <S.Side>
       {views.length > 1 && (
@@ -214,13 +231,15 @@ function Side({ views, view, catalog, id, navigate, refresh }: ReturnType<typeof
           ))}
         </Tabs>
       )}
-      <Library
-        key={view}
-        {...{ catalog, view, selected: id }}
-        pick={(id, group) => {
-          navigate({ view, id, group });
-        }}
-      />
+      {(view !== "run" || history.runs.length > 0 || (!history.loading && !history.error)) && (
+        <Library
+          key={view}
+          {...{ catalog, view, runs: history.runs, selected: view === "run" ? history.id : id }}
+          pick={(id, group) => {
+            navigate({ view, id, group });
+          }}
+        />
+      )}
       {view === "run" && <Button onClick={refresh}>Refresh runs</Button>}
     </S.Side>
   );

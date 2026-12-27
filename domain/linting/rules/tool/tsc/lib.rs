@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Area, Finding, Line, Path, Programs, Repository, Setting, Verdict,
+    Context, Finding, Line, Path, Verdict,
     name::Bearer,
     programs::{Command, Run},
 };
@@ -16,21 +16,30 @@ use sdk::{
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/tsc";
 
-fn check(_: &Setting, area: &Area, _: &Repository, programs: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { area, programs, .. } = ctx;
     let mut found = Vec::new();
     for directory in &area.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
         let run = programs.run(Command::new(PROGRAM, &args, directory))?;
         let errors: Vec<Finding> =
             run.printed.lines().filter_map(|line| read(line, &run)).collect();
-        if run.failed() && errors.is_empty() {
+        if !matches!(run.status, Some(0..=2)) || (run.failed() && errors.is_empty()) {
+            found.extend(errors);
             found.push(run.failure());
+            continue;
         }
-        let seen = run.printed.lines().map(|line| run.locate(line));
+        let seen = run
+            .printed
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with(' ') && !line.contains("error TS"))
+            .map(|line| run.locate(line.trim_start_matches("./")));
         let seen: BTreeSet<Path> = seen.collect();
-        // Where it did not run at all, that is what is wrong.
-        let ran = !run.failed() || !errors.is_empty();
-        let own = area.sources.iter().filter(|path| ran && is_own(directory, path));
+        if run.failed() && seen.is_empty() {
+            found.extend(errors);
+            continue;
+        }
+        let own = area.sources.iter().filter(|path| is_own(directory, path));
         found.extend(own.filter(|path| !seen.contains(*path)).map(|path| {
             let message = "is not read by `tsc`: it passes whatever it says".to_owned();
             Finding::at(path, None, message).hint("have the `include` of tsconfig.json have it")
@@ -50,13 +59,21 @@ fn is_own(directory: &Path, path: &Path) -> bool {
 fn read(line: &str, run: &Run) -> Option<Finding> {
     let (place, error) = line.split_once("error TS").filter(|_| !line.starts_with(' '))?;
     let (code, message) = error.split_once(": ")?;
+    let code = code.parse::<u32>().ok()?;
+    if message.trim().is_empty() {
+        return None;
+    }
     let message = format!("{message} (TS{code})");
-    let Some((path, at)) = place.strip_suffix("): ").and_then(|place| place.rsplit_once('('))
-    else {
+    if place.is_empty() {
         return Some(Finding::at(&run.locate("tsconfig.json"), None, message));
-    };
-    let line = at.split(',').next().and_then(|line| line.parse::<u32>().ok());
-    Some(Finding::at(&run.locate(path), line.map(Line::from), message))
+    }
+    let (path, at) = place.strip_suffix("): ")?.rsplit_once('(')?;
+    let (line, column) = at.split_once(',')?;
+    let line = line.parse::<u32>().ok()?;
+    if path.is_empty() || line == 0 || column.parse::<u32>().ok()? == 0 {
+        return None;
+    }
+    Some(Finding::at(&run.locate(path), Line::from(line), message))
 }
 
 sdk::rule!(check);

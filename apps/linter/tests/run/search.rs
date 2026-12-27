@@ -1,17 +1,18 @@
 //! The program, run on a repository of its own, that nothing describes.
 
 use std::{
-    fs::{create_dir_all, read_dir, remove_dir_all, write},
-    io::{BufRead as _, BufReader},
+    fs::{create_dir_all, read_dir, remove_dir_all, remove_file, rename, write},
     os::unix::fs::symlink,
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
 };
 
+use super::{background::Background, repository};
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use git2::Repository;
 use serde_json::Value;
+use tempfile::TempDir;
 
 const BANK: &str = "def save(amount):
     \"\"\"Keeps what is left for later.\"\"\"
@@ -39,22 +40,18 @@ def test_sell():
 ";
 
 /// A repository of its own with these files, indexed.
-fn made(name: &str) -> Result<PathBuf> {
-    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    if place.exists() {
-        remove_dir_all(&place)?;
-    }
-    create_dir_all(&place)?;
-    Repository::init(&place)?;
+fn made(name: &str) -> Result<TempDir> {
+    let directory = repository(name)?;
+    let place = directory.path();
     for (path, text) in [("bank.py", BANK), ("shop.py", SHOP), ("test_shop.py", TEST)] {
         write(place.join(path), text)?;
     }
-    ask(&place, &["init"])?;
-    Ok(place)
+    ask(place, &["init"])?;
+    Ok(directory)
 }
 
 fn search() -> Command {
-    let mut program = Command::new(env!("CARGO_BIN_EXE_linter"));
+    let mut program = Command::new(super::LINTER);
     program.arg("search");
     program
 }
@@ -67,51 +64,54 @@ fn ask(place: &Path, words: &[&str]) -> Result<String> {
 
 #[test]
 fn finds_what_is_asked_for() -> Result<()> {
-    let place = made("found")?;
+    let directory = made("found")?;
+    let place = directory.path();
     let save = "bank.py:1  pub function save(amount)\n";
-    assert_eq!(ask(&place, &["find", "save"])?, save);
-    assert!(ask(&place, &["about", "what is kept for later"])?.starts_with(save));
-    assert_eq!(ask(&place, &["outline", "bank.py"])?.lines().count(), 3);
-    assert_eq!(ask(&place, &["files"])?, "bank.py\nshop.py\ntest_shop.py\n");
-    assert!(ask(&place, &["status"])?.contains("3 files, 1 of them tests"));
-    let explored = ask(&place, &["explore", "what is kept for later, and who pays"])?;
+    assert_eq!(ask(place, &["find", "save"])?, save);
+    assert!(ask(place, &["about", "what is kept for later"])?.starts_with(save));
+    assert_eq!(ask(place, &["outline", "bank.py"])?.lines().count(), 3);
+    assert_eq!(ask(place, &["files"])?, "bank.py\nshop.py\ntest_shop.py\n");
+    assert!(ask(place, &["status"])?.contains("3 files, 1 of them tests"));
+    let explored = ask(place, &["explore", "what is kept for later, and who pays"])?;
     for line in ["## bank.py", "3\t    return amount", "pay uses save at bank.py:8"] {
         assert!(explored.lines().any(|it| it == line), "no `{line}` in\n{explored}");
     }
-    let json: Value = serde_json::from_str(&ask(&place, &["--json", "find", "pay"])?)?;
+    let json: Value = serde_json::from_str(&ask(place, &["--json", "find", "pay"])?)?;
     assert_eq!(json[0]["at"].as_str().context("no place")?, "bank.py:7");
     Ok(())
 }
 
 #[test]
 fn says_what_a_change_goes_to() -> Result<()> {
-    let place = made("changed")?;
-    assert_eq!(ask(&place, &["callers", "save"])?, "bank.py:8  method pay\n");
+    let directory = made("changed")?;
+    let place = directory.path();
+    assert_eq!(ask(place, &["callers", "save"])?, "bank.py:8  method pay\n");
     // What a value is nobody says: that is told apart from what is known.
     let callers = "maybe, by the name alone:\nshop.py:6  function sell\n";
-    assert_eq!(ask(&place, &["callers", "pay"])?, callers);
-    assert_eq!(ask(&place, &["callees", "pay"])?, "bank.py:1  function save\n");
-    let impact = ask(&place, &["impact", "Bank"])?;
+    assert_eq!(ask(place, &["callers", "pay"])?, callers);
+    assert_eq!(ask(place, &["callees", "pay"])?, "bank.py:1  function save\n");
+    let impact = ask(place, &["impact", "Bank"])?;
     assert!(impact.starts_with("a change goes to "), "{impact}");
     let steps: Vec<&str> =
         impact.lines().map(|line| line.split("  pub").next().unwrap_or(line)).collect();
     assert!(steps.contains(&"1  shop.py:4") && steps.contains(&"2  test_shop.py:4"), "{impact}");
-    assert_eq!(ask(&place, &["affected", "shop.py"])?, "test_shop.py\n");
+    assert_eq!(ask(place, &["affected", "shop.py"])?, "test_shop.py\n");
     // A name that is written in a text may be meant; one that is in a comment is not.
-    assert_eq!(ask(&place, &["unused"])?, "nothing\n");
+    assert_eq!(ask(place, &["unused"])?, "nothing\n");
     let more = "\n\ndef lost():  # like kept\n    return 1\n\n\ndef kept():\n    return 1\n\n\nALL = \"lost\"\n";
     write(place.join("shop.py"), format!("{SHOP}{more}"))?;
     let unused = "shop.py:13  pub function kept()\nshop.py:17  pub variable ALL\n";
-    assert_eq!(ask(&place, &["unused", "shop.py"])?, unused);
-    assert_eq!(ask(&place, &["affected", "bank.py"])?, "test_shop.py\n");
+    assert_eq!(ask(place, &["unused", "shop.py"])?, unused);
+    assert_eq!(ask(place, &["affected", "bank.py"])?, "test_shop.py\n");
     Ok(())
 }
 
 #[test]
 fn follows_the_code() -> Result<()> {
-    let place = made("followed")?;
-    ask(&place, &["note", "save", "rounds down", "--by", "ada"])?;
-    let shown = ask(&place, &["show", "save"])?;
+    let directory = made("followed")?;
+    let place = directory.path();
+    ask(place, &["note", "save", "rounds down", "--by", "ada"])?;
+    let shown = ask(place, &["show", "save"])?;
     for line in
         ["note: ada on save: rounds down", "  bank.py:8  method pay", "3\t    return amount"]
     {
@@ -122,20 +122,21 @@ fn follows_the_code() -> Result<()> {
     assert!(code.is_some() && code < users, "{shown}");
     // What changed is seen, and what was noted stays.
     write(place.join("bank.py"), format!("import os\n\n\n{BANK}"))?;
-    let shown = ask(&place, &["show", "save"])?;
+    let shown = ask(place, &["show", "save"])?;
     assert!(shown.starts_with("bank.py:4") && shown.contains("rounds down"), "{shown}");
     // Neither the database nor its generated ignore file belongs in search results.
     let kept =
         read_dir(place.join("arch"))?.map(|it| Ok(it?.file_name())).collect::<Result<Vec<_>>>()?;
     assert_eq!(kept.len(), 2, "{kept:?}");
-    assert!(!ask(&place, &["files"])?.contains("arch/"));
+    assert!(!ask(place, &["files"])?.contains("arch/"));
     Ok(())
 }
 
 /// What nobody prepared is searched too, and nothing is written there; a repository in another is another.
 #[test]
 fn nothing_is_written_where_nobody_asked_for_it() -> Result<()> {
-    let place = made("outer")?;
+    let directory = made("outer")?;
+    let place = directory.path();
     let inner = place.join("inner");
     create_dir_all(&inner)?;
     Repository::init(&inner)?;
@@ -158,23 +159,100 @@ fn nothing_is_written_where_nobody_asked_for_it() -> Result<()> {
 
 #[test]
 fn watches_the_code() -> Result<()> {
-    let place = made("watched")?;
-    let mut watch = search();
-    let mut watch = watch.arg("-C").arg(&place).arg("watch").stdout(Stdio::piped()).spawn()?;
-    let mut says = BufReader::new(watch.stdout.take().context("it says nothing")?).lines();
-    let first = says.next().context("it ended")??;
+    let directory = made("watched")?;
+    let place = directory.path();
+    let watch = Background::start(search().arg("-C").arg(place).arg("watch"))?;
+    let first = watch.line()?;
     write(place.join("bank.py"), format!("import os\n{BANK}"))?;
-    let second = says.next().context("it ended")??;
-    watch.kill()?;
-    watch.wait()?;
-    assert!(first.ends_with("is watched") && second.contains("changed"), "{first}\n{second}");
+    let second = watch.line()?;
+    write(place.join("bank.py"), BANK)?;
+    let third = watch.line()?;
+    drop(watch);
+    assert!(first.ends_with("is watched"), "{first}");
+    assert!(second.contains("changed") && third.contains("changed"), "{second}\n{third}");
+    Ok(())
+}
+
+// Opening Store directly reads only the watcher's committed state. A CLI query could repair it.
+fn watched_state(place: &Path, path: &str, symbol: &str, linked: bool) -> Result<()> {
+    let db = store::Store::open(&place.join("arch/arch.db"))?;
+    let files = db.files().find_under(&store::Directory::default())?;
+    for candidate in ["bank.py", "vault.py"] {
+        assert_eq!(files.iter().any(|f| f.path == candidate), candidate == path);
+    }
+    for name in ["amber", "cobalt"] {
+        let matches = db.declarations().find_by_name(name, 9)?;
+        let paths = matches.iter().map(|d| d.path.as_str()).collect::<Vec<_>>();
+        assert_eq!(paths, if symbol == name { vec![path] } else { vec![] });
+    }
+    let buyer = db.declarations().get_named("buyer")?;
+    let calls = db.references().find_by(&buyer)?;
+    let targets = calls
+        .iter()
+        .filter_map(|r| match &r.target {
+            store::reference::Target::Declaration(d) => Some((d.path.as_str(), d.name.as_str())),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(targets, if linked { vec![(path, "save")] } else { vec![] });
+    Ok(())
+}
+
+#[test]
+fn watch_tracks_changes_across_restart() -> Result<()> {
+    let directory = repository("watch-lifecycle")?;
+    let place = directory.path();
+    let bank = place.join("bank.py");
+    let vault = place.join("vault.py");
+    let client = place.join("client.py");
+    let source = "def save():\n    return 1\n\ndef amber():\n    pass\n";
+    let caller = "from bank import save\n\ndef buyer():\n    return save()\n";
+    write(&bank, source)?;
+    write(&client, caller)?;
+    workflow::Project::init(place)?;
+    workflow::Project::seed(place)?;
+    let doc = serde_json::json!({
+        "id":"bank", "template":"note", "body":"Bank API", "files":["bank.py"]
+    });
+    assert!(!store::docs::save(place, serde_json::from_value(doc)?)?.summary.stale);
+
+    let start = || -> Result<Background> {
+        let watch = Background::start(search().arg("-C").arg(place).arg("watch"))?;
+        let ready = watch.line()?;
+        ensure!(ready.ends_with("is watched"), "{ready}");
+        Ok(watch)
+    };
+    let watch = start()?;
+    watched_state(place, "bank.py", "amber", true)?;
+    write(&bank, source.replace("amber", "cobalt"))?;
+    watch.line()?;
+    watched_state(place, "bank.py", "cobalt", true)?;
+    assert!(store::docs::Markdown::read(place, "bank")?.summary.stale);
+
+    rename(&bank, &vault)?;
+    watch.line()?;
+    watched_state(place, "vault.py", "cobalt", false)?;
+    write(&client, caller.replace("bank", "vault"))?;
+    watch.line()?;
+    watched_state(place, "vault.py", "cobalt", true)?;
+    remove_file(&vault)?;
+    watch.line()?;
+    watched_state(place, "", "", false)?;
+    drop(watch);
+
+    // Startup must catch changes made while no watcher was listening.
+    write(&vault, source)?;
+    let _restarted = start()?;
+    watched_state(place, "vault.py", "amber", true)?;
+    assert!(store::docs::Markdown::read(place, "bank")?.summary.stale);
     Ok(())
 }
 
 /// Several agents ask at once, also when there is nothing yet: one reads the code, and all are answered.
 #[test]
 fn several_ask_at_once() -> Result<()> {
-    let place = made("several")?;
+    let directory = made("several")?;
+    let place = directory.path();
     for is_new in [true, false] {
         if is_new {
             write(place.join("arch/arch.db"), "")?;
@@ -183,7 +261,7 @@ fn several_ask_at_once() -> Result<()> {
         }
         let ask = || {
             let mut ask = search();
-            let ask = ask.arg("-C").arg(&place).args(["find", "save"]);
+            let ask = ask.arg("-C").arg(place).args(["find", "save"]);
             ask.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
         };
         let asked = (0..8).map(|_| ask()).collect::<Result<Vec<_>, _>>()?;
@@ -216,18 +294,17 @@ def Über():
 
 #[test]
 fn says_all_there_is_or_that_there_is_more() -> Result<()> {
-    let place = made("whole")?;
+    let directory = made("whole")?;
+    let place = directory.path();
     write(place.join("two.py"), TWO.replace(" + save(2)", "\\\n            + save(2)"))?;
     // Every place, also of one that does it twice.
     let callers = "two.py:3  method run\ntwo.py:4  method run\ntwo.py:9  method run\ntwo.py:17  function Über\n";
-    assert_eq!(ask(&place, &["callers", "two.py:save"])?, callers);
-    assert!(ask(&place, &["find", "über"])?.starts_with("two.py:16"));
-    assert!(ask(&place, &["find", "run", "--max", "1"])?.ends_with("there are more\n"));
-    assert!(!ask(&place, &["find", "run", "--max", "2"])?.contains("there are more"));
+    assert_eq!(ask(place, &["callers", "two.py:save"])?, callers);
+    assert!(ask(place, &["find", "über"])?.starts_with("two.py:16"));
+    assert!(ask(place, &["find", "run", "--max", "1"])?.ends_with("there are more\n"));
+    assert!(!ask(place, &["find", "run", "--max", "2"])?.contains("there are more"));
     // A file that is not there has no tests that are known, and no answer.
-    assert!(
-        ask(&place, &["affected", "tow.py"]).is_err_and(|it| it.to_string().contains("tow.py"))
-    );
+    assert!(ask(place, &["affected", "tow.py"]).is_err_and(|it| it.to_string().contains("tow.py")));
     Ok(())
 }
 
@@ -241,10 +318,11 @@ fn class(name: &str, lines: usize) -> String {
 
 #[test]
 fn gives_whole_what_is_under_sixty_lines() -> Result<()> {
-    let place = made("sized")?;
+    let directory = made("sized")?;
+    let place = directory.path();
     write(place.join("short.py"), class("Short", 59))?;
     write(place.join("long.py"), class("Long", 60))?;
-    let explored = ask(&place, &["explore", "keeps what is left", "--max", "20"])?;
+    let explored = ask(place, &["explore", "keeps what is left", "--max", "20"])?;
     let found = |line: &str| explored.lines().any(|it| it.starts_with(line));
     assert!(found("short.py:1  ") && found("long.py:1  ") && found("long.py:4  "), "{explored}");
     // What is longer is told by what in it was found.
@@ -255,62 +333,94 @@ fn gives_whole_what_is_under_sixty_lines() -> Result<()> {
 /// The room for code is counted in characters: a function of 13 000, in twice as many bytes, has room.
 #[test]
 fn counts_the_room_in_characters() -> Result<()> {
-    let place = made("room")?;
+    let directory = made("room")?;
+    let place = directory.path();
     let line = format!("    left = \"{}\"\n", "ü".repeat(260));
     write(place.join("wide.py"), format!("def wide():\n{}", line.repeat(50)))?;
-    let explored = ask(&place, &["explore", "wide"])?;
+    let explored = ask(place, &["explore", "wide"])?;
     assert!(explored.lines().any(|it| it == "1\tdef wide():"), "{explored}");
     Ok(())
 }
 
 #[test]
 fn a_note_is_of_one_thing_and_stays() -> Result<()> {
-    let place = made("kept")?;
+    let directory = made("kept")?;
+    let place = directory.path();
     write(place.join("two.py"), TWO)?;
-    ask(&place, &["note", "two.py:2", "breaks"])?;
-    assert!(ask(&place, &["show", "two.py:2"])?.contains("note: me on One.run: breaks"));
-    assert!(!ask(&place, &["show", "two.py:7"])?.contains("breaks"));
-    assert_eq!(ask(&place, &["notes"])?, "two.py:One.run\n  me: breaks\n");
+    ask(place, &["note", "two.py:2", "breaks"])?;
+    assert!(ask(place, &["show", "two.py:2"])?.contains("note: me on One.run: breaks"));
+    assert!(!ask(place, &["show", "two.py:7"])?.contains("breaks"));
+    assert_eq!(ask(place, &["notes"])?, "two.py:One.run\n  me: breaks\n");
     // Where it says that is, can be asked for, as any language writes it.
     for name in ["two.py:One.run", "One.run", "One::run", "two.py:One::run"] {
-        assert!(ask(&place, &["show", name])?.starts_with("two.py:2"), "{name}");
-        assert!(ask(&place, &["find", name])?.starts_with("two.py:2"), "{name}");
+        assert!(ask(place, &["show", name])?.starts_with("two.py:2"), "{name}");
+        assert!(ask(place, &["find", name])?.starts_with("two.py:2"), "{name}");
     }
     for name in ["run", "ne.run", "Three.run"] {
-        assert!(ask(&place, &["show", name]).is_err(), "{name}");
+        assert!(ask(place, &["show", name]).is_err(), "{name}");
     }
     write(place.join("two.py"), TWO.replace("One", "Uno"))?;
-    assert_eq!(ask(&place, &["notes"])?, "two.py:One.run (it is there no more)\n  me: breaks\n");
+    assert_eq!(ask(place, &["notes"])?, "two.py:One.run (it is there no more)\n  me: breaks\n");
     Ok(())
 }
 
-/// The index of a repository that has no place for it is in the cache; what was noted comes along as soon as there is
-/// one, also while another program has it open.
-#[test]
-fn what_is_noted_comes_along() -> Result<()> {
-    let place = made("moved")?;
-    remove_dir_all(place.join("arch"))?;
+fn isolated_cache(place: &Path) -> Result<std::path::PathBuf> {
     // A cache of its own, with what was downloaded.
     let cache = place.join(".git/cache");
     create_dir_all(cache.join("opentyped/linter"))?;
     let own = Cache::locate()?.directory().join("content-v2");
     symlink(own, cache.join("opentyped/linter/content-v2"))?;
+    Ok(cache)
+}
+
+#[test]
+fn project_init_preserves_cached_notes_once() -> Result<()> {
+    let directory = repository("init-notes")?;
+    let place = directory.path();
+    write(place.join("bank.py"), BANK)?;
+    let cache = isolated_cache(place)?;
+    let run = |words: &[&str]| -> Result<String> {
+        let output = Command::new(super::LINTER)
+            .env("XDG_CACHE_HOME", &cache)
+            .arg("-C")
+            .arg(place)
+            .args(words)
+            .output()?;
+        ensure!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        Ok(String::from_utf8(output.stdout)?)
+    };
+    run(&["search", "note", "save", "before init"])?;
+    assert!(!place.join("arch").exists());
+    run(&["init"])?;
+    run(&["seed"])?;
+    assert_eq!(run(&["search", "notes"])?, "bank.py:save\n  me: before init\n");
+    run(&["search", "note", "save", "updated locally"])?;
+    run(&["init"])?;
+    assert_eq!(run(&["search", "notes"])?, "bank.py:save\n  me: updated locally\n");
+    workflow::Project::open(place)?;
+    Ok(())
+}
+
+#[test]
+fn what_is_noted_comes_along() -> Result<()> {
+    let directory = made("moved")?;
+    let place = directory.path();
+    remove_dir_all(place.join("arch"))?;
+    let cache = isolated_cache(place)?;
     let run = |words: &[&str]| {
         let mut run = search();
-        run.env("XDG_CACHE_HOME", &cache).arg("-C").arg(&place).args(words).stdout(Stdio::piped());
+        run.env("XDG_CACHE_HOME", &cache).arg("-C").arg(place).args(words).stdout(Stdio::piped());
         run
     };
-    let mut watch = run(&["watch"]).spawn()?;
-    let mut says = BufReader::new(watch.stdout.take().context("it says nothing")?).lines();
-    says.next().context("it ended")??;
+    let watch = Background::start(&mut run(&["watch"]))?;
+    watch.line()?;
     run(&["note", "save", "rounds down"]).status()?;
     assert!(!place.join("arch").exists());
     create_dir_all(place.join("arch"))?;
     write(place.join("arch/arch.spec"), "")?;
     write(place.join("arch/.gitignore"), "# nothing of ours\n")?;
     let notes = run(&["notes"]).output();
-    watch.kill()?;
-    watch.wait()?;
+    drop(watch);
     assert_eq!(String::from_utf8(notes?.stdout)?, "bank.py:save\n  me: rounds down\n");
     assert!(place.join("arch/arch.db").is_file());
     // It is no file of the code, also where Git was not told so.
@@ -322,23 +432,20 @@ fn what_is_noted_comes_along() -> Result<()> {
 /// Something may write all the time, as a build does: what changes in the code is seen all the same.
 #[test]
 fn watches_while_others_write() -> Result<()> {
-    let place = made("busy")?;
+    let directory = made("busy")?;
+    let place = directory.path();
     write(place.join(".gitignore"), "out\n")?;
     create_dir_all(place.join("out"))?;
-    let mut watch = search();
-    let mut watch = watch.arg("-C").arg(&place).arg("watch").stdout(Stdio::piped()).spawn()?;
-    let mut says = BufReader::new(watch.stdout.take().context("it says nothing")?).lines();
-    says.next().context("it ended")??;
+    let watch = Background::start(search().arg("-C").arg(place).arg("watch"))?;
+    watch.line()?;
     let mut other = Command::new("sh");
     let script = "i=0; while [ $i -lt 100 ]; do echo $i > out/a; i=$((i+1)); sleep 0.05; done";
-    let mut other = other.current_dir(&place).args(["-c", script]).spawn()?;
+    let mut other = Background::start(other.current_dir(place).args(["-c", script]))?;
     write(place.join("bank.py"), format!("import os\n{BANK}"))?;
-    let said = says.next().context("it ended")??;
-    let is_busy = other.try_wait()?.is_none();
-    other.kill()?;
-    other.wait()?;
-    watch.kill()?;
-    watch.wait()?;
+    let said = watch.line()?;
+    let is_busy = other.running()?;
+    drop(other);
+    drop(watch);
     assert!(is_busy && said.contains("changed"), "{said}");
     Ok(())
 }

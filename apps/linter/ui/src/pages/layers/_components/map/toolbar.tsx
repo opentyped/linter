@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import styled from "@emotion/styled";
 import type { Grouping } from "./tree";
 import type { Problem, Repo } from "@/api";
@@ -72,6 +73,7 @@ const Toolbar = styled.header`
 `;
 
 type Props = {
+  checkNote: ReactNode;
   repo: Repo;
   problems: Problem[] | null;
   by: Grouping;
@@ -86,7 +88,16 @@ const GROUPINGS: [Grouping, string][] = [
   ["cluster", "Clusters"],
 ];
 
-export function MapToolbar({ repo, problems, by, onBy, query, onQuery, onReload }: Props) {
+export function MapToolbar({
+  repo,
+  problems,
+  checkNote,
+  by,
+  onBy,
+  query,
+  onQuery,
+  onReload,
+}: Props) {
   const fresh = problems?.filter((problem) => !problem.known).length ?? 0;
   // Tests are left out, as the map leaves them out.
   const code = repo.files.filter((file) => !file.test);
@@ -95,8 +106,8 @@ export function MapToolbar({ repo, problems, by, onBy, query, onQuery, onReload 
     <Toolbar>
       <h1>{repo.name}</h1>
       <dl>
-        {problems && <Count label="new problems" value={fresh} bad={fresh > 0} />}
-        {problems && <Count label="known" value={problems.length - fresh} />}
+        {problems && <Count label={<>new problems{checkNote}</>} value={fresh} bad={fresh > 0} />}
+        {problems && <Count label={<>known{checkNote}</>} value={problems.length - fresh} />}
         <Count label="packages" value={packages.size} />
         <Count label="files, tests aside" value={code.length} />
         <Count label="clusters" value={repo.clusters.length} />
@@ -130,7 +141,7 @@ export function MapToolbar({ repo, problems, by, onBy, query, onQuery, onReload 
   );
 }
 
-function Count({ label, value, bad = false }: { label: string; value: number; bad?: boolean }) {
+function Count({ label, value, bad = false }: { label: ReactNode; value: number; bad?: boolean }) {
   return (
     <div className={bad ? "bad" : undefined}>
       <dt>{label}</dt>

@@ -128,13 +128,18 @@ use crate::Deny;
 impl std::fmt::Display for Deny {}
 -- findings --
 more/Point.java:3: `Nothing` holds nothing, and is made for nothing
-more/store.go:13: `Nothing` holds nothing, and is made for nothing
+more/store.go:13: `Nothing` has no fields
 more/store.php:7: `Nothing` holds nothing, and is made for nothing
 more/store.ts:9: `Nothing` holds nothing, and is made for nothing
-src/lib.rs:3: `Nothing` holds nothing, and is made for nothing
-src/lib.rs:5: `Braces` holds nothing, and is made for nothing
-src/lib.rs:7: `Parens` holds nothing, and is made for nothing
+src/lib.rs:3: `Nothing` has no fields
+src/lib.rs:5: `Braces` has no fields
+src/lib.rs:7: `Parens` has no fields
 src/lib.rs:9: `Never` holds nothing, and is made for nothing
-src/lib.rs:11: `Functions` holds nothing, and is made for nothing
-src/lib.rs:44: `Handled` holds nothing, and is made for nothing
+src/lib.rs:11: `Functions` has no fields
+src/lib.rs:25: `Deny` has no fields
+src/lib.rs:27: `Clock` has no fields
+src/lib.rs:44: `Handled` has no fields
+src/lib.rs:49: `Document` has no fields
 src/lib.rs:51: `Uses` has nothing but a reference to `Wallet`
+src/lib.rs:60: `Out` has no fields
+src/local.rs:2: `Local` has no fields

@@ -9,11 +9,10 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{
-    Area, Filter, Finding, Line, Path, Programs, Refusal, Repository, Setting, Verdict, code::Shape,
-};
+use sdk::{Context, Filter, Finding, Line, Path, Refusal, Repository, Verdict, code::Shape};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let terms = setting.texts()?;
     let path: Option<String> = setting.property("path")?;
     let hint: Option<String> = setting.property("hint")?;

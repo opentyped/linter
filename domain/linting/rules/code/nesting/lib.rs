@@ -5,11 +5,12 @@
 //! ```
 
 use sdk::{
-    Area, Finding, Programs, Repository, Setting, Verdict,
+    Context, Finding, Verdict,
     code::{Piece, Pieces, Shape},
 };
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let max: usize = setting.property("max")?;
     let mut found = Vec::new();
     for path in &area.sources {

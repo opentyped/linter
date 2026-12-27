@@ -26,12 +26,15 @@ a program loads, and `runtime` (`wasm::runtime::start`), what it runs in. Caller
   not give is refused, `<address> is not locked`. Made `FromIterator<(Address, Sha256)>` by `arch`.
 - **`runtime::start() -> Engine`**: the program's one WebAssembly runtime (`runtime::Engine` is wasmtime's). It keeps
   what it compiles in wasmtime's own cache. No `Runtime` type would only hold the engine.
+- **`runtime::compile_component(engine, wasm)`** compiles a rule or pack. Binary input stays borrowed. WAT is
+  decoded before compilation so test-only WIT encoder features do not rebuild Wasmtime.
+  Each caller checks its own guest contract.
 
 ## 2. The order
 
 | Layer | Namespace | Uses |
 |---|---|---|
-| 0 | `runtime` | wasmtime |
+| 0 | `runtime` | wasmtime, wat |
 | 0 | `module::location` (Location) | `download::Address` |
 | 1 | `module::pin` (Pin, PinMap) | 0, `download`, `hash::Sha256` |
 

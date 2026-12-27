@@ -1,0 +1,214 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runnerImport } from "vite";
+
+const base = { id: "api/auth", body: "old", revision: "1", template: "note", files: ["a.rs"] };
+const draft = { ...base, body: "local changes" };
+const latest = { ...base, body: "remote changes", revision: "2" };
+const conflict = {
+  kind: "aborted",
+  message: "changed",
+  reason: "stale_revision",
+  details: { metadata: { id: base.id } },
+};
+
+async function editor(t, ...responses) {
+  const requests = [];
+  const original = globalThis.Request;
+  globalThis.Request = class extends original {
+    constructor(input, options) {
+      super(typeof input === "string" ? new URL(input, "http://localhost") : input, options);
+    }
+  };
+  t.after(() => {
+    globalThis.Request = original;
+  });
+  t.mock.method(globalThis, "fetch", async (request) => {
+    requests.push([
+      request.method,
+      new URL(request.url).pathname,
+      request.body ? await request.json() : null,
+    ]);
+    const [status, body] = responses.shift();
+    return Response.json(body, { status });
+  });
+  const { module } = await runnerImport("./src/pages/docs/model.ts", {
+    resolve: { alias: { "@": process.cwd() + "/src" } },
+  });
+  return { save: module.save, validPath: module.validPath, requests };
+}
+
+test("file links preserve leading spaces and reject trailing spaces and databases", async (t) => {
+  const { validPath } = await editor(t);
+  assert.ok(validPath(" leading.rs"));
+  for (const path of ["file.rs ", "dir /file.rs", "arch/arch.db", "data.sqlite", "data.sqlite3"])
+    assert.equal(validPath(path), false, path);
+  assert.ok(validPath("arch/arch.db_helpers.py"));
+});
+
+test("a stale package link refreshes available packages without changing the draft", async (t) => {
+  const linked = { ...base, template: "design", package: "old" };
+  const local = { ...linked, body: draft.body };
+  const incoming = { ...linked, body: latest.body, revision: latest.revision };
+  const catalog = { documents: [], packages: ["new"] };
+  const { save, requests } = await editor(t, [409, conflict], [200, incoming], [200, catalog]);
+  const session = { base: linked, draft: local };
+  const before = structuredClone(session);
+  assert.deepEqual(await save(session), { ...before, incoming, packages: ["new"] });
+  assert.deepEqual(session, before);
+  assert.deepEqual(requests.slice(1), [
+    ["GET", "/api/docs/api%2Fauth", null],
+    ["GET", "/api/docs", null],
+  ]);
+});
+
+test("a concurrent edit loads only the matching document and keeps both versions", async (t) => {
+  const { save, requests } = await editor(t, [409, conflict], [200, latest]);
+  const session = await save({ base, draft });
+  assert.deepEqual(session, { base, draft, incoming: latest });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0][2].revision, base.revision);
+  assert.deepEqual(requests[0].slice(0, 2), ["PUT", "/api/docs/api%2Fauth"]);
+  assert.deepEqual(requests[1], ["GET", "/api/docs/api%2Fauth", null]);
+});
+
+test("only an explicit second save uses the reviewed revision", async (t) => {
+  const saved = { ...draft, revision: "3" };
+  const { save, requests } = await editor(t, [200, saved]);
+  assert.deepEqual(await save({ base: latest, draft }), {
+    base: saved,
+    draft: saved,
+    incoming: undefined,
+  });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0][2].revision, latest.revision);
+});
+
+test("ambiguous, unrelated and duplicate failures never trigger an automatic read", async (t) => {
+  const duplicate = { kind: "already_exists", message: "duplicate" };
+  const { save, requests } = await editor(
+    t,
+    [409, {}],
+    [409, { ...conflict, details: {} }],
+    [409, duplicate],
+  );
+  await assert.rejects(save({ base, draft }), { kind: "unknown" });
+  await assert.rejects(save({ base, draft }), { kind: "aborted" });
+  await assert.rejects(save({ draft }), { kind: "already_exists" });
+  assert.equal(requests.length, 3);
+});
+
+test("a failed comparison never retries the write or replaces the draft", async (t) => {
+  const failure = { kind: "unavailable", message: "busy" };
+  const { save, requests } = await editor(t, [409, conflict], [503, failure]);
+  const session = { base, draft };
+  const before = structuredClone(session);
+  await assert.rejects(save(session), { kind: "unavailable" });
+  assert.deepEqual(session, before);
+  assert.deepEqual(
+    requests.map(([method]) => method),
+    ["PUT", "GET"],
+  );
+});
+
+test("a conflict for another ID cannot redirect the read", async (t) => {
+  const other = { ...conflict, details: { metadata: { id: "another" } } };
+  const { save, requests } = await editor(t, [409, other]);
+  await assert.rejects(save({ base, draft }), { kind: "aborted" });
+  assert.equal(requests.length, 1);
+});
+
+test("field errors explain a rejected save without replacing the draft", async (t) => {
+  const details = {
+    fields: [
+      { field: "files[1]", message: "missing file" },
+      { field: "files[1]", message: "missing file" },
+      { field: "package", message: "unknown package" },
+    ],
+    metadata: { key: "internal context" },
+  };
+  const failure = { kind: "invalid_argument", message: "Check associations", details };
+  const { save, requests } = await editor(t, [400, failure]);
+  const session = structuredClone({ base, draft });
+  await assert.rejects(save(session), (error) => {
+    assert.equal(error.name, "ApiError");
+    assert.equal(
+      String(error),
+      "Check associations · files[1]: missing file · package: unknown package",
+    );
+    assert.equal(error.message, failure.message);
+    assert.deepEqual(error.details, details);
+    return true;
+  });
+  assert.deepEqual(session, { base, draft });
+  assert.equal(requests.length, 1);
+});
+
+test("a vanished package refreshes choices without writing the new draft twice", async (t) => {
+  const session = { draft: { ...draft, template: "process", package: "old/Cargo.toml" } };
+  const before = structuredClone(session);
+  const failure = {
+    kind: "not_found",
+    message: "package manifest not found",
+    reason: "missing_package",
+    details: { metadata: { path: session.draft.package } },
+  };
+  const catalog = { documents: [], packages: ["next/Cargo.toml"] };
+  const { save, requests } = await editor(t, [404, failure], [200, catalog]);
+  const result = await save(session);
+  assert.equal(result.error.reason, "missing_package");
+  assert.deepEqual(result.packages, catalog.packages);
+  assert.deepEqual(session, before);
+  assert.deepEqual(
+    requests.map(([method]) => method),
+    ["PUT", "GET"],
+  );
+});
+
+test("the editor follows the shared process document examples", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const cases = JSON.parse(await readFile(new URL("./sections.json", import.meta.url), "utf8"));
+  const {
+    module: { problem },
+  } = await runnerImport("./src/pages/docs/model.ts", {
+    resolve: { alias: { "@": process.cwd() + "/src" } },
+  });
+  const template = {
+    id: "process",
+    sections: ["Steps", "Checks"],
+    min_files: 0,
+    max_files: 100,
+    max_chars: 100000,
+  };
+  const failures = [];
+  for (const [id, valid, body] of cases) {
+    const draft = { id, body, template: template.id, files: [], package: null };
+    const issue = problem({ draft }, template, { documents: [], packages: [] });
+    if (!issue !== valid) failures.push([id, issue]);
+  }
+  assert.deepEqual(failures, []);
+});
+
+test("each document category has an independent disclosure, including a single matching title", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const {
+    module: { Library },
+  } = await runnerImport("./src/pages/docs/_components/library.tsx");
+  const documents = [
+    { id: "goal", title: "Goal", template: "goal" },
+    { id: "one", title: "First", template: "note" },
+    { id: "two", title: "Second", template: "note" },
+  ];
+  for (const readOnly of [false, true]) {
+    const html = renderToStaticMarkup(
+      createElement(Library, { documents, templates: [], selected: "goal", readOnly }),
+    );
+    const groups = [...html.matchAll(/<details open="">(.*?)<\/details>/gs)].map(
+      (match) => match[1],
+    );
+    assert.equal(groups.length, 2);
+    assert.match(groups[0], /<summary[^>]*>goal <span>1<\/span><\/summary>.*aria-current="true"/s);
+    assert.match(groups[1], /<summary[^>]*>note <span>2<\/span><\/summary>.*First.*Second/s);
+  }
+});

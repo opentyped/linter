@@ -6,6 +6,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, ensure};
+use error::Kind as FailureKind;
 use graph::Kind;
 use position::Line;
 use store::{Declaration, Directory, reference::Target};
@@ -67,30 +68,34 @@ fn selections(
 }
 
 fn locate(index: &Index, name: &str) -> Result<(Item, Option<Declaration>)> {
-    let declarations = index.store.declarations();
     let line = name.rsplit_once(':').and_then(|(path, n)| Some((path, n.parse::<u32>().ok()?)));
     let one = match line {
         Some((path, n)) => containing(index, path, n)?,
-        None => match declarations.get_named(name) {
-            Ok(one) => Some(one),
-            Err(error) if !indexed(index, name)? => return Err(error),
-            Err(_) => None,
-        },
+        None => named(index, name)?,
     };
-    if let Some(one) = one {
-        let mut item = Item::declaration(&one, "selected");
-        // Keep a literal hit's requested line until its source range has been checked.
-        if let Some((_, n)) = line {
-            item.line = Some(n);
-        }
-        return Ok((item, Some(one)));
+    let item = selection_item(name, one.as_ref(), line);
+    Ok((item, one))
+}
+
+fn named(index: &Index, name: &str) -> Result<Option<Declaration>> {
+    match index.store.declarations().get_named(name) {
+        Ok(one) => Ok(Some(one)),
+        Err(error) if crate::lookup::missing(&error) && indexed(index, name)? => Ok(None),
+        Err(error) => Err(error),
     }
-    let mut item = Item::file(name, "selected");
+}
+
+fn selection_item(name: &str, one: Option<&Declaration>, line: Option<(&str, u32)>) -> Item {
+    let mut item =
+        one.map_or_else(|| Item::file(name, "selected"), |d| Item::declaration(d, "selected"));
+    // Keep a literal hit's requested line until its source range has been checked.
     if let Some((path, n)) = line {
-        path.clone_into(&mut item.path);
+        if one.is_none() {
+            path.clone_into(&mut item.path);
+        }
         item.line = Some(n);
     }
-    Ok((item, None))
+    item
 }
 
 fn indexed(index: &Index, path: &str) -> Result<bool> {
@@ -100,9 +105,12 @@ fn indexed(index: &Index, path: &str) -> Result<bool> {
 
 /// Search can return a literal inside a body or between declarations.
 fn containing(index: &Index, path: &str, n: u32) -> Result<Option<Declaration>> {
-    ensure!(n > 0, "line numbers start at 1");
+    ensure!(n > 0, FailureKind::InvalidArgument.message("line numbers start at 1"));
     let all = index.store.declarations().find_in_file(path)?;
-    ensure!(!all.is_empty() || indexed(index, path)?, "unknown indexed file `{path}`");
+    ensure!(
+        !all.is_empty() || indexed(index, path)?,
+        FailureKind::NotFound.message(format!("unknown indexed file `{path}`"))
+    );
     let line = Line::from(n);
     Ok(all
         .into_iter()
@@ -118,12 +126,15 @@ fn selected_source(
 ) -> Result<()> {
     source(index, item, one, remaining)?;
     let text = item.source.as_deref().with_context(|| {
-        format!(
+        FailureKind::FailedPrecondition.message(format!(
             "cannot expand {}: expected a regular UTF-8 text file within the read limits",
             item.target
-        )
+        ))
     })?;
-    ensure!(!text.trim().is_empty(), "no source at {}", item.target);
+    ensure!(
+        !text.trim().is_empty(),
+        FailureKind::NotFound.message(format!("no source at {}", item.target))
+    );
     Ok(())
 }
 
@@ -133,7 +144,11 @@ fn source(
     one: Option<&Declaration>,
     remaining: &mut u64,
 ) -> Result<()> {
-    let Some(text) = read(index, &item.path, remaining)? else { return Ok(()) };
+    let Some(text) = read(index, &item.path, remaining)
+        .map_err(|error| source::read_error(error, &item.path))?
+    else {
+        return Ok(());
+    };
     let (first, last) = match (one, item.line) {
         (Some(d), _) if d.kind != Kind::File => {
             (u32::from(d.lines.first).max(1), u32::from(d.lines.last))
@@ -151,8 +166,7 @@ fn source(
     if let Some(n) = item.line {
         ensure!(
             n >= first && ((n - first) as usize) < snippet.len(),
-            "no such line: {}:{n}",
-            item.path
+            FailureKind::NotFound.message(format!("no such line: {}:{n}", item.path))
         );
     }
     item.source = Some(snippet.join("\n"));
@@ -161,7 +175,7 @@ fn source(
 }
 
 /// Never follow a symlink out of the indexed tree or load a growing file without a bound.
-fn read(index: &Index, path: &str, remaining: &mut u64) -> Result<Option<String>> {
+fn read(index: &Index, path: &str, remaining: &mut u64) -> std::io::Result<Option<String>> {
     let file = index.root().join(path);
     if !file.starts_with(index.root()) {
         return Ok(None);

@@ -1,9 +1,16 @@
 -- arch/arch.spec --
 language "typescript"
-ignore "ui/node_modules/**" reason="stands in for what npm installs"
+ignore "*/node_modules/**" reason="stands in for what npm installs"
 rule "tsc" { run "node_modules/.bin/tsc" }
 
+layer "broken" "broken" { tsc }
 layer "page" "ui" { tsc }
+-- broken/node_modules/.bin/tsc --
+#!/bin/sh
+echo "error TS18003: No inputs were found."
+exit 1
+-- broken/src/a.ts --
+export const input = 1;
 -- ui/build.config.ts --
 export const here = true;
 -- ui/node_modules/.bin/tsc --
@@ -25,5 +32,6 @@ export { kept };
 -- ui/src/good.ts --
 export const good = 1;
 -- findings --
+broken/tsconfig.json: No inputs were found. (TS18003)
 ui/build.config.ts: is not read by `tsc`: it passes whatever it says
 ui/src/bad.ts:1: Type 'string' is not assignable to type 'number'. (TS2322)

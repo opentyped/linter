@@ -4,24 +4,50 @@ use syn::{
     parse::{ParseStream, Parser},
 };
 
-use crate::{Area, Finding, Programs, Repository, Verdict, contract};
+use crate::{Area, Finding, Programs, Refusal, Repository, Verdict, contract, declaration::Kinds};
 
-/// What a rule that checks with `check` answers the linter for one line on one area: what it found, or why
-/// the line cannot be checked. Its own refusal is told as it is; else what the line has that it never read
-/// is refused.
+/// Inputs and host services for one rule invocation.
+#[non_exhaustive]
+pub struct Context {
+    /// The configured rule. Reading a property marks it as used.
+    pub setting: Setting,
+    /// Layers and files selected by this line of the spec.
+    pub area: Area,
+    /// Repository queries share a cache for the lifetime of this check.
+    pub repository: Repository,
+    /// The host checks each command against the permissions in the spec.
+    pub programs: Programs,
+}
+
+impl Context {
+    /// Parse a rule's single declaration-kind argument, such as `"struct|enum"`.
+    ///
+    /// # Errors
+    /// Refuse invalid kinds and, in areas with code, kinds no project language supports.
+    pub fn kinds(&self) -> Result<Kinds, Refusal> {
+        let kinds = self.setting.argument()?.parse()?;
+        self.repository.languages().admit(&kinds, &self.area)?;
+        Ok(kinds)
+    }
+}
+
+/// Decode one request and reject unused settings only if the rule succeeded.
 ///
 /// # Errors
-///
-/// With why the line cannot be checked.
+/// Returns the decoding error, rule refusal or first unread setting, in that order.
 pub fn serve(
-    check: fn(&Setting, &Area, &Repository, &Programs) -> Verdict,
+    check: fn(&Context) -> Verdict,
     request: contract::Request,
 ) -> Result<Vec<contract::Finding>, String> {
-    let setting: Setting =
-        serde_json::from_str(&request.config).map_err(|error| error.to_string())?;
-    let found = check(&setting, &Area::from(request), &Repository::default(), &Programs::told())?;
-    // What the rule did not read, it does not know: a setting is never ignored in silence.
-    if let Some(refusal) = setting.unread() {
+    let setting = serde_json::from_str(&request.config).map_err(|error| error.to_string())?;
+    let ctx = Context {
+        setting,
+        area: Area::from(request),
+        repository: Repository::default(),
+        programs: Programs::new(),
+    };
+    let found = check(&ctx)?;
+    if let Some(refusal) = ctx.setting.unread() {
         return Err(refusal.to_string());
     }
     Ok(found.into_iter().map(Finding::sent).collect())
@@ -60,7 +86,10 @@ fn inner(input: ParseStream) -> syn::Result<Vec<String>> {
 #[macro_export]
 macro_rules! rule {
     ($check:path) => {
-        struct Module;
+        struct Module {
+            check: fn(&$crate::Context) -> $crate::Verdict,
+        }
+        const RULE: Module = Module { check: $check };
 
         impl $crate::contract::Guest for Module {
             fn about() -> String {
@@ -70,7 +99,7 @@ macro_rules! rule {
             fn check(
                 request: $crate::contract::Request,
             ) -> Result<Vec<$crate::contract::Finding>, String> {
-                $crate::serve($check, request)
+                $crate::serve(RULE.check, request)
             }
         }
 
@@ -80,7 +109,53 @@ macro_rules! rule {
 
 #[cfg(test)]
 mod tests {
-    use super::about;
+    use super::{about, serve};
+    use crate::{Context, Finding, Line, Verdict, contract::Request};
+
+    fn request() -> Request {
+        Request {
+            config: r#"{"name":"limit","arguments":[],"properties":{"max":10},"inside":[]}"#.into(),
+            layers: vec![],
+            beside: vec![],
+            within: vec![],
+            instances: vec![String::new()],
+            files: vec!["lib.rs".into()],
+            sources: vec!["lib.rs".into()],
+            untracked: vec![],
+        }
+    }
+
+    #[test]
+    fn malformed_config_precedes_callback() {
+        let invalid = Request { config: "{".into(), ..request() };
+        let message = serve(|_| Err("callback ran".into()), invalid).err();
+        assert!(message.is_some_and(|text| text.contains("EOF")));
+    }
+
+    #[test]
+    fn refusal_precedes_unused_settings() {
+        let explicit = serve(|_| Err("rule refused".into()), request()).err();
+        assert_eq!(explicit.as_deref(), Some("rule refused"));
+        let ignored = serve(|_| Ok(vec![Finding::of_spec("discard")]), request()).err();
+        assert_eq!(ignored.as_deref(), Some("`limit` has no property `max`"));
+    }
+
+    #[test]
+    fn context_preserves_findings() -> Result<(), String> {
+        fn check(ctx: &Context) -> Verdict {
+            let max: u32 = ctx.setting.property("max")?;
+            let finding = Finding::at(&ctx.area.sources[0], Line::from(max), "long");
+            Ok(vec![finding.hint("shorten").firm(), Finding::of_spec("second")])
+        }
+        let findings = serve(check, request())?;
+        assert_eq!(findings.len(), 2);
+        assert_eq!(findings[0].path, "lib.rs");
+        assert_eq!(findings[0].line, Some(10));
+        assert_eq!(findings[0].hint.as_deref(), Some("shorten"));
+        assert!(findings[0].firm);
+        assert_eq!(findings[1].message, "second");
+        Ok(())
+    }
 
     #[test]
     fn a_rule_says_what_its_file_begins_with() {

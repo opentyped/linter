@@ -23,7 +23,7 @@ mod contents;
 use std::collections::{BTreeMap, BTreeSet};
 
 use contents::{Contents, Entry};
-use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
+use sdk::{Context, Finding, Path, Verdict};
 
 /// What may be in a directory, and what the directory around may have, for `again`.
 #[derive(Clone, Copy)]
@@ -32,7 +32,8 @@ struct Scope<'a> {
     outer: Option<&'a Self>,
 }
 
-fn check(setting: &Setting, area: &Area, _: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, .. } = ctx;
     let words = setting.texts()?;
     let contents = Contents::read(setting)?;
     if contents.again {

@@ -10,11 +10,11 @@
 //! What is not is a mistake, generated code, or a package nobody declared.
 
 use sdk::{
-    Area, Finding, Path, Programs, Reference, Repository, Setting, Verdict, name::Pattern,
-    reference::Target,
+    Context, Finding, Path, Reference, Repository, Verdict, name::Pattern, reference::Target,
 };
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let own = Pattern::from(setting.texts()?);
     let mut found = Vec::new();
     for path in &area.sources {

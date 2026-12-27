@@ -1,21 +1,14 @@
 // The repository as the server tells it: its map, and what is wrong with it.
 
 import type { File, Problem, Repo } from "@/api";
-import { request } from "./http";
+import { getMap, getProblems, type Schema } from "./http";
 import { clusters } from "./cluster";
-import type * as map from "./map";
-import type { Finding, Report } from "./report";
-
-/** Where the server tells it. */
-export const MAP = "/map.json";
-// linter:allow once -- the client and Rust server share this route
-export const PROBLEMS = "/problems.json";
 
 const NONE = "no layer";
 
 /** The repository as it is now; an error is what is wrong with its spec. */
 export async function load(): Promise<Repo> {
-  const { ties, files: told, layers, ...rest } = await request<map.Map>(MAP);
+  const { ties, files: told, layers, ...rest } = await getMap();
   const files = told.map(({ places, ...file }): File => {
     const [first = { layer: NONE, instance: NONE }, ...inner] = places;
     const layer = places.at(-1)?.layer ?? NONE;
@@ -40,7 +33,7 @@ export async function load(): Promise<Repo> {
 
 /** Automatic checks skip rules requiring permission to run programs. */
 export async function check(): Promise<{ problems: Problem[]; unasked: string[] }> {
-  const { findings, known, unasked } = await request<Report>(PROBLEMS);
-  const tell = (accepted: boolean) => (one: Finding) => ({ ...one, known: accepted });
+  const { findings, known, unasked } = await getProblems();
+  const tell = (accepted: boolean) => (one: Schema["Finding"]) => ({ ...one, known: accepted });
   return { problems: [...findings.map(tell(false)), ...known.map(tell(true))], unasked };
 }

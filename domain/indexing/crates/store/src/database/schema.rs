@@ -10,8 +10,10 @@ use super::run;
 /// The tables.
 const SQL: &str = include_str!("../schema.sql");
 
-/// The tables of what somebody said, or took time to work out: they outlast a form. What is in the others can
-/// be read again.
+/// Current index tables, including the FTS table whose shadow tables `SQLite` manages.
+const INDEX: [&str; 6] = ["file", "declaration", "reference", "mention", "fingerprint", "posting"];
+
+/// These two are rebuilt too, but their rows come along.
 const SURVIVORS: [&str; 2] = ["embedding", "note"];
 
 /// Where `SQLite` keeps which form a file is in.
@@ -28,14 +30,21 @@ pub(crate) fn is_current(on: &Connection) -> Result<bool> {
     Ok(on.pragma_query_value(None, VERSION, |row| row.get::<_, i32>(0))? == version())
 }
 
-/// The tables of the file, as whatever form it is in made them.
+/// Only the tables the index owns in the shared file.
 fn tables(on: &Connection) -> Result<Vec<String>> {
-    // What `SQLite` keeps for itself, and the tables a virtual one keeps its own in, go with it.
-    let mut query = on.prepare(
-        "select name from pragma_table_list where schema = 'main' and type in ('table', 'virtual') \
-        and name not like 'sqlite\\_%' escape '\\'",
-    )?;
-    Ok(query.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?)
+    let mut query = on.prepare("select name, sql from main.sqlite_schema where type = 'table'")?;
+    let mut rows = query.query([])?;
+    let mut owned = Vec::new();
+    while let Some(row) = rows.next()? {
+        let name: String = row.get(0)?;
+        if INDEX.contains(&name.as_str())
+            || SURVIVORS.contains(&name.as_str())
+            || retired(&row.get::<_, String>(1)?)
+        {
+            owned.push(name);
+        }
+    }
+    Ok(owned)
 }
 
 /// Where `table` is copied while the tables are made anew.
@@ -46,11 +55,7 @@ fn copy_of(table: &str) -> String {
 /// Has the tables made as `schema.sql` makes them. What lasts comes along, as far as there is still a column
 /// for it.
 pub(crate) fn remake(on: &Connection) -> Result<()> {
-    // Legacy index tables may have obsolete names. The durable namespaces never belong to the index.
-    let mut tables = tables(on)?;
-    tables.retain(|name| {
-        !["workflow_", "architecture_", "docs_"].iter().any(|prefix| name.starts_with(prefix))
-    });
+    let tables = tables(on)?;
     let survivors: Vec<&String> =
         tables.iter().filter(|it| SURVIVORS.contains(&it.as_str())).collect();
     for table in &survivors {
@@ -85,4 +90,9 @@ fn bring_back(on: &Connection, table: &str) -> Result<()> {
 fn columns(on: &Connection, table: &str) -> Result<Vec<String>> {
     let mut query = on.prepare("select name from pragma_table_info(?1)")?;
     Ok(query.query_map([table], |row| row.get(0))?.collect::<Result<_, _>>()?)
+}
+
+/// Compare the original DDL, since unrelated tables may reuse a retired name.
+fn retired(sql: &str) -> bool {
+    include_str!("../retired.sql").split_terminator(';').any(|old| old.trim() == sql)
 }

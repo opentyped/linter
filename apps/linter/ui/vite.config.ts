@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import { MAP, PROBLEMS } from "./src/api/read.ts";
+import { MAP, OPENAPI, PROBLEMS } from "./src/api/http.ts";
 
 const target = "http://localhost:4600";
 
@@ -27,6 +27,7 @@ export default defineConfig({
           req.headers.origin = target;
         },
       },
+      [OPENAPI]: upstream,
       [MAP]: upstream,
       [PROBLEMS]: upstream,
     },

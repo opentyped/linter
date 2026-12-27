@@ -1,7 +1,9 @@
+import { PartialChecks } from "@/_components/report";
 import type { File, Problem } from "@/api";
 import { List } from "./list";
 
 type Props = {
+  skipped: string[];
   /** `null` while the rules run. */
   problems: Problem[] | null;
   /** Those of what is looked at; `null` for all. */
@@ -10,7 +12,7 @@ type Props = {
 };
 
 /** What is wrong, the new first: in all, or in what is looked at. */
-export function Problems({ problems, files, onSelect }: Props) {
+export function Problems({ problems, skipped, files, onSelect }: Props) {
   if (!problems) {
     return (
       <section>
@@ -23,7 +25,12 @@ export function Problems({ problems, files, onSelect }: Props) {
   const title = here ? "problems here" : "problems";
   return (
     <section className="fill">
-      <h2>{shown.length ? `${shown.length.toLocaleString()} ${title}` : "Nothing is wrong"}</h2>
+      <h2>
+        {shown.length || skipped.length
+          ? `${shown.length.toLocaleString()} ${title}`
+          : "Nothing is wrong"}
+        <PartialChecks skipped={skipped} />
+      </h2>
       <List items={shown.toSorted((a, b) => Number(a.known) - Number(b.known))} size={84}>
         {({ path, line, rule, message, hint, known }) => (
           <div className="problem">

@@ -1,30 +1,59 @@
+mod history;
+
+pub use history::RunSummary;
+use history::{read_run, store};
+
+use crate::apply::filesystem;
+use crate::catalog::EXPECTED_KIND;
 use crate::setup::{APPLY, GOAL, PROPOSAL, is_setup};
-use crate::{Catalog, Run, bootstrap};
+use crate::{Catalog, Definition, Run, bootstrap, schema};
+use ::error::{Error, Kind};
 use anyhow::{Context as _, Result, bail, ensure};
-use rusqlite::{Connection, OpenFlags, OptionalExtension as _, TransactionBehavior};
-use serde_json::{Value, json};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use store::docs;
+use store::{database_error as storage, docs};
 
 /// Resolve from a subdirectory without walking beyond the nearest project.
 ///
 /// # Errors
 /// When the requested directory cannot be opened.
 pub fn root(directory: &Path) -> Result<PathBuf> {
-    let dir = directory.canonicalize()?;
-    ensure!(dir.is_dir(), "expected a project directory");
-    Ok(dir
-        .ancestors()
-        .find(|p| {
-            p.join(".git").exists()
-                || p.join(spec::Spec::FILE).exists()
-                || p.join(arch::DATABASE).exists()
-        })
-        .unwrap_or(&dir)
-        .to_owned())
+    let dir = directory.canonicalize().map_err(filesystem)?;
+    ensure!(
+        dir.metadata().map_err(filesystem)?.is_dir(),
+        Error::invalid_argument("expected a project directory")
+    );
+    for ancestor in dir.ancestors() {
+        if project_root(ancestor)? {
+            return Ok(ancestor.to_owned());
+        }
+    }
+    Ok(dir)
+}
+
+fn project_root(path: &Path) -> Result<bool> {
+    for marker in [".git", spec::Spec::FILE, arch::DATABASE] {
+        if path.join(marker).try_exists().map_err(filesystem)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn database_path(directory: &Path) -> Result<PathBuf> {
+    let path = directory.join(arch::DATABASE);
+    ensure!(
+        !directory.join("arch").is_symlink() && !path.is_symlink(),
+        Error::permission_denied("refusing a symlinked project database")
+    );
+    ensure!(
+        path.try_exists().map_err(filesystem)? && path.metadata().map_err(filesystem)?.is_file(),
+        Error::failed_precondition("missing local project database. Run `linter init`")
+    );
+    Ok(path)
 }
 
 /// The workflow tables in a repository's database.
@@ -40,7 +69,8 @@ impl Project {
     /// If the root, ignore file or database cannot be prepared.
     pub fn init(directory: &Path) -> Result<PathBuf> {
         let directory = root(directory)?;
-        store::init(&directory)?;
+        let cache = download::Cache::locate().ok();
+        store::init(&directory, cache.as_ref().map(download::Cache::directory))?;
         Ok(directory)
     }
 
@@ -51,8 +81,8 @@ impl Project {
     pub fn open(directory: &Path) -> Result<Self> {
         let project = Self::connect(directory)?;
         ensure!(
-            initialized(&project.db)? && docs::seeded(&project.db)?,
-            "missing project defaults. Run `linter seed`"
+            schema::initialized(&project.db)? && docs::seeded(&project.db)?,
+            Error::failed_precondition("missing project defaults. Run `linter seed`")
         );
         Ok(project)
     }
@@ -68,13 +98,10 @@ impl Project {
 
     fn connect(directory: &Path) -> Result<Self> {
         let directory = root(directory)?;
-        let path = directory.join(arch::DATABASE);
-        ensure!(
-            !directory.join("arch").is_symlink() && !path.is_symlink() && path.is_file(),
-            "missing local project database. Run `linter init`"
-        );
-        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        db.busy_timeout(Duration::from_secs(15))?;
+        let path = database_path(&directory)?;
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .map_err(storage)?;
+        db.busy_timeout(Duration::from_secs(15)).map_err(storage)?;
         Ok(Self { db, directory })
     }
 
@@ -86,39 +113,33 @@ impl Project {
         read_catalog(&self.db)
     }
 
-    /// Return the UI's editable catalog and run history.
+    /// List run progress newest first. Missing summaries are rebuilt from frozen runs.
     ///
     /// # Errors
-    /// When stored definitions or runs cannot be read.
-    pub fn overview(&self) -> Result<Value> {
-        let tx = self.db.unchecked_transaction()?;
-        let mut data = serde_json::to_value(read_catalog(&tx)?)?;
-        let rows = tx
-            .prepare("SELECT content FROM workflow_run ORDER BY id DESC")?
-            .query_map([], |r| r.get::<_, String>(0))?
-            .collect::<Result<Vec<_>, _>>()?;
-        let runs =
-            rows.iter().map(|s| serde_json::from_str::<Value>(s)).collect::<Result<Vec<_>, _>>()?;
-        data["runs"] = json!(runs);
-        tx.commit()?;
-        Ok(data)
+    /// If the history cannot be read or repaired.
+    pub fn runs(&self) -> Result<Vec<RunSummary>> {
+        history::list(&self.db)
     }
 
-    /// Save one complete definition, or remove it if no other definition references it.
+    /// Create or replace a complete definition for future runs.
     ///
     /// # Errors
-    /// If IDs, fields or references are invalid, or the write fails.
-    pub fn edit(&mut self, kind: &str, id: &str, item: Option<Value>) -> Result<Value> {
-        ensure!(matches!(kind, "skill" | "task" | "workflow"), "expected skill, task or workflow");
-        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        match &item {
-            Some(value) => save_entry(&tx, kind, id, value)?,
-            None => delete_entry(&tx, kind, id)?,
-        }
-        // Validate inside the transaction so a dangling reference rolls back the write.
-        read_catalog(&tx)?.validate()?;
-        tx.commit()?;
-        Ok(item.unwrap_or_else(|| json!({})))
+    /// Invalid fields, references or storage failure.
+    pub fn save(&mut self, item: &Definition) -> Result<()> {
+        let (kind, id) = item.key();
+        edit(&mut self.db, |tx| save_entry(tx, kind, id, item))
+    }
+
+    /// Remove an unreferenced catalog definition.
+    ///
+    /// # Errors
+    /// Unknown entry, remaining references or storage failure.
+    pub fn delete(&mut self, kind: &str, id: &str) -> Result<()> {
+        ensure!(
+            matches!(kind, "skill" | "task" | "workflow"),
+            Error::invalid_argument(EXPECTED_KIND).field("kind", EXPECTED_KIND)
+        );
+        edit(&mut self.db, |tx| delete_entry(tx, kind, id))
     }
 
     /// Freeze the current catalog and start a run.
@@ -126,17 +147,18 @@ impl Project {
     /// # Errors
     /// When the workflow, mode or request is invalid or cannot be persisted.
     pub fn start(&mut self, name: &str, request: String, mode: String) -> Result<Run> {
-        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx =
+            self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
         let catalog = read_catalog(&tx)?;
         catalog.validate()?;
         let mut run = Run::start(&catalog, name, request, mode)?;
         if is_setup(name) {
             run.baseline = crate::apply::existing(&self.directory)?;
         }
-        tx.execute("INSERT INTO workflow_run(content) VALUES('')", [])?;
+        tx.execute("INSERT INTO workflow_run(content) VALUES('')", []).map_err(storage)?;
         run.id = tx.last_insert_rowid();
         store(&tx, &run)?;
-        tx.commit()?;
+        tx.commit().map_err(storage)?;
         Ok(run)
     }
 
@@ -163,66 +185,90 @@ impl Project {
     pub fn mark(
         &mut self,
         (run, position): (i64, usize),
-        status: &str,
+        update: crate::Update<'_>,
         note: String,
-        human: bool,
     ) -> Result<Run> {
-        let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx =
+            self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
         let mut run = read_run(&tx, Some(run))?;
-        if is_setup(&run.name) && status == "done" {
-            verify_setup(&self.directory, &run, &note)?;
-        }
-        run.mark(position, status, note, human)?;
+        run.mark(position, update, note, |run, note| verify_setup(&self.directory, run, note))?;
         if run.mode == "full" && run.current().is_none() {
             verify_docs(&tx, &self.directory)?;
         }
         store(&tx, &run)?;
-        tx.commit()?;
+        tx.commit().map_err(storage)?;
         Ok(run)
     }
 }
 
 fn verify_setup(directory: &Path, run: &Run, note: &str) -> Result<()> {
     match run.current().map(|i| i.task.id.as_str()) {
-        Some(PROPOSAL) => {
-            note.parse::<spec::Spec>()?.finished()?;
-        }
-        Some(GOAL) => {
-            let goal = docs::read(directory, Some("goal"), None, None, None)
-                .context("save the approved project goal with docs_save before marking done")?;
-            ensure!(goal["stale"] == false, "review the stale project goal in Docs");
-        }
+        Some(PROPOSAL) => verify_proposal(note)?,
+        Some(GOAL) => verify_goal(directory)?,
         Some(APPLY) => crate::apply::verify(directory, run)?,
         _ => {}
     }
     Ok(())
 }
 
+fn verify_proposal(note: &str) -> Result<()> {
+    let invalid = |message: &str| Error::invalid_argument(message).field("note", message);
+    note.parse::<spec::Spec>()
+        .with_context(|| invalid("invalid spec proposal"))?
+        .finished()
+        .with_context(|| invalid("incomplete spec proposal"))?;
+    Ok(())
+}
+
+fn verify_goal(directory: &Path) -> Result<()> {
+    let goal = docs::Markdown::read(directory, "goal").map_err(goal_error)?;
+    ensure!(
+        !goal.summary.stale,
+        Error::failed_precondition("review the stale project goal in Docs")
+            .with_reason("stale_document")
+            .with("id", "goal")
+    );
+    Ok(())
+}
+
+fn goal_error(error: anyhow::Error) -> anyhow::Error {
+    if error.downcast_ref::<Error>().is_some_and(|f| f.kind == Kind::NotFound) {
+        error.context(Error::failed_precondition(
+            "save the approved project goal with docs_save before marking done",
+        ))
+    } else {
+        error
+    }
+}
+
 fn verify_docs(db: &Connection, directory: &Path) -> Result<()> {
-    if let Some(doc) = docs::stale_in(db, directory)?.first() {
-        bail!(
+    if let Some(doc) = docs::stale_in(db, directory)?.into_iter().next() {
+        let message = format!(
             "Document '{}' is stale after changes to {}. Review docs_read(stale=true) and update stale documents with docs_save before completing this run.",
             doc.id,
             doc.changed.join(", ")
         );
+        bail!(Error::failed_precondition(message).with_reason("stale_document").with("id", doc.id));
     }
     Ok(())
 }
 
-fn initialized(db: &Connection) -> Result<bool> {
-    Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='workflow_definition')",[],|row|row.get(0))?)
-}
-
 fn initialize(db: &mut Connection) -> Result<Vec<String>> {
-    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    if !initialized(&tx)? {
-        tx.execute_batch(include_str!("schema.sql"))?;
-    }
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
+    schema::install(&tx)?;
     seed(&tx, bootstrap::Bootstrap::seed()?)?;
     read_catalog(&tx)?.validate()?;
     let added = docs::seed_in(&tx)?;
-    tx.commit()?;
+    tx.commit().map_err(storage)?;
     Ok(added)
+}
+
+fn edit(db: &mut Connection, change: impl FnOnce(&Connection) -> Result<()>) -> Result<()> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
+    change(&tx)?;
+    // A dangling reference rolls back the entire write.
+    read_catalog(&tx)?.validate()?;
+    tx.commit().map_err(storage)
 }
 
 fn save_entry(db: &Connection, kind: &str, id: &str, item: &impl serde::Serialize) -> Result<()> {
@@ -230,49 +276,39 @@ fn save_entry(db: &Connection, kind: &str, id: &str, item: &impl serde::Serializ
         "INSERT INTO workflow_definition(kind,id,content) VALUES(?1,?2,?3)
         ON CONFLICT(kind,id) DO UPDATE SET content=excluded.content",
         [kind, id, &serde_json::to_string(item)?],
-    )?;
+    )
+    .map_err(storage)?;
     Ok(())
 }
 
 fn delete_entry(db: &Connection, kind: &str, id: &str) -> Result<()> {
-    let count =
-        db.execute("DELETE FROM workflow_definition WHERE kind=?1 AND id=?2", [kind, id])?;
-    ensure!(count == 1, "no {kind} named {id}");
+    let count = db
+        .execute("DELETE FROM workflow_definition WHERE kind=?1 AND id=?2", [kind, id])
+        .map_err(storage)?;
+    ensure!(count == 1, Error::not_found(format!("no {kind} named {id}")));
     Ok(())
 }
 
 fn read_catalog(db: &Connection) -> Result<Catalog> {
     let mut catalog = Catalog::default();
-    let mut query = db.prepare("SELECT kind,content FROM workflow_definition ORDER BY kind,id")?;
-    let mut rows = query.query([])?;
-    while let Some(row) = rows.next()? {
-        let data: String = row.get(1)?;
-        match row.get::<_, String>(0)?.as_str() {
-            "skill" => catalog.skills.push(serde_json::from_str(&data)?),
-            "task" => catalog.tasks.push(serde_json::from_str(&data)?),
-            "workflow" => catalog.workflows.push(serde_json::from_str(&data)?),
-            other => bail!("unknown catalog entry {other}"),
-        }
+    let mut query = db
+        .prepare("SELECT kind,content FROM workflow_definition ORDER BY kind,id")
+        .map_err(storage)?;
+    let mut rows = query.query([]).map_err(storage)?;
+    while let Some(row) = rows.next().map_err(storage)? {
+        load_entry(&mut catalog, row)?;
     }
     Ok(catalog)
 }
 
-fn read_run(db: &Connection, id: Option<i64>) -> Result<Run> {
-    let text: String = db
-        .query_row(
-            "SELECT content FROM workflow_run WHERE id=?1 OR ?1 IS NULL ORDER BY id DESC LIMIT 1",
-            [id],
-            |r| r.get(0),
-        )
-        .optional()?
-        .context("no such run, use workflow_start")?;
-    Ok(serde_json::from_str(&text)?)
-}
-fn store(db: &Connection, run: &Run) -> Result<()> {
-    db.execute(
-        "UPDATE workflow_run SET content=?1 WHERE id=?2",
-        rusqlite::params![serde_json::to_string(run)?, run.id],
-    )?;
+fn load_entry(catalog: &mut Catalog, row: &rusqlite::Row<'_>) -> Result<()> {
+    let data: String = row.get(1).map_err(storage)?;
+    match row.get::<_, String>(0).map_err(storage)?.as_str() {
+        "skill" => catalog.skills.push(serde_json::from_str(&data)?),
+        "task" => catalog.tasks.push(serde_json::from_str(&data)?),
+        "workflow" => catalog.workflows.push(serde_json::from_str(&data)?),
+        _ => bail!(Error::internal("invalid stored catalog entry")),
+    }
     Ok(())
 }
 
@@ -283,12 +319,21 @@ fn seed(tx: &Connection, catalog: Catalog) -> Result<()> {
     for t in catalog.tasks {
         save_entry(tx, "task", &t.id, &t)?;
     }
-    for w in catalog.workflows {
-        tx.execute(
-            "INSERT INTO workflow_definition(kind,id,content) VALUES('workflow',?1,?2)
-             ON CONFLICT(kind,id) DO NOTHING",
-            [&w.id, &serde_json::to_string(&w)?],
-        )?;
+    for workflow in catalog.workflows {
+        seed_workflow(tx, &workflow)?;
     }
     Ok(())
 }
+
+fn seed_workflow(tx: &Connection, workflow: &crate::Workflow) -> Result<()> {
+    tx.execute(
+        "INSERT INTO workflow_definition(kind,id,content) VALUES('workflow',?1,?2)
+             ON CONFLICT(kind,id) DO NOTHING",
+        [&workflow.id, &serde_json::to_string(workflow)?],
+    )
+    .map_err(storage)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

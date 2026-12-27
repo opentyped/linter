@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Entry, Fit, Key, Layout, Manifest, Members, Name, Offer, Offers, Pack, Parent,
-    Pattern, Place, Purpose, Replacement, Requirement, Source, Text, Version, Workspace,
+    Dependency, Entry, Fit, Key, Layout, Manifest, Members, Name, Offer, Offers, Parent, Pattern,
+    Place, Purpose, Replacement, Requirement, Source, Text, Version, Workspace,
     toml::{Item, Root},
 };
 use semver::{Version as Exact, VersionReq};
@@ -15,66 +15,61 @@ const TABLES: [(&str, Purpose); 3] = [
     ("dev-dependencies", Purpose::Development),
 ];
 
-/// Cargo, as its manifests say.
-struct Cargo;
+/// What the manifest that is `text` says.
+fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+    let document = Root::read(text)?;
+    let document = document.item();
+    let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
+    // What a macro needs is run when others are built, and is in none of them.
+    let is_macro = document.at(&["lib", "proc-macro"]).and_then(Item::boolean) == Some(true);
+    let purpose = |purpose: Purpose| match purpose {
+        Purpose::Use if is_macro => Purpose::Build,
+        purpose => purpose,
+    };
+    let dependencies = TABLES.iter().flat_map(|(table, of)| {
+        let targets = document.at(&["target"]).into_iter().flat_map(Item::entries);
+        // Which it is of two that differ is for who builds it.
+        let some = targets.flat_map(|(_, target)| listed(target, table));
+        let some = some.map(|one| Dependency { requirement: Requirement::Unknown, ..one });
+        let all = listed(document, table).chain(some);
+        all.map(|one| Dependency { purpose: Some(purpose(*of)), ..one }).collect::<Vec<_>>()
+    });
+    let name = text_at(&["package", "name"]).map(written);
+    let library = text_at(&["lib", "name"]).map(str::to_owned);
+    let workspace = document.at(&["workspace"]);
+    let inherits = match text_at(&["package", "workspace"]) {
+        Some(path) => Some(Parent::At(Place { path: path.into(), name: None, version: None })),
+        None if workspace.is_none() => Some(Parent::Nearest),
+        None => None,
+    };
+    let version = match document.at(&["package", "version"]) {
+        Some(version) => version
+            .text()
+            .map_or(Version::Unknown, |it| Version::written(Some(it)).unwrap_or_default()),
+        None => Version::Said("0.0.0".to_owned()),
+    };
+    Ok(Manifest {
+        // Code calls a package as its library, which is called as the package if not said.
+        called: library.or_else(|| name.clone()),
+        version,
+        inherits,
+        workspace: workspace.map(together),
+        layout: layout(document),
+        dependencies: dependencies.collect(),
+        replacements: patched(document).collect(),
+        ..Manifest::named(name)
+    })
+}
 
-impl Pack for Cargo {
-    /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
-        let document = Root::read(text)?;
-        let document = document.item();
-        let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
-        // What a macro needs is run when others are built, and is in none of them.
-        let is_macro = document.at(&["lib", "proc-macro"]).and_then(Item::boolean) == Some(true);
-        let purpose = |purpose: Purpose| match purpose {
-            Purpose::Use if is_macro => Purpose::Build,
-            purpose => purpose,
-        };
-        let dependencies = TABLES.iter().flat_map(|(table, of)| {
-            let targets = document.at(&["target"]).into_iter().flat_map(Item::entries);
-            // Which it is of two that differ is for who builds it.
-            let some = targets.flat_map(|(_, target)| listed(target, table));
-            let some = some.map(|one| Dependency { requirement: Requirement::Unknown, ..one });
-            let all = listed(document, table).chain(some);
-            all.map(|one| Dependency { purpose: Some(purpose(*of)), ..one }).collect::<Vec<_>>()
-        });
-        let name = text_at(&["package", "name"]).map(written);
-        let library = text_at(&["lib", "name"]).map(str::to_owned);
-        let workspace = document.at(&["workspace"]);
-        let inherits = match text_at(&["package", "workspace"]) {
-            Some(path) => Some(Parent::At(Place { path: path.into(), name: None, version: None })),
-            None if workspace.is_none() => Some(Parent::Nearest),
-            None => None,
-        };
-        let version = match document.at(&["package", "version"]) {
-            Some(version) => version
-                .text()
-                .map_or(Version::Unknown, |it| Version::written(Some(it)).unwrap_or_default()),
-            None => Version::Said("0.0.0".to_owned()),
-        };
-        Ok(Manifest {
-            // Code calls a package as its library, which is called as the package if not said.
-            called: library.or_else(|| name.clone()),
-            version,
-            inherits,
-            workspace: workspace.map(together),
-            layout: layout(document),
-            dependencies: dependencies.collect(),
-            replacements: patched(document).collect(),
-            ..Manifest::named(name)
-        })
-    }
-
-    /// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>
-    fn fits(version: Option<&str>, requirement: &str) -> Fit {
-        match (VersionReq::parse(requirement), version.map(Exact::parse)) {
-            (Ok(requirement), Some(Ok(version))) => requirement.matches(&version).into(),
-            _ => Fit::Unknown,
-        }
+/// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>
+fn fits(version: Option<&str>, requirement: &str) -> Fit {
+    match (VersionReq::parse(requirement), version.map(Exact::parse)) {
+        (Ok(requirement), Some(Ok(version))) => requirement.matches(&version).into(),
+        _ => Fit::Unknown,
     }
 }
 
-pack::guest!(Cargo);
+pack::guest!(manifest, fits);
 
 /// What `[workspace]` says: all that is below, but what is left out, unless it is named.
 fn together(workspace: Item) -> Workspace {
@@ -164,9 +159,7 @@ mod tests {
     use anyhow::{Context as _, Result};
     use pack::{Name, Offers, Parent, Purpose, Requirement, Source, Text};
 
-    use pack::Pack as _;
-
-    use super::Cargo;
+    use super::manifest;
 
     const TEXT: &str = r#"
         [package]
@@ -186,7 +179,7 @@ mod tests {
 
     #[test]
     fn says_what_it_needs() -> Result<()> {
-        let said = Cargo::manifest(&Text::from(TEXT), &[])?;
+        let said = manifest(&Text::from(TEXT), &[])?;
         assert_eq!((said.name.as_deref(), said.called.as_deref()), (Some("my_app"), Some("mine")));
         assert_eq!(said.layout.roots.len(), 2);
         assert_eq!(said.layout.entries[0].path, "lib/lib.rs");
@@ -217,7 +210,7 @@ mod tests {
 
     #[test]
     fn shares_what_a_workspace_has() -> Result<()> {
-        let said = Cargo::manifest(&Text::from("[workspace.dependencies]\nserde = \"1\""), &[])?;
+        let said = manifest(&Text::from("[workspace.dependencies]\nserde = \"1\""), &[])?;
         let shared = said.workspace.context("is no workspace")?;
         let Offers::Known(offers) = shared.offers else { anyhow::bail!("offers more") };
         assert_eq!(offers[0].dependency.requirement, Requirement::Said("1".to_owned()));

@@ -9,7 +9,7 @@ use crate::lock;
 ///
 /// When the spec does not read, or cannot be written or locked.
 pub(crate) fn format(arch: &mut Arch) -> Result<String> {
-    if !arch.rewrite(spec::format(arch.text())?)? {
+    if !arch.rewrite(spec::format(arch.text()).map_err(arch::invalid_spec)?)? {
         return Ok("it is written so already".to_owned());
     }
     lock::relock(arch)?;

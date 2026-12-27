@@ -16,6 +16,7 @@ path.workspace = true
 position.workspace = true
 relative-path.workspace = true
 serde.workspace = true
+utoipa.workspace = true
 setting.workspace = true
 strum.workspace = true
 syn.workspace = true

@@ -17,9 +17,10 @@ mod select;
 mod template;
 
 use requirement::Requirement;
-use sdk::{Area, Filter, Programs, Repository, Setting, Verdict, declaration::Kind};
+use sdk::{Context, Filter, Verdict, declaration::Kind};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let requirement = Requirement::read(setting, area, repository)?;
     let filter = Filter::from(requirement.select.path.clone());
     let mut found = filter.faults(&area.sources);

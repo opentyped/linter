@@ -4,6 +4,8 @@
 mod dependencies;
 #[path = "run/docs.rs"]
 mod docs;
+#[path = "run/marks.rs"]
+mod marks;
 #[path = "run/navigation.rs"]
 mod navigation;
 use std::{
@@ -27,8 +29,11 @@ struct Agent {
 
 impl Agent {
     fn at(place: &Path) -> Result<Self> {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mcp"));
-        command.arg("-C").arg(place).stdin(Stdio::piped()).stdout(Stdio::piped());
+        Self::start(Command::new(env!("CARGO_BIN_EXE_mcp")).arg("-C").arg(place))
+    }
+
+    fn start(command: &mut Command) -> Result<Self> {
+        command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut program = command.spawn()?;
         let input = program.stdin.take().context("no input")?;
         let output = BufReader::new(program.stdout.take().context("no output")?).lines();
@@ -58,6 +63,11 @@ impl Agent {
     fn call(&mut self, name: &str, arguments: &Value) -> Result<(String, bool)> {
         let answer = self.ask("tools/call", &json!({ "name": name, "arguments": arguments }))?;
         let text = answer["content"][0]["text"].as_str().context("it says nothing")?;
+        if answer["isError"] == true {
+            let failure = &answer["structuredContent"];
+            assert_eq!(failure, &serde_json::from_str::<Value>(text)?);
+            assert!(failure["kind"].is_string() && failure["message"].is_string());
+        }
         Ok((text.to_owned(), answer["isError"] == true))
     }
 
@@ -145,6 +155,37 @@ fn only_the_public_contract_is_offered() -> Result<()> {
 }
 
 #[test]
+fn invalid_arguments_identify_only_the_public_field() -> Result<()> {
+    let place = made("arguments")?;
+    let mut agent = Agent::at(&place)?;
+    for (tool, args, field) in [
+        ("docs_read", json!({"stale": "private-value"}), "stale"),
+        ("code_search", json!({"query": ["private-value"]}), "query"),
+        ("code_search", json!({}), "query"),
+        ("workflow_apply", json!({"run": -1.5}), "run"),
+        (
+            "docs_save",
+            json!({"id":"sample","template":"note","body":"private","files":["ok",false]}),
+            "files[1]",
+        ),
+        ("docs_read", json!({"private-key": "private-value"}), "body"),
+    ] {
+        let (text, failed) = agent.call(tool, &args)?;
+        assert!(failed && !text.contains("private"), "{text}");
+        let error: Value = serde_json::from_str(&text)?;
+        assert_eq!(error["kind"], "invalid_argument");
+        assert_eq!(error["details"]["fields"][0]["field"], field, "{text}");
+        if field == "files[1]" {
+            assert_eq!(error["details"]["fields"][0]["message"], "expected string");
+        }
+        if field == "stale" {
+            assert_eq!(error["details"]["fields"][0]["message"], "expected boolean or null");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn hidden_tools_and_repository_overrides_are_refused() -> Result<()> {
     let place = made("decided")?;
     let mut agent = Agent::at(&place)?;
@@ -210,55 +251,6 @@ fn package_outline_gives_copyable_signatures() -> Result<()> {
 }
 
 #[test]
-fn a_run_keeps_its_assignments_after_catalog_edits() -> Result<()> {
-    let mut agent = Agent::at(&made("frozen")?)?;
-    let skill = json!({"id":"bank/calls", "body":"Trace each caller."});
-    let task = json!({
-        "id":"review/bank", "description":"Review the bank", "when":"On a payment change",
-        "goal":"Trace pay", "done":"Call sites listed", "skills":["bank/calls"], "delegate":true
-    });
-    let flow = json!({
-        "id":"audit", "description":"Check payments twice",
-        "steps":[{"name":"review", "tasks":["review/bank","review/bank"]}]
-    });
-    for item in [&skill, &task, &flow] {
-        agent.reply("catalog_save", &json!({"item":item}))?;
-    }
-    let start = json!({"name":"audit", "request":"Review payments without edits."});
-    let original = agent.reply("workflow_start", &start)?;
-    let run = &original["run"];
-    let delete = json!({"kind":"workflow","id":"audit"});
-    agent.refused("workflow_delete", &delete, "workflow_delete")?;
-    assert_eq!(agent.reply("catalog_read", &delete)?, flow);
-    assert_eq!(agent.reply("catalog_read", &json!({"kind":"skill","id":"bank/calls"}))?, skill);
-
-    let mut revised = task.clone();
-    revised["goal"] = json!("Trace save");
-    let mut shorter = flow;
-    shorter["steps"][0]["tasks"] = json!(["review/bank"]);
-    let lesson = json!({"id":"bank/calls", "body":"Check return values."});
-    for item in [&lesson, &revised, &shorter] {
-        agent.reply("catalog_save", &json!({"item":item}))?;
-    }
-    let later = agent.reply("workflow_start", &start)?;
-    assert_ne!(later["run"], *run);
-    assert_eq!(later["current"]["task"], revised);
-    assert_eq!(later["current"]["lessons"][0], lesson);
-    assert_eq!(later["checklist"].as_array().context("missing checklist")?.len(), 1);
-
-    assert_eq!(agent.reply("workflow_status", &json!({"run":run}))?, original);
-    let mark = json!({"run":run, "position":1, "status":"done", "note":"pay calls save"});
-    let second = agent.reply("workflow_mark", &mark)?;
-    assert_eq!(second["current"]["position"], 2);
-    assert_eq!(second["current"]["task"], task);
-    assert_eq!(second["current"]["lessons"][0], skill);
-    let (error, failed) = agent.call("workflow_mark", &mark)?;
-    assert!(failed && error.contains("workflow_status") && error.contains("position 2"), "{error}");
-    assert_eq!(agent.reply("workflow_status", &json!({"run":run}))?, second);
-    Ok(())
-}
-
-#[test]
 fn a_fresh_agent_resumes_after_reindexing() -> Result<()> {
     let place = made("resume")?;
     let mut agent = Agent::at(&place)?;
@@ -295,6 +287,7 @@ fn an_agent_cannot_approve_or_bypass_new_project_setup() -> Result<()> {
     let brief = reach_approval(&mut agent)?;
     let (run, position) = (&brief["run"], &brief["current"]["position"]);
     assert_eq!(brief["next"], format!("linter workflow approve {run} {position}"));
+    assert_eq!(brief["marks"], json!(["blocked", "active"]));
     for status in ["done", "skipped"] {
         let mark = json!({"run":run, "position":position, "status":status, "note":"User approved"});
         agent.refused("workflow_mark", &mark, "person")?;
@@ -366,46 +359,5 @@ fn plans_and_reviews_end_with_a_report_without_changes() -> Result<()> {
     agent.refused("workflow_start", &invalid, "refactor")?;
     assert_eq!((std::fs::read(spec)?, std::fs::read(source)?), before);
     assert!(!place.join("arch/arch.lock").try_exists()?);
-    Ok(())
-}
-
-#[test]
-fn an_agent_can_retry_a_blocked_task_and_skip_inapplicable_work() -> Result<()> {
-    let mut agent = Agent::at(&made("retry")?)?;
-    let start = json!({"name":"refactor", "mode":"review", "request":"Review naming only."});
-    let first = agent.reply("workflow_start", &start)?;
-    let run = &first["run"];
-    let mut mark = json!({"run":run, "position":1, "status":"blocked", "note":"Which files?"});
-    let blocked = agent.reply("workflow_mark", &mark)?;
-    assert_eq!(blocked["current"]["position"], 1);
-    assert_eq!(blocked["current"]["status"], "blocked");
-    assert_eq!(blocked["current"]["note"], mark["note"]);
-    assert_eq!(agent.reply("workflow_status", &json!({"run":run}))?, blocked);
-
-    mark = json!({"run":run, "position":1, "status":"active"});
-    let retry = agent.reply("workflow_mark", &mark)?;
-    assert_eq!(retry["current"]["task"], first["current"]["task"]);
-    assert_eq!(retry["current"]["status"], "active");
-    agent.refused("workflow_mark", &mark, "already active")?;
-
-    mark = json!({"run":run, "position":1, "status":"done", "note":"User confirmed bank.py only."});
-    let next = agent.reply("workflow_mark", &mark)?;
-    assert_eq!(next["checklist"][0]["note"], mark["note"]);
-    assert_eq!(next["current"]["task"]["id"], "describe/requirements");
-    skip_requirements(&mut agent, &next)
-}
-
-fn skip_requirements(agent: &mut Agent, next: &Value) -> Result<()> {
-    let run = &next["run"];
-    let statuses = next["next"]["statuses"].as_array().context("missing statuses")?;
-    assert!(statuses.contains(&json!("skipped")));
-    let mut mark = json!({"run":run, "position":2, "status":"skipped", "note":" "});
-    agent.refused("workflow_mark", &mark, "note")?;
-    assert_eq!(&agent.reply("workflow_status", &json!({"run":run}))?, next);
-    mark["note"] = json!("Naming review needs no behavioral baseline.");
-    let skipped = agent.reply("workflow_mark", &mark)?;
-    assert_eq!(skipped["checklist"][1]["status"], "skipped");
-    assert_eq!(skipped["checklist"][1]["note"], mark["note"]);
-    assert_eq!(skipped["current"]["position"], 3);
     Ok(())
 }

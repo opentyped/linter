@@ -1,15 +1,23 @@
 -- arch/arch.spec --
 rule "prettier" { run "node_modules/.bin/prettier" }
 
+layer "silent" "silent" { prettier "src" }
 layer "page" "ui" { prettier "src" }
 layer "admin" "admin" { prettier "src" }
 -- admin/node_modules/.bin/prettier --
 #!/bin/sh
 # Fails as prettier does when it cannot read what it is given.
 echo "[error] No parser could be inferred for file: src/page.vue" >&2
+echo "not a filename"
 exit 2
 -- admin/src/page.vue --
 <template></template>
+-- silent/node_modules/.bin/prettier --
+#!/bin/sh
+echo "missing report" >&2
+exit 1
+-- silent/src/main.ts --
+export const example = 1;
 -- ui/node_modules/.bin/prettier --
 #!/bin/sh
 # Says what prettier said of these files, without installing it.
@@ -28,4 +36,6 @@ export const good = 1;
 -- findings --
 admin: `node_modules/.bin/prettier --list-different src` ended with status 2:
 [error] No parser could be inferred for file: src/page.vue
+silent: `node_modules/.bin/prettier --list-different src` ended with status 1:
+missing report
 ui/src/bad.ts: is not formatted

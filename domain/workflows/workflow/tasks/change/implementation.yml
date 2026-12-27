@@ -1,7 +1,13 @@
 description: "Implement one planned increment."
 when: "The increment requires a source or configuration change."
 skills:
+  - process/conventions
+  - process/migrations
+  - structure/removal
   - structure/isolation
+  - structure/api
+  - structure/middleware
+  - process/compiler
   - structure/patterns
   - representation/code
   - representation/naming
@@ -9,6 +15,7 @@ skills:
   - process/refactoring
   - structure/modules
 goal: |
+  Follow sibling conventions. Resolve inconsistencies before introducing another variant.
   Check placement before adding or moving files. Implement the selected solution within the planned
   scope, reusing existing parts. Keep unrelated behavior and policies intact.
   Exercise the affected cases and record any unexpected differences.

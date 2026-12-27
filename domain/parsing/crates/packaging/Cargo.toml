@@ -16,6 +16,7 @@ path.workspace = true
 pathfinding.workspace = true
 relative-path.workspace = true
 text.workspace = true
+wasm.workspace = true
 wasmtime-wasi.workspace = true
 wasmtime.workspace = true
 

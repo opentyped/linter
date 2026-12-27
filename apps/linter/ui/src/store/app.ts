@@ -6,10 +6,12 @@ export function useResource<T>(
   loadData: () => Promise<T>,
   version: number,
   enabled = true,
+  lifetime: "project" | "session" = "project",
 ): Resource<T> {
   const [state, set] = useState<Resource<T> & { version: number }>();
+  const cached = lifetime === "session" && state?.data !== undefined;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || cached) return;
     let live = true;
     const finish = (result: Resource<T>) => {
       if (live) set({ ...result, version });
@@ -28,6 +30,6 @@ export function useResource<T>(
       clearTimeout(timer);
       live = false;
     };
-  }, [loadData, version, enabled]);
-  return enabled && state?.version === version ? state : {};
+  }, [loadData, version, enabled, cached]);
+  return enabled && state && (cached || state.version === version) ? state : {};
 }

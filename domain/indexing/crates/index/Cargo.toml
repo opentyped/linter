@@ -9,6 +9,7 @@ description = "What is known of a codebase, kept as its code is"
 doctest = false
 
 [dependencies]
+error.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 download.workspace = true
@@ -19,10 +20,9 @@ notify.workspace = true
 position.workspace = true
 schemars.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 source.workspace = true
 store.workspace = true
-wasm.workspace = true
+utoipa.workspace = true
 
 [lints]
 workspace = true

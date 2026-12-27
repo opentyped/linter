@@ -1,10 +1,11 @@
-import { OrthographicView, type OrthographicViewState } from "@deck.gl/core";
-import DeckGL from "@deck.gl/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { select } from "d3-selection";
+import { zoom, zoomTransform } from "d3-zoom";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import type { Theme } from "@/theme";
-import { draw, pick, type Picked } from "./draw";
+import { draw, type Picked, type Scene } from "./draw";
 import type { Layout, Rect } from "./layout";
+import { fit, pick } from "./view";
 
 type Props = {
   layout: Layout;
@@ -14,71 +15,105 @@ type Props = {
   onPick: (picked: Picked) => void;
 };
 
-const VIEW = new OrthographicView({ flipY: true });
-const NOTHING: Picked = { file: null, box: null };
+function paint(canvas: HTMLCanvasElement, scene: Omit<Scene, "scale">) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const { x, y, k } = zoomTransform(canvas);
+  const ratio = window.devicePixelRatio || 1;
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(ratio * k, 0, 0, ratio * k, ratio * x, ratio * y);
+  draw(ctx, { ...scene, scale: k });
+}
 
-/** What the map is drawn on: it is panned and zoomed, and tells what is under the pointer. */
+function navigate(canvas: HTMLCanvasElement, root: Rect, repaint: () => void) {
+  const surface = select(canvas);
+  const pan = zoom<HTMLCanvasElement, unknown>()
+    .scaleExtent([2 ** -12, 32])
+    .clickDistance(3)
+    .on("zoom", repaint);
+  surface.call(pan).on("dblclick.zoom", null);
+  const resize = () => {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    pan.transform(surface, fit(root, width, height));
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  return () => {
+    observer.disconnect();
+    surface.on(".zoom", null);
+    pan.on("zoom", null);
+  };
+}
+
 export function Canvas({ layout, theme, wrong, picked, onPick }: Props) {
-  const stage = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<OrthographicViewState>({ target: [0, 0], zoom: 0 });
-  const [over, setOver] = useState<Picked>(NOTHING);
-
-  const fit = useCallback(() => {
-    if (stage.current) setView(whole(layout.root, stage.current.getBoundingClientRect()));
-  }, [layout]);
-  useEffect(() => {
-    if (!stage.current) return;
-    const watch = new ResizeObserver(fit);
-    watch.observe(stage.current);
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [over, hover] = useState<(Picked & { x: number; y: number; below: boolean }) | null>(null);
+  const file = picked.file;
+  const box = file ? null : (picked.box ?? over?.box ?? null);
+  const repaint = useEffectEvent(() => {
+    if (ref.current) paint(ref.current, { layout, theme, wrong, file, box });
+  });
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    let frame = 0;
+    const detach = navigate(canvas, layout.root, () => {
+      hover(null);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        repaint();
+      });
+    });
     return () => {
-      watch.disconnect();
+      detach();
+      cancelAnimationFrame(frame);
     };
-  }, [fit]);
+  }, [layout]);
+  useLayoutEffect(() => {
+    repaint();
+  }, [layout, theme, wrong, file, box]);
 
-  // Names come and go with the zoom, in steps: a layer is not made anew for each frame.
-  const zoom = typeof view.zoom === "number" ? Math.round(view.zoom * 5) / 5 : 0;
-  const { file, box } = picked.file || picked.box ? picked : { file: null, box: over.box };
-  const layers = useMemo(
-    () => draw({ layout, theme, wrong, file, box, scale: 2 ** zoom }),
-    [layout, theme, wrong, file, box, zoom],
-  );
   return (
-    <div ref={stage} className="map">
-      <DeckGL
-        views={VIEW}
-        viewState={view}
-        onViewStateChange={({ viewState }) => {
-          setView(viewState);
+    <div className="map">
+      <canvas
+        ref={ref}
+        aria-label="Dependency map"
+        className={over ? "over" : undefined}
+        onPointerLeave={() => {
+          hover(null);
         }}
-        controller={{ doubleClickZoom: false }}
-        layers={layers}
-        onHover={(info) => {
-          const now = pick(info, layout);
-          setOver((was) => (was.file === now.file && was.box === now.box ? was : now));
+        onPointerMove={({ currentTarget, nativeEvent: { offsetX: x, offsetY: y, buttons } }) => {
+          if (buttons) return;
+          const hit = pick(layout, zoomTransform(currentTarget), [x, y]);
+          hover(hit.box ? { ...hit, x, y, below: y < currentTarget.clientHeight / 2 } : null);
         }}
-        onClick={(info) => {
-          const { file, box } = pick(info, layout);
-          onPick({ file, box: file ? null : box });
+        onClick={({ currentTarget, nativeEvent: { offsetX, offsetY } }) => {
+          const hit = pick(layout, zoomTransform(currentTarget), [offsetX, offsetY]);
+          onPick({ file: hit.file, box: hit.file ? null : hit.box });
         }}
-        getCursor={({ isDragging }) => (isDragging ? "grabbing" : over.box ? "pointer" : "grab")}
-        getTooltip={(info) => tip(pick(info, layout))}
       />
+      {over && (
+        <div
+          className="tip"
+          style={{
+            left: `clamp(0px, ${over.x + 10}px, 100% - 420px)`,
+            top: over.y,
+            transform: over.below ? "translateY(12px)" : "translateY(calc(-100% - 12px))",
+          }}
+        >
+          {tip(over)}
+        </div>
+      )}
     </div>
   );
 }
 
-/** The view that has all of `root` in it. */
-function whole({ x, y, w, h }: Rect, { width, height }: DOMRect): OrthographicViewState {
-  if (!w || !width) return { target: [0, 0], zoom: 0 };
-  const scale = Math.min((width - 40) / w, (height - 40) / h);
-  const zoom = Math.min(Math.log2(scale), 1);
-  return { target: [x + w / 2, y + h / 2], zoom, minZoom: -12, maxZoom: 5 };
-}
-
 function tip({ file, box }: Picked) {
-  if (!file && !box) return null;
-  const text = file
+  return file
     ? `${file.path}\n${file.lines.toLocaleString()} lines, uses ${file.uses.length}, used by ${file.usedBy.length}`
     : `${box?.name ?? ""}\n${box?.files.length ?? 0} files`;
-  return { text, className: "tip", style: {} };
 }

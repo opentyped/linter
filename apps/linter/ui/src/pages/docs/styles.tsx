@@ -105,12 +105,22 @@ export const DocsPage = styled.div`
   .docs-group {
     color: var(--soft);
     font-weight: 600;
-    padding: 12px 10px 5px;
+    cursor: pointer;
+    padding: 7px 10px;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+  .docs-list details + details {
+    margin-top: 4px;
+  }
+  .docs-list details:not([open]):has([aria-current="true"]) summary {
+    color: var(--docs-blue);
   }
   .docs-group span {
     margin-left: 5px;
     font-weight: 400;
   }
+  .docs-group:hover,
   .docs-btn:hover:enabled,
   .docs-item:hover:enabled {
     background: var(--selected);
@@ -127,6 +137,7 @@ export const DocsPage = styled.div`
   .docs-new {
     border-color: color-mix(in srgb, var(--docs-blue) 48%, var(--line));
   }
+  .docs-group:focus-visible,
   .docs-btn:focus-visible,
   .docs-item:focus-visible,
   .docs-row select:focus-visible,

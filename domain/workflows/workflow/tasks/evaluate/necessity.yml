@@ -1,6 +1,6 @@
 description: "Identify features with no demonstrated user need."
 when: "The review concerns excess functionality or maintenance cost."
-skills: [structure/simplicity, process/review, structure/concepts, representation/code]
+skills: [process/migrations, structure/simplicity, process/review, structure/concepts, representation/code]
 goal: |
   State the minimum obligations. List each option, mode, cache, fallback, format, parameter and
   special case per file. Trace it to a guarantee, measurement or caller reaching a user. Preserve

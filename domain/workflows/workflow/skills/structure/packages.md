@@ -1,6 +1,13 @@
-# When to extract a reusable package
+# Where reusable functionality belongs
 
-- Look for independent callers or several related operations. Leave a lone helper with its caller.
-- Group by meaning. Paths and text need different operations even when both use strings.
-- Use an established library's boundary as a guide. An HTTP package handles headers.
-  The application decides who has access.
+- Remove the caller’s vocabulary. If the contract still needs a product rule, keep
+  it in that domain. Code shared by two endpoints can still be domain code.
+- Prefer the standard library, a maintained dependency or an existing owner.
+  Keep a single helper beside its caller. Share it within the app at the narrowest
+  module that owns all uses.
+- Extract a package when independent callers need the same contract or several
+  related operations form a useful library. Group by subject, never by data type
+  or a catch-all name such as `utils`.
+- Follow the repository’s layout. For example, `packages/httpio/` can parse headers,
+  `apps/server/src/api/middleware/` can resolve a session, and the resource handler
+  chooses the required scope. The generic package must compile without the app.

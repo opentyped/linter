@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Area, Finding, Path, Programs, Refusal, Repository, Setting, Verdict, name::Pattern};
+use sdk::{Context, Finding, Path, Refusal, Setting, Verdict, name::Pattern};
 
 /// What each directory must have, and what alone it may.
 struct Files {
@@ -65,7 +65,8 @@ impl Files {
     }
 }
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let (files, mut found) = (Files::read(setting)?, Vec::new());
     for directory in &area.instances {
         // What the layer's path matches may be a file.

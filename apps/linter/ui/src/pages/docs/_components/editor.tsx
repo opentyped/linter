@@ -31,9 +31,10 @@ function Review({ session, change }: Pick<Props, "session" | "change">) {
       )}
       {incoming && (
         <div className="docs-conflict">
-          <b>The document or its files changed since you opened it.</b>
+          <b>The saved document or its files changed. Compare before saving your draft.</b>
           <details>
             <summary>Compare with latest saved version</summary>
+            <p>Template · {incoming.template}</p>
             <p>Package · {incoming.package ?? "None"}</p>
             <p>Files · {incoming.files.join(", ") || "None"}</p>
             <pre>{incoming.body}</pre>
@@ -45,7 +46,7 @@ function Review({ session, change }: Pick<Props, "session" | "change">) {
                 change({ base: incoming, draft });
               }}
             >
-              Keep draft over latest
+              Keep editing my draft
             </button>
             <button
               className="docs-btn"

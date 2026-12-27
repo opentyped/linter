@@ -6,11 +6,13 @@ mod accepted;
 mod arch;
 pub mod catalog;
 mod database;
+mod errors;
 mod linter;
 mod upgrade;
 
 pub use accepted::{Accepted, Problem};
-pub use arch::{Arch, NoLock};
+pub use arch::{Arch, finished};
 pub use database::DATABASE;
+pub use errors::{NoLock, invalid_spec};
 pub use linter::Linter;
 pub use upgrade::upgrade;

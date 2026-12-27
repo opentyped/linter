@@ -12,7 +12,9 @@ use rusqlite::Connection;
 use store::{Declaration, Directory, Document, Encoder, Fingerprint, Note, Snapshot, Store};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
-struct Letters;
+struct Letters([char; 2]);
+
+const LETTERS: Letters = Letters(['a', 'b']);
 
 impl Encoder for Letters {
     fn name(&self) -> &'static str {
@@ -20,10 +22,10 @@ impl Encoder for Letters {
     }
 
     fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
-        let count = |text: &String, letter: &str| {
+        let count = |text: &String, letter: char| {
             f32::from(u8::try_from(text.matches(letter).count()).unwrap_or(u8::MAX))
         };
-        texts.iter().map(|text| vec![count(text, "a"), count(text, "b")]).collect()
+        texts.iter().map(|text| self.0.map(|letter| count(text, letter)).to_vec()).collect()
     }
 }
 
@@ -93,7 +95,7 @@ fn code_is_found_again() -> Result<()> {
     let (place, store) = store("code")?;
     let (graph, texts) = code();
     assert!(!store.is_of(&fingerprint("first"))?);
-    store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&Letters))?;
+    store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&LETTERS))?;
     assert!(store.is_of(&fingerprint("first"))? && !store.is_of(&fingerprint("second"))?);
     let save = store.declarations().get_named("save")?;
     assert_eq!((save.path.as_str(), save.body), ("bank.x", Lines::one(Line::from(2))));
@@ -115,7 +117,7 @@ fn code_is_found_again() -> Result<()> {
     let names =
         |found: Vec<Declaration>| -> Vec<String> { found.into_iter().map(|it| it.name).collect() };
     assert_eq!(names(store.about("who is keeping what?", None::<&Letters>, 9)?), ["save"]);
-    assert_eq!(names(store.about("b", Some(&Letters), 1)?), ["pay"]);
+    assert_eq!(names(store.about("b", Some(&LETTERS), 1)?), ["pay"]);
     // What was read before is gone, and what was said is not.
     let says = Note {
         path: "bank.x".into(),
@@ -124,12 +126,13 @@ fn code_is_found_again() -> Result<()> {
         text: "slow".into(),
     };
     store.notes().add(&says)?;
-    store.keep(&snapshot(&fingerprint("second"), &Graph::default(), &[]), Some(&Letters))?;
+    store.keep(&snapshot(&fingerprint("second"), &Graph::default(), &[]), Some(&LETTERS))?;
     assert!(
         store.declarations().get_named("save").is_err()
-            && store.about("keeping", Some(&Letters), 9)?.is_empty()
+            && store.about("keeping", Some(&LETTERS), 9)?.is_empty()
     );
     assert_eq!(store.notes().find_in_file("bank.x")?, [says]);
+    assert_empty_index(&place)?;
     // Who closes it last leaves one file.
     drop(Store::open(&place.join("a.db"))?);
     drop(store);
@@ -140,9 +143,10 @@ fn code_is_found_again() -> Result<()> {
 /// The tables may be others in the next version: what somebody said comes along.
 #[test]
 fn what_was_said_outlives_the_tables() -> Result<()> {
+    type Embedding = (Vec<u8>, String, Vec<u8>);
     let (place, store) = store("outlived")?;
     let (graph, texts) = code();
-    store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&Letters))?;
+    store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&LETTERS))?;
     drop(store);
     let path = place.join("a.db");
     let before = Connection::open(&path)?;
@@ -151,13 +155,31 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
         create table note(id integer primary key, mood text, text text, author text, symbol text, path text);
         create index note_at on note(path);
         insert into note values (7, 'bad', 'slow', 'me', 'save', 'bank.x');
-        create table gone(name text);
+        create table stamp(text text not null) strict;
+        insert into stamp values ('old');
+        create table origin(name text primary key, value text) strict;
+        insert into origin values ('remote', 'upstream');
+        create table bookmarks(name text);
+        insert into bookmarks values ('saved');
+        create table docs_documents(
+            id text primary key, template text not null, body text not null,
+            hashes text not null, generation integer not null
+        ) strict;
+        insert into docs_documents values ('guide', 'overview', 'reviewed', '{}', 3);
         create table workflow_run(id integer primary key);
         insert into workflow_run values (9);
         create table architecture_state(path text);
         insert into architecture_state values ('accepted');
         pragma user_version = 1;",
     )?;
+    let embeddings = |db: &Connection| -> Result<Vec<Embedding>> {
+        let mut query =
+            db.prepare("select digest, model, vector from embedding order by digest")?;
+        let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    };
+    let vectors = embeddings(&before)?;
+    assert!(!vectors.is_empty());
     drop(before);
     let store = Store::open(&path)?;
     let [path, qualified, author, text] = ["bank.x", "save", "me", "slow"].map(str::to_owned);
@@ -178,11 +200,13 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
         after.query_row(state, [], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?,
         (9, "accepted".into())
     );
-    let tables = "select count(*) from sqlite_schema where name = 'gone'";
-    assert_eq!(
-        Connection::open(place.join("a.db"))?.query_row(tables, [], |row| row.get::<_, i32>(0))?,
-        0
-    );
+    assert!(!after.table_exists(None, "stamp")?);
+    assert_eq!(embeddings(&after)?, vectors);
+    let unrelated = "select value, bookmarks.name, body from origin, bookmarks, docs_documents
+                     where origin.name = 'remote' and id = 'guide' and generation = 3";
+    let kept: (String, String, String) =
+        after.query_row(unrelated, [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+    assert_eq!(kept, ("upstream".into(), "saved".into(), "reviewed".into()));
     Ok(())
 }
 
@@ -239,5 +263,122 @@ fn what_is_asked_is_answered() -> Result<()> {
     let copy = place.join("b.db");
     store.copy(&copy)?;
     assert_eq!(Store::open(&copy)?.declarations().get_named("save")?, save);
+    Ok(())
+}
+
+#[test]
+fn replacing_declarations_uses_indexed_foreign_keys() -> Result<()> {
+    let (place, _store) = store("foreign_keys")?;
+    let on = Connection::open(place.join("a.db"))?;
+    on.pragma_update(None, "foreign_keys", true)?;
+    let mut plan = on.prepare("explain query plan delete from declaration")?;
+    for detail in plan.query_map([], |row| row.get::<_, String>(3))? {
+        let detail = detail?;
+        assert!(
+            !detail.starts_with("SCAN mention") && !detail.starts_with("SCAN reference"),
+            "{detail}"
+        );
+    }
+    Ok(())
+}
+
+fn rejected_replacement(
+    name: &str,
+    invalidate: impl FnOnce(&mut Graph, &mut [Document]),
+) -> Result<()> {
+    let (place, store) = store(name)?;
+    let (mut graph, mut texts) = code();
+    let first = fingerprint("first");
+    store.keep(&snapshot(&first, &graph, &texts), None::<&Letters>)?;
+    let save = store.declarations().get_named("save")?;
+    let users = store.references().find_of(&save)?;
+
+    graph.files[0].path = "other.x".into();
+    texts[0].text = "changed".into();
+    invalidate(&mut graph, &mut texts);
+    let second = fingerprint("second");
+    assert!(store.keep(&snapshot(&second, &graph, &texts), None::<&Letters>).is_err());
+
+    assert!(store.is_of(&first)? && !store.is_of(&second)?);
+    assert_eq!(store.declarations().get_named("save")?, save);
+    assert_eq!(store.references().find_of(&save)?, users);
+    assert_eq!(store.about("keeping", None::<&Letters>, 9)?, [save]);
+    // Search joins postings to declarations, hiding any orphan.
+    let on = Connection::open(place.join("a.db"))?;
+    let orphan =
+        "select exists(select 1 from posting where rowid not in (select id from declaration))";
+    assert!(!on.query_row(orphan, [], |row| row.get::<_, bool>(0))?);
+    Ok(())
+}
+
+#[test]
+fn rejects_missing_declaration_parent() -> Result<()> {
+    rejected_replacement("missing_parent", |graph, _| {
+        graph.declarations[1].syntax.parent = Some(99.into());
+    })
+}
+
+#[test]
+fn rejects_missing_reference_declaration() -> Result<()> {
+    rejected_replacement("missing_reference_declaration", |graph, _| {
+        graph.references[0].target =
+            Target::Declaration { id: 99.into(), file: FileId::from(0), origins: Vec::new() };
+    })
+}
+
+#[test]
+fn rejects_missing_reference_file() -> Result<()> {
+    rejected_replacement("missing_reference_file", |graph, _| {
+        graph.references[0].target =
+            Target::Declaration { id: 1.into(), file: FileId::from(99), origins: Vec::new() };
+    })
+}
+
+#[test]
+fn rejects_orphaned_posting_when_digest_has_no_declaration() -> Result<()> {
+    rejected_replacement("missing_digest_declaration", |_, texts| {
+        texts[1].declaration = 99.into();
+    })
+}
+
+#[test]
+fn rejects_cyclic_parent() -> Result<()> {
+    rejected_replacement("cyclic_parent", |graph, _| {
+        graph.declarations[1].syntax.parent = Some(1.into());
+    })
+}
+
+fn assert_empty_index(place: &Path) -> Result<()> {
+    let on = Connection::open(place.join("a.db"))?;
+    for table in ["file", "declaration", "reference", "mention", "posting", "embedding"] {
+        let query = format!("select count(*) from {table}");
+        assert_eq!(on.query_row(&query, [], |row| row.get::<_, i64>(0))?, 0, "{table}");
+    }
+    assert!(!on.prepare("pragma foreign_key_check")?.exists([])?);
+    Ok(())
+}
+
+#[test]
+fn corrupt_cache_does_not_preempt_a_retry() -> Result<()> {
+    let (place, original) = store("retry_cache")?;
+    let cache = place.join("cache");
+    let local = place.join("local");
+    create_dir_all(&cache)?;
+    create_dir_all(&local)?;
+    let cached = cache.join(Store::FILE);
+    std::fs::write(&cached, "not a database")?;
+    assert!(Store::open_in(&local, Some(&cache)).is_err());
+    assert!(!local.join(Store::FILE).exists());
+    std::fs::remove_file(&cached)?;
+    let note = Note {
+        path: "bank.x".into(),
+        qualified: "save".into(),
+        author: "me".into(),
+        text: "cached".into(),
+    };
+    original.notes().add(&note)?;
+    original.copy(&cached)?;
+    let restored = Store::open_in(&local, Some(&cache))?;
+    assert_eq!(restored.notes().find_in_file("bank.x")?, [note]);
     Ok(())
 }

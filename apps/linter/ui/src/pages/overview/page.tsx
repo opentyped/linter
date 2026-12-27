@@ -1,4 +1,4 @@
-import { acceptedLabel, Lineup, type Reports } from "@/_components/report";
+import { acceptedLabel, Lineup, PartialChecks, type Reports } from "@/_components/report";
 import styled from "@emotion/styled";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -69,14 +69,15 @@ export function Overview({
   repo,
   problems,
   tools,
-}: Reports & { repo: Resource<Repo>; tools: Resource<Tool[]> }) {
+  skipped,
+}: Reports & { skipped: string[]; repo: Resource<Repo>; tools: Resource<Tool[]> }) {
   const files = repo.data?.files.filter((f) => !f.test);
   const open = problems.data?.filter((p) => !p.known);
 
   const metrics = [
     ["Source files", files?.length, "layers"],
-    ["Open issues", open?.length, "issues"],
-    [acceptedLabel, problems.data?.filter((p) => p.known).length, "issues/accepted"],
+    ["Open issues", open?.length, "issues", skipped],
+    [acceptedLabel, problems.data?.filter((p) => p.known).length, "issues/accepted", skipped],
     ["MCP tools", tools.data?.length, "tools"],
   ] as const;
   return (
@@ -89,15 +90,16 @@ export function Overview({
       </Lineup>
       <Messages {...{ arch, repo, problems, tools }} />
       <Metrics className="metrics">
-        {metrics.map(([name, total, path]) => (
+        {metrics.map(([name, total, path, omitted]) => (
           <a className="card" href={`#/${path}`} key={name}>
             <Arrow fontSize="small" />
             {name}
+            {omitted && <PartialChecks skipped={omitted} />}
             <b>{total?.toLocaleString() ?? "—"}</b>
           </a>
         ))}
       </Metrics>
-      {arch.data && !unavailable(arch) && <Charts {...{ repo, open, problems }} />}
+      {arch.data && !unavailable(arch) && <Charts {...{ repo, open, problems, skipped }} />}
     </div>
   );
 }
@@ -127,10 +129,12 @@ function Messages({
 function Charts({
   repo,
   open,
+  skipped,
   problems,
 }: {
   repo: Resource<Repo>;
   open?: Problem[];
+  skipped: string[];
   problems: Resource<Problem[]>;
 }) {
   const files = repo.data?.files.filter((f) => !f.test);
@@ -164,10 +168,15 @@ function Charts({
       </div>
       <div className="card">
         <Lineup className="lineup">
-          <h3>Issues by rule</h3>
+          <h3>
+            Issues by rule
+            <PartialChecks skipped={skipped} />
+          </h3>
           <Button href="#/issues">All issues</Button>
         </Lineup>
-        {open?.length === 0 && <p>No open issues.</p>}
+        {open?.length === 0 && (
+          <p>{skipped.length ? "No open issues found by completed checks." : "No open issues."}</p>
+        )}
         {!problems.data && !problems.error && <Status />}
         {[...counts]
           .sort((a, b) => b[1].length - a[1].length)

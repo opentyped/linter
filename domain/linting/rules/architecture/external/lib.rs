@@ -8,9 +8,10 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Area, Finding, Line, Path, Programs, Repository, Setting, Verdict, name::Pattern};
+use sdk::{Context, Finding, Line, Path, Repository, Verdict, name::Pattern};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let allowed = Pattern::from(setting.texts()?);
     let lost = area.sources.iter().find(|path| repository.file(path).package.is_none());
     if let Some(lost) = lost {

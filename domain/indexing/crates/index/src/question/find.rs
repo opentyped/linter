@@ -1,6 +1,7 @@
 use std::slice;
 
 use anyhow::{Result, ensure};
+use error::Kind;
 
 use super::Subject;
 use crate::{Index, answer::Declarations};
@@ -13,6 +14,9 @@ pub(crate) fn answer(index: &Index, name: &str, max: u32) -> Result<Declarations
     if found.is_empty() && name.contains(['.', ':']) {
         return Ok(Declarations::from(slice::from_ref(Subject::named(index, name)?.declaration())));
     }
-    ensure!(!found.is_empty(), "nothing is called `{name}`: `*` is any text");
+    ensure!(
+        !found.is_empty(),
+        Kind::NotFound.message(format!("nothing is called `{name}`: `*` is any text"))
+    );
     Ok(Declarations::first(&found, max as usize))
 }

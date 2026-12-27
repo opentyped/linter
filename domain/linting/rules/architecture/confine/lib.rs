@@ -11,11 +11,10 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{
-    Area, Finding, Layer, Line, Path, Programs, Repository, Setting, Verdict, name::Pattern,
-};
+use sdk::{Context, Finding, Layer, Line, Path, Repository, Verdict, name::Pattern};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let globs = Pattern::from(setting.texts()?);
     let hint: Option<String> = setting.property("hint")?;
     let [to] = setting.inside() else { return Err(SHAPE.into()) };

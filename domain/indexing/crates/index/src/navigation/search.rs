@@ -3,7 +3,9 @@ use super::rank::{self, inside};
 use std::collections::HashSet;
 
 use anyhow::{Result, ensure};
+use error::Kind as FailureKind;
 use graph::Kind;
+use source::Root;
 use store::{Declaration, Directory, File};
 
 use super::Item;
@@ -16,8 +18,11 @@ pub(super) fn page(
     count: usize,
     start: usize,
 ) -> Result<super::Page> {
-    ensure!((1..=100).contains(&count), "limit must be 1–100");
-    ensure!(start <= 100_000, "narrow the search scope");
+    ensure!(
+        (1..=100).contains(&count),
+        FailureKind::InvalidArgument.message("limit must be 1–100")
+    );
+    ensure!(start <= 100_000, FailureKind::InvalidArgument.message("narrow the search scope"));
     let (hits, incomplete) = answer(index, query, within, start + count + 1)?;
     let mut page = super::Page::new(hits, start, count, 6000);
     if incomplete {
@@ -40,9 +45,9 @@ fn answer(
     limit: usize,
 ) -> Result<(Vec<Item>, bool)> {
     let query = query.trim().trim_start_matches("./");
-    ensure!(!query.is_empty(), "provide a search query");
+    ensure!(!query.is_empty(), FailureKind::InvalidArgument.message("provide a search query"));
     let scope = scope_path(within.unwrap_or(""));
-    if let Some(item) = exact(index, query, scope) {
+    if let Some(item) = exact(index, query, scope)? {
         return Ok((vec![item], false));
     }
     let lower = query.to_lowercase();
@@ -57,7 +62,7 @@ fn answer(
     }
     let selector = !startup && rank::selector(query);
     let (lines, incomplete) = if hits.is_empty() && !rank::question(&lower) {
-        literal(index, &files, &lower, count)
+        literal(&index.root, &files, &lower, count)?
     } else {
         (vec![], false)
     };
@@ -102,17 +107,18 @@ fn programs(index: &Index, scope: &str, query: &str) -> Result<Vec<(u8, Item)>> 
     Ok(entries.iter().map(|d| (0, Item::declaration(d, "startup"))).collect())
 }
 
-fn exact(index: &Index, query: &str, scope: &str) -> Option<Item> {
+fn exact(index: &Index, query: &str, scope: &str) -> Result<Option<Item>> {
     if !query.contains(['.', ':', '/']) {
-        return None;
+        return Ok(None);
     }
     let name = query.replace("::", ".");
-    let d = index.store.declarations().get_named(&name).ok()?;
-    if !inside(scope, &d.path) {
-        return None;
-    }
+    let found = crate::lookup::optional(index.store.declarations().get_named(&name))?;
+    Ok(found.filter(|d| inside(scope, &d.path)).as_ref().map(exact_item))
+}
+
+fn exact_item(d: &Declaration) -> Item {
     let role = if d.kind == Kind::File { "file" } else { "match" };
-    Some(Item::declaration(&d, role))
+    Item::declaration(d, role)
 }
 
 fn path_matches(files: &[File], lower: &str) -> Vec<(u8, Item)> {
@@ -172,67 +178,85 @@ fn candidate(d: &Declaration, scope: &str) -> bool {
 }
 
 fn spellings(index: &Index, lower: &str, scope: &str) -> Result<Vec<(u8, Item)>> {
-    let declarations = index.store.declarations();
     let mut hits = Vec::new();
-    let name = lower.replace("::", ".");
     // Tool spellings such as workflow_start also name enum variants like WorkflowStart.
     let compact = lower.replace(['_', '-'], "");
     if compact != lower && !compact.is_empty() {
-        for d in declarations.find_by_name(&compact, u32::MAX)? {
-            if candidate(&d, scope) && d.name.to_lowercase() == compact {
-                hits.push((1, Item::declaration(&d, "match")));
-            }
-        }
+        let found = candidates(index, &compact, scope)?;
+        let exact = found.iter().filter(|d| d.name.to_lowercase() == compact);
+        hits.extend(exact.map(|d| (1, Item::declaration(d, "match"))));
     }
-    if let Some((_, leaf)) = name.rsplit_once('.')
-        && !leaf.is_empty()
-    {
-        let tail = format!(".{name}");
-        for d in declarations.find_by_name(leaf, u32::MAX)? {
-            if !candidate(&d, scope) {
-                continue;
-            }
-            let qualified = d.qualified.to_lowercase();
-            if qualified == name || qualified.ends_with(&tail) {
-                hits.push((0, Item::declaration(&d, "match")));
-            }
-        }
-    }
+    hits.extend(qualified(index, &lower.replace("::", "."), scope)?);
     Ok(hits)
 }
 
+fn candidates(index: &Index, name: &str, scope: &str) -> Result<Vec<Declaration>> {
+    let mut found = index.store.declarations().find_by_name(name, u32::MAX)?;
+    found.retain(|d| candidate(d, scope));
+    Ok(found)
+}
+
+fn qualified(index: &Index, name: &str, scope: &str) -> Result<Vec<(u8, Item)>> {
+    let Some((_, leaf)) = name.rsplit_once('.').filter(|(_, leaf)| !leaf.is_empty()) else {
+        return Ok(vec![]);
+    };
+    let tail = format!(".{name}");
+    let found = candidates(index, leaf, scope)?;
+    let matches = found.iter().filter(|d| {
+        let full = d.qualified.to_lowercase();
+        full == name || full.ends_with(&tail)
+    });
+    Ok(matches.map(|d| (0, Item::declaration(d, "match"))).collect())
+}
+
 /// Search only indexed text, including files without a parser. Bound cold reads on a miss.
-fn literal(index: &Index, files: &[File], query: &str, limit: usize) -> (Vec<Item>, bool) {
-    let mut remaining = 16 * 1024 * 1024;
-    let mut incomplete = false;
+fn literal(root: &Root, files: &[File], query: &str, limit: usize) -> Result<(Vec<Item>, bool)> {
+    let mut scan = Scan { remaining: 16 * 1024 * 1024, incomplete: false };
     let mut items = Vec::new();
     for (i, file) in files.iter().enumerate() {
         if items.len() >= limit {
             break;
         }
-        if i >= 2048 || remaining == 0 {
-            return (items, true);
+        if i >= 2048 || scan.remaining == 0 {
+            return Ok((items, true));
         }
-        let path = index.root().join(&file.path);
-        let Ok(meta) = path.symlink_metadata() else { continue };
-        if !meta.is_file() || path.canonicalize().as_ref().ok() != Some(&path) {
-            continue;
+        if let Some(text) = scan.text(root, &file.path)? {
+            items.extend(lines(file, &text, query, limit - items.len()));
         }
-        if meta.len() > remaining.min(1024 * 1024) {
-            incomplete = true;
-            continue;
-        }
-        remaining -= meta.len();
-        let Ok(text) = index.root.text(&file.path) else { continue };
-        if text.contains('\0') || !text.to_lowercase().contains(query) {
-            continue;
-        }
-        items.extend(lines(file, &text, query, limit - items.len()));
     }
-    (items, incomplete)
+    Ok((items, scan.incomplete))
+}
+
+struct Scan {
+    remaining: u64,
+    incomplete: bool,
+}
+
+impl Scan {
+    fn text(&mut self, root: &Root, path: &str) -> Result<Option<String>> {
+        let Some(size) = regular_size(root, path)? else { return Ok(None) };
+        if size > self.remaining.min(1024 * 1024) {
+            self.incomplete = true;
+            return Ok(None);
+        }
+        self.remaining -= size;
+        let bytes = root.read(path)?;
+        Ok(String::from_utf8(bytes).ok().filter(|text| !text.contains('\0')))
+    }
+}
+
+fn regular_size(root: &Root, path: &str) -> Result<Option<u64>> {
+    let file = root.directory.join(path);
+    let reading = |error| source::read_error(error, path);
+    let meta = file.symlink_metadata().map_err(reading)?;
+    let regular = meta.is_file() && file.canonicalize().map_err(reading)? == file;
+    Ok(regular.then_some(meta.len()))
 }
 
 fn lines(file: &File, text: &str, query: &str, limit: usize) -> Vec<Item> {
+    if !text.to_lowercase().contains(query) {
+        return vec![];
+    }
     let matches = (1_u32..)
         .zip(text.lines())
         .filter(|(_, raw)| raw.to_lowercase().contains(query))
@@ -247,4 +271,24 @@ fn lines(file: &File, text: &str, query: &str, limit: usize) -> Vec<Item> {
             line: Some(line),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{File, Root, literal};
+    use anyhow::{Context as _, Result};
+    use error::{Error as Failure, Kind};
+
+    #[test]
+    fn missing_indexed_file_fails_literal_search() -> Result<()> {
+        let directory = std::env::current_dir()?;
+        let root = Root { here: directory.clone(), directory };
+        let file = File { path: "missing-indexed-file.txt".into(), language: None, test: false };
+        let error = literal(&root, &[file], "query", 5).err().context("expected a read error")?;
+        assert!(error.is::<std::io::Error>());
+        let failure = Failure::from(error);
+        assert_eq!(failure.kind, Kind::NotFound);
+        assert!(failure.message.contains("missing-indexed-file.txt"));
+        Ok(())
+    }
 }

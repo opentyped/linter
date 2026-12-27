@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use download::Cache;
-use hash::Sha256;
 use store::Store;
 
 /// The directory of a repository that keeps what it is held to, and its index beside that.
@@ -31,8 +30,7 @@ impl Storage {
 
     /// The one in `cache` for the repository at `root`, by its path.
     pub(crate) fn cache(root: &Path, cache: &Cache) -> Self {
-        let name = Sha256::of(root.as_os_str().as_encoded_bytes()).to_string();
-        Self::Cache(cache.directory().join("indexes").join(name))
+        Self::Cache(store::local::cached(root, cache.directory()))
     }
 
     /// Whether `directory` has an `arch/` of its own, and with it a place for an index: one that holds what the
@@ -47,18 +45,10 @@ impl Storage {
         directory
     }
 
-    /// The index file.
-    pub(crate) fn file(&self) -> PathBuf {
-        self.directory().join(Store::FILE)
-    }
-
     /// Whether the file at `path`, from the root of the repository, is the index or one kept beside it: it is no
     /// file of the code, also where Git was not told so. None is, of one kept in the cache.
-    pub(crate) fn holds(&self, path: &str) -> bool {
-        match self {
-            Self::Arch(_) => path.starts_with(&format!("{ARCH}/{}", Store::FILE)),
-            Self::Cache(_) => false,
-        }
+    pub(crate) fn holds(&self, path: &Path) -> bool {
+        matches!(self, Self::Arch(_)) && store::local::is_internal(path)
     }
 
     /// Makes the directory, where it is not there, and a `.gitignore` that hides the index and what is kept beside
@@ -68,6 +58,6 @@ impl Storage {
     ///
     /// When it cannot be written.
     pub(crate) fn prepare(&self) -> Result<()> {
-        Store::prepare(self.directory())
+        store::local::prepare(self.directory())
     }
 }

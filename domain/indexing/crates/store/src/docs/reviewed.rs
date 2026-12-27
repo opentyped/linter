@@ -1,12 +1,27 @@
 use super::{
-    evidence::{Evidence, Sources},
+    evidence::{Evidence, Links, Sources},
     files::Hashes,
     input::Input,
+    rejection::Rejection,
 };
 use anyhow::{Context as _, Result, ensure};
 use hash::Sha256;
 use serde::Serialize;
-use serde_json::{Value, json};
+
+/// Document metadata evaluated against the current files.
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+#[schema(as = DocumentSummary)]
+pub struct Summary {
+    id: String,
+    template: String,
+    title: String,
+    #[serde(flatten)]
+    links: Links,
+    /// Whether any associated file changed or disappeared.
+    pub stale: bool,
+    changed: Vec<String>,
+    revision: String,
+}
 
 #[derive(Serialize)]
 pub(super) struct ReviewedDoc {
@@ -22,24 +37,18 @@ impl ReviewedDoc {
         Ok(Sha256::of(&serde_json::to_vec(&(self, live))?).to_string())
     }
 
-    pub(super) fn view(&self, live: &Hashes, full: bool) -> Result<Value> {
-        let mut value = self.summary(live)?;
-        if full {
-            value["body"] = json!(self.body);
-        }
-        Ok(value)
-    }
-
-    fn summary(&self, live: &Hashes) -> Result<Value> {
+    pub(super) fn summary(&self, live: &Hashes) -> Result<Summary> {
         let changed = self.evidence.changed(live);
         let first = self.body.trim().lines().next().unwrap_or_default();
-        let title = first.strip_prefix("# ").unwrap_or(first).trim();
-        Ok(json!({
-            "id": self.id, "template": self.template, "title": title,
-            "files": self.evidence.files, "package": self.evidence.package,
-            "stale": !changed.is_empty(), "changed": changed,
-            "revision": self.revision(live)?
-        }))
+        Ok(Summary {
+            id: self.id.clone(),
+            template: self.template.clone(),
+            title: first.strip_prefix("# ").unwrap_or(first).trim().to_owned(),
+            links: self.evidence.links.clone(),
+            stale: !changed.is_empty(),
+            changed,
+            revision: self.revision(live)?,
+        })
     }
 
     pub(super) fn from_row(row: &rusqlite::Row<'_>) -> Result<Self> {
@@ -57,27 +66,42 @@ impl ReviewedDoc {
         input: Input,
         sources: &mut Sources<'_>,
     ) -> Result<Self> {
-        let generation = if let Some(doc) = previous {
-            doc.review(&input, &sources.observe(&doc.evidence))?
-        } else {
-            ensure!(input.revision.is_none(), "unexpected revision for new document");
-            1
-        };
+        let generation = Self::next_generation(previous, &input, sources)?;
         let evidence = sources.capture(input.files, input.package)?;
         Ok(Self { id: input.id, template: input.template, body: input.body, evidence, generation })
     }
 
+    fn next_generation(
+        previous: Option<&Self>,
+        input: &Input,
+        sources: &mut Sources<'_>,
+    ) -> Result<i64> {
+        if let Some(doc) = previous {
+            return doc.review(input, &sources.observe(&doc.evidence));
+        }
+        ensure!(input.revision.is_none(), Rejection::UnexpectedRevision.document(&input.id));
+        Ok(1)
+    }
+
     fn review(&self, input: &Input, live: &Hashes) -> Result<i64> {
-        let revision =
-            input.revision.as_deref().context("revision required for existing document")?;
-        ensure!(revision == self.revision(live)?, "outdated revision, read the document again");
-        let changed = self.evidence.files != input.files || self.evidence.package != input.package;
+        self.check_revision(input, live)?;
+        let changed = !self.evidence.links.files.iter().eq(input.distinct_files())
+            || self.evidence.links.package != input.package;
         if changed || *live != self.evidence.hashes {
             ensure!(
                 !self.body.split_whitespace().eq(input.body.split_whitespace()),
-                "correct the document when tracked files change"
+                Rejection::UncorrectedDocument.document(&self.id)
             );
         }
         self.generation.checked_add(1).context("revision overflow")
+    }
+
+    fn check_revision(&self, input: &Input, live: &Hashes) -> Result<()> {
+        let revision = input
+            .revision
+            .as_deref()
+            .with_context(|| Rejection::MissingRevision.document(&self.id))?;
+        ensure!(revision == self.revision(live)?, Rejection::StaleRevision.document(&self.id));
+        Ok(())
     }
 }

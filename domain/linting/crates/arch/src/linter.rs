@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use anyhow::{Context as _, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
+use error::Kind;
 use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
@@ -12,8 +13,11 @@ use wasm::{
 };
 
 use crate::{
-    Accepted, Arch,
-    arch::{definition, module, pins, read_with_path},
+    Accepted, Arch, NoLock,
+    arch::{definition, entries, module, pins},
+    database::read_with_path,
+    errors::classify,
+    finished, invalid_spec,
 };
 
 /// How many installed directories are listed: a vendored dependency may be one each.
@@ -39,8 +43,8 @@ impl<'a> Linter<'a> {
     ///
     /// When it is not locked to its very text, the lock cannot be read, or the spec does not read.
     pub fn locked(arch: &'a Arch) -> Result<Self> {
-        let lock = arch.locked()??;
-        let spec = arch.text().parse::<Spec>()?.finished()?;
+        let lock = arch.locked()?.map_err(NoLock::failure)?;
+        let spec = finished(arch.text())?;
         Ok(Self { arch, spec, pins: pins(lock.digests())?, runtime: runtime::start()? })
     }
 
@@ -51,7 +55,7 @@ impl<'a> Linter<'a> {
     ///
     /// When the spec does not read, or the lock is there and cannot be read.
     pub fn last_locked(arch: &'a Arch) -> Result<Self> {
-        let spec = arch.text().parse::<Spec>()?.finished()?;
+        let spec = finished(arch.text())?;
         let last = arch.read::<Lock>()?;
         Ok(Self {
             arch,
@@ -69,7 +73,7 @@ impl<'a> Linter<'a> {
     /// When a language does not read, or what was not written here is among its files.
     pub fn repository(&self) -> Result<Repository> {
         let root = &self.arch.root.directory;
-        let Entries { all, untracked } = source::Repository::open(root)?.entries(root)?;
+        let Entries { all, untracked } = entries(root)?;
         let graph = self.graph(all)?;
         let untracked = untracked.iter().map(ToString::to_string).collect();
         let root = root.clone();
@@ -137,7 +141,7 @@ impl<'a> Linter<'a> {
         let mut report = self.lint(trust)?;
         self.settle(&mut report)?;
         let text = self.arch.text();
-        if spec::format(text)? != text {
+        if spec::format(text).map_err(invalid_spec)? != text {
             let message = "is not written as `linter fmt` writes it".to_owned();
             let finding = Finding::new("spec", Spec::FILE, None, message).hint("linter fmt");
             report.findings.push(finding);
@@ -204,16 +208,21 @@ impl<'a> Linter<'a> {
         // A repository inside stops it before the languages are read: none of its files would be.
         let inner = |entry: &&Entry| matches!(entry, Entry::Repository(_)) && !ignore(entry);
         if let Some(inner) = all.iter().find(inner) {
-            bail!(
+            bail!(Kind::FailedPrecondition.message(format!(
                 "{inner} is a Git repository of its own, so nothing was checked: have .gitignore \
                  leave it out, make it a submodule, or ignore it in arch.spec with a reason"
-            );
+            )));
         }
         let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
         let definitions = self.definitions().map(located).collect::<Result<_>>()?;
         let (root, cache) = (&self.arch.root, &self.arch.cache);
-        let languages =
-            Languages::load(definitions, root, cache, &self.runtime).context("arch.spec")?;
+        let languages = Languages::load(definitions, root, cache, &self.runtime).map_err(|e| {
+            classify(
+                e,
+                Kind::FailedPrecondition,
+                "check the language definitions and modules named in arch.spec",
+            )
+        })?;
         // Installed code stops it once the languages are read: they say what marks it.
         let seen: Vec<String> =
             all.iter().filter(|entry| !ignore(entry)).map(ToString::to_string).collect();
@@ -233,10 +242,12 @@ fn refuse(found: &[Installation]) -> Result<()> {
     };
     ensure!(
         found.is_empty(),
-        "this is installed or built, not written here, so nothing was checked:\n{}{more}\n\
+        Kind::FailedPrecondition.message(format!(
+            "this is installed or built, not written here, so nothing was checked:\n{}{more}\n\
          have .gitignore leave it out, or where it is committed, arch.spec: \
          ignore \"<directory>/**\" reason=\"<why>\"",
-        found.iter().take(LISTED).map(tell).collect::<Vec<_>>().join("\n")
+            found.iter().take(LISTED).map(tell).collect::<Vec<_>>().join("\n")
+        ))
     );
     Ok(())
 }

@@ -2,7 +2,7 @@
 
 use anyhow::{Context as _, Result};
 use pack::{
-    Dependency, Fit, Layout, Line, Manifest, Members, Name, Pack, Pattern, Purpose, Replacement,
+    Dependency, Fit, Layout, Line, Manifest, Members, Name, Pattern, Purpose, Replacement,
     Requirement, Source, Text, Version, Workspace,
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
@@ -11,51 +11,46 @@ use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 const TABLES: [(&str, Purpose); 2] =
     [("dependencies", Purpose::Use), ("dev_dependencies", Purpose::Development)];
 
-/// Dart's pub, as `pubspec.yaml` says.
-struct Pub;
-
-impl Pack for Pub {
-    /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
-        let document = MarkedYaml::load_from_str(text.content())?
-            .into_iter()
-            .next()
-            .context("an empty pubspec.yaml")?;
-        let listed = |table: &str| {
-            let rows =
-                document.get(table).and_then(|table| table.data.as_mapping()).into_iter().flatten();
-            let named = rows.filter_map(|(key, how)| {
-                let line = Line::from(key.span.start.line() as u32);
-                Some(dependency(key.data.as_str()?, line, how))
-            });
-            named.collect::<Vec<_>>()
-        };
-        let needs = |(table, purpose): &(&str, Purpose)| {
-            let listed = listed(table).into_iter();
-            listed.map(|one| Dependency { purpose: Some(*purpose), ..one }).collect::<Vec<_>>()
-        };
-        let together = document.get("workspace").and_then(|all| all.data.as_sequence());
-        let together = together.into_iter().flatten().filter_map(|one| one.data.as_str());
-        let together: Vec<Pattern> = together.map(|one| Pattern::Include(one.to_owned())).collect();
-        let name = said(&document, "name");
-        Ok(Manifest {
-            called: name.map(called),
-            version: Version::written(said(&document, "version")).unwrap_or_default(),
-            workspace: (!together.is_empty()).then(|| Workspace::of(Members::of(together))),
-            layout: Layout { roots: vec!["lib".into()], ..Layout::default() },
-            dependencies: TABLES.iter().flat_map(needs).collect(),
-            replacements: listed("dependency_overrides").into_iter().map(Replacement::of).collect(),
-            ..Manifest::named(name.map(str::to_owned))
-        })
-    }
-
-    /// One of the workspace is taken, or nothing is: <https://dart.dev/tools/pub/workspaces>.
-    fn fits(_: Option<&str>, _: &str) -> Fit {
-        Fit::Yes
-    }
+/// What the manifest that is `text` says.
+fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+    let document = MarkedYaml::load_from_str(text.content())?
+        .into_iter()
+        .next()
+        .context("an empty pubspec.yaml")?;
+    let listed = |table: &str| {
+        let rows =
+            document.get(table).and_then(|table| table.data.as_mapping()).into_iter().flatten();
+        let named = rows.filter_map(|(key, how)| {
+            let line = Line::from(key.span.start.line() as u32);
+            Some(dependency(key.data.as_str()?, line, how))
+        });
+        named.collect::<Vec<_>>()
+    };
+    let needs = |(table, purpose): &(&str, Purpose)| {
+        let listed = listed(table).into_iter();
+        listed.map(|one| Dependency { purpose: Some(*purpose), ..one }).collect::<Vec<_>>()
+    };
+    let together = document.get("workspace").and_then(|all| all.data.as_sequence());
+    let together = together.into_iter().flatten().filter_map(|one| one.data.as_str());
+    let together: Vec<Pattern> = together.map(|one| Pattern::Include(one.to_owned())).collect();
+    let name = said(&document, "name");
+    Ok(Manifest {
+        called: name.map(called),
+        version: Version::written(said(&document, "version")).unwrap_or_default(),
+        workspace: (!together.is_empty()).then(|| Workspace::of(Members::of(together))),
+        layout: Layout { roots: vec!["lib".into()], ..Layout::default() },
+        dependencies: TABLES.iter().flat_map(needs).collect(),
+        replacements: listed("dependency_overrides").into_iter().map(Replacement::of).collect(),
+        ..Manifest::named(name.map(str::to_owned))
+    })
 }
 
-pack::guest!(Pub);
+/// One of the workspace is taken, or nothing is: <https://dart.dev/tools/pub/workspaces>.
+fn fits(_: Option<&str>, _: &str) -> Fit {
+    Fit::Yes
+}
+
+pack::guest!(manifest, fits);
 
 /// What code calls the package `name`.
 fn called(name: &str) -> String {
@@ -90,14 +85,12 @@ mod tests {
     use anyhow::Result;
     use pack::{Purpose, Requirement, Source, Text};
 
-    use pack::Pack as _;
-
-    use super::Pub;
+    use super::manifest;
 
     #[test]
     fn says_what_it_needs() -> Result<()> {
         let text = "name: app\nworkspace:\n  - in/a\ndependencies:\n  http: ^1.6.0\n  flutter:\n    sdk: flutter\n  near:\n    path: ../near\ndev_dependencies:\n  far:\n    git:\n      url: https://x.y/far\n";
-        let said = Pub::manifest(&Text::from(text), &[])?;
+        let said = manifest(&Text::from(text), &[])?;
         assert_eq!(said.called.as_deref(), Some("package:app"));
         let all = said.dependencies.iter();
         let all = all.map(|one| (&*one.package, &one.source, one.line));

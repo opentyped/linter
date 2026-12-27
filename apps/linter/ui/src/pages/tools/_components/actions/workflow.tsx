@@ -1,59 +1,83 @@
 import * as S from "./styles";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import MenuItem from "@mui/material/MenuItem";
-import { Status, type Resource } from "@/_components/status";
-import { current, type Catalog, type Run } from "@/_components/studio/model";
-import { request } from "@/api/http";
+import { getRun, listRuns } from "@/api/http";
+import { useRead } from "@/_components/studio/history";
+import { Status } from "@/_components/status";
+import { current, readCatalog, type Catalog, type Run } from "@/_components/studio/model";
 import { workflowsLink, type Submit, type StepProps, type WorkflowProps } from "./model";
 
 export function Workflow({ name, submit, revision }: WorkflowProps & { revision: number }) {
-  const { state, refresh } = useCatalog(revision);
-  const [selected, choose] = useState("");
-  const catalog = state.data;
-  const runs = recent(catalog);
-  const run = runs.find((r) => String(r.id) === selected);
+  const [attempt, retry] = useState(0);
+  const start = name === "start";
+  const catalog = useRead(readCatalog, start ? attempt : undefined);
   return (
     <>
-      {catalog && name === "start" && <Start workflows={catalog.workflows} submit={submit} />}
-      {catalog && name !== "start" && (
-        <>
-          <TextField
-            select
-            label={name === "status" && !run ? "Latest run" : "Run"}
-            value={run ? selected : ""}
-            onChange={(e) => {
-              choose(e.target.value);
-            }}
-          >
-            <MenuItem value="">{name === "status" ? "Latest run" : "Choose a run"}</MenuItem>
-            {runs.map((r) => (
-              <MenuItem key={r.id} value={String(r.id)}>
-                #{r.id} · {r.name} · {current(r)?.status ?? "complete"}
-              </MenuItem>
-            ))}
-          </TextField>
-          {name === "status" ? (
-            <Button
-              variant="contained"
-              onClick={() => {
-                submit(run ? { run: run.id } : {});
-              }}
-            >
-              View status
-            </Button>
-          ) : (
-            run && <Update key={run.id} {...{ run, name, submit }} />
-          )}
-        </>
-      )}
-      {!catalog && <Status error={state.error} />}
+      {start &&
+        (catalog.data ? (
+          <Start workflows={catalog.data.workflows} submit={submit} />
+        ) : (
+          <Status error={catalog.error} />
+        ))}
+      {!start && <Picker {...{ name, submit }} revision={revision + attempt} />}
       <S.Links>
         <Button href={workflowsLink}>Open workflows</Button>
-        <Button onClick={refresh}>Refresh</Button>
+        <Button
+          onClick={() => {
+            retry((n) => n + 1);
+          }}
+        >
+          Refresh
+        </Button>
       </S.Links>
+    </>
+  );
+}
+
+function Picker({ name, submit, revision }: WorkflowProps & { revision: number }) {
+  const list = useRead(listRuns, revision);
+  const [selected, choose] = useState("");
+  const runs = list.data ?? [];
+  const run = runs.find((r) => String(r.id) === selected);
+  const detail = useRead(getRun, name === "status" ? undefined : run?.id);
+  if (!list.data) return <Status error={list.error} />;
+  return (
+    <>
+      <TextField
+        select
+        label={name === "status" && !run ? "Latest run" : "Run"}
+        value={run ? selected : ""}
+        onChange={(e) => {
+          choose(e.target.value);
+        }}
+      >
+        <MenuItem value="">{name === "status" ? "Latest run" : "Choose a run"}</MenuItem>
+        {runs.map((r) => (
+          <MenuItem key={r.id} value={String(r.id)}>
+            #{r.id} · {r.name} · {r.status}
+          </MenuItem>
+        ))}
+      </TextField>
+      {name === "status" ? (
+        <Button
+          variant="contained"
+          onClick={() => {
+            submit(run ? { run: run.id } : {});
+          }}
+        >
+          View status
+        </Button>
+      ) : (
+        run &&
+        (detail.data ? (
+          <Update key={run.id} run={detail.data} {...{ name, submit }} />
+        ) : (
+          <Status error={detail.error} />
+        ))
+      )}
     </>
   );
 }
@@ -158,6 +182,13 @@ function Apply({ run, item, submit }: StepProps) {
     </>
   );
 }
+const labels: Record<Run["marks"][number], string> = {
+  active: "Active",
+  done: "Done",
+  blocked: "Blocked",
+  skipped: "Skipped",
+};
+
 function Mark({ run, item, submit }: StepProps) {
   const [status, set] = useState("");
   const [note, write] = useState("");
@@ -167,7 +198,7 @@ function Mark({ run, item, submit }: StepProps) {
       <p>Done when · {item.task.done}</p>
       {approval && (
         <Alert severity="info">
-          Only a person can approve the proposal. Open Workflows and select Runs to review it.
+          Only a person can approve this task. Open Workflows and select Runs to review it.
         </Alert>
       )}
       <TextField
@@ -178,10 +209,11 @@ function Mark({ run, item, submit }: StepProps) {
           set(e.target.value);
         }}
       >
-        {item.status !== "active" && <MenuItem value="active">Active</MenuItem>}
-        {!approval && <MenuItem value="done">Done</MenuItem>}
-        <MenuItem value="blocked">Blocked</MenuItem>
-        {!item.operation && <MenuItem value="skipped">Skipped</MenuItem>}
+        {run.marks.map((value) => (
+          <MenuItem key={value} value={value}>
+            {labels[value]}
+          </MenuItem>
+        ))}
       </TextField>
       <TextField
         multiline
@@ -208,34 +240,4 @@ function Mark({ run, item, submit }: StepProps) {
       </Button>
     </>
   );
-}
-function useCatalog(revision: number) {
-  const [attempt, retry] = useState(0);
-  const [state, set] = useState<Resource<Catalog>>({});
-
-  useEffect(() => {
-    let live = true;
-    void request<Catalog>("/api/catalog").then(
-      (data) => {
-        if (live) set({ data });
-      },
-      (err: unknown) => {
-        if (live) set({ error: String(err) });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [revision, attempt]);
-  return {
-    state,
-    refresh: () => {
-      set({});
-      retry((n) => n + 1);
-    },
-  };
-}
-
-function recent(catalog?: Catalog) {
-  return catalog?.runs.toSorted((a, b) => b.id - a.id) ?? [];
 }

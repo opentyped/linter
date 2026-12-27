@@ -3,28 +3,25 @@
 import type { Rect } from "./layout";
 import type { Flow } from "./tree";
 
-export type Point = [number, number];
+type Point = [number, number];
 
-const STEPS = 18;
-
-export function curve({ from, to, count }: Flow): { path: Point[]; head: Point[]; wide: number } {
+export function curve({ from, to, count }: Flow) {
   const wide = Math.min(8, 1 + Math.sqrt(count) / 3);
   const down = to.y > from.y + from.h / 2;
   const beside = Math.abs(to.y - from.y) < Math.min(from.h, to.h) / 2;
-  const [a, b] = beside ? sides(from, to) : ends(from, to, down);
-  const [dx, dy] = beside ? [0, -30] : [0, (b[1] - a[1]) / 2];
-  const long = 6 + wide * 1.5;
-  const turn: Point = beside ? [0, 1] : [0, down ? 1 : -1];
-  const tip: Point = [b[0] - turn[0] * long, b[1] - turn[1] * long];
-  const path = Array.from({ length: STEPS + 1 }, (_, at): Point => {
-    const [t, u] = [at / STEPS, 1 - at / STEPS];
-    const mix = (p: number, q: number, r: number, s: number) =>
-      u * u * u * p + 3 * u * u * t * q + 3 * u * t * t * r + t * t * t * s;
-    const bend = beside ? dy : -dy;
-    return [mix(a[0], a[0] + dx, tip[0], tip[0]), mix(a[1], a[1] + dy, tip[1] + bend, tip[1])];
-  });
-  const side = long / 2;
-  return { path, wide, head: [b, [tip[0] - side, tip[1]], [tip[0] + side, tip[1]]] };
+  const [[x, y], [endX, endY]] = beside ? sides(from, to) : ends(from, to, down);
+  const bend = beside ? -30 : (endY - y) / 2;
+  const length = 6 + wide * 1.5;
+  const base = endY + (beside || down ? -length : length);
+  const path = new Path2D();
+  path.moveTo(x, y);
+  path.bezierCurveTo(x, y + bend, endX, base + (beside ? bend : -bend), endX, base);
+  const head = new Path2D();
+  head.moveTo(endX, endY);
+  head.lineTo(endX - length / 2, base);
+  head.lineTo(endX + length / 2, base);
+  head.closePath();
+  return { path, wide, head };
 }
 
 /** Points on facing edges, toward each other, so that arrows to many do not start as one. */

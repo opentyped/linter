@@ -5,8 +5,8 @@
 //! layer "page" "ui" { eslint "src" }
 //! ```
 
-use sdk::{Area, Finding, Line, Path, Programs, Repository, Setting, Verdict, programs::Command};
-use serde_json::Value;
+use sdk::{Context, Finding, Line, Path, Verdict, programs::Command};
+use serde::Deserialize;
 
 /// What it ends with when all it has to say is what it found.
 const FOUND: i32 = 1;
@@ -14,7 +14,8 @@ const FOUND: i32 = 1;
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/eslint";
 
-fn check(setting: &Setting, area: &Area, _: &Repository, programs: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, programs, .. } = ctx;
     let paths = setting.texts()?;
     if paths.is_empty() {
         return Err("`eslint` takes what it is to look at".into());
@@ -28,22 +29,66 @@ fn check(setting: &Setting, area: &Area, _: &Repository, programs: &Programs) ->
             found.push(run.failure());
             continue;
         }
-        let files: Vec<Value> = serde_json::from_str(&run.printed)
-            .map_err(|error| format!("eslint printed something else: {error}"))?;
-        found.extend(files.iter().flat_map(|file| {
-            let path = file["filePath"].as_str().unwrap_or_default();
-            let path = run.locate(path);
-            let messages = file["messages"].as_array().into_iter().flatten();
-            messages.filter_map(|message| read(&path, message)).collect::<Vec<_>>()
-        }));
+        let diagnostics = report(&run)?;
+        if run.failed() && diagnostics.is_empty() {
+            found.push(run.failure());
+        }
+        found.extend(diagnostics);
     }
     Ok(found)
 }
 
-fn read(path: &Path, message: &Value) -> Option<Finding> {
-    let rule = message["ruleId"].as_str().map(|rule| format!(" ({rule})")).unwrap_or_default();
-    let line = message["line"].as_u64().and_then(|line| u32::try_from(line).ok());
-    Some(Finding::at(path, line.map(Line::from), format!("{}{rule}", message["message"].as_str()?)))
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FileReport {
+    file_path: String,
+    messages: Vec<Diagnostic>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Diagnostic {
+    rule_id: Option<String>,
+    line: Option<u32>,
+    message: String,
+}
+
+fn report(run: &sdk::programs::Run) -> Verdict {
+    let files: Vec<FileReport> = serde_json::from_str(&run.printed)
+        .map_err(|error| format!("invalid eslint report: {error}"))?;
+    let mut found = Vec::new();
+    for file in files {
+        if file.file_path.trim().is_empty() {
+            return Err("eslint reported an empty file path".into());
+        }
+        let path = run.locate(&file.file_path);
+        for message in file.messages {
+            found.push(message.finding(&path)?);
+        }
+    }
+    Ok(found)
+}
+
+impl Diagnostic {
+    fn finding(self, path: &Path) -> Result<Finding, sdk::Refusal> {
+        if self.message.trim().is_empty() {
+            return Err("eslint reported an empty diagnostic".into());
+        }
+        let rule = self.rule_id.map(|rule| format!(" ({rule})")).unwrap_or_default();
+        Ok(Finding::at(path, self.line.map(Line::from), format!("{}{rule}", self.message)))
+    }
 }
 
 sdk::rule!(check);
+
+#[cfg(test)]
+mod tests {
+    use super::FileReport;
+
+    #[test]
+    fn every_file_and_diagnostic_must_be_readable() {
+        for text in ["[{}]", r#"[{"filePath":"a","messages":[{}]}]"#] {
+            assert!(serde_json::from_str::<Vec<FileReport>>(text).is_err());
+        }
+    }
+}

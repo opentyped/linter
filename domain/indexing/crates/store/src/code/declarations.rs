@@ -1,4 +1,5 @@
 use anyhow::{Result, bail};
+use error::Kind as FailureKind;
 use graph::{Graph, Kind};
 use rusqlite::{Connection, Row};
 use sea_query::{
@@ -152,12 +153,17 @@ impl Declarations<'_> {
             return Ok(file);
         }
         match found.len() {
-            0 => bail!("`{name}` is nothing that is declared here"),
+            0 => bail!(
+                FailureKind::NotFound.message(format!("`{name}` is nothing that is declared here"))
+            ),
             1 => Ok(found.remove(0)),
             _ => {
                 let places = found.iter().map(|one| format!("{}  {}", one.place(), one.signature));
                 let places = places.collect::<Vec<_>>().join("\n");
-                bail!("`{name}` is several: ask for one by its line\n{places}")
+                bail!(
+                    FailureKind::InvalidArgument
+                        .message(format!("`{name}` is several: ask for one by its line\n{places}"))
+                )
             }
         }
     }

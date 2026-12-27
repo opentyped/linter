@@ -1,16 +1,19 @@
-use std::{collections::BTreeMap, path::Path, sync::OnceLock};
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    sync::{Mutex, OnceLock, PoisonError},
+};
 
 use anyhow::{Context as _, Result};
 use download::Cache;
 use graph::{Graph, Mention};
-use source::{Code, Entry, Languages, Repository, Root, Selection};
+use source::{Builtins, Entry, Repository, Root};
 use store::{Declaration, Directory, Document, Snapshot, Store};
-use wasm::runtime;
 
 use crate::{
     answer::Status,
     embedding::{Definition, Model},
-    fingerprint,
+    fingerprint::Inputs,
     lock::Lock,
     storage::Storage,
 };
@@ -24,6 +27,7 @@ pub struct Index {
     /// Where it is kept.
     pub(crate) storage: Storage,
     cache: Cache,
+    builtins: Mutex<Builtins>,
     /// The model it is searched with beside words, once it was read.
     model: OnceLock<Model>,
 }
@@ -59,17 +63,11 @@ impl Index {
     /// searched with, where it was read already.
     fn of(root: Root, storage: Storage, cache: &Cache, model: Option<Model>) -> Result<Self> {
         storage.prepare()?;
-        // Who makes one makes it alone.
-        let lock = Lock::take(&storage)?;
-        let (own, before) = (storage.file(), Storage::cache(&root.directory, cache).file());
-        // What was noted while it was elsewhere comes with it.
-        if !own.exists() && before.exists() {
-            Store::open(&before)?.copy(&own)?;
-        }
-        let store = Store::open(&own)?;
-        drop(lock);
+        let previous = matches!(storage, Storage::Arch(_))
+            .then(|| store::local::cached(&root.directory, cache.directory()));
+        let store = Store::open_in(storage.directory(), previous.as_deref())?;
         let (cache, model) = (cache.clone(), model.map_or_else(OnceLock::new, OnceLock::from));
-        let index = Self { root, store, storage, cache, model };
+        let index = Self { root, store, storage, cache, model, builtins: Mutex::default() };
         index.refresh()?;
         Ok(index)
     }
@@ -82,37 +80,43 @@ impl Index {
     /// When the code cannot be read, or the store cannot be written.
     pub fn refresh(&self) -> Result<bool> {
         let root = &self.root.directory;
-        let mut files = Repository::open(root)?.entries(root)?.all;
-        files.retain(|entry| !self.storage.holds(&entry.to_string()));
-        let fingerprint = fingerprint::of(root, &files, self.has_model()?)?;
-        if self.store.is_of(&fingerprint)? {
+        let capture = || Inputs::capture(root, &self.storage, self.has_model()?);
+        if self.store.is_of(&capture()?.fingerprint)? {
             return Ok(false);
         }
-        // Of several programs that ask at once, one reads the code, and the others wait for what it finds.
         let _lock = Lock::take(&self.storage)?;
-        if self.store.is_of(&fingerprint)? {
-            return Ok(false);
+        // Another writer or an editor may have changed the project while we waited.
+        let mut inputs = capture()?;
+        for _ in 0..2 {
+            if self.store.is_of(&inputs.fingerprint)? {
+                return Ok(false);
+            }
+            let graph = self.graph(&inputs.files)?;
+            let documents = Document::all(&graph, root)?;
+            let mentions = Mention::all(&graph, root)?;
+            let current = capture()?;
+            if current.fingerprint == inputs.fingerprint {
+                let snapshot = Snapshot {
+                    fingerprint: &inputs.fingerprint,
+                    graph: &graph,
+                    documents: &documents,
+                    mentions: &mentions,
+                };
+                self.store.keep(&snapshot, self.model()?)?;
+                return Ok(true);
+            }
+            inputs = current;
         }
-        let graph = self.graph(&files)?;
-        let texts = Document::all(&graph, root)?;
-        let mentions = Mention::all(&graph, root)?;
-        let snapshot = Snapshot {
-            fingerprint: &fingerprint,
-            graph: &graph,
-            documents: &texts,
-            mentions: &mentions,
-        };
-        self.store.keep(&snapshot, self.model()?)?;
-        Ok(true)
+        Err(error::Error::aborted("project changed during indexing, retry the query").into())
     }
 
     /// The graph of the code of `files`, read in the languages this program was built with:
     /// installed code is no part of it.
     fn graph(&self, files: &[Entry]) -> Result<Graph> {
-        let runtime = runtime::start()?;
-        let languages = Languages::builtin(files, &self.root, &self.cache, &runtime)?;
-        let selection = Selection::written(files, &self.root, &languages);
-        Ok(Code::read(&self.root, &languages, selection, &|_| false, &runtime)?.into())
+        let mut builtins = self.builtins.lock().unwrap_or_else(PoisonError::into_inner);
+        let code = builtins.read(files, &self.root, &self.cache)?;
+        drop(builtins);
+        Ok(code.into())
     }
 
     /// The directory of the repository.
@@ -183,4 +187,72 @@ fn repository(directory: &Path) -> Result<Root> {
     let repository = Repository::open(directory)?;
     let has_place = |above: &Path| Storage::has_arch(above) || above == repository.top();
     Root::nearest(directory, has_place)?.context("it is in no directory")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Cache, Index, OnceLock, Path, Root, Storage, Store};
+    use crate::{Navigation, Question};
+    use anyhow::{Context as _, Result};
+    use error::{Error as Failure, Kind};
+
+    fn empty() -> Result<Index> {
+        let directory = std::env::current_dir()?;
+        Ok(Index {
+            storage: Storage::Cache(directory.clone()),
+            root: Root { here: directory.clone(), directory },
+            store: Store::open(Path::new(":memory:"))?,
+            cache: Cache::locate()?,
+            model: OnceLock::new(),
+            builtins: std::sync::Mutex::default(),
+        })
+    }
+
+    fn rejected<T>(result: Result<T>) -> Result<Failure> {
+        Ok(Failure::from(result.err().context("expected a failed request")?))
+    }
+
+    fn search(query: &str) -> Navigation {
+        Navigation::CodeSearch { query: query.into(), within: None, limit: None, offset: None }
+    }
+
+    #[test]
+    fn navigation_distinguishes_empty_results_from_invalid_input() -> Result<()> {
+        let index = empty()?;
+        for query in ["missing_name", "missing.rs"] {
+            let page = search(query).answer(&index)?;
+            assert!(page.is_empty());
+        }
+        let failure = rejected(search("  ").answer(&index))?;
+        assert_eq!(failure.kind, Kind::InvalidArgument);
+        Ok(())
+    }
+
+    #[test]
+    fn expansion_distinguishes_zero_line_from_unknown_file() -> Result<()> {
+        let index = empty()?;
+        for (target, expected) in
+            [("unknown.rs:0", Kind::InvalidArgument), ("unknown.rs:1", Kind::NotFound)]
+        {
+            let request =
+                Navigation::CodeExpand { targets: vec![target.into()], depth: None, offset: None };
+            assert_eq!(rejected(request.answer(&index))?.kind, expected);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn cli_misses_keep_search_guidance() -> Result<()> {
+        let index = empty()?;
+        let find = Question::Find { name: "save".into(), max: 10 };
+        let affected = Question::Affected { files: vec!["tow.py".into()] };
+        for (question, guidance) in
+            [(find, "nothing is called `save`: `*` is any text"), (affected, "tow.py")]
+        {
+            let failure = rejected(question.answer(&index))?;
+            assert_eq!(failure.kind, Kind::NotFound);
+            assert!(failure.message.contains(guidance));
+        }
+        Ok(())
+    }
 }

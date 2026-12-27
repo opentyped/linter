@@ -1,0 +1,42 @@
+[
+  ["plain", true, "# Build\n## Steps\nCompile\n## Checks\nTest"],
+  ["tabs", true, "#\tBuild\n##\tSteps\nCompile\n##\tChecks\nTest"],
+  ["extra-spaces", true, "   #   Build\n  ##   Steps  \nCompile\n   ##  Checks\nTest"],
+  ["blank-title", false, "#  \t\n## Steps\nCompile\n## Checks\nTest"],
+  ["bare-title", false, "# Build\n## Steps\nCompile\n#\n## Checks\nTest"],
+  ["bare-section", false, "# Build\n## Steps\n##\nCompile\n## Checks\nTest"],
+  ["bare-subheading", false, "# Build\n## Steps\n###\n## Checks\nTest"],
+  ["tab-subheading", false, "# Build\n## Steps\n###\tPlan\n## Checks\nTest"],
+  ["hash-text", true, "# Build\n## Steps\n###tag\n## Checks\n#######"],
+  ["crlf", true, "\r\n # Build\r\n## Steps\r\nCompile\r\n## Checks\r\nTest"],
+  [
+    "code-only",
+    true,
+    "# Build\n## Steps\n```sh\ncargo build\n```\n## Checks\n~~~sh\ncargo test\n~~~"
+  ],
+  ["longer-closer", true, "# Build\n## Steps\n~~~\nrun\n~~~~  \n## Checks\nTest"],
+  [
+    "embedded-example",
+    true,
+    "# Build\n## Steps\n````md\n```\n# Example\n## Checks\n```\n````\n## Checks\nTest"
+  ],
+  ["mismatched-marker", false, "# Build\n## Steps\n```\nrun\n~~~\n## Checks\nTest"],
+  ["short-closer", false, "# Build\n## Steps\n````\nrun\n```\n## Checks\nTest"],
+  ["fake-closer", false, "# Build\n## Steps\n~~~\nrun\n~~~ more\n## Checks\nTest"],
+  ["empty-fence", false, "# Build\n## Steps\n```rs\n   \n```\n## Checks\nTest"],
+  ["hidden-section", false, "# Build\n## Steps\n~~~md\n## Checks\nTest\n~~~"],
+  ["indented-section", false, "# Build\n## Steps\nCompile\n\n    ## Checks\nTest"],
+  ["indented-code", true, "# Build\n## Steps\n    # code\n## Checks\n\t# code"],
+  ["empty-subheading", false, "# Build\n## Steps\n### Plan\n## Checks\nTest"],
+  ["subheading", true, "# Build\n## Steps\n### Plan\nCompile\n## Checks\nTest"],
+  ["optional-section", true, "# Build\n## Steps\nCompile\n## Notes\nExample\n## Checks\nTest"],
+  ["empty-before-extra", false, "# Build\n## Steps\n## Notes\nExample\n## Checks\nTest"],
+  ["empty-last", false, "# Build\n## Steps\nCompile\n## Checks\n~~~"],
+  ["code-to-eof", true, "# Build\n## Steps\nCompile\n## Checks\n~~~sh\ncargo test"],
+  ["duplicate", false, "# Build\n## Steps\nCompile\n## Checks\nTest\n## Checks\nMore"],
+  ["reversed", false, "# Build\n## Checks\nTest\n## Steps\nCompile"],
+  ["second-title", false, "# Build\n## Steps\nCompile\n# Two\n## Checks\nTest"],
+  ["no-title", false, "Build\n## Steps\nCompile\n## Checks\nTest"],
+  ["indented-title", false, "    # Build\n## Steps\nCompile\n## Checks\nTest"],
+  ["example-first", false, "```\n# Build\n```\n## Steps\nCompile\n## Checks\nTest"]
+]

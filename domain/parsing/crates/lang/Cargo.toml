@@ -17,6 +17,7 @@ strum.workspace = true
 text.workspace = true
 toml.workspace = true
 tree-sitter.workspace = true
+wat.workspace = true
 
 [lints]
 workspace = true

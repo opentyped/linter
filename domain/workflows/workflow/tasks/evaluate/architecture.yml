@@ -1,6 +1,7 @@
 description: "Judge the direction and ownership of dependencies."
 when: "Existing boundaries are being established, reviewed or changed."
 skills:
+  - structure/removal
   - structure/architecture
   - structure/packages
   - structure/ports
@@ -10,6 +11,7 @@ goal: |
   Compare actual edges with allowed relationships and the purposes of the parts. Trace cycles at
   each relevant level. Look for external access outside its owner and reusable work trapped in a
   domain.
+  Trace removal of each changed feature. Flag orphaned contracts and unrelated behavior lost with it.
   Distinguish confirmed rule violations from proposed improvements.
   Compare levels by actual purpose, from entrypoint down to general packages. Show paths for each
   cycle, upward edge, reach into another part's internals and dependency better supplied by a caller.

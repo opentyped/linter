@@ -1,14 +1,20 @@
 [package]
 name = "arch"
+autotests = false
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 description = "What is kept of a repository in `arch/`, and holding it to that"
 
+[[test]]
+name = "run"
+path = "tests/run.rs"
+
 [lib]
 doctest = false
 
 [dependencies]
+error.workspace = true
 anyhow.workspace = true
 download.workspace = true
 graph.workspace = true

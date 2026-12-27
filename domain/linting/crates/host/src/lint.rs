@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
+use error::Kind;
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::{Rule, layer::Places, rule::Check};
 
@@ -52,13 +53,17 @@ fn ask(
     places: &Arc<Places>,
     modules: &ModuleMap,
 ) -> Result<Option<Verdict>> {
-    let verdict = || -> Result<Option<Verdict>> {
-        let module = modules.get(check.rule()).context("its module is not loaded")?;
-        let request = Request::new(check, repository, places)?;
-        if request.files.is_empty() {
-            return Ok(None);
-        }
-        module.check(repository, places, &request).map(Some)
-    };
-    verdict().with_context(|| format!("{}: {}", check.line(), check.rule()))
+    let module = modules.get(check.rule()).context("its module is not loaded")?;
+    let request = Request::new(check, repository, places)?;
+    if request.files.is_empty() {
+        return Ok(None);
+    }
+    // Only the rule's explicit refusal is public. Keep runtime traps private.
+    let location = || format!("{}: {}", check.line(), check.rule());
+    let result = module.check(repository, places, &request).with_context(location)?;
+    Ok(Some(
+        result.map_err(|message| {
+            Kind::InvalidArgument.message(format!("{}: {message}", location()))
+        })?,
+    ))
 }

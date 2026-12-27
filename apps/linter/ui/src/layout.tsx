@@ -1,4 +1,3 @@
-import { css } from "@emotion/react";
 import styled from "@emotion/styled";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
@@ -12,7 +11,6 @@ import DocsIcon from "@mui/icons-material/DescriptionOutlined";
 import Skills from "@mui/icons-material/AutoStoriesOutlined";
 import Workflows from "@mui/icons-material/AccountTreeOutlined";
 import Refresh from "@mui/icons-material/Refresh";
-import Logo from "@mui/icons-material/Polyline";
 
 export const pages = [
   ["overview", "Overview", GridView],
@@ -29,7 +27,6 @@ type LayoutProps = {
   page: string;
   title: string;
   project: string;
-  skipped: string[];
   refresh: () => void;
   children: ReactNode;
 };
@@ -38,7 +35,7 @@ const Frame = styled.div`
   height: 100dvh;
   display: grid;
   grid-template-columns: 192px minmax(0, 1fr);
-  grid-template-rows: 56px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 
   @media (max-width: 1000px) {
     grid-template-columns: 62px minmax(0, 1fr);
@@ -48,12 +45,11 @@ const Frame = styled.div`
 const Rail = styled.nav`
   background: var(--surface);
 
-  grid-row: span 2;
   display: flex;
   flex-direction: column;
   gap: 4px;
   border-right: 1px solid var(--line);
-  padding: 0 12px;
+  padding: 12px;
   overflow: auto;
   a.MuiButton-root {
     justify-content: start;
@@ -67,12 +63,12 @@ const Rail = styled.nav`
     background: var(--selected);
     color: var(--accent);
   }
-  a:nth-child(6) {
+  a[href="#/tools"] {
     margin-top: 20px;
   }
 
   @media (max-width: 1000px) {
-    padding: 0 7px;
+    padding: 12px 7px;
     a.MuiButton-root {
       min-width: 0;
       justify-content: center;
@@ -83,57 +79,22 @@ const Rail = styled.nav`
   }
 `;
 
-const Brand = styled.div`
+const Project = styled.div`
+  margin-top: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-
-  font-size: 17px;
-  letter-spacing: -0.5px;
-  font-weight: 750;
-  padding: 0 12px;
-  min-height: 56px;
-  margin-bottom: 16px;
-  svg {
-    background: var(--accent);
-    color: var(--surface);
-    padding: 4px;
-    border-radius: 7px;
-    font-size: 29px;
-  }
-
-  @media (max-width: 1000px) {
-    padding: 0;
-    justify-content: center;
-  }
-`;
-
-const Bar = styled.div`
-  background: var(--surface);
-
-  display: flex;
-  align-items: center;
-  gap: 12px;
-
-  border-bottom: 1px solid var(--line);
-  padding: 0 24px;
-  font-size: 15px;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--soft);
   span {
-    margin-left: auto;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    flex: 1;
+    margin-left: 14px;
     overflow: hidden;
-    font-size: 12px;
-    color: var(--soft);
-  }
-
-  @media (max-width: 760px) {
-    padding: 0 12px;
-    flex-wrap: wrap;
-    gap: 0 8px;
-    span {
-      max-width: 35%;
-    }
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 `;
 
@@ -247,49 +208,20 @@ const Viewport = styled.div`
   }
 `;
 
-const mobileNote = css`
-  @media (max-width: 760px) {
-    order: 1;
-    width: 100%;
-    font-size: 10px;
-  }
-`;
-const CheckNote = styled.small`
-  color: var(--soft);
-  font-size: 12px;
-  ${mobileNote}
-`;
-
-export function Layout({ page, title, project, skipped, refresh, children }: LayoutProps) {
+export function Layout({ page, title, project, refresh, children }: LayoutProps) {
   return (
     <Frame className="workspace">
-      <Sidebar page={page} />
-      <Bar className="bar">
-        <strong>{title}</strong>
-        {skipped.length > 0 && (
-          <CheckNote title={skipped.join(", ")}>
-            Automatic checks skip rules that run programs.
-          </CheckNote>
-        )}
-        <span title={project}>{project}</span>
-        <IconButton size="small" title="Refresh project" onClick={refresh}>
-          <Refresh fontSize="small" />
-        </IconButton>
-      </Bar>
-      <Viewport className="viewport" key={page}>
+      <Sidebar {...{ page, project, refresh }} />
+      <Viewport className="viewport" role="region" aria-label={title} key={page}>
         {children}
       </Viewport>
     </Frame>
   );
 }
 
-function Sidebar({ page }: { page: string }) {
+function Sidebar({ page, project, refresh }: Pick<LayoutProps, "page" | "project" | "refresh">) {
   return (
     <Rail className="rail" aria-label="Workspace">
-      <Brand className="brand">
-        <Logo />
-        <span>Linter</span>
-      </Brand>
       {pages.map(([id, label, Icon]) => (
         <Button
           key={id}
@@ -302,6 +234,17 @@ function Sidebar({ page }: { page: string }) {
           <span>{label}</span>
         </Button>
       ))}
+      <Project>
+        <span title={project}>{project}</span>
+        <IconButton
+          size="small"
+          title={`Refresh project · ${project}`}
+          aria-label="Refresh project"
+          onClick={refresh}
+        >
+          <Refresh fontSize="small" />
+        </IconButton>
+      </Project>
     </Rail>
   );
 }

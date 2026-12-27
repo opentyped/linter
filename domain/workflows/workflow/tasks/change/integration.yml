@@ -1,6 +1,12 @@
 description: "Connect the changed part to its consumers."
 when: "A caller, adapter, entrypoint or data path needs wiring."
-skills: [structure/interfaces, structure/ports, structure/architecture]
+skills:
+  - structure/interfaces
+  - structure/api
+  - structure/middleware
+  - process/compiler
+  - structure/ports
+  - structure/architecture
 goal: |
   Update the listed consumers and select concrete implementations at the appropriate boundary.
   Follow the transition order and verify each supported entrypoint. Leave incompatible external

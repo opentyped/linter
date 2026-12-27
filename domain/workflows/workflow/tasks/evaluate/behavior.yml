@@ -1,9 +1,12 @@
 description: "Check actual outcomes against the agreed contract."
 when: "A planned increment or the full change can be exercised."
-skills: [process/refactoring, process/testing]
+skills: [process/refactoring, process/testing, structure/removal]
 goal: |
   Repeat baseline examples under equivalent conditions. Exercise new acceptance cases and refusals.
   Compare with the requested differences and preserved guarantees.
+  For removals, verify the old entrypoint and its published contract are gone. Exercise a surviving
+  consumer and check that independently owned data remains intact.
   For refactoring explain every difference and flag any unrequested behavior change.
 done: >-
+  A removal needs evidence of both absence and preservation. Block if either is missing.
   Each case has expected and observed results with a verdict or a specific reason it could not run.

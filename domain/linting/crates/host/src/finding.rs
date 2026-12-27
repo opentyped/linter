@@ -1,27 +1,28 @@
 use position::Line;
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 use spec::{Spec, rule::Check};
-use ts_rs::TS;
+use utoipa::ToSchema;
 
 use crate::contract;
 
 /// One thing that is wrong. Findings are in order by path, then line, then the rest: the order
 /// they are told in.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, ToSchema)]
 pub struct Finding {
     /// Where: a file or directory, from the root.
     pub path: String,
     /// The line, when it is about one.
-    #[ts(as = "Option<u32>")]
+    #[schema(value_type = Option<u32>, required)]
     pub line: Option<Line>,
     /// The rule that says so.
     pub rule: String,
     /// What is wrong.
     pub message: String,
     /// How to fix it.
+    #[schema(required)]
     pub hint: Option<String>,
     /// The line of `arch.spec` that asks for it.
-    #[ts(as = "u32")]
+    #[schema(value_type = u32, required)]
     pub spec: Option<Line>,
     /// Whether nothing lets it off: no `linter:allow` comment, no `except`, and nothing accepted.
     pub firm: bool,

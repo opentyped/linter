@@ -14,3 +14,35 @@ pub struct Snapshot<'a> {
     /// Where names are written, and it is not known of what.
     pub mentions: &'a [Mention],
 }
+
+impl Snapshot<'_> {
+    // Qualified names walk parent indices before SQLite sees the rows. FTS has no foreign keys.
+    pub(crate) fn validate(&self) -> anyhow::Result<()> {
+        let nodes = &self.graph.declarations;
+        for (index, node) in nodes.iter().enumerate() {
+            if node.id.index() != index || node.file.index() >= self.graph.files.len() {
+                return Err(
+                    error::Error::invalid_argument(format!("invalid declaration {index}")).into()
+                );
+            }
+            if let Some(parent) = node.syntax.parent
+                && (parent.index() >= index || nodes[parent.index()].file != node.file)
+            {
+                return Err(error::Error::invalid_argument(format!(
+                    "invalid parent of declaration {index}"
+                ))
+                .into());
+            }
+        }
+        for document in self.documents {
+            let index = document.declaration.index();
+            if index >= nodes.len() {
+                return Err(error::Error::invalid_argument(format!(
+                    "missing declaration {index} for search document"
+                ))
+                .into());
+            }
+        }
+        Ok(())
+    }
+}

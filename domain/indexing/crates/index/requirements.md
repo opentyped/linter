@@ -30,23 +30,29 @@ search command, the agent's tool server, the architects' command and the archite
   Beside those it writes nothing there.
 - The index is no file of the code, also where Git was not told so: `files arch` lists `arch/.gitignore` and
   `arch/arch.spec`, and not it.
-- What was noted while it was in the cache comes along when it moves to `arch/`, once `arch/arch.spec` is written.
+- Both `linter init` and first search after creating `arch/arch.spec` carry cached notes into a new
+  `arch/arch.db`. Repeating initialization preserves local edits.
 - Who keeps it open can ask whether it is still where it would be opened now; once `arch/arch.spec` is written, it
   is not, and is opened again.
 
 ## Being as the code is
 
-- Before it answers, it is as the code is now. It reads all the code again when, and only when, one of these
-  changed: which files there are, the size or the time of one, the linter's version, how its languages are read,
-  or whether the model is there. It says whether it read it again.
+- Check file paths, identity, size and timestamps before answering. Rebuild when this metadata, the linter
+  version, embedded definitions, active unpinned local package readers or model availability change.
+  A change outside the repository is detected on refresh and need not wake a native file watch.
+- Keep declaration IDs stable across every lookup in one CLI or MCP answer. Concurrent answers
+  can share a generation. A rebuild waits until those answers finish.
+- List files again after acquiring the writer lock. Compare inputs again after reading. Retry once if they
+  changed. If both reads are unstable, return `aborted` and preserve the last published snapshot.
+  Report whether the index rebuilt.
 - Of several programs that open it or bring it up to date at once, one reads the code, and the others wait for what
   it finds: eight that ask at once all answer, also when the index there is an empty file.
 - With the model there, what is read is also kept by what it means, under the model's name.
-- Watching, it brings itself up to date first, and tells if it read the code. Then, after a change on disk, it
-  waits until it is quiet for 200 ms, but not longer than a second from the first change: one who writes all the
-  time holds it back no further. Then it brings itself up to date, and tells only if the code changed: a change of
-  an ignored file tells nothing. A change in `.git` or of the index is none; one that cannot be said is one. It
-  stops when who is told says so, or when nothing says what changes any more.
+- An active watcher retries an aborted refresh after the changes settle, even if no new event arrives.
+  Other errors propagate. Notify the listener only after publishing a new snapshot.
+- Refresh when watching begins. Group events until 200 ms of quiet or one second from the first event.
+  Ignore Git metadata and index files. Recheck on rescan requests, pathless events and watcher errors.
+  Keep at most one pending refresh while indexing. Stop when the listener requests it or the event channel closes.
 
 ## The questions
 

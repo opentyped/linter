@@ -51,7 +51,9 @@ impl Docs {
                 stale,
                 package.as_deref(),
             ),
-            Self::Save(input) => docs::save(&workflow::root(directory)?, input),
+            Self::Save(input) => {
+                Ok(serde_json::to_value(docs::save(&workflow::root(directory)?, input)?)?)
+            }
             Self::TemplatesRead { id } => {
                 docs::templates(&workflow::root(directory)?, id.as_deref())
             }

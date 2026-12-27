@@ -1,14 +1,8 @@
-use std::{
-    collections::BTreeMap,
-    error::Error,
-    fmt::{self, Display, Formatter},
-    fs,
-    io::ErrorKind,
-    path::Path,
-};
+use std::{collections::BTreeMap, fs, path::Path};
 
-use anyhow::{Context as _, Result, bail, ensure};
+use anyhow::{Context as _, Result, ensure};
 use download::Cache;
+use error::Kind;
 use hash::Sha256;
 use lang::Definition;
 use source::{Entries, Repository, Root};
@@ -16,8 +10,9 @@ use spec::{Added, Address, DigestMap, Literal, Lock, Module, Spec, Stored};
 use wasm::module::{Location, PinMap};
 
 use crate::{
-    catalog::{Catalog, Entry, Kind},
-    database::{self, DATABASE},
+    catalog::{Catalog, Entry, Kind as EntryKind},
+    database::{self, DATABASE, read_with_path},
+    errors::{NoLock, classify, directory_error, invalid_spec},
     upgrade::OLD_SPEC,
 };
 
@@ -39,9 +34,8 @@ impl Arch {
     ///
     /// When the directory cannot be resolved or is not a directory.
     pub fn proposed(directory: &Path, cache: &Cache, text: String) -> Result<Self> {
-        let directory =
-            directory.canonicalize().with_context(|| directory.display().to_string())?;
-        ensure!(directory.is_dir(), "{} is not a directory", directory.display());
+        let directory = resolve(directory)?;
+
         let root = Root { directory: directory.clone(), here: directory };
         Ok(Self { root, text, cache: cache.clone() })
     }
@@ -54,11 +48,10 @@ impl Arch {
     /// When there is none.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let none = || {
-            let place = directory.display();
-            format!(
-                "no {} in {place} or above: run the start_new or start_existing workflow to create one",
+            Kind::NotFound.message(format!(
+                "no {} in this directory or above: run the start_new or start_existing workflow to create one",
                 Spec::FILE
-            )
+            ))
         };
         Self::find(directory, cache)?.with_context(none)
     }
@@ -70,8 +63,7 @@ impl Arch {
     /// When its spec cannot be read, or is where it was before 0.1.4.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(root) = Root::nearest(directory, |above| above.join(Spec::FILE).is_file())? else {
-            let old = Root::nearest(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
-            ensure!(!old, "{OLD_SPEC} is in arch/ since 0.1.4: `linter upgrade` moves it");
+            check_legacy(directory)?;
             return Ok(None);
         };
         let text = root.text(Spec::FILE)?;
@@ -86,14 +78,9 @@ impl Arch {
     ///
     /// When there is one here or above, no file is in a language of `catalog`, or what it names cannot be had.
     pub fn init(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Self> {
-        let directory =
-            directory.canonicalize().with_context(|| directory.display().to_string())?;
-        let has_spec = |above: &Path| above.join(Spec::FILE).exists();
-        if let Some(Root { directory: root, .. }) = Root::nearest(&directory, has_spec)? {
-            ensure!(root != directory, "there is an {} already", Spec::FILE);
-            bail!("there is an {} above, in {}", Spec::FILE, root.display());
-        }
-        let Entries { all, .. } = Repository::open(&directory)?.entries(&directory)?;
+        let directory = resolve(directory)?;
+        ensure_new(&directory)?;
+        let Entries { all, .. } = entries(&directory)?;
         let text = beginning(&all, catalog)?;
         let root = Root { directory: directory.clone(), here: directory };
         let arch = Self { root, text, cache: cache.clone() };
@@ -125,7 +112,9 @@ impl Arch {
     ///
     /// When it cannot be written.
     pub fn save<T: Stored>(&self, file: &T) -> Result<()> {
-        database::save(&self.root.directory, T::FILE, &file.to_string()).context(DATABASE)
+        database::save(&self.root.directory, T::FILE, &file.to_string())
+            .map_err(database::storage_error)
+            .context(DATABASE)
     }
 
     /// What its spec is locked to: the lock of its very text, or why there is none.
@@ -146,13 +135,13 @@ impl Arch {
     ///
     /// When the spec does not read, or a URL does not answer.
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
-        let spec = self.text.parse::<Spec>()?.finished()?;
+        let spec = finished(&self.text)?;
         let mut digests = DigestMap::default();
         for url in spec.modules().map(Module::address) {
             let Ok(address) = url.parse::<download::Address>() else { continue };
             let digest = match known.get(url) {
                 Some(digest) => digest,
-                None => self.cache.keep(&address.fetch()?)?,
+                None => fetch(&self.cache, &address)?,
             };
             digests.keep(url, digest);
         }
@@ -183,12 +172,12 @@ impl Arch {
         let pins = pins(self.read::<Lock>()?.iter().flat_map(Lock::digests))?;
         let (mut text, mut added) = (self.text.clone(), Vec::new());
         for entry in entries {
-            if let Added::Now(more) = spec::add(&text, entry.module())? {
+            if let Added::Now(more) = spec::add(&text, entry.module()).map_err(invalid_spec)? {
                 text = more;
                 added.push(*entry);
             }
         }
-        validate_languages(self, &pins, &text.parse()?, entries)?;
+        validate_languages(self, &pins, &text.parse().map_err(invalid_spec)?, entries)?;
         self.rewrite(text)?;
         Ok(added)
     }
@@ -204,33 +193,74 @@ impl Arch {
         let text = addresses
             .iter()
             .fold(self.text.clone(), |text, (from, to)| text.replace(&literal(from), &literal(to)));
-        text.parse::<Spec>()?;
+        text.parse::<Spec>().map_err(invalid_spec)?;
         self.rewrite(text).map(drop)
     }
 }
 
-/// Read the record and the path to report when it no longer agrees with the code.
-pub(crate) fn read_with_path<T: Stored>(root: &Path) -> Result<Option<(T, &'static str)>> {
-    match database::read(root, T::FILE).context(DATABASE)? {
-        Some(text) => Ok(Some((text.parse().context(DATABASE)?, DATABASE))),
-        None => legacy::<T>(root),
-    }
+/// Read a spec with every rule declared.
+///
+/// # Errors
+/// Reports the first mistake at its line in arch.spec.
+pub fn finished(text: &str) -> Result<Spec> {
+    text.parse::<Spec>().and_then(Spec::finished).map_err(invalid_spec)
 }
 
-fn legacy<T: Stored>(root: &Path) -> Result<Option<(T, &'static str)>> {
-    match fs::read_to_string(root.join(T::FILE)) {
-        Ok(text) => Ok(Some((text.parse()?, T::FILE))),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error).context(T::FILE),
-    }
+fn fetch(cache: &Cache, address: &download::Address) -> Result<Sha256> {
+    let bytes = address.fetch().map_err(|e| {
+        classify(e, Kind::Unavailable, "downloading a module named in arch.spec failed")
+    })?;
+    cache.keep(&bytes).map_err(|e| classify(e, Kind::Internal, "cannot write the module cache"))
+}
+
+fn check_legacy(directory: &Path) -> Result<()> {
+    let old = Root::nearest(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
+    ensure!(
+        !old,
+        Kind::FailedPrecondition
+            .message(format!("{OLD_SPEC} is in arch/ since 0.1.4: `linter upgrade` moves it"))
+    );
+    Ok(())
+}
+
+fn ensure_new(directory: &Path) -> Result<()> {
+    let has_spec = |above: &Path| above.join(Spec::FILE).exists();
+    let Some(Root { directory: root, .. }) = Root::nearest(directory, has_spec)? else {
+        return Ok(());
+    };
+    ensure!(
+        root != directory,
+        Kind::AlreadyExists.message(format!("there is an {} already", Spec::FILE))
+    );
+    let conflict = Kind::AlreadyExists.message(format!("there is an {} above", Spec::FILE));
+    let location = format!("{conflict}, in {}", root.display());
+    Err(anyhow::Error::new(conflict).context(location))
+}
+
+fn resolve(directory: &Path) -> Result<std::path::PathBuf> {
+    let directory = directory.canonicalize().map_err(|e| directory_error(e.into()))?;
+    ensure!(directory.is_dir(), Kind::InvalidArgument.message("project path is not a directory"));
+    Ok(directory)
+}
+
+pub(crate) fn entries(directory: &Path) -> Result<Entries> {
+    Repository::open(directory)
+        .map_err(|e| {
+            classify(e, Kind::FailedPrecondition, "open a Git working tree to lint its files")
+        })?
+        .entries(directory)
+        .map_err(directory_error)
 }
 
 fn validate_languages(arch: &Arch, pins: &PinMap, spec: &Spec, entries: &[&Entry]) -> Result<()> {
-    for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
+    for entry in entries.iter().filter(|entry| matches!(entry.kind, EntryKind::Language(_))) {
         let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
         for other in others.map(Address::as_str) {
             let language = definition(module(arch, pins, other)?, other)?;
-            ensure!(language.name != entry.name, "arch.spec has `{}` already: {other}", entry.name);
+            ensure!(
+                language.name != entry.name,
+                Kind::AlreadyExists.message(format!("arch.spec has `{}` already", entry.name))
+            );
         }
     }
     Ok(())
@@ -243,7 +273,11 @@ fn validate_languages(arch: &Arch, pins: &PinMap, spec: &Spec, entries: &[&Entry
 ///
 /// When it is not pinned, cannot be had, or is not what it must be.
 pub(crate) fn module(arch: &Arch, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
-    pins.pin(Location::from(location))?.load(&arch.root.directory, &arch.cache)
+    let pin = pins.pin(Location::from(location)).map_err(|e| {
+        classify(e, Kind::FailedPrecondition, "module is not locked: run `linter lock`")
+    })?;
+    pin.load(&arch.root.directory, &arch.cache)
+        .map_err(|e| classify(e, Kind::Unavailable, "cannot load a module named in arch.spec"))
 }
 
 /// What the modules a spec names at an address must be, as `digests` of its lock say.
@@ -254,7 +288,15 @@ pub(crate) fn module(arch: &Arch, pins: &PinMap, location: &str) -> Result<Vec<u
 pub(crate) fn pins<'a>(
     digests: impl IntoIterator<Item = (&'a String, &'a Sha256)>,
 ) -> Result<PinMap> {
-    let pin = |(url, digest): (&String, &Sha256)| Ok((url.parse()?, *digest));
+    let pin = |(url, digest): (&String, &Sha256)| {
+        Ok((
+            url.parse().context(
+                Kind::FailedPrecondition
+                    .message("invalid module address in arch.lock: run `linter lock`"),
+            )?,
+            *digest,
+        ))
+    };
     digests.into_iter().map(pin).collect()
 }
 
@@ -264,38 +306,20 @@ pub(crate) fn pins<'a>(
 ///
 /// When they are no definition.
 pub(crate) fn definition(bytes: Vec<u8>, location: &str) -> Result<Definition> {
-    String::from_utf8(bytes)?.parse().with_context(|| location.to_owned())
+    let invalid = "invalid language definition named in arch.spec";
+    let text = String::from_utf8(bytes).context(Kind::InvalidArgument.message(invalid))?;
+    text.parse()
+        .with_context(|| location.to_owned())
+        .map_err(|e| classify(e, Kind::InvalidArgument, invalid))
 }
-
-/// That there is no lock of a spec's very text, and why: checking it waits for `linter lock`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoLock {
-    /// There is no stored lock.
-    Missing,
-    /// The lock is of another text: the spec changed since.
-    Changed,
-}
-
-/// What who asks is told, with what to do.
-impl Display for NoLock {
-    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        f.write_str(match self {
-            Self::Missing => "there is no architecture lock: run `linter lock`",
-            Self::Changed => {
-                "arch.spec changed since it was locked: run `linter lock` if it is meant"
-            }
-        })
-    }
-}
-
-/// It stops a check.
-impl Error for NoLock {}
 
 /// Writes `text` as the file `name` of the repository at `root`, making the directory it is in first.
 fn write(root: &Path, name: &str, text: &str) -> Result<()> {
     let path = root.join(name);
-    path.parent().map_or(Ok(()), fs::create_dir_all)?;
-    fs::write(path, text).with_context(|| name.to_owned())
+    path.parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::write(path, text))
+        .map_err(|e| classify(e.into(), Kind::Internal, "cannot write arch.spec"))
 }
 
 /// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
@@ -319,12 +343,16 @@ const STEPS: &str = "\
 fn beginning(files: &[source::Entry], catalog: &Catalog) -> Result<String> {
     let files: Vec<&str> = files.iter().filter_map(source::Entry::file).collect();
     let spoken = |entry: &&Entry| match &entry.kind {
-        Kind::Language(definition) => files.iter().any(|file| definition.reads(file)),
-        Kind::Rule { .. } => false,
+        EntryKind::Language(definition) => files.iter().any(|file| definition.reads(file)),
+        EntryKind::Rule { .. } => false,
     };
     let languages = catalog.entries.iter().filter(spoken);
     let languages: Vec<String> = languages.map(|entry| entry.module().to_string()).collect();
-    ensure!(!languages.is_empty(), "no file here is in a language of {}", catalog.version);
+    ensure!(
+        !languages.is_empty(),
+        Kind::FailedPrecondition
+            .message(format!("no file here is in a language of {}", catalog.version))
+    );
     let rule = |(name, _): &(&str, &str)| catalog.get(name).map(|entry| entry.module().to_string());
     let rules = RULES.iter().map(rule).collect::<Result<Vec<_>>>()?;
     let checks = RULES.map(|(_, check)| check).join("\n");

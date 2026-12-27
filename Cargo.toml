@@ -4,11 +4,12 @@ default-members = ["apps/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.3"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 
 [workspace.dependencies]
+error = { path = "packages/error" }
 arch = { path = "domain/linting/crates/arch" }
 setting = { path = "domain/linting/crates/setting" }
 command = { path = "domain/linting/crates/command" }
@@ -32,6 +33,7 @@ spec = { path = "domain/linting/crates/spec" }
 workflow = { path = "domain/workflows/crates/workflow" }
 toolbox = { path = "domain/workflows/crates/toolbox" }
 anyhow = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
 # 13.1 does not build without an async runtime, of which nothing here has use.
 cacache = { version = "=13.0.0", default-features = false }
 clap = { version = "4.6", features = ["derive"] }
@@ -39,6 +41,7 @@ clap = { version = "4.6", features = ["derive"] }
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
 globset = "0.4"
 hex = "0.4"
+http-body-util = "0.1"
 # Its queue is still called alpha: only `store` knows it. It says which `rusqlite` there can be.
 include_dir = "0.7"
 jsonc-parser = { version = "0.34.2", default-features = false }
@@ -46,6 +49,7 @@ itertools = "0.14"
 kdl = "6.7"
 leiden-rs = { version = "0.8.1", default-features = false }
 pathfinding = "4.17"
+proc-macro2 = { version = "1", default-features = false }
 rayon = "1.12"
 relative-path = "2.1"
 # The loop of an agent, and every endpoint it may be had from.
@@ -63,23 +67,34 @@ schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize"] }
 serde_json = { version = "1", features = ["raw_value"] }
+serde_path_to_error = "0.1"
 sha2 = "0.10"
 simple_txtar = "1.1"
 sqlite-vec = "0.1.9"
 strum = { version = "0.28", features = ["derive"] }
 # What a file of Rust says of itself: no proc-macro, as the rules are WASM.
 syn = { version = "3.0", default-features = false, features = ["parsing", "derive"] }
+tempfile = "3.27"
 thread_local = "1"
-tiny_http = "0.12"
 tokio = { version = "1.54", features = ["macros", "rt", "rt-multi-thread"] }
 toml = "1"
+tower = "0.5"
+utoipa = { version = "5.5", features = ["non_strict_integers"] }
+utoipa-axum = "0.2"
 saphyr = { version = "0.4.1", default-features = false }
 # `wasm` re-exports the wasmtime its C API is built with: keep both at one version.
 tree-sitter = { version = "0.27.3", features = ["wasm"] }
-ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat"] }
 ureq = "3.6"
-wasmtime = { version = "48.0.11", features = ["component-model", "cache"] }
-wasmtime-wasi = "48.0.11"
+# Native hosts use the compiler, cache and component linker. Keep guest language
+# support and diagnostics independent of profiler and debugger integrations.
+wasmtime = { version = "48.0.11", default-features = false, features = [
+    "anyhow", "cache", "cranelift", "parallel-compilation", "runtime", "std",
+    "component-model", "component-model-async", "threads", "stack-switching",
+    "gc", "gc-copying", "gc-drc", "gc-null", "addr2line", "backtrace", "demangle",
+] }
+# Parse WAT outside Wasmtime so WIT test features do not rebuild the runtime.
+wat = "1.264"
+wasmtime-wasi = { version = "48.0.11", default-features = false, features = ["p2"] }
 wit-bindgen = "0.64"
 # Makes modules of a contract, to show how one built for another is taken.
 wit-component = { version = "0.264", features = ["dummy-module"] }

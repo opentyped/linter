@@ -36,6 +36,30 @@ impl Run {
         self.root.locate(printed, self.command.directory())
     }
 
+    /// Status 0 requires empty stdout. Status 1 requires one or more known files,
+    /// one per nonempty stdout line. Preserve spaces and duplicates. Pass the original
+    /// line to `fix`, which supplies the quoted command. Any unknown file, signal or
+    /// inconsistent exit replaces the whole list with one failure using stderr first.
+    #[must_use]
+    pub fn unformatted(&self, files: &[Path], fix: impl Fn(&str) -> String) -> Vec<Finding> {
+        if self.status == Some(0) && self.printed.trim().is_empty() {
+            return Vec::new();
+        }
+        if self.status != Some(1) || self.printed.trim().is_empty() {
+            return vec![self.failure()];
+        }
+        let known: std::collections::BTreeSet<_> = files.iter().collect();
+        let mut found = Vec::new();
+        for line in self.printed.lines().filter(|line| !line.is_empty()) {
+            let path = self.locate(line.trim_start_matches("./"));
+            if !known.contains(&path) {
+                return vec![self.failure()];
+            }
+            found.push(Finding::unformatted(&path, fix(line)));
+        }
+        found
+    }
+
     /// That it did not work: what it was to find is not known, so it must not pass.
     #[must_use]
     pub fn failure(&self) -> Finding {
@@ -43,6 +67,7 @@ impl Run {
         let told = if self.complained.trim().is_empty() { &self.printed } else { &self.complained };
         let told = told.trim().lines().take(ENOUGH).collect::<Vec<_>>().join("\n");
         let ended = match self.status {
+            Some(0) => "returned an invalid report despite status 0".to_owned(),
             Some(status) => format!("ended with status {status}"),
             None => "was ended by a signal".to_owned(),
         };
@@ -73,6 +98,25 @@ mod tests {
         let said = "`tool --check` ended with status 2:\nno such file";
         assert_eq!(failed.failure(), Finding::at(&Path::from("app"), None, said));
         assert!(failed.failed() && !ended(0, "").failed());
+    }
+
+    #[test]
+    fn formatters_must_list_known_files_on_a_difference_exit() {
+        let path = Path::from("app/a b");
+        let files = std::slice::from_ref(&path);
+        let fix = |_: &str| "fix".to_owned();
+        let mut run = ended(1, "unavailable");
+        assert_eq!(run.unformatted(files, fix), [run.failure()]);
+        run.printed = "./a b\n".to_owned();
+        assert_eq!(run.unformatted(files, fix), [Finding::unformatted(&path, "fix")]);
+        run.printed.push_str("unknown");
+        assert_eq!(run.unformatted(files, fix), [run.failure()]);
+        run.printed = "/repo/app/a b".to_owned();
+        for status in [None, Some(2), Some(0)] {
+            run.status = status;
+            assert_eq!(run.unformatted(files, fix), [run.failure()]);
+        }
+        assert!(ended(0, "").unformatted(files, fix).is_empty());
     }
 
     #[test]

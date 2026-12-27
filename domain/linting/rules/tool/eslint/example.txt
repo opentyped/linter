@@ -1,7 +1,15 @@
 -- arch/arch.spec --
 rule "eslint" { run "node_modules/.bin/eslint" }
 
+layer "silent" "silent" { eslint "src" }
 layer "page" "ui" { eslint "src" }
+-- silent/node_modules/.bin/eslint --
+#!/bin/sh
+echo "missing report" >&2
+echo '[]'
+exit 1
+-- silent/src/main.ts --
+export const example = 1;
 -- ui/node_modules/.bin/eslint --
 #!/bin/sh
 # Says what eslint said of these files, without installing it.
@@ -18,5 +26,7 @@ export { kept };
 -- ui/src/good.ts --
 export const good = 1;
 -- findings --
+silent: `node_modules/.bin/eslint --format=json src` ended with status 1:
+missing report
 ui/src/bad.ts:1: Unexpected var, use let or const instead. (no-var)
 ui/src/bad.ts:2: 'kept' is never reassigned. Use 'const' instead. (prefer-const)

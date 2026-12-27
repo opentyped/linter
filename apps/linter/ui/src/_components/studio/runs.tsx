@@ -51,18 +51,26 @@ export function Start({ start, name }: StartProps) {
   );
 }
 
+const labels: Record<Mark, string> = {
+  done: "Done",
+  active: "Mark active",
+  skipped: "Skip",
+  blocked: "Block",
+};
+
 type MarkProps = {
-  required: boolean;
-  run: number;
+  run: Run;
   proposal?: string;
   item: Item;
   mark: (progress: Progress) => void;
 };
-function Actions({ required, run, proposal, item, mark }: MarkProps) {
+function Actions({ run, proposal, item, mark }: MarkProps) {
   const [note, set] = useState("");
   const approve = item.operation === "approval";
+  const architecture = approve && run.items.some((step) => step.operation === "proposal");
+  const { marks } = run;
   const send = (status: Mark) => {
-    mark({ run, position: item.position, status, note });
+    mark({ run: run.id, position: item.position, status, note });
   };
   const empty = !note.trim();
   return (
@@ -72,7 +80,7 @@ function Actions({ required, run, proposal, item, mark }: MarkProps) {
           Edit project goal
         </Button>
       )}
-      {approve && (
+      {architecture && (
         <>
           <strong>Proposed architecture</strong>
           <pre>{proposal ?? "No completed specification is available."}</pre>
@@ -91,47 +99,32 @@ function Actions({ required, run, proposal, item, mark }: MarkProps) {
         onChange={(e) => {
           set(e.target.value);
         }}
-        helperText={
-          approve ? "Required to approve or block." : "Required to finish, skip or block a task."
-        }
+        helperText={approve ? "Required to approve or block." : "Required unless marking active."}
       />
       <S.Actions>
-        <Button
-          variant="contained"
-          disabled={empty || (approve && !proposal?.trim())}
-          onClick={() => {
-            send("done");
-          }}
-        >
-          {approve ? "Approve architecture" : "Done"}
-        </Button>
-        {item.status !== "active" && (
+        {approve && (
           <Button
+            variant="contained"
+            disabled={empty || (architecture && !proposal?.trim())}
             onClick={() => {
-              send("active");
+              send("done");
             }}
           >
-            Mark active
+            {architecture ? "Approve architecture" : "Approve task"}
           </Button>
         )}
-        <Button
-          disabled={empty}
-          onClick={() => {
-            send("blocked");
-          }}
-        >
-          Block
-        </Button>
-        {!required && (
+        {marks.map((status) => (
           <Button
-            disabled={empty}
+            key={status}
+            variant={status === "done" ? "contained" : "text"}
+            disabled={empty && status !== "active"}
             onClick={() => {
-              send("skipped");
+              send(status);
             }}
           >
-            Skip
+            {labels[status]}
           </Button>
-        )}
+        ))}
       </S.Actions>
     </S.ItemFields>
   );
@@ -152,7 +145,7 @@ function Snapshot({ item }: { item: Item }) {
       </p>
       {task.delegate && <p>Delegated task</p>}
       {task.skills.map((id) => {
-        const lesson = lessons?.find((s) => s.id === id);
+        const lesson = lessons.find((s) => s.id === id);
         return lesson ? (
           <details key={id}>
             <summary>{id}</summary>
@@ -178,7 +171,6 @@ function Controls({ run, item, apply, mark }: Execution & { item: Item }) {
   const approved =
     spec?.note.trim() &&
     prior.some((i) => i.operation === "approval" && i.position > spec.position && i.note.trim());
-  const required = Boolean(item.operation);
   return (
     <>
       {item.operation === "apply" && (
@@ -196,10 +188,9 @@ function Controls({ run, item, apply, mark }: Execution & { item: Item }) {
         </S.ItemFields>
       )}
       <Actions
-        required={required}
         proposal={spec?.note}
         key={item.status + item.note}
-        run={run.id}
+        run={run}
         item={item}
         mark={mark}
       />

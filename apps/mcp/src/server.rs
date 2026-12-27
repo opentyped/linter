@@ -65,13 +65,14 @@ impl ServerHandler for Server {
         let CallToolRequestParams { name, arguments, .. } = request;
         // It reads a whole codebase: others are answered meanwhile.
         let answer = spawn_blocking(move || toolbox.call(&name, arguments.unwrap_or_default()));
-        let answer =
-            answer.await.map_err(|error| ErrorData::internal_error(error.to_string(), None))?;
+        let answer = answer
+            .await
+            .map_err(|_worker| ErrorData::internal_error("tool worker failed", None))?;
         // What fails is for the agent to read.
         let text = |text: String| vec![ContentBlock::text(text)];
         Ok(match answer {
             Ok(answer) => CallToolResult::success(text(answer)),
-            Err(error) => CallToolResult::error(text(format!("{error:#}"))),
+            Err(error) => CallToolResult::structured_error(serde_json::json!(error)),
         }
         .into())
     }

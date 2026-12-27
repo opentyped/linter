@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 download.workspace = true
+error.workspace = true
 git2.workspace = true
 globset.workspace = true
 hash.workspace = true

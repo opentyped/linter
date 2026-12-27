@@ -52,7 +52,8 @@ impl Pack {
     /// When it is none, or was built for another version of the contract, or reads alias files as
     /// another contract says.
     pub fn load(engine: &Engine, wasm: &[u8], language: Arc<Language>) -> Result<Self> {
-        let component = Component::new(engine, wasm).map_err(|error| told(&error));
+        let component =
+            wasm::runtime::compile_component(engine, wasm).map_err(|error| told(&error));
         let component = component.context("is not a pack")?;
         versioned(engine, &component)?;
         let link = || -> wasmtime::Result<_> {

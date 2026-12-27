@@ -5,6 +5,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Error, Result, bail, ensure};
+use error::Kind;
 use host::{Finding, Report};
 use kdl::{KdlDocument, KdlNode};
 use spec::{Literal, Stored};
@@ -92,7 +93,8 @@ impl FromStr for Accepted {
     type Err = Error;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let document = KdlDocument::parse(text).context("arch.accepted does not read")?;
+        let document = KdlDocument::parse(text)
+            .context(Kind::FailedPrecondition.message("arch.accepted does not read"))?;
         let mut accepted = Self::default();
         for block in document.nodes() {
             match block.name().value() {
@@ -103,7 +105,7 @@ impl FromStr for Accepted {
                 }
                 // What each layer used, as it was kept up to 0.1.3: that is for the spec to say.
                 "layers" => {}
-                other => bail!("arch.accepted has no `{other}`"),
+                _ => bail!(Kind::FailedPrecondition.message("unexpected block in arch.accepted")),
             }
         }
         Ok(accepted)
@@ -164,12 +166,18 @@ impl TryFrom<&KdlNode> for Problem {
         let entries = line.entries().iter();
         let mut words =
             entries.map(|entry| entry.value().as_string().filter(|_| entry.name().is_none()));
-        let path = words.next().flatten().context("arch.accepted: a line names nothing")?;
-        let message = words.next().flatten().context("arch.accepted: a problem says nothing")?;
+        let path = words
+            .next()
+            .flatten()
+            .context(Kind::FailedPrecondition.message("arch.accepted: a line names nothing"))?;
+        let message = words
+            .next()
+            .flatten()
+            .context(Kind::FailedPrecondition.message("arch.accepted: a problem says nothing"))?;
         ensure!(
             words.next().is_none() && line.children().is_none(),
-            "arch.accepted: `{}` says more than its rule, path and message",
-            line.to_string().trim()
+            Kind::FailedPrecondition
+                .message("arch.accepted: a problem needs only a rule, path and message")
         );
         let rule = line.name().value().to_owned();
         Ok(Self { rule, path: path.to_owned(), message: message.to_owned() })

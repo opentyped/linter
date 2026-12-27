@@ -1,4 +1,4 @@
-import { request } from "./http";
+import { createSelection, type Schema } from "./http";
 
 export const code = {
   search: "code_search",
@@ -16,22 +16,38 @@ export function isCode(name: string): name is Mode {
   return toolOrder(name) < modes.length;
 }
 
-export type Item = { target: string; label: string; role: string; source?: string; line?: number };
-export type Group = { path: string; items: Item[] };
-type Result = { files: Group[]; next?: number; notice?: string };
-export type Query = (
-  | { mode: typeof code.search; query: string; within?: string; limit?: number }
-  | { mode: Exclude<Mode, typeof code.search>; targets: string[]; kind?: string; depth?: number }
-) & { offset?: number };
-export type Page = { query: Query; result: Result };
+export type Item = Schema["CodeItem"];
+export type Group = Schema["CodeGroup"];
+// The form uses a mode field. The wire format uses that same mode as its single key.
+type Form<T> = T extends object ? { mode: keyof T } & T[keyof T] : never;
+export type Query = Form<Schema["SelectionRequest"]>;
+export type Page = { query: Query; result: Schema["CodePage"] };
 export type Go = (query: Query) => void;
 
+function request(query: Query): Schema["SelectionRequest"] {
+  switch (query.mode) {
+    case code.search: {
+      const { mode, ...args } = query;
+      return { [mode]: args };
+    }
+    case code.outline: {
+      const { mode, ...args } = query;
+      return { [mode]: args };
+    }
+    case code.expand: {
+      const { mode, ...args } = query;
+      return { [mode]: args };
+    }
+    case code.impact: {
+      const { mode, ...args } = query;
+      return { [mode]: args };
+    }
+  }
+}
+
 export async function read(query: Query): Promise<Page> {
-  const { mode, ...args } = query;
-  const { result } = await request<{ result: string | Result }>(`/api/tools/${mode}`, args);
-  const data = typeof result === "string" ? (JSON.parse(result) as Result) : result;
-  if (!Array.isArray(data.files)) throw new Error("Expected a list of files from the code tool.");
-  if (mode === code.outline) {
+  const data = await createSelection(request(query));
+  if (query.mode === code.outline) {
     const folder = (group: Group) => Number(group.items[0]?.role === "directory");
     data.files.sort((a, b) => folder(b) - folder(a));
   }

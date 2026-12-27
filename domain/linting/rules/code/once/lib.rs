@@ -6,9 +6,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Area, Finding, Line, Path, Programs, Repository, Setting, Verdict, code::Shape};
+use sdk::{Context, Finding, Line, Path, Verdict, code::Shape};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let length: usize = setting.property("length")?;
     let mut places: BTreeMap<String, BTreeSet<(&Path, Line)>> = BTreeMap::new();
     for path in &area.sources {

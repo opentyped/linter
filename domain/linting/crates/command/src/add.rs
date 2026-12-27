@@ -37,7 +37,7 @@ pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
     if locked {
         lock::relock(arch)?;
     }
-    Ok(Addition::of(added, locked, &arch.text().parse()?))
+    Ok(Addition::of(added, locked, &arch.text().parse().map_err(arch::invalid_spec)?))
 }
 
 impl Addition {

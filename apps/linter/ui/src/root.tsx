@@ -1,4 +1,4 @@
-import { request } from "./api/http";
+import { getArchitecture, listTools } from "./api/http";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Layout, pages } from "./layout";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -10,16 +10,13 @@ import { ProjectVersion, useResource } from "./store/app";
 import { Overview } from "./pages/overview/page";
 import { Findings } from "./pages/issues/page";
 import { Spec } from "./pages/rules/page";
-import type { Tool } from "./api/http";
-import { Status, unavailable, type Architecture } from "./_components/status";
+import { Status, unavailable } from "./_components/status";
 
 const Docs = lazy(async () => ({ default: (await import("./pages/docs/page")).Docs }));
 const Skills = lazy(() => import("./pages/skills/page"));
 const Workflows = lazy(() => import("./pages/workflows/page"));
 const Tools = lazy(async () => ({ default: (await import("./pages/tools/page")).Tools }));
 const Look = lazy(async () => ({ default: (await import("./pages/layers/page")).Look }));
-const architecture = () => request<Architecture>("/api/architecture");
-const catalog = () => request<Tool[]>("/api/tools");
 export function Root() {
   const dark = useMediaQuery("(prefers-color-scheme: dark)");
   const theme = useMemo(
@@ -59,7 +56,7 @@ function Workspace() {
   const refresh = () => {
     reload((n) => n + 1);
   };
-  const arch = useResource(architecture, version);
+  const arch = useResource(getArchitecture, version);
   const ready = !!arch.data && !unavailable(arch);
   const repo = useResource(load, version, ready && ["overview", "layers"].includes(page));
   const report = useResource(
@@ -69,7 +66,7 @@ function Workspace() {
   );
   const skipped = report.data?.unasked ?? [];
   const problems = { data: report.data?.problems, error: report.error };
-  const tools = useResource(catalog, 0);
+  const tools = useResource(listTools, version, ["overview", "tools"].includes(page), "session");
   const project = arch.data?.project ?? repo.data?.name ?? "Project";
   const detail = decode(raw);
   function content() {
@@ -101,17 +98,18 @@ function Workspace() {
             repo={repo.data}
             problems={problems.data ?? null}
             problemError={problems.error}
+            skipped={skipped}
             onReload={refresh}
           />
         ) : (
           <Status error={repo.error ?? unavailable(arch)} />
         );
       case "overview":
-        return <Overview {...{ arch, repo, problems, tools }} />;
+        return <Overview {...{ arch, repo, problems, tools, skipped }} />;
     }
   }
   return (
-    <Layout {...{ page, title, project, refresh, skipped }}>
+    <Layout {...{ page, title, project, refresh }}>
       <ProjectVersion value={version}>
         <Suspense fallback={<LinearProgress />}>{content()}</Suspense>
       </ProjectVersion>

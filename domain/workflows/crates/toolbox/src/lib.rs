@@ -1,4 +1,7 @@
 //! One tool registry and authorization boundary for MCP and the local UI.
+mod input;
+pub use input::decode_body;
+
 mod tool;
 pub use tool::Tool;
 

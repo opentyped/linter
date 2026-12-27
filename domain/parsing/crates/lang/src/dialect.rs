@@ -73,11 +73,23 @@ impl Dialect {
 /// The grammar's own name: its module exports the function `tree_sitter_<name>`, beside
 /// those of its scanner, `tree_sitter_<name>_external_scanner_…`.
 fn grammar_name(engine: &Engine, wasm: &[u8]) -> Option<String> {
-    let module = Module::new(engine, wasm).ok()?;
+    let binary = wat::parse_bytes(wasm).ok()?;
+    let module = Module::from_binary(engine, &binary).ok()?;
     let mut names = module.exports().filter_map(|export| {
         let name = export.name().strip_prefix("tree_sitter_")?;
         let plain = export.ty().func().is_some_and(|of| of.params().len() == 0);
         (plain && !name.contains("_external_scanner_")).then(|| name.to_owned())
     });
     names.next()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Engine, grammar_name};
+
+    #[test]
+    fn grammar_export_in_text_module() {
+        let text = br#"(module (func (export "tree_sitter_sample")))"#;
+        assert_eq!(grammar_name(&Engine::default(), text).as_deref(), Some("sample"));
+    }
 }

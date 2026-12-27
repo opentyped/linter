@@ -17,12 +17,13 @@
 //! each in a file of its own.
 
 use sdk::{
-    Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Verdict,
+    Context, Declaration, Filter, Finding, Path, Verdict,
     declaration::{Kind, Kinds},
     reference::{Resolution, Target},
 };
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let methods: Kinds = "method".parse()?;
     repository.languages().admit(&methods, area)?;
     let path: Option<String> = setting.property("path")?;

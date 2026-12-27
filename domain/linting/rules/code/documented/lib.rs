@@ -7,9 +7,10 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Area, Filter, Finding, Path, Programs, Repository, Setting, Verdict, code::Shape};
+use sdk::{Context, Filter, Finding, Path, Repository, Verdict, code::Shape};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let globs = setting.texts()?;
     let max: u32 = setting.property("max")?;
     let hint: Option<String> = setting.property("hint")?;

@@ -5,6 +5,8 @@ when: >-
 skills:
   - structure/interfaces
   - structure/api
+  - structure/middleware
+  - process/compiler
   - structure/isolation
   - process/independence
   - representation/documentation

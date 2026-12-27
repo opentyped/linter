@@ -2,6 +2,7 @@ description: "Assign each invariant to an owner."
 when: >-
   Setup models entities, a responsibility changes or a review questions ownership.
 skills:
+  - structure/removal
   - structure/concepts
   - structure/isolation
   - structure/ownership
@@ -10,6 +11,7 @@ skills:
   - behavior/errors
   - process/refactoring
 goal: |
+  For each changed boundary list what would disappear with it and what must survive.
   For each promised property identify who can keep it true. Assign operations and state together
   where they change for the same reason. Explain what callers can no longer violate.
   Derive the public questions from actual consumers. Use domain values for inputs and outcomes where

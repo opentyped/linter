@@ -20,9 +20,9 @@ use crate::lock;
 pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let moved = arch::upgrade(directory)?;
     let mut arch = Arch::open(directory, cache)?;
-    arch.locked()??;
+    arch.locked()?.map_err(arch::NoLock::failure)?;
     let catalog = Catalog::released()?;
-    let (addresses, gone) = counterparts(&arch.text().parse::<Spec>()?.finished()?, &catalog);
+    let (addresses, gone) = counterparts(&arch::finished(arch.text())?, &catalog);
     arch.replace(&addresses)?;
     lock::relock(&arch)?;
     let mut says = vec![format!("{} of {} now, and locked", addresses.len(), catalog.version)];

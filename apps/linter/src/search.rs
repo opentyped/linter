@@ -28,9 +28,12 @@ impl Search {
             }
             Self::Watch => {
                 let index = Index::open(directory, &cache)?;
-                io::line(&mut stdout(), &format!("{} is watched", index.root().display()))?;
+                let watcher = Watcher::new(&index)?;
+                if !io::line(&mut stdout(), &format!("{} is watched", index.root().display()))? {
+                    return Ok(());
+                }
                 let changed = || Ok(io::line(&mut stdout(), "the code changed, and is indexed")?);
-                Watcher::new(&index)?.run(changed)?;
+                watcher.run(changed)?;
             }
             Self::Question(question) => {
                 let answer = question.answer(&Index::open(directory, &cache)?)?;

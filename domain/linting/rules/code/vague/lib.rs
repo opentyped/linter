@@ -12,12 +12,10 @@ use std::collections::BTreeSet;
 
 use relative_path::RelativePath;
 
-use sdk::{
-    Area, Declaration, Finding, Line, Path, Programs, Repository, Setting, Verdict,
-    declaration::Kind,
-};
+use sdk::{Context, Declaration, Finding, Line, Path, Verdict, declaration::Kind};
 
-fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+fn check(ctx: &Context) -> Verdict {
+    let Context { setting, area, repository, .. } = ctx;
     let words = setting.texts()?;
     let hint: Option<String> = setting.property("hint")?;
     if words.is_empty() {

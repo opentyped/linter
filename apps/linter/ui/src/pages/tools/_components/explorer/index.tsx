@@ -31,7 +31,9 @@ function formQuery(mode: Mode, data: FormData): Query {
     .split(/[\n,]+/)
     .map((t) => t.trim())
     .filter(Boolean);
-  return { mode, targets, depth: number(data, "depth"), kind: text("kind") || undefined };
+  const depth = number(data, "depth");
+  if (mode === code.outline) return { mode, targets, depth, kind: text("kind") || undefined };
+  return { mode, targets, depth };
 }
 
 type FormProps = { previous?: Query; mode: Mode; go: Go; selected: string[]; busy: boolean };
@@ -49,7 +51,7 @@ function SearchFields({ previous }: { previous?: Query }) {
       />
       <input
         name="within"
-        defaultValue={prior?.within}
+        defaultValue={prior?.within ?? ""}
         aria-label="Within path"
         placeholder="Within path"
       />
@@ -75,7 +77,7 @@ function Fields({ mode, previous, selected }: Pick<FormProps, "mode" | "previous
       {mode === code.outline && (
         <input
           name="kind"
-          defaultValue={targets?.kind}
+          defaultValue={targets?.mode === code.outline ? (targets.kind ?? "") : ""}
           aria-label="Symbol kind"
           placeholder="Symbol kind"
         />
@@ -126,7 +128,9 @@ function QueryForm({ mode, go, selected, busy, previous }: FormProps) {
               min={search || mode === code.impact ? 1 : 0}
               max={bounds[mode]}
               name={size}
-              defaultValue={previous?.mode === code.search ? previous.limit : previous?.depth}
+              defaultValue={
+                (previous?.mode === code.search ? previous.limit : previous?.depth) ?? ""
+              }
               placeholder="Auto"
             />
           </label>

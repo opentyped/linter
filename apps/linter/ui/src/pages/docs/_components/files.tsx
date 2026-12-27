@@ -7,13 +7,12 @@ type Props = { files: string[]; changed: string[]; max: number; update: (files: 
 
 export function Files({ files, changed, max, update }: Props) {
   const [browse, setBrowse] = useState(false);
-  const [input, setInput] = useState("");
-  const path = input.trim();
+  const [path, setPath] = useState("");
   const full = files.length >= max;
   function add(file: string) {
     if (full || !validPath(file) || files.includes(file)) return;
     update([...files, file]);
-    setInput("");
+    setPath("");
     setBrowse(false);
   }
   return (
@@ -33,9 +32,9 @@ export function Files({ files, changed, max, update }: Props) {
             <input
               aria-label="Repository path"
               placeholder="Repository path"
-              value={input}
+              value={path}
               onChange={(event) => {
-                setInput(event.target.value);
+                setPath(event.target.value);
               }}
             />
             <button className="docs-btn" disabled={!validPath(path) || files.includes(path)}>

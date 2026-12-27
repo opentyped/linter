@@ -151,14 +151,16 @@ function useDocuments(readOnly: boolean, items: Template[]) {
   function submit() {
     if (!session || session.incoming) return;
     void run(async () => {
-      try {
-        const current = await save(session);
-        change({ base: current, draft: current });
-        setCatalog(include(catalog, current));
-        select(current.id);
-      } catch (error) {
-        report(String(error) + " Use Refresh project to check for changes.");
+      const result = await save(session);
+      if (result.error) {
+        setCatalog({ ...catalog, packages: result.packages });
+        report(String(result.error));
+        return;
       }
+      const { packages = catalog.packages, ...next } = result;
+      change(next);
+      setCatalog(include({ ...catalog, packages }, next.incoming ?? next.base));
+      select(next.base.id);
     });
   }
   useUnloadGuard(!!session && dirty(session));
@@ -200,7 +202,12 @@ const Workspace = styled.div`
 
 type Mode = "read" | "save" | "templates" | "workspace";
 export function Docs({ mode = "workspace" }: { mode?: Mode } = {}) {
-  const { data, error } = useResource(templates, 0, mode !== "read");
+  const { data, error } = useResource(
+    templates,
+    useContext(ProjectVersion),
+    mode !== "read",
+    "session",
+  );
   if (mode === "read") return <DocumentWorkspace mode={mode} items={[]} />;
   if (error) return <p role="alert">{error}</p>;
   if (!data) return <p role="status">Loading templates…</p>;
