@@ -9,24 +9,18 @@
   <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%7C%20Linux-151b23">
 </p>
 
-## What is it?
+Stopslop helps you and your AI agents explore a codebase, enforce architecture rules,
+and follow the same workflow for every change.
 
-Your team agrees that the domain should never talk directly to the database.
-Six months later, who remembers to check every import?
-
-Stopslop checks that rule on your machine and in CI. When a dependency crosses a boundary,
-it points to the exact line.
+- **Search code** across 13 languages. Search the index by name or enable embeddings to ask “Where do we retry failed payments?”
+- **Trace dependencies** on a map. Spot cycles and see which callers a change could affect.
+- **Check architecture** locally and in CI. Set rules for which layers can depend on each other and see the exact line that breaks a rule.
+- **Run workflows** for project setup, design, and refactoring. Define tasks, attach skills, and track what your agent has finished.
+- **Keep docs current** by linking them to files or packages. Stopslop flags them for review when the code changes.
 
 <p align="center">
   <img src=".github/assets/check.svg" alt="Stopslop catches a database import on line 1 of src/domain/order.ts" width="900">
 </p>
-
-## What else can I do?
-
-- Explore dependencies on a map and spot cycles.
-- Search code across 13 languages and see who calls a function before you change it.
-- Link docs to files or packages and see which docs need a review after an edit.
-- Give an AI agent a design or refactoring checklist and follow its progress.
 
 ## Install
 
@@ -49,6 +43,9 @@ linter ui
 
 Open the printed URL, choose **New project** or **Existing project**, and follow the setup
 questions. Once you approve the rules, run `linter check` whenever you change code.
+
+To enable search with embeddings, run `linter search init` once. Then try
+`linter search explore "Where do we retry failed payments?"`.
 
 For agent workflows, [connect the included MCP server](GUIDE.md#with-an-agent).
 
