@@ -77,5 +77,5 @@ Where none fits, one can be written: https://github.com/opentyped/linter#a-rule-
 ## Also
 
 - `linter search init` gets a model of 64 MB, once: then code is found by what a question means too, and not only by its words.
-- In CI: `- uses: opentyped/linter@v0.2.0`, or `linter check`, which ends with 1 when it finds something.
+- In CI: `- uses: opentyped/linter@v0.2.1`, or `linter check`, which ends with 1 when it finds something.
 - `linter check <path>…` tells only of those files; `--json` gives everything as JSON.

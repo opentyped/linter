@@ -237,7 +237,7 @@ linter search affected src/wallet.ts
 linter search notes src
 ```
 
-In GitHub Actions: `- uses: opentyped/linter@v0.2.0`
+In GitHub Actions: `- uses: opentyped/linter@v0.2.1`
 
 ### Building the CLI and MCP server
 
@@ -418,7 +418,7 @@ Use `linter docs read goal` for the current goal and `linter docs read --stale` 
 
 ## A rule of your own
 
-Use the SDK in this checkout or pin `tag = "v0.2.0"` for the same `&Context` callback.
+Use the SDK in this checkout or pin `tag = "v0.2.1"` for the same `&Context` callback.
 
 Build a Rust `cdylib` for `wasm32-wasip2` with a path dependency on
 `domain/linting/crates/sdk` in this checkout. Each configured rule receives one

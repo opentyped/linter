@@ -1,6 +1,6 @@
 name: release
 
-# On main all but the last is done too: it is tried, and a tag finds what it needs in the cache.
+# Main builds the release. A tag promotes artifacts from that exact commit.
 on:
   push: { branches: [main], tags: ["v*"] }
 
@@ -10,14 +10,11 @@ env: { CARGO_TERM_COLOR: always }
 
 jobs:
   modules:
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # That the others are the same is in arch.spec.
-      - name: The tag is the version
-        if: github.ref_type == 'tag'
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
         with:
@@ -76,7 +73,7 @@ jobs:
       - run: npm ci && npm run build
         working-directory: apps/linter/ui
       # They know the rules and languages they are released with, and their SHA-256.
-      - run: mkdir languages && cp $(jq -r '.entries[] | select(.subject == "language") | "dist/\(.name).toml"' dist/catalog.json) languages
+      - run: mkdir languages && cp dist/*.toml languages/
       - run: cargo build --locked -p linter -p mcp --release --target ${{ matrix.target }}
         env:
           LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json"
@@ -95,25 +92,49 @@ jobs:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 1
-    permissions: { checks: read }
+    permissions: { checks: read, actions: read, contents: read }
+    outputs:
+      build: ${{ steps.source.outputs.build }}
     steps:
-      - run: |
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Find the successful main build for this tag
+        id: source
+        run: |
+          grep -Fxq "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
           for name in check flake; do
             gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$name" --jq '.check_runs[].conclusion' | grep -qx success || { echo "$name has not passed"; exit 1; }
           done
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs"
+          build=$(gh api "$runs?event=push&branch=main&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty')
+          test -n "$build" || { echo "Wait for the main release build of $GITHUB_SHA, then rerun this job"; exit 1; }
+          echo "build=$build" >> "$GITHUB_OUTPUT"
         env: { GH_TOKEN: "${{ github.token }}" }
 
   # Not the latest yet: nobody has it who does not ask for it.
   publish:
-    needs: [passed, binary]
+    needs: passed
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with: { path: dist, merge-multiple: true }
-      - run: cp apps/mcp/plugin/install.sh dist/ && cd dist && sha256sum * > SHA256SUMS
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.passed.outputs.build }}
+          path: dist
+          merge-multiple: true
+      - name: Check the complete release before publishing
+        shell: bash
+        run: |
+          cp apps/mcp/plugin/install.sh dist/
+          cd dist
+          jq -e --arg tag "$GITHUB_REF_NAME" '.version == $tag' catalog.json
+          for target in {x86_64,aarch64}-{unknown-linux-gnu,apple-darwin}; do
+            test -s "linter-$target.tar.gz"
+          done
+          jq -r '.entries[] | "\(.sha256)  \(.url | split("/") | last)"' catalog.json | sha256sum -c -
+          sha256sum -- * > SHA256SUMS
       - run: gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --generate-notes dist/*
         env: { GH_TOKEN: "${{ github.token }}" }
 

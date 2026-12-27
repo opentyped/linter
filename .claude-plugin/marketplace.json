@@ -8,7 +8,7 @@
     {
       "name": "arch",
       "source": "./apps/mcp/plugin",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Holds what agents write to the repository's arch.spec",
       "mcpServers": {
         "linter": {
