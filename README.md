@@ -1,31 +1,55 @@
-# Linter
+<p align="center">
+  <img src=".github/assets/linter.svg" alt="linter" width="260">
+</p>
 
-Catch architecture mistakes before they ship. Tell Linter which parts of your project can depend on each other, then run `linter check` locally or in CI.
+<p align="center">
+  <a href="https://github.com/opentyped/linter/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/opentyped/linter/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/opentyped/linter/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/opentyped/linter?color=2563eb"></a>
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-151b23?logo=rust">
+  <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%7C%20Linux-151b23">
+</p>
 
-For example, if your domain code imports the database directly, Linter shows you where the rule was broken.
+## What is it?
 
-```text
-src/domain/order.ts:1: `domain` uses `db`: `../db/client.rows`
-    `domain` may use no other layer
+Your team agrees that the domain should never talk directly to the database.
+Six months later, who remembers to check every import?
+
+Linter checks those rules on your machine and in CI. When a dependency crosses a boundary,
+it points to the exact line.
+
+<p align="center">
+  <img src=".github/assets/check.svg" alt="Linter catches a database import on line 1 of src/domain/order.ts" width="900">
+</p>
+
+## What else can I do?
+
+- Explore dependencies on a map and spot cycles.
+- Search code across 13 languages and see who calls a function before you change it.
+- Link docs to files or packages and see which docs need a review after an edit.
+- Give an AI agent a design or refactoring checklist and follow its progress.
+
+## Install
+
+The installer supports macOS and Linux on Intel and ARM.
+
+```sh
+curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ## Try it
 
-Install on macOS or Linux, then run these commands in your Git repository.
+Run these commands in your Git repository.
 
 ```sh
-curl -fsSL https://github.com/opentyped/linter/releases/download/v0.2.1/install.sh | LINTER_VERSION=v0.2.1 sh
-export PATH="$HOME/.local/bin:$PATH"
-
 linter init
 linter seed
 linter ui
 ```
 
-Open the printed URL to set up your rules, explore dependencies, and review issues.
+Open the printed URL, choose **New project** or **Existing project**, and follow the setup
+questions. Once you approve the rules, run `linter check` whenever you change code.
 
-You can also search code across 13 languages, trace callers, and link docs to files so you know when they need a review.
+For agent workflows, [connect the included MCP server](GUIDE.md#with-an-agent).
 
-For guided design and refactoring, [connect the included MCP server](GUIDE.md#with-an-agent).
-
-[User guide](GUIDE.md) · [Write a rule](example/short/) · [Releases](https://github.com/opentyped/linter/releases)
+[User guide](GUIDE.md) · [Write your own rule](example/short/) · [Releases](https://github.com/opentyped/linter/releases)

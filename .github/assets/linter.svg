@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 322 92" role="img">
+  <title>linter</title>
+  <style>
+    .word { fill: #101827 }
+    @media (prefers-color-scheme: dark) { .word { fill: #f0f6fc } }
+  </style>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="8">
+    <path stroke="#316bf6" d="M8 30 44 11 80 30 44 49Z"/>
+    <path stroke="#316bf6" d="m8 49 36 19 36-19" transform="translate(0 -2)"/>
+    <path stroke="#14b8a6" d="m8 64 36 19 36-19"/>
+  </g>
+  <g class="word">
+    <path d="M105 12h13v65h-13zm24 17h13v48h-13z"/>
+    <circle cx="135.5" cy="15" r="7.5"/>
+    <path d="M153 29h12v6q5-7 15-7 17 0 17 20v29h-13V49q0-10-8-10-10 0-10 12v26h-13zM210 16h13v13h11v10h-11v22q0 7 11 5v11q-24 4-24-15V39h-8V29h8z"/>
+    <path fill-rule="evenodd" d="M284 57h-33q1 11 12 11 7 0 10-5l10 4q-6 11-21 11-24 0-24-25 0-25 24-25 24 0 22 29ZM251 48h21q-1-10-10-10-9 0-11 10Z"/>
+    <path d="M292 29h12v8q4-10 16-9v13q-15-2-15 14v22h-13z"/>
+  </g>
+</svg>
