@@ -52,7 +52,7 @@ clippy
 
 files {
     only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "GUIDE.md" "action.yml" ".gitignore" ".github" \
-        ".cargo" ".claude-plugin" "apps" "domain" "packages"
+        ".cargo" ".claude-plugin" "apps" "domain" "packages" "example"
 }
 owned
 
@@ -293,6 +293,11 @@ layer "domain" "domain" {
             describe "stores project definitions and run snapshots"
         }
     }
+}
+
+layer "example" "example/*" {
+    describe entrypoint "standalone examples built against the public SDK"
+    uses "domain"
 }
 
 // One directory, one program: none knows another, and the next one is held to the same.

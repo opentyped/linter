@@ -28,4 +28,4 @@ You can also search code across 13 languages, trace callers, and link docs to fi
 
 For guided design and refactoring, [connect the included MCP server](GUIDE.md#with-an-agent).
 
-[User guide](GUIDE.md) · [Releases](https://github.com/opentyped/linter/releases)
+[User guide](GUIDE.md) · [Write a rule](example/short/) · [Releases](https://github.com/opentyped/linter/releases)
