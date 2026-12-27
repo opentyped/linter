@@ -9,44 +9,57 @@
   <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%7C%20Linux-151b23">
 </p>
 
-Stopslop helps you and your AI agents explore a codebase, enforce architecture rules,
-and follow the same workflow for every change.
+Stopslop helps you and your AI agents understand a codebase and check that changes follow its architecture.
 
-- **Search code** across 13 languages. Search the index by name or enable embeddings to ask “Where do we retry failed payments?”
-- **Trace dependencies** on a map. Spot cycles and see which callers a change could affect.
-- **Check architecture** locally and in CI. Set rules for which layers can depend on each other and see the exact line that breaks a rule.
-- **Run workflows** for project setup, design, and refactoring. Define tasks, attach skills, and track what your agent has finished.
-- **Keep docs current** by linking them to files or packages. Stopslop flags them for review when the code changes.
+## Parsing, indexing and search
+
+Stopslop builds an abstract syntax tree (AST) for each file it parses across 13 languages.
+It indexes definitions and references so you can find a function and trace its callers.
+Enable embeddings with `linter search init` to ask questions like “Where do we retry failed payments?”
+
+Through MCP, agents can find code with `code_search`, scan signatures with `code_outline`,
+and read selected functions with `code_expand`.
+
+## Linting rules
+
+If the domain must never import the database client, write that rule in `arch/arch.spec`.
+Run `linter check` locally or in CI to see exactly which import broke it.
+
+## Documents
+
+Link a document to files or a package. Change the code and Stopslop flags the document for review.
+For example, editing a payment handler can flag its retry policy for an update.
+
+## Skills, tasks and workflows
+
+A **skill** teaches an agent how to do something. A **task** defines the result you want
+and which skills to use. A **workflow** puts those tasks in order and tracks progress.
 
 <p align="center">
-  <img src=".github/assets/check.svg" alt="Stopslop catches a database import on line 1 of src/domain/order.ts" width="900">
+  <img src=".github/assets/workflow.svg" alt="Three tasks from the refactor workflow with one skill shown for each" width="900">
 </p>
 
-## Install
+Connect the included `mcp` server to your agent to run a setup, design or refactoring workflow.
 
-Stopslop installs the `linter` command on macOS and Linux (Intel and ARM).
+## UI
+
+Select a layer to see what it uses and who depends on it. You can also inspect violations,
+edit documents and follow workflow progress in your browser.
+
+<p align="center">
+  <img src=".github/assets/layers.png" alt="Layers preview for a sample bookstore, showing which packages use orders and which packages orders uses" width="100%">
+</p>
+
+**Get started** on macOS or Linux from your Git repository.
 
 ```sh
 curl -fsSL https://github.com/opentyped/stopslop/releases/latest/download/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
-```
-
-## Try it
-
-Run these commands in your Git repository.
-
-```sh
 linter init
 linter seed
 linter ui
 ```
 
-Open the printed URL, choose **New project** or **Existing project**, and follow the setup
-questions. Once you approve the rules, run `linter check` whenever you change code.
+Open the printed URL and choose **New project** or **Existing project**.
 
-To enable search with embeddings, run `linter search init` once. Then try
-`linter search explore "Where do we retry failed payments?"`.
-
-For agent workflows, [connect the included MCP server](GUIDE.md#with-an-agent).
-
-[User guide](GUIDE.md) · [Write your own rule](example/short/) · [Releases](https://github.com/opentyped/stopslop/releases)
+[Write your own rule](example/short/) · [Releases](https://github.com/opentyped/stopslop/releases)

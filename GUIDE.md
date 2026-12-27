@@ -19,26 +19,10 @@ nothing is said of it.
 
 ## With an agent
 
-This is all there is to install. In Claude Code:
-
-```
-/plugin marketplace add opentyped/linter
-/plugin install arch@opentyped
-```
-
-In Codex:
-
-```sh
-codex plugin marketplace add opentyped/linter
-codex plugin add arch@opentyped
-```
-
-It brings the programs, tools to ask them, a skill, and a check before the agent says it is done. Then
-ask for what you want: *"set up an architecture for this repository"*, *"domain code may not use the
-database"*, *"why does `linter check` complain?"*
-
-`apps/mcp/plugin` is an [Agent Plugin](https://agent-plugins.org): others that load those can have it
-too. For one that only speaks MCP, install the programs as below and give it the command `mcp`.
+Install the CLI and its companion `mcp` executable. Configure your agent to run
+`mcp` over standard input and output from the project directory. Use `mcp -C /path/to/project`
+to select a project explicitly. Start with `workflow_status` to resume work or
+`workflow_start` to begin a checklist.
 
 ### MCP tools
 

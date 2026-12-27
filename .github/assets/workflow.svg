@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="196" viewBox="0 0 900 196" role="img">
+  <title>Three tasks from the refactor workflow</title>
+  <desc>Each task uses a skill. Review architecture uses structure/architecture, add tests uses process/testing and implement uses process/conventions.</desc>
+  <rect width="900" height="196" rx="16" fill="#101827"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="28" y="35" font-size="17" fill="#eef4ff" font-weight="600">Refactor workflow</text>
+    <text x="872" y="35" font-size="14" text-anchor="end" fill="#adbbd0">3 selected tasks</text>
+    <g fill="#1c2a40" stroke="#435572">
+      <rect x="28" y="56" width="252" height="53" rx="9"/>
+      <rect x="324" y="56" width="252" height="53" rx="9"/>
+      <rect x="620" y="56" width="252" height="53" rx="9"/>
+    </g>
+    <path d="M289 82h25l-6-6m6 6-6 6m277-6h25l-6-6m6 6-6 6" fill="none" stroke="#8fb7ff" stroke-width="2" stroke-linecap="round"/>
+    <path d="M154 110v27m296-27v27m296-27v27" stroke="#58d5bb" stroke-dasharray="4 3" stroke-width="2"/>
+    <g fill="#eef4ff" font-size="18" text-anchor="middle" font-weight="600">
+      <text x="154" y="89">Review architecture</text>
+      <text x="450" y="89">Add tests</text>
+      <text x="746" y="89">Implement the change</text>
+    </g>
+    <g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" fill="#58d5bb" font-size="16" text-anchor="middle">
+      <text x="154" y="161">structure/architecture</text>
+      <text x="450" y="161">process/testing</text>
+      <text x="746" y="161">process/conventions</text>
+    </g>
+  </g>
+</svg>

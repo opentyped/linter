@@ -52,7 +52,7 @@ clippy
 
 files {
     only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "GUIDE.md" "action.yml" ".gitignore" ".github" \
-        ".cargo" ".claude-plugin" "apps" "domain" "packages" "example"
+        ".cargo" "apps" "domain" "packages" "example"
 }
 owned
 
@@ -132,12 +132,10 @@ agree hint="one runtime runs all modules" {
 }
 agree hint="it is one plugin" {
     in "apps/mcp/plugin/plugin.json" "\"name\": \"{}\",\n  \"version\""
-    in ".claude-plugin/marketplace.json" "\"name\": \"{}\",\n      \"source\""
     in "apps/mcp/plugin/hooks/start.sh" "skill {}:architecture"
 }
 agree hint="a release is all of them" {
     in "Cargo.toml" "[workspace.package]\nversion = \"{}\""
-    in ".claude-plugin/marketplace.json" "\"version\": \"{}\""
     in "apps/mcp/plugin/plugin.json" "\"version\": \"{}\""
     in "apps/mcp/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
     in "GUIDE.md" "opentyped/linter@v{}" "tag = \"v{}\""
@@ -394,8 +392,7 @@ layer "apps" "apps/*" {
             uses "root" "model" "theme" "layers" "reports" "catalog" "status" "tools" "docs" "store" "navigation"
         }
     }
-    // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
-    // is in .claude-plugin, where it looks for it.
+    // What an agent has of it: the Agent Plugins format.
     layer "plugin" "plugin" {
         describe "how an agent has it: the Agent Plugins format, for any of them"
         tree {
