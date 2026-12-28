@@ -49,6 +49,22 @@ fn a_locked_language_uses_the_embedded_bytes_only_for_the_matching_digest() -> R
 }
 
 #[test]
+fn language_queries_stop_at_the_first_match_or_error() -> Result<()> {
+    let mut arch = repository("first-language")?;
+    let python = include_str!("../../../../parsing/languages/python.toml");
+    write(arch.root.directory.join("python.toml"), python)?;
+    arch.rewrite("language \"python.toml\"\nlanguage \"missing.toml\"\n".to_owned())?;
+    let linter = Linter::last_locked(&arch)?;
+    assert!(linter.describe("python")?.is_some());
+    assert!(matches!(linter.file("order.py")?, spec::layer::File::Plain(_)));
+    let errors = [linter.describe("go").unwrap_err(), linter.file("order.go").unwrap_err()];
+    for failure in errors {
+        assert_eq!(error::Error::from(failure).kind, error::Kind::NotFound);
+    }
+    Ok(())
+}
+
+#[test]
 fn an_unreadable_lock_is_no_missing_one() -> Result<()> {
     let arch = repository("unreadable")?;
     let place = &arch.root.directory;

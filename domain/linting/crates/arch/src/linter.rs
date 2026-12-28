@@ -145,44 +145,44 @@ impl<'a> Linter<'a> {
         Ok(report)
     }
 
-    /// What the rule or language its spec calls `name` says of itself; nothing when it names none.
+    /// Describe a declared rule or language. Rules take precedence on a name collision.
     ///
     /// # Errors
     ///
-    /// When what it names cannot be had, or does not read.
+    /// Report failures loading or parsing the requested module.
     pub fn describe(&self, name: &str) -> Result<Option<String>> {
         if let Some(rule) = self.spec.rules().get(&Name::from(name)) {
             let wasm = module(self.arch, &self.pins, rule.address().as_str())?;
             return host::describe(&self.runtime, &wasm).map(Some);
         }
-        for found in self.definitions() {
-            let (_, language) = found?;
-            if language.name == name {
-                return Ok(Some(language.to_string()));
-            }
-        }
-        Ok(None)
+        let language = self.language(|definition| definition.name == name)?;
+        Ok(language.map(|definition| definition.to_string()))
     }
 
-    /// The file at `path`, from the root, as its layers see it: one with the directory of its name, when the first
-    /// language of its spec that reads it has it so.
+    /// The first matching language decides whether a file shares its stem directory's layer.
     ///
     /// # Errors
     ///
-    /// When a language does not read.
+    /// Report an unreadable definition encountered before the match.
     pub fn file(&self, path: &str) -> Result<File> {
+        let language = self.language(|definition| definition.reads(path))?;
+        let path = Path::from(path);
+        Ok(if language.is_some_and(|definition| definition.modules.has_file_modules()) {
+            File::Stem(path)
+        } else {
+            File::Plain(path)
+        })
+    }
+
+    /// Stop at the first match or error. Later URLs may require a download.
+    fn language(&self, matches: impl Fn(&Definition) -> bool) -> Result<Option<Definition>> {
         for found in self.definitions() {
             let (_, language) = found?;
-            if language.reads(path) {
-                let path = Path::from(path);
-                return Ok(if language.modules.has_file_modules() {
-                    File::Stem(path)
-                } else {
-                    File::Plain(path)
-                });
+            if matches(&language) {
+                return Ok(Some(language));
             }
         }
-        Ok(File::Plain(Path::from(path)))
+        Ok(None)
     }
 
     /// Each language its spec names, where it is and what its file defines, in their order; each read only when it

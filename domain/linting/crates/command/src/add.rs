@@ -10,30 +10,28 @@ use spec::{Name, Spec};
 
 use crate::lock;
 
-/// What `add` did to a spec: the names it added, and what is left to do.
+/// Added declarations and the checks that still need configuration.
 #[derive(Debug, Serialize)]
 pub struct Addition {
-    /// What it names now and did not before.
+    /// Newly declared languages and rules.
     added: Vec<String>,
-    /// Whether it is locked. One that was changed before this is not: that is for who changed it.
+    /// Whether the spec still has a matching lock.
     locked: bool,
-    /// The rules it uses, and still does not name.
+    /// Rules used without a declaration.
     lacking: BTreeSet<String>,
-    /// Those it names now, and has no line of: they look at nothing yet.
+    /// Newly declared rules that no check runs.
     idle: Vec<String>,
 }
 
-/// Has the spec of `arch` name each of `names` of the release: all of them, or none. It is locked again only when
-/// it was. What it did.
+/// Add the requested declarations. Refresh the lock only if it matched before the edit.
 ///
 /// # Errors
 ///
-/// When there is no release, it has no such name, or the spec does not read with them.
+/// Report unavailable entries, conflicts, invalid specs and write or lock failures.
 pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
     let catalog = Catalog::released()?;
-    let entries = names.iter().map(|name| catalog.get(name)).collect::<Result<Vec<_>>>()?;
     let locked = arch.locked()?.is_ok();
-    let added = arch.add(&entries)?.iter().map(|entry| entry.name.clone()).collect();
+    let added = arch.add(&catalog, names)?.iter().map(|entry| entry.name.clone()).collect();
     if locked {
         lock::relock(arch)?;
     }
@@ -41,11 +39,9 @@ pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
 }
 
 impl Addition {
-    /// That `added` were named in `spec`, which is `locked` or not: what it still lacks, and which of them it
-    /// has no line of.
+    /// Compare the declarations with checks in the resulting spec.
     fn of(added: Vec<String>, locked: bool, spec: &Spec) -> Self {
         let lacking = spec.undeclared().map(|check| check.rule().to_string()).collect();
-        // A rule no line uses looks at nothing yet.
         let idle = |name: &&String| {
             let name = Name::from(name.as_str());
             spec.rules().get(&name).is_some()
@@ -55,33 +51,34 @@ impl Addition {
         Self { added, locked, lacking, idle }
     }
 
-    /// What to do next: name what it lacks, or else lock it, when it is not.
+    /// Resolve missing rules before asking the user to lock the spec.
     fn hint(&self) -> Option<String> {
         if !self.lacking.is_empty() {
             let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
-            return Some(format!(
-                "it uses others it does not name: stopslop add {}",
-                lacking.join(" ")
-            ));
+            return Some(format!("Add missing rules with `stopslop add {}`.", lacking.join(" ")));
         }
-        (!self.locked)
-            .then(|| "it is not locked, as it was changed before: stopslop lock".to_owned())
+        (!self.locked).then(|| "After reviewing the spec, run `stopslop lock`.".to_owned())
     }
 }
 
-/// What it named, and what is to be done next, a line each.
 impl Display for Addition {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        let mut says: Vec<String> =
-            self.added.iter().map(|name| format!("stopslop.spec names `{name}` now")).collect();
         if self.added.is_empty() {
-            says.push("stopslop.spec names that already".to_owned());
+            f.write_str("All requested entries are already in stopslop.spec.")?;
+        } else {
+            write!(f, "Added {} to stopslop.spec.", self.added.join(", "))?;
         }
         if !self.idle.is_empty() {
             let idle = self.idle.join(" ");
-            says.push(format!("no line uses it yet, and how one does: stopslop describe {idle}"));
+            write!(
+                f,
+                "\nNo checks use {} yet. Run `stopslop describe {idle}` for examples.",
+                self.idle.join(", ")
+            )?;
         }
-        says.extend(self.hint());
-        f.write_str(&says.join("\n"))
+        if let Some(hint) = self.hint() {
+            write!(f, "\n{hint}")?;
+        }
+        Ok(())
     }
 }

@@ -57,11 +57,12 @@ jobs:
           curl -4fsS --max-time 10 "$url/api/templates" | grep -q '"concepts"'
           touch stopslop/stopslop.spec
           stopslop add python typescript rust go nesting
-          for language in python typescript rust go; do
+          stopslop add java
+          for language in python typescript rust go java; do
             grep -F "/language-$language.toml\"" stopslop/stopslop.spec
           done
-          stopslop lock --export
-          stopslop place price.go
+          stopslop lock
+          stopslop place Price.java
           test ! -d "$XDG_CACHE_HOME/opentyped/stopslop/content-v2"
       - env: { STOPSLOP_VERSION: "${{ inputs.version }}" }
         run: |
@@ -90,6 +91,17 @@ jobs:
           grep -q "src/domain/order.ts" found
           echo 'export const all = 1;' > src/domain/order.ts
           stopslop check
+          stopslop lock --export
+          git add -f stopslop/stopslop.spec stopslop/stopslop.lock
+          git add .gitignore package.json src
+          git checkout-index --all --prefix="$RUNNER_TEMP/checkout/"
+          (
+            cd "$RUNNER_TEMP/checkout"
+            git init -q
+            test ! -e stopslop/stopslop.db
+            stopslop check
+            test ! -e stopslop/stopslop.db
+          )
           stopslop workflow --help
           stopslop search init
           stopslop search find all | grep -q "src/domain/order.ts"

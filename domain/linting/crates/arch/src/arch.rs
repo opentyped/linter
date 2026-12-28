@@ -10,7 +10,7 @@ use spec::{Added, DigestMap, Literal, Lock, Module, Spec, Stored};
 use wasm::module::{Location, Pin, PinMap};
 
 use crate::{
-    catalog::{self, Catalog, Entry, Kind as EntryKind},
+    catalog::{Catalog, Entry, Kind as EntryKind},
     database::{self, DATABASE},
     errors::{NoLock, classify, directory_error, invalid_spec},
     upgrade::{OLD_SPEC, regular},
@@ -161,23 +161,32 @@ impl Arch {
         Ok(true)
     }
 
-    /// Add missing catalog declarations together. Return only the entries added.
+    /// Add missing declarations from this catalog. Repeating the request adds nothing.
+    /// Editing a spec does not approve or update its lock.
     ///
     /// # Errors
     ///
-    /// Reject an invalid spec, conflicting language names or a failed write.
-    pub fn add<'e>(&mut self, entries: &[&'e Entry]) -> Result<Vec<&'e Entry>> {
-        let pins = pins(self.read::<Lock>()?.iter().flat_map(Lock::digests))?;
+    /// Reject unknown names, conflicting definitions, invalid specs or failed writes.
+    pub fn add<'c>(
+        &mut self,
+        catalog: &'c Catalog,
+        names: &[impl AsRef<str>],
+    ) -> Result<Vec<&'c Entry>> {
+        let lock = self.read::<Lock>()?;
+        let pins = pins(lock.iter().flat_map(Lock::digests))?;
         let (mut text, mut added) = (self.text.clone(), Vec::new());
-        for entry in entries {
+        for name in names {
+            let entry = catalog.get(name.as_ref())?;
             if let Added::Now(more) = spec::add(&text, entry.module()).map_err(invalid_spec)? {
                 text = more;
-                added.push(*entry);
+                added.push(entry);
             }
         }
         let spec = text.parse::<Spec>().map_err(invalid_spec)?;
-        let load = |url: &str| definition(module(self, &pins, url)?, url);
-        catalog::validate_languages(&added, spec.languages(), load)?;
+        if added.iter().any(|entry| matches!(entry.kind, EntryKind::Language(_))) {
+            let load = |url: &str| definition(module(self, &pins, url)?, url);
+            catalog.validate_languages(spec.languages(), lock.as_ref(), load)?;
+        }
         self.rewrite(text)?;
         Ok(added)
     }

@@ -8,47 +8,12 @@ pub use entry::{Entry, Kind};
 pub use example::Example;
 pub use subject::Subject;
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    str::FromStr,
-};
+use std::{collections::BTreeSet, str::FromStr};
 
 use anyhow::{Context as _, Error, Result, ensure};
 use lang::Definition;
 use serde::Deserialize;
-use spec::{Address, DigestMap};
-
-fn duplicate(name: &str) -> error::Error {
-    error::Kind::AlreadyExists.message(format!("stopslop.spec has `{name}` already"))
-}
-
-/// Check the new declarations against one another using their embedded names.
-fn new_languages<'a>(added: &[&'a Entry]) -> Result<BTreeMap<&'a str, &'a str>> {
-    let mut urls = BTreeMap::new();
-    for entry in added {
-        let Kind::Language(definition) = &entry.kind else { continue };
-        let name = definition.name.as_str();
-        ensure!(urls.insert(name, entry.url.as_str()).is_none(), duplicate(name));
-    }
-    Ok(urls)
-}
-
-/// Only earlier declarations need a local file or a pin from the existing lock.
-pub(crate) fn validate_languages(
-    added: &[&Entry],
-    languages: &[Address],
-    load: impl Fn(&str) -> Result<Definition>,
-) -> Result<()> {
-    let new = new_languages(added)?;
-    if !new.is_empty() {
-        let urls: BTreeSet<_> = new.values().copied().collect();
-        for url in languages.iter().map(Address::as_str).filter(|url| !urls.contains(url)) {
-            let name = load(url)?.name;
-            ensure!(!new.contains_key(name.as_str()), duplicate(&name));
-        }
-    }
-    Ok(())
-}
+use spec::{Address, DigestMap, Lock};
 
 /// All there is in a release: its rules and languages.
 #[derive(Debug, Deserialize)]
@@ -61,6 +26,36 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    /// An exact release URL identifies a language while drafting an unlocked spec.
+    fn language_name(&self, url: &str) -> Option<&str> {
+        self.entries.iter().find_map(|entry| match &entry.kind {
+            Kind::Language(definition) if entry.url == url => Some(definition.name.as_str()),
+            _ => None,
+        })
+    }
+
+    /// A previous pin wins even when an edit removes and reintroduces its URL.
+    pub(crate) fn validate_languages(
+        &self,
+        languages: &[Address],
+        lock: Option<&Lock>,
+        load: impl Fn(&str) -> Result<Definition>,
+    ) -> Result<()> {
+        let mut names = BTreeSet::new();
+        for url in languages.iter().map(Address::as_str) {
+            let pin = lock.and_then(|lock| lock.digests().get(url));
+            let name = match (pin, self.language_name(url)) {
+                (None, Some(name)) => name.to_owned(),
+                _ => load(url)?.name,
+            };
+            ensure!(
+                names.insert(name.clone()),
+                error::Kind::AlreadyExists.message(format!("stopslop.spec has `{name}` already"))
+            );
+        }
+        Ok(())
+    }
+
     /// That of the release this program is of; one that was built by hand is of none.
     ///
     /// # Errors

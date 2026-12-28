@@ -22,9 +22,17 @@ and read selected functions with `code_expand`.
 
 ## Linting rules
 
-If the domain must never import the database client, write that rule in `stopslop/stopslop.spec`.
-Run `stopslop check` to see exactly which import broke it.
-For CI, run `stopslop lock --export` and commit `stopslop/stopslop.spec` and `stopslop/stopslop.lock`.
+The setup workflow writes your approved rules to `stopslop/stopslop.spec`.
+For example, forbid the domain from importing the database client.
+After reviewing the spec, lock it and check which imports break the rule.
+
+```sh
+stopslop lock --export
+stopslop check
+git add -f stopslop/stopslop.spec stopslop/stopslop.lock
+```
+
+Commit those two files for CI. Keep the project database local.
 
 ## Documents and annotations
 

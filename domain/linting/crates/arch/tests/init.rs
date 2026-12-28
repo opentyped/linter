@@ -11,7 +11,7 @@ use arch::{Arch, NoLock, catalog::Catalog};
 use download::Cache;
 use git2::Repository;
 use serde_json::{Value, json};
-use spec::Spec;
+use spec::{DigestMap, Spec};
 
 /// A Git repository of its own at `name`, with a file of JavaScript in it.
 fn repository(name: &str) -> Result<PathBuf> {
@@ -71,19 +71,54 @@ fn batch(name: &str, text: &str) -> Result<(Arch, Catalog)> {
 #[test]
 fn adds_unlocked_batch() -> Result<()> {
     let (mut arch, catalog) = batch("unlocked", "")?;
-    let entries: Vec<_> = catalog.entries.iter().collect();
+    let names = ["python", "typescript", "rust", "go", "nesting"];
     let path = arch.root.directory.join(Spec::FILE);
-    let added = arch.add(&entries)?;
-    assert_eq!(added.len(), entries.len());
+    let added = arch.add(&catalog, &names)?;
+    assert_eq!(added.len(), names.len());
     let text = read_to_string(&path)?;
-    assert!(text.lines().eq(entries.iter().map(|entry| entry.module().to_string())), "{text}");
+    let declarations = catalog.entries.iter().map(|entry| entry.module().to_string());
+    assert!(text.lines().eq(declarations), "{text}");
     assert_eq!(arch.text(), text);
     assert_eq!(arch.locked()?.err(), Some(NoLock::Missing));
 
-    assert!(arch.add(&entries)?.is_empty());
+    assert!(arch.add(&catalog, &names)?.is_empty());
     assert_eq!(arch.locked()?.err(), Some(NoLock::Missing));
     assert_eq!(arch.text(), text);
     assert_eq!(read_to_string(path)?, text);
+    Ok(())
+}
+
+#[test]
+fn adds_one_language_at_a_time_before_locking() -> Result<()> {
+    let (mut arch, catalog) = batch("separate", "")?;
+    let python = catalog.get("python")?;
+    let go = catalog.get("go")?;
+    arch.add(&catalog, &["python"])?;
+    arch.add(&catalog, &["go"])?;
+    assert!(arch.add(&catalog, &["python", "go"])?.is_empty());
+    assert_eq!(arch.text(), format!("{}\n{}\n", python.module(), go.module()));
+    assert_eq!(arch.locked()?.err(), Some(NoLock::Missing));
+    Ok(())
+}
+
+#[test]
+fn an_existing_pin_takes_precedence_over_the_catalog_name() -> Result<()> {
+    let (mut arch, catalog) = batch("locked-alias", "")?;
+    let python = catalog.get("python")?;
+    arch.add(&catalog, &["python"])?;
+    let mut pins = DigestMap::default();
+    pins.keep(&python.url, Cache::locate()?.keep(definition("go")?.as_bytes())?);
+    arch.save(&arch.pin(&pins)?)?;
+    let error = arch.add(&catalog, &["go"]).unwrap_err();
+    assert_eq!(error::Error::from(error).kind, error::Kind::AlreadyExists);
+    assert_eq!(arch.text(), format!("{}\n", python.module()));
+    arch.locked()??;
+
+    // Removing the declaration alone does not remove its pin from the previous lock.
+    arch.rewrite(String::new())?;
+    let error = arch.add(&catalog, &["python", "go"]).unwrap_err();
+    assert_eq!(error::Error::from(error).kind, error::Kind::AlreadyExists);
+    assert!(read_to_string(arch.root.directory.join(Spec::FILE))?.is_empty());
     Ok(())
 }
 
@@ -93,8 +128,7 @@ fn rejects_duplicate_language() -> Result<()> {
     let original = "language \"local.toml\"\n";
     let (mut arch, catalog) = batch("duplicate", original)?;
     write(arch.root.directory.join("local.toml"), definition("go")?)?;
-    let entries: Vec<_> = catalog.entries.iter().collect();
-    let refused = arch.add(&entries).err().map(|error| error.to_string());
+    let refused = arch.add(&catalog, &["python", "go"]).err().map(|error| error.to_string());
     assert_eq!(refused.as_deref(), Some("stopslop.spec has `go` already"));
     assert_eq!(arch.text(), original);
     assert_eq!(read_to_string(arch.root.directory.join(Spec::FILE))?, original);
@@ -103,10 +137,12 @@ fn rejects_duplicate_language() -> Result<()> {
 
 #[test]
 fn two_new_addresses_cannot_define_the_same_language() -> Result<()> {
-    let (mut arch, catalog) = batch("two-origins", "")?;
-    let mut alias = built(modules(&["python"], &[])?)?;
-    alias.entries[0].url.push_str("-copy");
-    let result = arch.add(&[catalog.get("python")?, &alias.entries[0]]);
+    let (mut arch, mut catalog) = batch("two-origins", "")?;
+    let mut alias = built(modules(&["python"], &[])?)?.entries.remove(0);
+    alias.name = "alias".to_owned();
+    alias.url.push_str("-copy");
+    catalog.entries.push(alias);
+    let result = arch.add(&catalog, &["python", "alias"]);
     assert_eq!(error::Error::from(result.unwrap_err()).kind, error::Kind::AlreadyExists);
     assert!(read_to_string(arch.root.directory.join(Spec::FILE))?.is_empty());
     Ok(())
@@ -116,7 +152,7 @@ fn two_new_addresses_cannot_define_the_same_language() -> Result<()> {
 fn an_unpinned_existing_language_still_requires_its_lock() -> Result<()> {
     let original = "language \"https://127.0.0.1:9/custom.toml\"\n";
     let (mut arch, catalog) = batch("external", original)?;
-    let error = arch.add(&[catalog.get("go")?]).unwrap_err();
+    let error = arch.add(&catalog, &["go"]).unwrap_err();
     assert_eq!(error::Error::from(error).kind, error::Kind::FailedPrecondition);
     assert_eq!(read_to_string(arch.root.directory.join(Spec::FILE))?, original);
     Ok(())

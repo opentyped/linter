@@ -60,9 +60,13 @@ pub enum Command {
         #[arg(required = true)]
         names: Vec<String>,
     },
-    /// Have stopslop.spec name rules or languages of the catalog, so that its lines can use them.
+    /// Add missing languages or rules from the catalog to stopslop.spec.
+    ///
+    /// Try `stopslop add python go nesting`.
+    ///
+    /// Apply a rule to files or layers in the spec to run it. An unlocked spec stays unlocked.
     Add {
-        /// As the catalog calls them.
+        /// Names from `stopslop catalog`.
         #[arg(required = true)]
         names: Vec<String>,
     },
