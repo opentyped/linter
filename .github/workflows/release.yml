@@ -52,8 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Built where there are machines to be had: ones of its own are waited for in vain.
-          - { target: aarch64-apple-darwin, on: macos-15-intel, elsewhere: true }
+          - { target: aarch64-apple-darwin, on: macos-15 }
           - { target: x86_64-apple-darwin, on: macos-15-intel }
           # An old one: what is built here runs where glibc is as old.
           - { target: x86_64-unknown-linux-gnu, on: ubuntu-22.04 }
@@ -78,9 +77,18 @@ jobs:
         env:
           STOPSLOP_CATALOG: "${{ github.workspace }}/dist/catalog.json"
           STOPSLOP_LANGUAGES: "${{ github.workspace }}/languages"
-      # Not here: this repository's own spec names modules that are not built.
-      - if: ${{ !matrix.elsewhere }}
-        run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/${{ matrix.target }}/release/stopslop" describe uses rust stopslop.spec
+      - name: Verify native programs outside the checkout
+        env: { TARGET: "${{ matrix.target }}" }
+        run: |
+          bin="$GITHUB_WORKSPACE/target/$TARGET/release"
+          cd "$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            for program in stopslop mcp; do
+              test "$(lipo -archs "$bin/$program")" = "$(uname -m)"
+            done
+          fi
+          "$bin/stopslop" describe uses rust stopslop.spec
+          "$bin/mcp" --version
       - run: tar -czf "stopslop-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" stopslop mcp
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -92,7 +100,7 @@ jobs:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 1
-    permissions: { checks: read, actions: read, contents: read }
+    permissions: { actions: read, contents: read }
     outputs:
       build: ${{ steps.source.outputs.build }}
     steps:
@@ -101,11 +109,12 @@ jobs:
         id: source
         run: |
           grep -Fxq "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
-          for name in check flake; do
-            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$name" --jq '.check_runs[].conclusion' | grep -qx success || { echo "$name has not passed"; exit 1; }
-          done
-          runs="repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs"
-          build=$(gh api "$runs?event=push&branch=main&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty')
+          successful_main_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty'
+          }
+          ci=$(successful_main_run ci)
+          test -n "$ci" || { echo "CI has not passed on main for $GITHUB_SHA"; exit 1; }
+          build=$(successful_main_run release)
           test -n "$build" || { echo "Wait for the main release build of $GITHUB_SHA, then rerun this job"; exit 1; }
           echo "build=$build" >> "$GITHUB_OUTPUT"
         env: { GH_TOKEN: "${{ github.token }}" }

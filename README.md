@@ -48,7 +48,9 @@ edit documents and follow workflow progress in your browser.
   <img src=".github/assets/layers.png" alt="Layers preview for a sample bookstore, showing which packages use orders and which packages orders uses" width="100%">
 </p>
 
-**Get started** on macOS or Linux from your Git repository.
+## Get started
+
+Run this in a Git repository on macOS or Linux with glibc. You need Git and curl.
 
 ```sh
 curl -fsSL https://github.com/opentyped/stopslop/releases/latest/download/install.sh | sh
@@ -59,5 +61,6 @@ stopslop ui
 ```
 
 Open the printed URL and choose **New project** or **Existing project**.
+The installer includes the CLI and the `mcp` server. Run it again to upgrade.
 
 [Write your own rule](example/short/) · [Releases](https://github.com/opentyped/stopslop/releases)
