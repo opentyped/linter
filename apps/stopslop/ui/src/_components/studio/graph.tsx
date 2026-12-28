@@ -12,9 +12,10 @@ import {
   ReactFlow,
   type ReactFlowInstance,
 } from '@xyflow/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
-import { part, type Step, type Task } from './model';
+import { Instructions, type Selection } from './instructions';
+import { part, type Step, type Task, type Workflow } from './model';
 import * as S from './styles';
 
 type Action = -1 | 0 | 1;
@@ -73,6 +74,7 @@ type Stage = Node<
     tasks: Task[];
     index: number;
     count: number;
+    preview: (task?: number) => void;
     update: (step: Step) => void;
     act: (action: Action) => void;
   },
@@ -80,12 +82,22 @@ type Stage = Node<
 >;
 
 function StageCard({ data }: { data: Stage['data'] }) {
-  const { step, tasks, index, count, update, act } = data;
+  const { step, tasks, index, count, update, act, preview } = data;
   return (
     <S.Card>
       {index > 0 && <Handle type="target" position={Position.Left} />}
       <S.CardBar>
-        <strong>Stage {index + 1}</strong>
+        <S.ViewStage
+          type="button"
+          className="nodrag"
+          aria-label={'View instructions for stage ' + String(index + 1) + ' ' + step.name}
+          onClick={() => {
+            preview();
+          }}
+        >
+          <strong>Stage {index + 1}</strong>
+          <span>View instructions</span>
+        </S.ViewStage>
         <Order stage name={'stage ' + String(index + 1)} {...{ count, index, act }} />
       </S.CardBar>
       <TextField
@@ -102,9 +114,17 @@ function StageCard({ data }: { data: Stage['data'] }) {
         {step.tasks.map((name, i) => (
           <S.Row key={i}>
             <span>{i + 1}</span>
-            <div title={tasks.find((t) => t.id === name)?.description ?? 'Missing task'}>
+            <S.ViewTask
+              type="button"
+              className="nodrag"
+              title={tasks.find((t) => t.id === name)?.description ?? 'Missing task'}
+              aria-label={'View instructions for ' + name + ' (task ' + String(i + 1) + ')'}
+              onClick={() => {
+                preview(i);
+              }}
+            >
               {name}
-            </div>
+            </S.ViewTask>
             <Order
               name={name}
               index={i}
@@ -133,9 +153,11 @@ function StageCard({ data }: { data: Stage['data'] }) {
 
 const types = { stage: ({ data }: NodeProps<Stage>) => <StageCard data={data} /> };
 const pitch = 326;
-type Props = { steps: Step[]; tasks: Task[]; change: (steps: Step[]) => void };
+type Props = { workflow: Workflow; tasks: Task[]; change: (steps: Step[]) => void };
 
-export function Graph({ steps, tasks, change }: Props) {
+export function Graph({ workflow, tasks, change }: Props) {
+  const { steps } = workflow;
+  const [preview, show] = useState<Selection>();
   const flow = useRef<ReactFlowInstance<Stage> | null>(null);
   const nodes: Stage[] = steps.map((step, index) => ({
     id: String(index),
@@ -147,6 +169,9 @@ export function Graph({ steps, tasks, change }: Props) {
       tasks,
       index,
       count: steps.length,
+      preview: (task = 0) => {
+        show({ stage: step.name, index, task });
+      },
       update: (next) => {
         change(steps.with(index, next));
       },
@@ -156,13 +181,6 @@ export function Graph({ steps, tasks, change }: Props) {
         change(rearrange(steps, index, action));
       },
     },
-  }));
-  const edges = nodes.slice(1).map(({ id }, i) => ({
-    id: 'edge-' + id,
-    source: String(i),
-    target: id,
-    markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--focus)' },
-    style: { stroke: 'var(--focus)', strokeWidth: 2 },
   }));
   const add = () => {
     change([...steps, { name: '', tasks: [] }]);
@@ -183,7 +201,7 @@ export function Graph({ steps, tasks, change }: Props) {
         <ReactFlow<Stage>
           nodes={nodes}
           nodeTypes={types}
-          edges={edges}
+          edges={connections(nodes)}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={false}
@@ -200,6 +218,25 @@ export function Graph({ steps, tasks, change }: Props) {
           <Controls showInteractive={false} />
         </ReactFlow>
       </S.Flow>
+      {preview && (
+        <Instructions
+          workflow={workflow}
+          selection={preview}
+          close={() => {
+            show(undefined);
+          }}
+        />
+      )}
     </>
   );
+}
+
+function connections(nodes: Stage[]) {
+  return nodes.slice(1).map(({ id }, i) => ({
+    id: 'edge-' + id,
+    source: String(i),
+    target: id,
+    markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--focus)' },
+    style: { stroke: 'var(--focus)', strokeWidth: 2 },
+  }));
 }

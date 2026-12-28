@@ -72,6 +72,9 @@ export async function deleteCatalogItem(kind: Kind, id: string) {
   );
 }
 
+export const previewStage = (body: Schema['WorkflowPreviewRequest'], signal: AbortSignal) =>
+  responseBody(client.POST('/api/workflow-previews', { body, signal }));
+
 export const startRun = (body: Schema['Start']) =>
   responseBody(client.POST('/api/run/start', { body }));
 

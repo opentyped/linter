@@ -4,6 +4,7 @@ mod catalog;
 mod docs;
 mod map;
 mod openapi;
+mod previews;
 mod problems;
 mod run;
 mod selections;
@@ -23,6 +24,7 @@ pub(super) fn all() -> Resources {
         .merge(selections::routes())
         .merge(tools::routes())
         .merge(map::routes())
+        .merge(previews::routes())
         .merge(problems::routes())
         .merge(openapi::routes())
 }

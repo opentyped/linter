@@ -3279,6 +3279,154 @@
         }
       }
     },
+    "/api/workflow-previews": {
+      "post": {
+        "summary": "Resolve the stage against current tasks and skills without saving or starting a run.",
+        "operationId": "createWorkflowPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/map.json": {
       "get": {
         "operationId": "getMap",
@@ -4567,6 +4715,24 @@
           }
         }
       },
+      "Instruction": {
+        "type": "object",
+        "description": "One assignment and the action shown when it becomes current.",
+        "required": [
+          "item",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Coordinator guidance for this task and workflow."
+          },
+          "item": {
+            "$ref": "#/components/schemas/Item",
+            "description": "Pending item with its position in the entire checklist."
+          }
+        }
+      },
       "Item": {
         "type": "object",
         "description": "One occurrence in an ordered checklist.",
@@ -5164,6 +5330,27 @@
           }
         }
       },
+      "StagePreview": {
+        "type": "object",
+        "description": "Coordinator instructions for one stage of a proposed workflow.",
+        "required": [
+          "scope",
+          "assignments"
+        ],
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Instruction"
+            },
+            "description": "Occurrences in execution order, empty if the mode excludes the stage."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Limits on what the coordinator and delegates may do."
+          }
+        }
+      },
       "Start": {
         "type": "object",
         "description": "Start a workflow from the current catalog.",
@@ -5365,6 +5552,32 @@
           }
         },
         "additionalProperties": false
+      },
+      "WorkflowPreviewRequest": {
+        "type": "object",
+        "required": [
+          "workflow",
+          "stage",
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "The same run mode used when starting a workflow."
+          },
+          "stage": {
+            "type": "string",
+            "description": "Name of the selected stage."
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/Workflow",
+            "description": "Workflow as currently arranged in the editor, including unsaved changes."
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkflowPreviewResponse": {
+        "$ref": "#/components/schemas/StagePreview"
       }
     }
   },

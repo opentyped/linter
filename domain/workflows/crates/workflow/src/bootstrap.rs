@@ -1,7 +1,7 @@
 //! Read bundled YAML on explicit seed requests.
 use crate::{
     Catalog, Skill, Step, Task, Workflow,
-    catalog::COMPLIANCE,
+    definition::COMPLIANCE,
     setup::{INDEPENDENT, REPORT},
 };
 use ::error::Error;

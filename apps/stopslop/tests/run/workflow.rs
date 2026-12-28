@@ -195,6 +195,7 @@ fn openapi(api: &Api<'_>) -> Result<()> {
         ("get", "/api/tools", "listTools"),
         ("post", "/api/tools/{name}", "callTool"),
         ("post", "/api/selections", "createSelection"),
+        ("post", "/api/workflow-previews", "createWorkflowPreview"),
         ("get", "/api/runs", "listRuns"),
         ("get", "/api/runs/{id}", "getRun"),
         ("post", "/api/run/start", "startRun"),

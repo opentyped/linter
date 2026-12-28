@@ -9,6 +9,8 @@ mod check;
 mod docs;
 #[path = "run/http.rs"]
 mod http;
+#[path = "run/previews.rs"]
+mod previews;
 #[path = "run/search.rs"]
 mod search;
 #[path = "run/seed.rs"]

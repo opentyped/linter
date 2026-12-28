@@ -99,7 +99,7 @@ export function Editor({ catalog, kind, original, group, save, remove, start, di
       {workflow && (
         <>
           <Graph
-            steps={value.steps}
+            workflow={value}
             tasks={catalog.tasks}
             change={(steps) => {
               change({ ...value, steps });

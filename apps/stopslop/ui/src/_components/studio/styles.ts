@@ -250,6 +250,37 @@ export const CardBar = styled(Bar)`
   color: var(--accent);
 `;
 
+export const ViewTask = styled.button`
+  min-width: 0;
+  padding: 3px 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+  &:hover,
+  &:focus-visible {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+`;
+
+export const ViewStage = styled(ViewTask)`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  strong {
+    color: var(--ink);
+  }
+  span {
+    font-weight: 550;
+  }
+`;
+
 export const Queue = styled.div`
   margin: 10px 0;
   max-height: 32vh;

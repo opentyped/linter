@@ -1,87 +1,17 @@
-//! Editable definitions. A definition may only refer to entries in the layer below it.
-use crate::setup::{APPLY, APPROVAL, INDEPENDENT, INTERVIEW, PROPOSAL, is_setup};
+//! Project definitions and their ordered assignments.
+use crate::{
+    Instruction, Item, Skill, StagePreview, Step, Task, Workflow,
+    definition::identifier,
+    instruction::{SCOPE, operation},
+    setup::{APPROVAL, REPORT, is_setup},
+};
 use ::error::Error;
-use anyhow::{Context as _, Result, ensure};
-use schemars::JsonSchema;
+use anyhow::{Context as _, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-/// One Markdown lesson. The first segment of its ID is its group.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Skill {
-    /// group/name
-    pub id: String,
-    /// Complete Markdown.
-    pub body: String,
-}
-
-/// A reusable assignment with a checkable result.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Task {
-    /// category/name
-    pub id: String,
-    /// One line describing the result.
-    pub description: String,
-    /// Applicability condition.
-    pub when: String,
-    /// Instructions to carry out.
-    pub goal: String,
-    /// Evidence required to finish.
-    pub done: String,
-    /// Ordered skill IDs.
-    pub skills: Vec<String>,
-    /// Requires a separate agent.
-    pub delegate: bool,
-}
-
-/// A named group of sequential assignments.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Step {
-    /// Stage name.
-    pub name: String,
-    /// Ordered task IDs. Repetition creates a new occurrence.
-    pub tasks: Vec<String>,
-}
-
-/// A sequence of stages.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Workflow {
-    /// Short name used to start a run.
-    pub id: String,
-    /// When to choose this workflow.
-    pub description: String,
-    /// In execution order.
-    pub steps: Vec<Step>,
-}
-
-/// Definitions are distinguished by their required fields.
-#[derive(Deserialize, Serialize, JsonSchema, utoipa::ToSchema)]
-#[serde(untagged)]
-pub enum Definition {
-    /// Markdown lesson.
-    Skill(Skill),
-    /// Task assignment.
-    Task(Task),
-    /// Ordered stages.
-    Workflow(Workflow),
-}
-
-impl Definition {
-    /// The storage key is determined by the definition itself.
-    #[must_use]
-    pub fn key(&self) -> (&'static str, &str) {
-        match self {
-            Self::Skill(item) => ("skill", &item.id),
-            Self::Task(item) => ("task", &item.id),
-            Self::Workflow(item) => ("workflow", &item.id),
-        }
-    }
-}
+pub(crate) const EXPECTED_KIND: &str = "expected skill, task or workflow";
 
 /// The editable part of the catalog.
 #[derive(Default, Serialize, Deserialize)]
@@ -94,130 +24,6 @@ pub struct Catalog {
     pub workflows: Vec<Workflow>,
 }
 
-fn identifier(field: &str, id: &str, parts: usize) -> Result<()> {
-    ensure!(
-        id.len() <= 120
-            && id.split('/').count() == parts
-            && id.split('/').all(|part| !part.is_empty()
-                && part.bytes().all(|b| b.is_ascii_lowercase()
-                    || b.is_ascii_digit()
-                    || matches!(b, b'-' | b'_'))),
-        Error::invalid_argument(format!(
-            "invalid id: use {} (at most 120 bytes) with lowercase letters, digits, '-' or '_'",
-            if parts == 1 { "name" } else { "group/name" }
-        ))
-        .field(field, "invalid identifier")
-    );
-    Ok(())
-}
-
-pub(crate) const NOT_BLANK: &str = "must not be blank";
-pub(crate) const EXPECTED_KIND: &str = "expected skill, task or workflow";
-pub(crate) const COMPLIANCE: &str = "evaluate/compliance";
-
-impl Task {
-    fn validate(&self, skills: &BTreeSet<&str>) -> Result<()> {
-        identifier("id", &self.id, 2)?;
-        let fields = [&self.description, &self.when, &self.goal, &self.done];
-        ensure!(
-            fields.iter().all(|s| !s.trim().is_empty()),
-            Error::invalid_argument(format!("{} needs description, when, goal and done", self.id))
-        );
-        ensure!(
-            self.id != INDEPENDENT || self.delegate,
-            Error::invalid_argument("blind design requires a fresh agent")
-                .field("delegate", "required for blind design")
-        );
-        let mut seen = BTreeSet::new();
-        for id in &self.skills {
-            identifier("skills", id, 2)?;
-            ensure!(
-                skills.contains(id.as_str()),
-                Error::failed_precondition(format!("skill {id} required by {}", self.id))
-            );
-            ensure!(
-                seen.insert(id),
-                Error::invalid_argument(format!("duplicate skill {id} on {}", self.id))
-                    .field("skills", "duplicate skill")
-            );
-        }
-        Ok(())
-    }
-}
-
-impl Workflow {
-    fn validate(&self, tasks: &BTreeSet<&str>) -> Result<()> {
-        identifier("id", &self.id, 1)?;
-        ensure!(
-            !self.description.trim().is_empty() && !self.steps.is_empty(),
-            Error::invalid_argument(format!("{} needs description and steps", self.id))
-        );
-        self.validate_stages(tasks)?;
-        if is_setup(&self.id) {
-            self.validate_setup()?;
-        }
-        Ok(())
-    }
-
-    fn validate_stages(&self, tasks: &BTreeSet<&str>) -> Result<()> {
-        let mut stages = BTreeSet::new();
-        for step in &self.steps {
-            identifier("steps.name", &step.name, 1)?;
-            ensure!(
-                stages.insert(&step.name),
-                Error::invalid_argument(format!("duplicate stage {}", step.name))
-                    .field("steps.name", "duplicate stage")
-            );
-            ensure!(
-                !step.tasks.is_empty(),
-                Error::invalid_argument(format!("{} needs nonempty stages", self.id))
-                    .field("steps.tasks", "must not be empty")
-            );
-            for id in &step.tasks {
-                identifier("steps.tasks", id, 2)?;
-                ensure!(
-                    tasks.contains(id.as_str()),
-                    Error::failed_precondition(format!("task {id} required by {}", self.id))
-                );
-            }
-        }
-        Ok(())
-    }
-
-    fn validate_setup(&self) -> Result<()> {
-        let ids: Vec<_> =
-            self.steps.iter().flat_map(|step| &step.tasks).map(String::as_str).collect();
-        ensure!(
-            ids.first() == Some(&INTERVIEW),
-            Error::invalid_argument(format!("setup must start with {INTERVIEW}"))
-                .field("steps", "interview must come first")
-        );
-        let required = [INTERVIEW, PROPOSAL, APPROVAL, APPLY];
-        let milestones = ids.iter().copied().filter(|id| required.contains(id));
-        ensure!(
-            milestones.eq(required),
-            Error::invalid_argument(format!(
-                "setup requires exactly one of each in order: {}",
-                required.join(", ")
-            ))
-            .field("steps", "invalid setup milestone sequence")
-        );
-        let mut before = ids.iter().take_while(|&&id| id != APPROVAL);
-        ensure!(
-            !before.any(|id| id.starts_with("change/")),
-            Error::invalid_argument(format!("no changes before {APPROVAL}"))
-                .field("steps", "changes require prior approval")
-        );
-        let mut after = ids.iter().skip_while(|&&id| id != APPLY);
-        ensure!(
-            after.any(|&id| id == COMPLIANCE),
-            Error::invalid_argument(format!("setup requires {COMPLIANCE} after {APPLY}"))
-                .field("steps", "missing compliance check after applying the spec")
-        );
-        Ok(())
-    }
-}
-
 #[derive(Serialize)]
 struct Summary<'a> {
     kind: &'static str,
@@ -227,8 +33,7 @@ struct Summary<'a> {
 
 impl Catalog {
     pub(crate) fn validate(&self) -> Result<()> {
-        let skills = self.skill_ids()?;
-        let tasks = self.task_ids(&skills)?;
+        let tasks = self.task_ids()?;
         let mut names = BTreeSet::new();
         for flow in &self.workflows {
             ensure!(
@@ -243,12 +48,7 @@ impl Catalog {
     fn skill_ids(&self) -> Result<BTreeSet<&str>> {
         let mut skills = BTreeSet::new();
         for skill in &self.skills {
-            identifier("id", &skill.id, 2)?;
-            ensure!(
-                !skill.body.trim().is_empty(),
-                Error::invalid_argument(format!("empty skill {}", skill.id))
-                    .field("body", NOT_BLANK)
-            );
+            skill.validate()?;
             ensure!(
                 skills.insert(skill.id.as_str()),
                 Error::already_exists(format!("duplicate skill {}", skill.id))
@@ -257,16 +57,79 @@ impl Catalog {
         Ok(skills)
     }
 
-    fn task_ids(&self, skills: &BTreeSet<&str>) -> Result<BTreeSet<&str>> {
+    fn task_ids(&self) -> Result<BTreeSet<&str>> {
+        let skills = self.skill_ids()?;
         let mut tasks = BTreeSet::new();
         for task in &self.tasks {
-            task.validate(skills)?;
+            task.validate(&skills)?;
             ensure!(
                 tasks.insert(task.id.as_str()),
                 Error::already_exists(format!("duplicate task {}", task.id))
             );
         }
         Ok(tasks)
+    }
+
+    /// Resolve one stage of a draft against current tasks and skills without starting a run.
+    ///
+    /// # Errors
+    /// Rejects invalid definitions, unknown stages and unsupported workflow modes.
+    pub fn preview(&self, workflow: &Workflow, stage: &str, mode: &str) -> Result<StagePreview> {
+        workflow.validate(&self.task_ids()?)?;
+        let items = self.checklist(workflow, mode, Some(stage))?;
+        let assignments: Vec<_> = items
+            .into_iter()
+            .map(|item| Instruction { action: item.action(&workflow.id).into(), item })
+            .collect();
+        ensure!(
+            !assignments.is_empty() || workflow.steps.iter().any(|step| step.name == stage),
+            Error::invalid_argument(format!("unknown stage {stage}"))
+                .field("stage", "unknown stage")
+        );
+        Ok(StagePreview { scope: SCOPE.into(), assignments })
+    }
+
+    /// Number the whole schedule before selecting a stage. Only selected tasks need their lessons.
+    pub(crate) fn checklist(
+        &self,
+        flow: &Workflow,
+        mode: &str,
+        stage: Option<&str>,
+    ) -> Result<Vec<Item>> {
+        self.schedule(flow, mode)?
+            .into_iter()
+            .enumerate()
+            .filter(|(_, (name, _))| stage.is_none_or(|selected| selected == *name))
+            .map(|(index, entry)| self.pending(&flow.id, entry, index + 1))
+            .collect()
+    }
+
+    fn schedule<'a>(&self, flow: &'a Workflow, mode: &str) -> Result<Vec<(&'a str, &'a str)>> {
+        let mut tasks: Vec<_> = stages(flow, mode)?
+            .iter()
+            .flat_map(|step| step.tasks.iter().map(|id| (step.name.as_str(), id.as_str())))
+            .take_while(|(_, id)| mode == "full" || (!id.starts_with("change/") && *id != APPROVAL))
+            .collect();
+        if mode == "plan" && needs_report(flow, &tasks, self) {
+            tasks.push(("report", REPORT));
+        }
+        Ok(tasks)
+    }
+
+    /// Freeze the task and its lessons together for this occurrence.
+    fn pending(&self, name: &str, (stage, id): (&str, &str), position: usize) -> Result<Item> {
+        let task = self.tasks.iter().find(|task| task.id == id);
+        let task =
+            task.with_context(|| Error::failed_precondition(format!("missing task {id}")))?;
+        Ok(Item {
+            position,
+            operation: operation(name, id).map(str::to_owned),
+            stage: stage.into(),
+            task: task.clone(),
+            lessons: lessons_for(self, task)?,
+            status: "pending".into(),
+            note: String::new(),
+        })
     }
 
     /// Read one definition or compact summaries, optionally filtered by kind.
@@ -322,6 +185,45 @@ impl Catalog {
         });
         skills.chain(tasks).chain(workflows)
     }
+}
+
+fn stages<'a>(flow: &'a Workflow, mode: &str) -> Result<&'a [Step]> {
+    match mode {
+        "full" | "plan" => Ok(&flow.steps),
+        "review" if flow.id == "refactor" => review_stages(&flow.steps),
+        _ => bail!(
+            Error::invalid_argument("use full, plan or review (refactor only)")
+                .field("mode", "expected full, plan or review (refactor only)")
+        ),
+    }
+}
+
+fn review_stages(steps: &[Step]) -> Result<&[Step]> {
+    let end = steps
+        .iter()
+        .position(|s| s.name == "assessment")
+        .context(Error::failed_precondition("review needs an assessment stage"))?;
+    Ok(&steps[..=end])
+}
+
+fn needs_report(flow: &Workflow, tasks: &[(&str, &str)], catalog: &Catalog) -> bool {
+    (is_setup(&flow.id) || matches!(flow.id.as_str(), "design" | "refactor"))
+        && tasks.last().is_some_and(|(_, id)| *id != REPORT)
+        && catalog.tasks.iter().any(|t| t.id == REPORT)
+}
+
+fn lessons_for(catalog: &Catalog, task: &Task) -> Result<Vec<Skill>> {
+    task.skills
+        .iter()
+        .map(|id| {
+            catalog
+                .skills
+                .iter()
+                .find(|s| s.id == *id)
+                .cloned()
+                .context(Error::failed_precondition("missing skill"))
+        })
+        .collect()
 }
 
 #[cfg(test)]
