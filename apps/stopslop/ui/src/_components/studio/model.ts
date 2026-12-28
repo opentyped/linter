@@ -37,6 +37,10 @@ export const runAnnotationsLabel = 'Run annotations';
 
 export type Mark = Progress['status'];
 
+export const exampleLabels = ['- **Input**', '- **Action**', '- **Result**'] as const;
+
+export const exampleStub = exampleLabels.map((label) => label + ' ').join('\n');
+
 export function blank(kind: Kind, group = ''): Document {
   const id = group ? group + '/' : '';
   if (kind === 'skill') return { id, body: '' };
@@ -47,7 +51,7 @@ export function blank(kind: Kind, group = ''): Document {
       when: '',
       goal: '',
       done: '',
-      example: '',
+      example: exampleStub,
       skills: [],
       delegate: false,
     };

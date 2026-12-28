@@ -5433,7 +5433,7 @@
           },
           "example": {
             "type": "string",
-            "description": "A worked Markdown example showing an input, the action and the expected result.\nIllustrative only. Use evidence from the actual request for completion."
+            "description": "Three Markdown bullets in order, one per line. Start each with `- **Input** `,\n`- **Action** ` or `- **Result** ` and fill in the rest of the line."
           },
           "goal": {
             "type": "string",

@@ -5004,6 +5004,7 @@ dependencies = [
  "spec",
  "store",
  "strum",
+ "text",
  "utoipa",
 ]
 

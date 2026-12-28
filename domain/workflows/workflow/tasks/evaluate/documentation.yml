@@ -7,7 +7,8 @@ goal: |
   Work one id at a time. Read the body with `docs_read(id=...)`. Check claims against
   linked sources, tests and recorded decisions. Flag conflicts instead of guessing.
   During review, record the id, words, decisions and edge cases to preserve. Identify
-  specific cuts or mark the text worth keeping. Do not edit.
+  specific cuts or mark the text worth keeping. Do not edit. In plan mode, compare
+  the final revision list with the inventory. Report any concurrent changes.
   During verification, reread each id and compare with the review. Check the same cases
   against the shorter text. Verify headings, links and freshness. Flag lost meaning,
   new claims, unfinished reviews and changed sources. Leave repairs to a change task.

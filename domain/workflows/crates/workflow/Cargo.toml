@@ -11,6 +11,7 @@ download.workspace = true
 source.workspace = true
 spec.workspace = true
 store.workspace = true
+text.workspace = true
 anyhow.workspace = true
 include_dir.workspace = true
 rusqlite.workspace = true

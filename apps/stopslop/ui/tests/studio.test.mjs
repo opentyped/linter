@@ -31,9 +31,9 @@ const task = {
   id: 'ui/check',
   description: 'Check',
   skills: [],
-  when: '',
-  goal: '',
-  done: '',
+  when: 'A dialog opens',
+  goal: 'Press Escape',
+  done: 'The dialog closes',
   example: '',
   delegate: false,
 };
@@ -62,6 +62,21 @@ const button = (name) =>
   [...document.querySelectorAll('button')].find((b) => b.textContent === name);
 const entries = () => [...document.querySelectorAll('button[aria-current]')];
 
+const stub = '- **Input** \n- **Action** \n- **Result** ';
+
+async function exampleView() {
+  const editor = () => document.querySelector('.cm-content[aria-label="Worked example"]');
+  for (let i = 0; i < 100 && !editor(); i++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  return EditorView.findFromDOM(editor());
+}
+
+function replaceExample(view, insert) {
+  return act(async () =>
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert } }),
+  );
+}
+
 test('a new task checks the full ID within its own kind and preserves the group on reset', async (t) => {
   const render = mount(t, Editor);
   const save = t.mock.fn();
@@ -77,31 +92,75 @@ test('a new task checks the full ID within its own kind and preserves the group 
   await type('ui/write');
   assert.ok(button('Save task').disabled);
   const fields = document.querySelectorAll('textarea:not([aria-hidden=true])');
-  const values = [
-    'Review keyboard navigation',
-    'A dialog opens',
-    'Press Escape',
-    'The dialog closes',
-  ];
+  const values = ['Review keyboard navigation', task.when, task.goal, task.done];
   for (const [index, value] of values.entries()) await type(value, fields[index]);
-  assert.match(document.body.textContent, /Add a worked example/);
-  const exampleEditor = () => document.querySelector('.cm-content[aria-label="Worked example"]');
-  for (let i = 0; i < 100 && !exampleEditor(); i++)
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-  const view = EditorView.findFromDOM(exampleEditor());
-  const example = 'Open **Help**. Press Escape. Focus returns to the Help button.';
-  await act(async () => view.dispatch({ changes: { from: 0, insert: '   ' } }));
+  const view = await exampleView();
+  assert.equal(view.state.doc.toString(), stub);
+  assert.match(document.body.textContent, /three worked example bullets/);
   assert.ok(button('Save task').disabled);
-  await act(async () => view.dispatch({ changes: { from: 0, to: 3, insert: example } }));
+  const example =
+    '  - **Input** Open **Help**.  \n \n- **Action**  Press Escape.\n- **Result** Focus returns to Help.\n';
+  await replaceExample(view, example);
   assert.equal(button('Save task').disabled, false);
-  assert.ok([...document.querySelectorAll('strong')].some((node) => node.textContent === 'Help'));
+  const preview = document.querySelector('[aria-label="Worked example preview"]');
+  assert.ok([...preview.querySelectorAll('strong')].some((node) => node.textContent === 'Help'));
   await act(async () => button('Save task').click());
   assert.equal(save.mock.calls[0].arguments[0].id, 'ui/write');
   assert.equal(save.mock.calls[0].arguments[0].example, example);
   await act(async () => button('Reset').click());
-  assert.equal(view.state.doc.toString(), '');
+  assert.equal(view.state.doc.toString(), stub);
   assert.equal(input.value, 'ui/');
   assert.ok(button('Save task').disabled);
+});
+
+test('a missing example stays empty until the user inserts the template', async (t) => {
+  const render = mount(t, Editor);
+  const save = t.mock.fn();
+  const dirty = t.mock.fn();
+  await render({ kind: 'task', original: task, dirty, save });
+  const view = await exampleView();
+  assert.equal(view.state.doc.toString(), '');
+  assert.equal(dirty.mock.callCount(), 0);
+  assert.match(document.body.textContent, /needs a worked example/);
+  await act(async () => button('Insert template').click());
+  assert.equal(view.state.doc.toString(), stub);
+  assert.ok(button('Save task').disabled);
+  await act(async () => button('Reset').click());
+  assert.equal(view.state.doc.toString(), '');
+  assert.equal(save.mock.callCount(), 0);
+});
+
+test('legacy Markdown is preserved and malformed worked examples block saving', async (t) => {
+  const render = mount(t, Editor);
+  const save = t.mock.fn();
+  const original = { ...task, example: 'Open **Help**.' };
+  await render({ kind: 'task', original, dirty: t.mock.fn(), save });
+  const view = await exampleView();
+  assert.equal(view.state.doc.toString(), original.example);
+  await type('Edited', document.querySelector('textarea'));
+  assert.ok(button('Save task').disabled);
+  const input = '- **Input** Help is open.';
+  const action = '- **Action** Press Escape.';
+  const result = '- **Result** Help closes.';
+  for (const lines of [
+    ['x'],
+    [input, action],
+    [input, action, '- **Result**   '],
+    [action, input, result],
+    [input, '- **action** Press Escape.', result],
+    [input, '- **Action**Press Escape.', result],
+    [input, '- **Action**\tPress Escape.', result],
+    [input, action, result, 'Extra'],
+  ]) {
+    const example = lines.join('\n');
+    await replaceExample(view, example);
+    assert.ok(button('Save task').disabled, example);
+  }
+  await replaceExample(view, [input, action, result].join('\n'));
+  assert.equal(button('Save task').disabled, false);
+  await act(async () => button('Reset').click());
+  assert.equal(view.state.doc.toString(), original.example);
+  assert.equal(save.mock.callCount(), 0);
 });
 
 test('workflow name errors take precedence over a missing task', async (t) => {

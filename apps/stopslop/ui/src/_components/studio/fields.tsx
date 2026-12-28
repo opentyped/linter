@@ -1,9 +1,9 @@
-import { Autocomplete, Checkbox, FormControlLabel, TextField } from '@mui/material';
+import { Autocomplete, Button, Checkbox, FormControlLabel, TextField } from '@mui/material';
 
 import { Markdown } from '@/_components/markdown';
 
 import type { Document, Kind, Task } from './model';
-import { validId } from './model';
+import { exampleStub, validId } from './model';
 import * as S from './styles';
 
 type FieldsProps = {
@@ -62,6 +62,9 @@ function TaskFields({
   skills: string[];
   change: (task: Task) => void;
 }) {
+  const setExample = (example: string) => {
+    change({ ...task, example });
+  };
   return (
     <>
       {(['when', 'goal', 'done'] as const).map((key) => (
@@ -76,13 +79,20 @@ function TaskFields({
           }}
         />
       ))}
-      <Markdown
-        label="Worked example"
-        value={task.example}
-        onChange={(example) => {
-          change({ ...task, example });
-        }}
-      />
+      {!task.example.trim() && (
+        <S.Hint>
+          This task needs a worked example.{' '}
+          <Button
+            size="small"
+            onClick={() => {
+              setExample(exampleStub);
+            }}
+          >
+            Insert template
+          </Button>
+        </S.Hint>
+      )}
+      <Markdown label="Worked example" value={task.example} onChange={setExample} />
       <Autocomplete
         multiple
         options={skills}

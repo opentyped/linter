@@ -30,8 +30,8 @@ pub struct Task {
     pub goal: String,
     /// Evidence required to finish.
     pub done: String,
-    /// A worked Markdown example showing an input, the action and the expected result.
-    /// Illustrative only. Use evidence from the actual request for completion.
+    /// Three Markdown bullets in order, one per line. Start each with `- **Input** `,
+    /// `- **Action** ` or `- **Result** ` and fill in the rest of the line.
     #[serde(default)]
     #[schemars(!default, length(min = 1))]
     #[schema(required)]
@@ -122,10 +122,14 @@ impl Skill {
 impl Task {
     // Check writes separately so older catalogs and frozen runs remain readable.
     pub(crate) fn require_example(&self) -> Result<()> {
+        let mut lines = self.example.lines().map(str::trim).filter(|line| !line.is_empty());
+        let complete = ["- **Input** ", "- **Action** ", "- **Result** "]
+            .into_iter()
+            .all(|prefix| lines.next().is_some_and(|line| line.starts_with(prefix)));
         ensure!(
-            !self.example.trim().is_empty(),
+            complete && lines.next().is_none(),
             Error::invalid_argument(format!("{} needs a worked example", self.id))
-                .field("example", "show an input, the action and the expected result")
+                .field("example", "fill in three Markdown lines in order: - **Input** …, - **Action** …, - **Result** …")
         );
         Ok(())
     }

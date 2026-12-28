@@ -72,7 +72,7 @@ fn examples_are_required_on_edit_without_rewriting_historical_tasks() -> Result<
     assert!(historical.items[0].task.example.is_empty());
     let error = project.save(&Definition::Task(task.clone())).unwrap_err();
     assert_eq!(Error::from(error).kind, Kind::InvalidArgument);
-    task.example = "Trace the receipt from checkout to the PDF export.".into();
+    task.example = "- **Input** A receipt\n\n- **Action** Trace checkout.\n- **Result** The exporter gets the receipt.".into();
     project.save(&Definition::Task(task))?;
     initialize(&mut project.db)?;
     let seeded = project.start("refactor", "Refreshed".into(), "full".into())?;

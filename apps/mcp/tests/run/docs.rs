@@ -296,7 +296,7 @@ fn check_finish(name: &str, mut args: Value, path: &str, body: &str) -> Result<(
     let task = json!({
         "id":"review/bank","description":"Review payments","when":"Payments change",
         "goal":"Trace pay","done":"Call sites listed","skills":[],"delegate":false,
-        "example":"Follow pay from checkout and record checkout.ts:18 as the caller."
+        "example":"- **Input** pay\n- **Action** Trace the checkout.\n- **Result** checkout.ts:18 calls pay."
     });
     let flow = json!({
         "id":"audit","description":"Check payments",

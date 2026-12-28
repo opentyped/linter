@@ -12,7 +12,7 @@ mod starts;
 mod words;
 
 pub use case::{Case, UnknownCase};
-pub use flat::flat;
+pub use flat::{flat, same_ignoring_whitespace};
 pub use names::{is_letter, names};
 pub use parts::parts;
 pub use says::says;

@@ -63,7 +63,7 @@ impl Update<'_> {
                 .field("note", "required unless active")
         );
         ensure!(
-            note.trim().is_empty() || !note.split_whitespace().eq(example.split_whitespace()),
+            note.trim().is_empty() || !text::same_ignoring_whitespace(note, example),
             Error::invalid_argument("the worked example cannot serve as evidence for this run")
                 .field("note", "give the observed result, blocker or skip reason")
         );

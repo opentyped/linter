@@ -72,7 +72,10 @@ fn review_tracks_live_content_and_deleted_files() -> Result<()> {
         assert!(error.to_string().contains("revision"));
     }
     let current = read(&root, Some("api/auth.md"), None, None, None)?;
-    save(&root, note("a", " first ", &current)).unwrap_err();
+    for body in [" first ", "f irst", "fi\u{2003}rst"] {
+        save(&root, note("a", body, &current)).unwrap_err();
+        assert_eq!(read(&root, Some("api/auth"), None, None, None)?, current);
+    }
     save(&root, note("a", "updated", &current))?;
     fs::remove_file(file)?;
     let mut connection = Connection::open(db)?;

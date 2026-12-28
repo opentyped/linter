@@ -94,7 +94,7 @@ impl ReviewedDoc {
             || self.evidence.links.folders != input.folders;
         if changed || *live != self.evidence.hashes {
             ensure!(
-                !self.body.split_whitespace().eq(input.body.split_whitespace()),
+                !text::same_ignoring_whitespace(&self.body, &input.body),
                 Rejection::UncorrectedDocument.document(&self.id)
             );
         }

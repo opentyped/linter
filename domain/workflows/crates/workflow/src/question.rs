@@ -40,7 +40,7 @@ pub enum Question {
         /// Exact ID. Supply kind too.
         id: Option<String>,
     },
-    /// Create or replace a complete definition in this project. Use group/name for skills and tasks, name for workflows. Each task needs a worked example with an input, action and expected result. Edits apply to future runs.
+    /// Create or replace a complete definition. Use group/name for skills and tasks, name for workflows. Each task needs three worked example lines starting with `- **Input**`, `- **Action**`, `- **Result**` in order. Edits apply to future runs.
     CatalogSave {
         /// The complete skill, task or workflow object returned by `catalog_read`, without a kind wrapper.
         item: Definition,

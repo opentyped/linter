@@ -69,10 +69,22 @@ fn a_task_write_requires_an_example_and_preserves_the_last_definition_on_error()
     edit.as_object_mut().context("task")?.remove("example");
     let error = api.ask("PUT", path, &edit, 400)?;
     assert_eq!(error["details"]["fields"][0]["field"], "example");
-    edit["example"] = json!("  \n ");
-    assert_eq!(error, api.ask("POST", "tools/catalog_save", &json!({"item":edit}), 400)?);
+    for malformed in [
+        "  \n ",
+        "x",
+        "- **Input** A\n- **Action** B",
+        "- **Input** A\n- **Action**   \n- **Result** C",
+        "- **Input** A\n- **Input** B\n- **Result** C",
+        "- **Action** A\n- **Input** B\n- **Result** C",
+        "- **Input** A\n- **Action** B\n- **Result** C\nD",
+    ] {
+        edit["example"] = json!(malformed);
+        assert_eq!(error, api.ask("POST", "tools/catalog_save", &json!({"item":edit}), 400)?);
+    }
     assert_eq!(before, api.ask("GET", "catalog", &Value::Null, 200)?);
-    edit["example"] = json!("Two readers count newlines. Share the line lookup in position.");
+    edit["example"] = json!(
+        "- **Input** Two readers count newlines.\n- **Action** Compare offsets.\n- **Result** Share the line lookup in position."
+    );
     assert_eq!(api.ask("PUT", path, &edit, 200)?, edit);
     Ok(())
 }

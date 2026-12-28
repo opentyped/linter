@@ -7,6 +7,7 @@ import {
   blank,
   type Catalog,
   type Document,
+  exampleLabels,
   type Kind,
   part,
   records,
@@ -41,7 +42,16 @@ function stageIssue(steps: Step[]) {
 function taskIssue(task: Task) {
   if (![task.description, task.when, task.goal, task.done].every((text) => text.trim()))
     return 'Complete the description, when to use the task, instructions and completion criteria';
-  return task.example.trim() ? '' : 'Add a worked example with an input, action and result';
+  const lines = task.example
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (
+    lines.length !== exampleLabels.length ||
+    !exampleLabels.every((label, i) => lines[i]?.startsWith(label + ' '))
+  )
+    return `Use exactly three worked example bullets in order (${exampleLabels.join(', ')}). Add a space and text after each label.`;
+  return '';
 }
 
 export function Editor({ catalog, kind, original, group, save, remove, start, dirty }: Props) {

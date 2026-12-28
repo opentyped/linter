@@ -182,7 +182,8 @@ test('Studio exposes saving outside inert controls and keeps a failed draft', as
     goal: 'Trace callers',
     when: 'Public API changes',
     done: 'Show affected calls',
-    example: 'Click Save to call update() from the toolbar.',
+    example:
+      '- **Input** A draft.\n- **Action** Click Save.\n- **Result** The toolbar calls update().',
     skills: [],
   };
   await act(async () =>

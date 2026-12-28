@@ -9,11 +9,16 @@ fn the_worked_example_cannot_stand_in_for_evidence() -> Result<()> {
         .reply("workflow_start", &json!({"name":"docs", "request":"Check the retry guide."}))?;
     let example = started["current"]["task"]["example"].as_str().context("example")?;
     let run = &started["run"];
-    for status in ["done", "skipped", "blocked"] {
-        let mark = json!({"run":run, "position":1, "status":status,
-            "note":format!("  {}\n", example.replace('\n', "  "))});
-        agent.refused("workflow_mark", &mark, "worked example")?;
-        assert_eq!(agent.reply("workflow_status", &json!({"run":run}))?, started);
+    for note in [
+        example.replace('\n', "  "),
+        example.replace('.', " ."),
+        example.replace("**Input** ", "**Input**"),
+    ] {
+        for status in ["done", "skipped", "blocked"] {
+            let mark = json!({"run":run,"position":1,"status":status,"note":note});
+            agent.refused("workflow_mark", &mark, "worked example")?;
+            assert_eq!(agent.reply("workflow_status", &json!({"run":run}))?, started);
+        }
     }
     Ok(())
 }
@@ -78,7 +83,7 @@ fn a_run_keeps_its_assignments_after_catalog_edits() -> Result<()> {
     let task = json!({
         "id":"review/bank", "description":"Review the bank", "when":"On a payment change",
         "goal":"Trace pay", "done":"Call sites listed", "skills":["bank/calls"], "delegate":true,
-        "example":"Trace pay from checkout. Record checkout.ts:18 as the caller."
+        "example":"- **Input** pay\n- **Action** Trace pay from checkout.\n- **Result** checkout.ts:18 is the caller."
     });
     let flow = json!({
         "id":"audit", "description":"Check payments twice",
@@ -98,7 +103,9 @@ fn a_run_keeps_its_assignments_after_catalog_edits() -> Result<()> {
 
     let mut revised = task.clone();
     revised["goal"] = json!("Trace save");
-    revised["example"] = json!("Trace save from pay. Record bank.ts:9 as the caller.");
+    revised["example"] = json!(
+        "- **Input** save\n- **Action** Trace save from pay.\n- **Result** bank.ts:9 is the caller."
+    );
     let mut shorter = flow;
     shorter["steps"][0]["tasks"] = json!(["review/bank"]);
     let lesson = json!({"id":"bank/calls", "body":"Check return values."});
