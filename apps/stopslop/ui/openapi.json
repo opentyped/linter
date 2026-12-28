@@ -3,7 +3,7 @@
   "info": {
     "title": "Stopslop",
     "description": "Local project only. Host must match the loopback server and Origin, if present, must match Host. Writes require application/json (maximum 2 MiB).",
-    "version": "0.3.0"
+    "version": "0.3.1"
   },
   "paths": {
     "/api/annotations": {

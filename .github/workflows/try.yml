@@ -38,6 +38,31 @@ jobs:
             test "$(command -v "$program")" = "$HOME/.local/bin/$program"
             test "$("$program" --version)" = "$program ${STOPSLOP_VERSION#v}"
           done
+      - name: Open the setup UI and add several languages before the first lock
+        shell: bash
+        run: |
+          mkdir sample && cd sample && git init -q
+          stopslop init
+          stopslop seed
+          stopslop ui > "$RUNNER_TEMP/url" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..100}; do
+            test -s "$RUNNER_TEMP/url" && break
+            kill -0 "$pid"
+            sleep 0.1
+          done
+          url=$(cat "$RUNNER_TEMP/url")
+          curl -4fsS --max-time 10 "$url/" | grep 'id="root"'
+          curl -4fsS --max-time 10 "$url/api/templates" | grep -q '"concepts"'
+          touch stopslop/stopslop.spec
+          stopslop add python typescript rust go nesting
+          for language in python typescript rust go; do
+            grep -F "/language-$language.toml\"" stopslop/stopslop.spec
+          done
+          stopslop lock --export
+          stopslop place price.go
+          test ! -d "$XDG_CACHE_HOME/opentyped/stopslop/content-v2"
       - env: { STOPSLOP_VERSION: "${{ inputs.version }}" }
         run: |
           mkdir -p shop/src/domain shop/src/db && cd shop && git init -q

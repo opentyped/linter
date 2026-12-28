@@ -7,10 +7,11 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, catalog::Catalog};
+use arch::{Arch, NoLock, catalog::Catalog};
 use download::Cache;
 use git2::Repository;
 use serde_json::{Value, json};
+use spec::Spec;
 
 /// A Git repository of its own at `name`, with a file of JavaScript in it.
 fn repository(name: &str) -> Result<PathBuf> {
@@ -24,25 +25,101 @@ fn repository(name: &str) -> Result<PathBuf> {
     Ok(place)
 }
 
-/// What a catalog of JavaScript, `cycles` and `versions` has, where nobody answers.
-fn entries() -> Result<[Value; 3]> {
+/// The definition shipped with the release.
+fn definition(name: &str) -> std::io::Result<String> {
+    let languages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../parsing/languages");
+    read_to_string(languages.join(format!("{name}.toml")))
+}
+
+/// Catalog entries at addresses where nobody answers.
+fn modules(languages: &[&str], rules: &[&str]) -> Result<Vec<Value>> {
     let url = |name: &str| format!("https://127.0.0.1:9/{name}");
     let rule = |name: &str| json!({ "name": name, "subject": "architecture", "about": "", "example": { "spec": "", "findings": "" }, "url": url(name) });
-    let languages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../parsing/languages");
-    let javascript = read_to_string(languages.join("javascript.toml"))?;
-    Ok([
-        json!({ "name": "javascript", "subject": "language", "definition": javascript, "url": url("javascript") }),
-        rule("cycles"),
-        rule("versions"),
-    ])
+    let mut entries = Vec::new();
+    for &name in languages {
+        entries.push(json!({
+            "name": name, "subject": "language", "definition": definition(name)?, "url": url(name)
+        }));
+    }
+    entries.extend(rules.iter().copied().map(rule));
+    Ok(entries)
+}
+
+/// What a new project with one JavaScript file needs.
+fn entries() -> Result<Vec<Value>> {
+    modules(&["javascript"], &["cycles", "versions"])
 }
 
 /// The catalog of a release that was built with all of `entries`: nothing of it is fetched.
-fn built(mut entries: [Value; 3]) -> Result<Catalog> {
+fn built(mut entries: Vec<Value>) -> Result<Catalog> {
     for entry in &mut entries {
         entry["sha256"] = json!("0".repeat(64));
     }
     json!({ "version": "v1", "entries": entries }).to_string().parse()
+}
+
+/// An unlocked spec and the release entries to add together.
+fn batch(name: &str, text: &str) -> Result<(Arch, Catalog)> {
+    let place = repository(name)?;
+    create_dir_all(place.join("stopslop"))?;
+    write(place.join(Spec::FILE), text)?;
+    let catalog = built(modules(&["python", "typescript", "rust", "go"], &["nesting"])?)?;
+    Ok((Arch::open(&place, &Cache::locate()?)?, catalog))
+}
+
+/// The whole batch can be added and replayed before the first lock.
+#[test]
+fn adds_unlocked_batch() -> Result<()> {
+    let (mut arch, catalog) = batch("unlocked", "")?;
+    let entries: Vec<_> = catalog.entries.iter().collect();
+    let path = arch.root.directory.join(Spec::FILE);
+    let added = arch.add(&entries)?;
+    assert_eq!(added.len(), entries.len());
+    let text = read_to_string(&path)?;
+    assert!(text.lines().eq(entries.iter().map(|entry| entry.module().to_string())), "{text}");
+    assert_eq!(arch.text(), text);
+    assert_eq!(arch.locked()?.err(), Some(NoLock::Missing));
+
+    assert!(arch.add(&entries)?.is_empty());
+    assert_eq!(arch.locked()?.err(), Some(NoLock::Missing));
+    assert_eq!(arch.text(), text);
+    assert_eq!(read_to_string(path)?, text);
+    Ok(())
+}
+
+/// A local definition of the last language stops the whole batch.
+#[test]
+fn rejects_duplicate_language() -> Result<()> {
+    let original = "language \"local.toml\"\n";
+    let (mut arch, catalog) = batch("duplicate", original)?;
+    write(arch.root.directory.join("local.toml"), definition("go")?)?;
+    let entries: Vec<_> = catalog.entries.iter().collect();
+    let refused = arch.add(&entries).err().map(|error| error.to_string());
+    assert_eq!(refused.as_deref(), Some("stopslop.spec has `go` already"));
+    assert_eq!(arch.text(), original);
+    assert_eq!(read_to_string(arch.root.directory.join(Spec::FILE))?, original);
+    Ok(())
+}
+
+#[test]
+fn two_new_addresses_cannot_define_the_same_language() -> Result<()> {
+    let (mut arch, catalog) = batch("two-origins", "")?;
+    let mut alias = built(modules(&["python"], &[])?)?;
+    alias.entries[0].url.push_str("-copy");
+    let result = arch.add(&[catalog.get("python")?, &alias.entries[0]]);
+    assert_eq!(error::Error::from(result.unwrap_err()).kind, error::Kind::AlreadyExists);
+    assert!(read_to_string(arch.root.directory.join(Spec::FILE))?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn an_unpinned_existing_language_still_requires_its_lock() -> Result<()> {
+    let original = "language \"https://127.0.0.1:9/custom.toml\"\n";
+    let (mut arch, catalog) = batch("external", original)?;
+    let error = arch.add(&[catalog.get("go")?]).unwrap_err();
+    assert_eq!(error::Error::from(error).kind, error::Kind::FailedPrecondition);
+    assert_eq!(read_to_string(arch.root.directory.join(Spec::FILE))?, original);
+    Ok(())
 }
 
 #[test]

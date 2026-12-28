@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "stopslop",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Holds what agents write to the repository's stopslop.spec",
   "author": {
     "name": "opentyped"

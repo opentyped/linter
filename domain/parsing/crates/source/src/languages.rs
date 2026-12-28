@@ -1,6 +1,10 @@
 //! The languages code is read in.
 
-use std::{slice, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    slice,
+    sync::{Arc, LazyLock},
+};
 
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
@@ -102,6 +106,21 @@ pub struct Languages {
 }
 
 impl Languages {
+    /// The exact TOML embedded at build time, if it matches the project's locked digest.
+    #[must_use]
+    pub fn embedded(digest: Sha256) -> Option<&'static [u8]> {
+        static BY_DIGEST: LazyLock<BTreeMap<Sha256, &[u8]>> = LazyLock::new(|| {
+            DEFINITIONS
+                .files()
+                .map(|file| {
+                    let bytes = file.contents();
+                    (Sha256::of(bytes), bytes)
+                })
+                .collect()
+        });
+        BY_DIGEST.get(&digest).copied()
+    }
+
     pub(super) fn marks(&self) -> impl Iterator<Item = &String> {
         self.iter().flat_map(|language| &language.definition.installed)
     }

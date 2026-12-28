@@ -5,12 +5,12 @@ use download::Cache;
 use error::Kind;
 use hash::Sha256;
 use lang::Definition;
-use source::{Entries, Repository, Root};
-use spec::{Added, Address, DigestMap, Literal, Lock, Module, Spec, Stored};
-use wasm::module::{Location, PinMap};
+use source::{Entries, Languages, Repository, Root};
+use spec::{Added, DigestMap, Literal, Lock, Module, Spec, Stored};
+use wasm::module::{Location, Pin, PinMap};
 
 use crate::{
-    catalog::{Catalog, Entry, Kind as EntryKind},
+    catalog::{self, Catalog, Entry, Kind as EntryKind},
     database::{self, DATABASE},
     errors::{NoLock, classify, directory_error, invalid_spec},
     upgrade::{OLD_SPEC, regular},
@@ -161,12 +161,11 @@ impl Arch {
         Ok(true)
     }
 
-    /// Has its spec name each of `entries`, beside what it names already; those it did not name yet. It may use them
-    /// before, and others it still lacks. All are named, or none.
+    /// Add missing catalog declarations together. Return only the entries added.
     ///
     /// # Errors
     ///
-    /// When the spec does not read with them, names another language of one's name, or cannot be written.
+    /// Reject an invalid spec, conflicting language names or a failed write.
     pub fn add<'e>(&mut self, entries: &[&'e Entry]) -> Result<Vec<&'e Entry>> {
         let pins = pins(self.read::<Lock>()?.iter().flat_map(Lock::digests))?;
         let (mut text, mut added) = (self.text.clone(), Vec::new());
@@ -178,7 +177,7 @@ impl Arch {
         }
         let spec = text.parse::<Spec>().map_err(invalid_spec)?;
         let load = |url: &str| definition(module(self, &pins, url)?, url);
-        validate_languages(spec.languages(), entries, load)?;
+        catalog::validate_languages(&added, spec.languages(), load)?;
         self.rewrite(text)?;
         Ok(added)
     }
@@ -277,33 +276,20 @@ pub(crate) fn entries(directory: &Path) -> Result<Entries> {
         .map_err(directory_error)
 }
 
-/// Check each requested language against the other definitions in the proposed spec.
-fn validate_languages(
-    languages: &[Address],
-    entries: &[&Entry],
-    load: impl Fn(&str) -> Result<Definition>,
-) -> Result<()> {
-    for entry in entries.iter().filter(|entry| matches!(entry.kind, EntryKind::Language(_))) {
-        for other in languages.iter().map(Address::as_str).filter(|&url| url != entry.url) {
-            ensure!(
-                load(other)?.name != entry.name,
-                Kind::AlreadyExists.message(format!("stopslop.spec has `{}` already", entry.name))
-            );
-        }
-    }
-    Ok(())
-}
-
-/// The bytes of the module its spec names at `location`, which `pins` pins where it is at an
-/// address.
+/// Load local files directly. For a pinned URL, reuse byte-identical embedded TOML first.
 ///
 /// # Errors
 ///
-/// When it is not pinned, cannot be had, or is not what it must be.
+/// Reject missing pins, unreadable modules and digest mismatches.
 pub(crate) fn module(arch: &Arch, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
     let pin = pins.pin(Location::from(location)).map_err(|e| {
         classify(e, Kind::FailedPrecondition, "module is not locked: run `stopslop lock`")
     })?;
+    if let Pin::Address { sha256, .. } = &pin
+        && let Some(bytes) = Languages::embedded(*sha256)
+    {
+        return Ok(bytes.to_vec());
+    }
     pin.load(&arch.root.directory, &arch.cache)
         .map_err(|e| classify(e, Kind::Unavailable, "cannot load a module named in stopslop.spec"))
 }

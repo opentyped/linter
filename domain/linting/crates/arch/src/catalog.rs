@@ -8,11 +8,47 @@ pub use entry::{Entry, Kind};
 pub use example::Example;
 pub use subject::Subject;
 
-use std::str::FromStr;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    str::FromStr,
+};
 
-use anyhow::{Context as _, Error, Result};
+use anyhow::{Context as _, Error, Result, ensure};
+use lang::Definition;
 use serde::Deserialize;
-use spec::DigestMap;
+use spec::{Address, DigestMap};
+
+fn duplicate(name: &str) -> error::Error {
+    error::Kind::AlreadyExists.message(format!("stopslop.spec has `{name}` already"))
+}
+
+/// Check the new declarations against one another using their embedded names.
+fn new_languages<'a>(added: &[&'a Entry]) -> Result<BTreeMap<&'a str, &'a str>> {
+    let mut urls = BTreeMap::new();
+    for entry in added {
+        let Kind::Language(definition) = &entry.kind else { continue };
+        let name = definition.name.as_str();
+        ensure!(urls.insert(name, entry.url.as_str()).is_none(), duplicate(name));
+    }
+    Ok(urls)
+}
+
+/// Only earlier declarations need a local file or a pin from the existing lock.
+pub(crate) fn validate_languages(
+    added: &[&Entry],
+    languages: &[Address],
+    load: impl Fn(&str) -> Result<Definition>,
+) -> Result<()> {
+    let new = new_languages(added)?;
+    if !new.is_empty() {
+        let urls: BTreeSet<_> = new.values().copied().collect();
+        for url in languages.iter().map(Address::as_str).filter(|url| !urls.contains(url)) {
+            let name = load(url)?.name;
+            ensure!(!new.contains_key(name.as_str()), duplicate(&name));
+        }
+    }
+    Ok(())
+}
 
 /// All there is in a release: its rules and languages.
 #[derive(Debug, Deserialize)]

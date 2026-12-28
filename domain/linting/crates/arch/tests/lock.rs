@@ -9,7 +9,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, DATABASE, NoLock};
+use arch::{Arch, DATABASE, Linter, NoLock};
 use download::Cache;
 use git2::Repository;
 use rusqlite::Connection;
@@ -24,6 +24,28 @@ fn repository(name: &str) -> Result<Arch> {
     Repository::init(&place)?;
     write(place.join("stopslop/stopslop.spec"), "")?;
     Arch::open(&place, &Cache::locate()?)
+}
+
+#[test]
+fn a_locked_language_uses_the_embedded_bytes_only_for_the_matching_digest() -> Result<()> {
+    let mut arch = repository("embedded-language")?;
+    let url = "https://127.0.0.1:9/language-python.toml";
+    arch.rewrite(format!("language \"{url}\"\n"))?;
+    let missing = Linter::last_locked(&arch)?.describe("python").unwrap_err();
+    assert_eq!(error::Error::from(missing).kind, error::Kind::FailedPrecondition);
+
+    let python = include_str!("../../../../parsing/languages/python.toml");
+    let mut pins = DigestMap::default();
+    pins.keep(url, hash::Sha256::of(python.as_bytes()));
+    arch.save(&arch.pin(&pins)?)?;
+    assert!(Linter::locked(&arch)?.describe("python")?.is_some());
+
+    let custom = python.replacen("name = \"python\"", "name = \"custom\"", 1);
+    let mut pins = DigestMap::default();
+    pins.keep(url, Cache::locate()?.keep(custom.as_bytes())?);
+    arch.save(&arch.pin(&pins)?)?;
+    assert!(Linter::locked(&arch)?.describe("custom")?.is_some());
+    Ok(())
 }
 
 #[test]
