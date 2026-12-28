@@ -12,5 +12,5 @@ done: >-
   explain what is missing.
 example: |-
   - **Input** The web build installs into `node_modules/` and writes `dist/`. CI installs Stopslop.
-  - **Action** Add both ignore entries. Run `git check-ignore` on each directory and on `src/index.ts`. Add `stopslop check` to CI.
+  - **Action** Add both ignore entries. Run `git check-ignore --no-index -- node_modules/ dist/ src/index.ts` to test tracked source too. Add `stopslop check` to CI.
   - **Result** Only the two build directories are ignored. CI still needs the approved spec and exported lock.
