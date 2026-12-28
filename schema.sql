@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS declaration (
     test INTEGER NOT NULL,
     implementing INTEGER NOT NULL,
     entrypoint INTEGER NOT NULL,
-    -- Only a declaration sharing its first line needs a named selector.
+    -- Named selector for declarations sharing a first line and file-local impl ordinals.
     selector TEXT,
     -- Inclusive end of the syntax subtree in declaration order, and the resolved type owner.
     subtree_end INTEGER NOT NULL,

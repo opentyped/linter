@@ -173,6 +173,52 @@ func (o Order) Label() string { return "order" }
 }
 
 #[test]
+fn callers_preserve_the_use_line_and_select_the_right_accessor() -> Result<()> {
+    let project = repository("caller-targets")?;
+    let root = project.path();
+    write(
+        root.join("fees.js"),
+        "function read() { return 1; } function write(v) {}\nclass C { get x() { return read(); } set x(v) { write(v); } }\n",
+    )?;
+    for (name, target) in [("read", "fees.js:C.x#1"), ("write", "fees.js:C.x#2")] {
+        let callers: Value = serde_json::from_str(&ask(root, &["callers", name, "--json"])?)?;
+        let shown: Value = serde_json::from_str(&ask(root, &["show", name, "--json"])?)?;
+        assert_eq!(shown["used_by"], callers);
+        assert_eq!(callers["sure"][0]["at"], "fees.js:2");
+        assert_eq!(callers["sure"][0]["target"], target);
+        let caller: Value = serde_json::from_str(&ask(root, &["show", target, "--json"])?)?;
+        assert_eq!(caller["uses"][0]["at"], format!("fees.js:{name}"));
+        assert_eq!(
+            ask(root, &["callers", name])?,
+            format!("fees.js:2  method x  target={target}\n")
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn outline_targets_distinguish_impls_that_start_on_the_same_line() -> Result<()> {
+    let project = repository("impl-targets")?;
+    let root = project.path();
+    write(
+        root.join("lib.rs"),
+        "struct A;\nimpl A { fn f(&self) {} } impl A { fn g(&self) {\n} }\n",
+    )?;
+    let outline: Vec<Value> = serde_json::from_str(&ask(root, &["outline", "lib.rs", "--json"])?)?;
+    let blocks: Vec<_> = outline.iter().filter(|d| d["is"] == "impl A").collect();
+    assert_eq!(blocks.len(), 2, "{outline:?}");
+    for (block, end) in blocks.iter().zip([2, 3]) {
+        let target = block["at"].as_str().context("missing impl selector")?;
+        let shown: Value = serde_json::from_str(&ask(root, &["show", target, "--json"])?)?;
+        assert_eq!(shown["is"], "impl A");
+        assert_eq!(shown["start_line"], 2);
+        assert_eq!(shown["end_line"], end);
+    }
+    assert!(ask(root, &["show", "lib.rs:A"])?.starts_with("lib.rs:1  struct A"));
+    Ok(())
+}
+
+#[test]
 fn receiver_change_replaces_the_call_edge() -> Result<()> {
     let directory = repository("receiver-edit")?;
     let place = directory.path();
@@ -216,9 +262,9 @@ fn finds_what_is_asked_for() -> Result<()> {
 fn says_what_a_change_goes_to() -> Result<()> {
     let directory = made("changed")?;
     let place = directory.path();
-    assert_eq!(ask(place, &["callers", "save"])?, "bank.py:8  method pay\n");
+    assert_eq!(ask(place, &["callers", "save"])?, "bank.py:8  method pay  target=bank.py:7\n");
     // What a value is nobody says: that is told apart from what is known.
-    let callers = "maybe, by the name alone:\nshop.py:6  function sell\n";
+    let callers = "maybe, by the name alone:\nshop.py:6  function sell  target=shop.py:4\n";
     assert_eq!(ask(place, &["callers", "pay"])?, callers);
     assert_eq!(ask(place, &["callees", "pay"])?, "bank.py:1  function save\n");
     let impact = ask(place, &["impact", "Bank"])?;
@@ -261,9 +307,11 @@ fn follows_the_code() -> Result<()> {
         .output()?;
     ensure!(saved.status.success(), "{}", String::from_utf8_lossy(&saved.stderr));
     let shown = ask(place, &["show", "save"])?;
-    for line in
-        ["annotation: math at 1–3: rounds down", "  bank.py:8  method pay", "3\t    return amount"]
-    {
+    for line in [
+        "annotation: math at 1–3: rounds down",
+        "  bank.py:8  method pay  target=bank.py:7",
+        "3\t    return amount",
+    ] {
         assert!(shown.lines().any(|it| it == line), "no `{line}` in\n{shown}");
     }
     // Its code comes before what uses it, which may be more than there is room for.
@@ -448,7 +496,10 @@ fn says_all_there_is_or_that_there_is_more() -> Result<()> {
     let place = directory.path();
     write(place.join("two.py"), TWO.replace(" + save(2)", "\\\n            + save(2)"))?;
     // Every place, also of one that does it twice.
-    let callers = "two.py:3  method run\ntwo.py:4  method run\ntwo.py:9  method run\ntwo.py:17  function Über\n";
+    let callers = "two.py:3  method run  target=two.py:2\n\
+                   two.py:4  method run  target=two.py:2\n\
+                   two.py:9  method run  target=two.py:8\n\
+                   two.py:17  function Über  target=two.py:16\n";
     assert_eq!(ask(place, &["callers", "two.py:save"])?, callers);
     assert!(ask(place, &["find", "über"])?.starts_with("two.py:16"));
     assert!(ask(place, &["find", "run", "--max", "1"])?.ends_with("there are more\n"));

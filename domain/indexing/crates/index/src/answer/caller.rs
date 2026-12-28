@@ -6,11 +6,13 @@ use store::{Declaration, Mention, Reference};
 
 use super::User;
 
-/// A declaration that uses something, and where the use is written: `bank.py:8  method pay`.
+/// A declaration that uses something and the location of that use.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Caller {
     /// Where the use is written: a path and a line.
     pub(crate) at: String,
+    /// The caller's own selector, usable with `search show`.
+    pub(crate) target: String,
     /// What uses: its kind and name.
     pub(crate) what: String,
 }
@@ -18,7 +20,11 @@ pub struct Caller {
 impl Caller {
     /// `by`, which uses it on `line`.
     fn of(by: &Declaration, line: Line) -> Self {
-        Self { at: format!("{}:{line}", by.path), what: format!("{} {}", by.kind, by.name) }
+        Self {
+            at: format!("{}:{line}", by.path),
+            target: if by.kind == graph::Kind::File { by.path.clone() } else { by.place() },
+            what: format!("{} {}", by.kind, by.name),
+        }
     }
 }
 
@@ -42,6 +48,10 @@ impl User for Caller {
 
 impl Display for Caller {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        write!(f, "{}  {}", self.at, self.what)
+        write!(f, "{}  {}", self.at, self.what)?;
+        if self.target != self.at {
+            write!(f, "  target={}", self.target)?;
+        }
+        Ok(())
     }
 }

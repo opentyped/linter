@@ -203,10 +203,17 @@ fn impact_keeps_callers_that_begin_on_the_selected_line() -> Result<()> {
     let mut agent = Agent::at(&place)?;
     let line = json!({"targets":["fees.ts:1"]});
     agent.refused("code_impact", &line, "fees.ts:pay")?;
+    let (message, failed) = agent.call("code_expand", &line)?;
+    assert!(failed && message.contains("invalid_argument"), "{message}");
+    let hits = agent.reply("code_search", &json!({"query":"fees.ts:1"}))?;
+    let choices = targets(&hits)?;
+    assert_eq!(choices, ["fees.ts:fee", "fees.ts:pay", "fees.ts:checkout"]);
+    assert!(choices.iter().all(|target| message.contains(target)), "{message}");
     let context = agent.reply("code_expand", &json!({"targets":["fees.ts:1"],"context":0}))?;
     assert_eq!(item(&context, "selected")?["source"], format!("{fee} {pay} {checkout}"));
-    let args = json!({"targets":["fees.ts:fee"],"depth":1});
+    let args = json!({"targets":[choices[0]],"depth":1});
     let expanded = agent.reply("code_expand", &args)?;
+    assert_eq!(item(&expanded, "selected")?["target"], choices[0]);
     assert_eq!(item(&expanded, "consumer")?["target"], "fees.ts:pay");
     assert_eq!(targets(&agent.reply("code_impact", &args)?)?, ["fees.ts:pay"]);
     let args = json!({"targets":["fees.ts:fee"],"depth":2});

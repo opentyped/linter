@@ -51,7 +51,7 @@ fn selections(
     let mut selection = Selection { items: Vec::new(), roots: Vec::new() };
     for target in targets {
         let name = target.trim().trim_start_matches("./").replace("::", ".");
-        let (mut item, one) = locate(index, &name, with_source)?;
+        let (mut item, one) = locate(index, &name)?;
         if !seen.insert(item.target.clone()) {
             continue;
         }
@@ -64,18 +64,16 @@ fn selections(
     Ok(selection)
 }
 
-fn locate(index: &Index, name: &str, with_source: bool) -> Result<(Item, Option<Declaration>)> {
+fn locate(index: &Index, name: &str) -> Result<(Item, Option<Declaration>)> {
     let line = name.rsplit_once(':').and_then(|(path, n)| Some((path, n.parse::<u32>().ok()?)));
-    // Impact needs an unambiguous root. Only a line without a declaration start
-    // may fall back to the enclosing body or file.
-    if !with_source
-        && line.is_some()
-        && let Some(one) = crate::lookup::optional(index.store.declarations().get_named(name))?
-    {
-        return Ok((Item::declaration(&one, "selected"), Some(one)));
-    }
+    // Only a line without a declaration start may fall back to the enclosing body or file.
     let one = match line {
-        Some((path, n)) => containing(index, path, n)?,
+        Some((path, n)) => {
+            match crate::lookup::optional(index.store.declarations().get_named(name))? {
+                Some(one) => Some(one),
+                None => containing(index, path, n)?,
+            }
+        }
         None => named(index, name)?,
     };
     let item = selection_item(name, one.as_ref(), line);

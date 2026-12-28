@@ -58,7 +58,7 @@ fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
 
 /// What `own` may name, as declared, in the file at `path` where that is not empty: what begins on that line,
 /// where it is a number, and else what is called so, or by its last part after a `.`; then its qualified name is
-/// `own`, or ends in it after a `.`. Never files or impls.
+/// `own`, or ends in it after a `.`. Impl blocks require their explicit selector.
 fn named(path: &str, own: &str, selector: &str) -> SelectStatement {
     let column = |column: DeclarationColumn| Expr::col((DeclarationColumn::Table, column));
     let is_called = own.parse::<u32>().map_or_else(
@@ -74,23 +74,23 @@ fn named(path: &str, own: &str, selector: &str) -> SelectStatement {
     let from_end = Expr::val(0).sub(Func::char_length(tail.as_str()));
     let end = Func::cust("substr").arg(column(DeclarationColumn::Qualified)).arg(from_end);
     let is_own = column(DeclarationColumn::Qualified).eq(own).or(Expr::expr(end).eq(tail));
-    let mut matches = if own.contains('.') { is_called.and(is_own) } else { is_called };
-    // A quoted member can contain dots. Its complete selector is authoritative.
+    let by_name = if own.contains('.') { is_called.and(is_own) } else { is_called };
+    let is_container = |kind| Declarations::CONTAINERS.contains(&kind);
+    let mut matches =
+        by_name.and(declaration::is_kind(DeclarationColumn::Table, is_container).not());
+    // Exact selectors also cover quoted names and otherwise anonymous impl blocks.
     if !path.is_empty() {
         matches = matches.or(column(DeclarationColumn::Selector).eq(selector));
     }
-    let is_container = |kind| Declarations::CONTAINERS.contains(&kind);
     let mut query = query();
     query
         .and_where(matches)
-        .and_where(declaration::is_kind(DeclarationColumn::Table, is_container).not())
         .and_where_option((!path.is_empty()).then(|| is_in(path)))
         .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
     query
 }
 
-/// Only names that identify more than one declaration in the file need an ordinal.
-/// Count in source order, independent of the order of search results.
+/// Count repeated names and impl blocks in source order within the file.
 fn selectors(nodes: &[graph::Declaration], names: &[String]) -> Vec<Option<String>> {
     let mut lines = HashMap::new();
     let mut labels = HashMap::new();
@@ -99,8 +99,13 @@ fn selectors(nodes: &[graph::Declaration], names: &[String]) -> Vec<Option<Strin
         *lines.entry(node.syntax.lines.first).or_insert(0_u32) += 1;
         labels.entry(name).or_insert((0_u32, 0_u32)).0 += 1;
     }
+    let mut implementations = 0;
     let select = |(node, name): (&graph::Declaration, &String)| {
-        if !visible(node) {
+        if node.syntax.kind == Kind::Impl {
+            implementations += 1;
+            return Some(format!("impl#{implementations}"));
+        }
+        if node.syntax.kind == Kind::File {
             return None;
         }
         let (count, ordinal) = labels.get_mut(name)?;
@@ -134,8 +139,7 @@ fn subtree_ends(graph: &Graph) -> Vec<u32> {
 }
 
 impl Declarations<'_> {
-    /// The kinds that hold others and are shown by them, and never by themselves: a file is found by its path,
-    /// and an impl by nothing.
+    /// Files and impls do not compete with declarations by ordinary name or line.
     pub(crate) const CONTAINERS: [Kind; 2] = [Kind::File, Kind::Impl];
 
     fn find(&self, query: &SelectStatement) -> Result<Vec<Declaration>> {
