@@ -810,6 +810,23 @@ fn watch_switches_to_the_replacement_database() -> Result<()> {
 }
 
 #[test]
+fn cached_index_rejects_refresh_after_project_init() -> Result<()> {
+    let project = repository("retire-cache")?;
+    let root = project.path();
+    write(root.join("bank.py"), "def before(): pass")?;
+    let cache = Cache::locate()?;
+    let cached = index::Index::open(root, &cache)?;
+    assert!(!root.join("stopslop").exists());
+    workflow::Project::init(root)?;
+    write(root.join("bank.py"), "def after(): pass")?;
+    let retired = cached.refresh().err().context("the project now owns the index")?;
+    assert_eq!(error::Error::from(retired).kind, error::Kind::Aborted);
+    let active = index::Index::open(root, &cache)?;
+    assert!(!active.refresh()?);
+    stored_symbol(&root.join("stopslop"), "after", "before")
+}
+
+#[test]
 fn watch_adopts_project_storage_after_init() -> Result<()> {
     let project = repository("init-watch")?;
     let root = project.path();

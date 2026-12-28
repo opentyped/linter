@@ -118,8 +118,23 @@ fn notifications(root: PathBuf, sender: SyncSender<Instant>) -> impl Fn(notify::
 }
 
 fn relevant(root: &Path, event: &Event) -> bool {
-    event.need_rescan()
-        || event.paths.is_empty()
+    use notify::{
+        EventKind,
+        event::{AccessKind, AccessMode},
+    };
+    if event.need_rescan() {
+        return true;
+    }
+    // Indexing opens and reads the watched files. Those events cannot change a snapshot.
+    if matches!(
+        event.kind,
+        EventKind::Access(
+            AccessKind::Open(_) | AccessKind::Read | AccessKind::Close(AccessMode::Read)
+        )
+    ) {
+        return false;
+    }
+    event.paths.is_empty()
         || event.paths.iter().any(|path| {
             let inside = path.strip_prefix(root).unwrap_or(path);
             !inside.starts_with(".git")
@@ -165,6 +180,22 @@ mod tests {
         assert!(relevant(root, &rescan));
         assert!(relevant(root, &rescan.add_path(root.join(".git/index"))));
         assert!(relevant(root, &Event::default()));
+    }
+
+    #[test]
+    fn reading_source_does_not_schedule_another_refresh() {
+        use notify::{
+            EventKind,
+            event::{AccessKind, AccessMode},
+        };
+        let root = Path::new("repo");
+        let access = |kind| Event::new(EventKind::Access(kind)).add_path(root.join("bank.py"));
+        let opened = access(AccessKind::Open(AccessMode::Any));
+        assert!(!relevant(root, &opened));
+        assert!(!relevant(root, &access(AccessKind::Read)));
+        assert!(!relevant(root, &access(AccessKind::Close(AccessMode::Read))));
+        assert!(relevant(root, &access(AccessKind::Close(AccessMode::Write))));
+        assert!(relevant(root, &opened.set_flag(Flag::Rescan)));
     }
 
     #[test]

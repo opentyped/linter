@@ -115,10 +115,20 @@ impl Index {
     ///
     /// When the code cannot be read, or the store cannot be written.
     pub fn refresh(&self) -> Result<bool> {
-        anyhow::ensure!(self.identity == Identity::read(&self.storage)?, replaced());
         let root = &self.root.directory;
+        // Initialization can switch to project storage without replacing the cache file.
+        let verify_storage = || -> Result<()> {
+            anyhow::ensure!(
+                self.storage == Storage::of(root, &self.cache)
+                    && self.identity == Identity::read(&self.storage)?,
+                replaced()
+            );
+            Ok(())
+        };
+        verify_storage()?;
         let capture = || Inputs::capture(root, &self.storage, self.has_model()?);
         if self.store.is_of(&capture()?.fingerprint)? {
+            verify_storage()?;
             return Ok(false);
         }
         let _lock = Lock::take(&self.storage)?;
@@ -126,6 +136,7 @@ impl Index {
         let mut inputs = capture()?;
         for _ in 0..2 {
             if self.store.is_of(&inputs.fingerprint)? {
+                verify_storage()?;
                 return Ok(false);
             }
             let graph = self.graph(&inputs.files)?;
@@ -139,8 +150,9 @@ impl Index {
                     documents: &documents,
                     mentions: &mentions,
                 };
-                anyhow::ensure!(self.identity == Identity::read(&self.storage)?, replaced());
+                verify_storage()?;
                 self.store.keep(&snapshot, self.model(inputs.model)?.as_deref())?;
+                verify_storage()?;
                 return Ok(true);
             }
             inputs = current;
