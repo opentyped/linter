@@ -77,6 +77,8 @@ fn a_task_write_requires_an_example_and_preserves_the_last_definition_on_error()
         "- **Input** A\n- **Input** B\n- **Result** C",
         "- **Action** A\n- **Input** B\n- **Result** C",
         "- **Input** A\n- **Action** B\n- **Result** C\nD",
+        "    - **Input** A\n    - **Action** B\n    - **Result** C",
+        "\t- **Input** A\n\t- **Action** B\n\t- **Result** C",
     ] {
         edit["example"] = json!(malformed);
         assert_eq!(error, api.ask("POST", "tools/catalog_save", &json!({"item":edit}), 400)?);

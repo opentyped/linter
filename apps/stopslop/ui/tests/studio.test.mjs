@@ -103,6 +103,7 @@ test('a new task checks the full ID within its own kind and preserves the group 
   await replaceExample(view, example);
   assert.equal(button('Save task').disabled, false);
   const preview = document.querySelector('[aria-label="Worked example preview"]');
+  assert.equal(preview.querySelectorAll('li').length, 3);
   assert.ok([...preview.querySelectorAll('strong')].some((node) => node.textContent === 'Help'));
   await act(async () => button('Save task').click());
   assert.equal(save.mock.calls[0].arguments[0].id, 'ui/write');
@@ -150,6 +151,8 @@ test('legacy Markdown is preserved and malformed worked examples block saving', 
     [input, '- **action** Press Escape.', result],
     [input, '- **Action**Press Escape.', result],
     [input, '- **Action**\tPress Escape.', result],
+    [input, action, result].map((line) => '    ' + line),
+    [input, action, result].map((line) => '\t' + line),
     [input, action, result, 'Extra'],
   ]) {
     const example = lines.join('\n');

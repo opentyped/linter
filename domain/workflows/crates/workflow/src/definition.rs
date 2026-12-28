@@ -122,14 +122,19 @@ impl Skill {
 impl Task {
     // Check writes separately so older catalogs and frozen runs remain readable.
     pub(crate) fn require_example(&self) -> Result<()> {
-        let mut lines = self.example.lines().map(str::trim).filter(|line| !line.is_empty());
-        let complete = ["- **Input** ", "- **Action** ", "- **Result** "]
-            .into_iter()
-            .all(|prefix| lines.next().is_some_and(|line| line.starts_with(prefix)));
+        let mut lines = self.example.lines().map(str::trim_end).filter(|line| !line.is_empty());
+        let complete =
+            ["- **Input** ", "- **Action** ", "- **Result** "].into_iter().all(|prefix| {
+                lines.next().is_some_and(|line| {
+                    // A tab or four spaces open a Markdown code block.
+                    let bullet = line.trim_start_matches(' ');
+                    line.len() - bullet.len() <= 3 && bullet.starts_with(prefix)
+                })
+            });
         ensure!(
             complete && lines.next().is_none(),
             Error::invalid_argument(format!("{} needs a worked example", self.id))
-                .field("example", "fill in three Markdown lines in order: - **Input** …, - **Action** …, - **Result** …")
+                .field("example", "use three unindented Markdown lines beginning with - **Input**, - **Action**, - **Result** in order")
         );
         Ok(())
     }

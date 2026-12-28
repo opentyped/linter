@@ -44,13 +44,13 @@ function taskIssue(task: Task) {
     return 'Complete the description, when to use the task, instructions and completion criteria';
   const lines = task.example
     .split('\n')
-    .map((line) => line.trim())
+    .map((line) => line.trimEnd().replace(/^ {1,3}/u, ''))
     .filter(Boolean);
   if (
     lines.length !== exampleLabels.length ||
     !exampleLabels.every((label, i) => lines[i]?.startsWith(label + ' '))
   )
-    return `Use exactly three worked example bullets in order (${exampleLabels.join(', ')}). Add a space and text after each label.`;
+    return `Use three worked example bullets in order (${exampleLabels.join(', ')}). Start at the left margin and add text after each label.`;
   return '';
 }
 
