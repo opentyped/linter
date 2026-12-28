@@ -33,10 +33,11 @@ To track a specific function, annotate its lines. Stopslop flags the note when t
 
 ## Skills, tasks and workflows
 
-A **workflow** is a checklist your agent follows. Each **task** defines what counts as done
-and links to **skills** that explain how to do it.
+A **workflow** is a checklist for your agent. Each **task** includes a worked example,
+a completion check and the **skills** needed to do it.
 
-Connect the included `mcp` server to your agent to run a setup, design or refactoring workflow.
+Connect the included `mcp` server to run setup, design and refactoring workflows.
+Try `stopslop workflow start docs --mode plan` to review your docs before editing.
 
 ## UI
 

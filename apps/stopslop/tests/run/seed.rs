@@ -76,6 +76,7 @@ fn setup_requires_init_then_seed_before_the_interview() -> Result<()> {
     run(root, &["seed"])?;
     let interview = run(root, &start)?;
     assert!(interview.contains("design/interview"));
+    assert!(interview.contains("Worked example\n- **Input**"));
     run(root, &["init"])?;
     run(root, &["seed"])?;
     assert_eq!(run(root, &["workflow", "status"])?, interview);

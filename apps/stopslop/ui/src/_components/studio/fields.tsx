@@ -67,7 +67,7 @@ function TaskFields({
       {(['when', 'goal', 'done'] as const).map((key) => (
         <TextField
           key={key}
-          label={{ when: 'When', goal: 'Goal', done: 'Done when' }[key]}
+          label={{ when: 'When', goal: 'Instructions', done: 'Done when' }[key]}
           multiline
           minRows={2}
           value={task[key]}
@@ -76,6 +76,13 @@ function TaskFields({
           }}
         />
       ))}
+      <Markdown
+        label="Worked example"
+        value={task.example}
+        onChange={(example) => {
+          change({ ...task, example });
+        }}
+      />
       <Autocomplete
         multiple
         options={skills}

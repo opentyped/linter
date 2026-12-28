@@ -1,14 +1,19 @@
-description: "Locate parts hidden inside private operations."
-when: "The review concerns module boundaries or decomposition."
+description: "Find useful operations hidden among a module’s private functions."
+when: "The review covers module boundaries or decomposition."
 skills: [structure/isolation, structure/interfaces, process/review, process/independence]
 goal: |
-  Count all functions and the share inaccessible to package users per module. For each private
-  function record its inputs, shared argument groups, branching, callers and a one-sentence purpose.
-  Separate local steps from hidden capabilities. Group related helpers and sketch each candidate
-  owner, operations, results, refusals and a caller. Explain which steps stay private.
-  Rank modules by private share. Flag a private majority for investigation and explain the result
-  even if the hidden steps are justified. For a proposed part identify an independent consumer and
-  the information it would need.
+  Count all functions per module and the share inaccessible to package users. Rank modules by that
+  share. Investigate every private majority and explain it even when justified.
+  For each private function, record inputs, shared argument groups, branches, callers and a
+  one-sentence purpose. Explain whether it belongs to its caller or provides a distinct
+  capability.
+  Group related helpers. Sketch each proposed owner, its operations, results and refusals. Show
+  how an independent consumer would call it and what information it needs. Leave visibility
+  unchanged.
 done: >-
-  Every private function has a classification and reason. The report lists hidden parts by module,
-  with their constituent functions and example uses.
+  Classify and justify every private function. For each module, list the functions behind each
+  hidden part, give an example use and explain which steps stay private.
+example: |-
+  - **Input** `csv/import` exposes only `importRows` among four functions. Preview needs quoted fields.
+  - **Action** Trace how import handles `"a,b"` and unclosed quotes. Compare the private helpers’ inputs and callers with preview’s needs.
+  - **Result** Three of four are private. `readField` and `skipQuote` share bytes and position. A cursor’s `nextField()` could return `a,b` or reject unclosed quotes for both callers. Only import needs `saveRow`.

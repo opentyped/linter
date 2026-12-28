@@ -10,7 +10,7 @@ use store::docs::{self, Input};
 #[derive(Deserialize, JsonSchema, clap::Subcommand)]
 #[serde(deny_unknown_fields)]
 pub enum Docs {
-    /// List project documents and available folders. Read one by id before editing. Check stale=true after changing code.
+    /// List all documents with word counts and source links. Supply id for the body, revision and changed paths. Check stale=true after changing code.
     #[serde(rename = "docs_read")]
     Read {
         /// Exact document id. Use goal for the project goal. Omit to list summaries.
@@ -26,7 +26,7 @@ pub enum Docs {
         #[arg(long, num_args=0..=1, default_missing_value="true")]
         stale: Option<bool>,
     },
-    /// Create or update Markdown in stopslop/stopslop.db. Read the template with `docs_templates_read` first. Review changed files before revising a stale document.
+    /// Save complete Markdown and links. Omitted files or folders clear those links. Read `docs_templates_read` first. For updates, review changed paths and send the revision from `docs_read`. Changed sources require a substantive correction.
     #[serde(rename = "docs_save")]
     #[command(
         about = "Read UTF-8 Markdown from stdin. See stopslop docs templates <id> for required sections and limits."

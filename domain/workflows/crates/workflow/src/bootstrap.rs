@@ -88,7 +88,9 @@ impl Bootstrap {
             serde_saphyr::from_str(self.text).with_context(|| self.id.clone())?;
         item.insert("delegate".into(), json!(self.delegate()));
         item.insert("id".into(), json!(self.id));
-        Ok(serde_json::from_value(Value::Object(item))?)
+        let task: Task = serde_json::from_value(Value::Object(item))?;
+        task.require_example()?;
+        Ok(task)
     }
 
     fn workflow(self) -> Result<Workflow> {
@@ -106,6 +108,23 @@ impl Bootstrap {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_bundled_task_works_through_a_distinct_case() -> Result<()> {
+        let mut cases = std::collections::BTreeSet::new();
+        let catalog = Bootstrap::seed()?;
+        assert!(!catalog.tasks.is_empty());
+        for task in &catalog.tasks {
+            let mut lines = task.example.lines();
+            for label in ["Input", "Action", "Result"] {
+                let prefix = format!("- **{label}** ");
+                let text = lines.next().and_then(|line| line.strip_prefix(&prefix));
+                assert!(text.is_some_and(|s| !s.trim().is_empty()), "{} needs {label}", task.id);
+            }
+            assert!(cases.insert(&task.example), "{} repeats another example", task.id);
+        }
+        Ok(())
+    }
 
     #[test]
     fn skill_preserves_the_path_id_and_literal_body() -> Result<()> {

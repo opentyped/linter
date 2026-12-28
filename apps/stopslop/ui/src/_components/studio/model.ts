@@ -41,7 +41,16 @@ export function blank(kind: Kind, group = ''): Document {
   const id = group ? group + '/' : '';
   if (kind === 'skill') return { id, body: '' };
   if (kind === 'task')
-    return { id, description: '', when: '', goal: '', done: '', skills: [], delegate: false };
+    return {
+      id,
+      description: '',
+      when: '',
+      goal: '',
+      done: '',
+      example: '',
+      skills: [],
+      delegate: false,
+    };
   return { id, description: '', steps: [{ name: '', tasks: [] }] };
 }
 
@@ -52,6 +61,12 @@ export const part = /^[a-z0-9_-]+$/;
 export function validId(id: string, kind: Kind) {
   const parts = id.split('/');
   return parts.length === (kind === 'workflow' ? 1 : 2) && parts.every((x) => part.test(x));
+}
+
+export function taskInstructions(task: Task) {
+  const parts = ['## When', task.when, '## Instructions', task.goal, '## Done when', task.done];
+  if (task.example) parts.push('## Worked example', task.example);
+  return parts.join('\n\n');
 }
 
 export function current(run: Run) {

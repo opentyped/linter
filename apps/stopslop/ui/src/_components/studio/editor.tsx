@@ -11,6 +11,7 @@ import {
   part,
   records,
   type Step,
+  type Task,
   validId,
 } from './model';
 import { Start } from './runs';
@@ -37,6 +38,12 @@ function stageIssue(steps: Step[]) {
   return '';
 }
 
+function taskIssue(task: Task) {
+  if (![task.description, task.when, task.goal, task.done].every((text) => text.trim()))
+    return 'Complete the description, when to use the task, instructions and completion criteria';
+  return task.example.trim() ? '' : 'Add a worked example with an input, action and result';
+}
+
 export function Editor({ catalog, kind, original, group, save, remove, start, dirty }: Props) {
   const base = original ?? blank(kind, group);
   const [value, set] = useState(base);
@@ -51,6 +58,7 @@ export function Editor({ catalog, kind, original, group, save, remove, start, di
     if (!validId(value.id, kind)) return 'Enter a valid name';
     if (!original && records(catalog, kind).some((item) => item.id === value.id))
       return 'Name already in use';
+    if ('goal' in value) return taskIssue(value);
     return workflow ? stageIssue(value.steps) : '';
   }
 

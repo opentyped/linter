@@ -10,7 +10,7 @@ import { previewStage, type Schema } from '@/api/http';
 import { useResource } from '@/store/app';
 
 import * as S from './instruction-styles';
-import type { Workflow } from './model';
+import { taskInstructions, type Workflow } from './model';
 import { useRunRequest } from './recovery';
 
 export type Selection = { stage: string; index: number; task: number };
@@ -29,17 +29,7 @@ function markdown({ item, action }: Assignment, scope: string, request: string) 
   const context = `Stage ${item.stage} · Task ${item.position} · ${role(item)}`;
   const sections = ['# ' + task.id, context, task.description];
   if (request.trim()) sections.push('## Run request', request);
-  sections.push(
-    '## Agent guidance',
-    action,
-    scope,
-    '## When',
-    task.when,
-    '## Instructions',
-    task.goal,
-    '## Done when',
-    task.done,
-  );
+  sections.push('## Agent guidance', action, scope, taskInstructions(task));
   if (lessons.length) sections.push('## Skills');
   for (const lesson of lessons) sections.push('### ' + lesson.id, lesson.body);
   return sections.join('\n\n');

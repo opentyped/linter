@@ -1,18 +1,23 @@
-description: "Update the durable explanation of changed behavior."
-when: "A public example, contract or existing document would otherwise mislead, or Docs reports stale material."
+description: Correct misleading documentation and remove text that adds no useful information.
+when: A document needs a correction, a source review or a shorter version.
 skills: [representation/documentation, representation/naming]
 goal: |
-  Update the authoritative description and relevant examples. Include changed guarantees, failures
-  and migration instructions where applicable. Run executable examples when supported.
-  Where a document family has a checked shape, update the authoritative source and run its format or
-  generation check.
-  Use docs_read(path=...) for affected files and docs_read(folder=...) for a linked folder.
-  Check docs_read(stale=true) across the repository. Read each relevant document by id and inspect
-  changed paths, including additions and deletions. Correct the text and any obsolete links.
-  Check docs_templates_read for the required sections. A note links exactly one file. Other
-  documents can stand alone. Link files or directories when changes should require review.
-  Use docs_save with the full body, location, files, folders and the revision for an existing document.
-  Reread and reconcile conflicts. Report out-of-scope corrections as blockers.
+  During a documentation review, work through the agreed ids, including fresh documents.
+  For a code change, find affected ids with `docs_read(path=...)` and `docs_read(folder=...)`.
+  Check `docs_read(stale=true)` without filters. Report out-of-scope corrections as blockers.
+  Read one id at a time. Check its template with `docs_templates_read` and inspect changed
+  sources, including additions and deletions. Keep decisions, reasons and exceptions.
+  Cut filler, restated code and volatile detail. Leave concise, correct documents unchanged.
+  Fix obsolete examples and links. Cover changed guarantees, failures and migration steps.
+  Run executable examples and applicable format or generation checks.
+  Send `docs_save` the id, full body, template, location, files, folders and current revision.
+  Preserve links unless the change requires otherwise. A note needs one file. On conflict,
+  reread and reconcile. Never drop a link to clear staleness. If a source changed and
+  there is no substantive correction, report the blocker. Whitespace edits are rejected.
 done: >-
-  A reader can follow current usage and distinguish any compatibility limits. Recheck
-  docs_read(stale=true) and identify any remaining document and changed paths blocking completion.
+  Reread saved ids. Record words before and after and any changed usage. Recheck all stale
+  documents and report remaining ids and paths as blockers.
+example: |-
+  - **Input** The book search guide promises a 404 for no matches. The revised handler returns an empty list.
+  - **Action** Compare the guide with the route test, replace the example and update its link to `routes/books.ts`.
+  - **Result** Guide excerpt — “For no matches, `GET /books?q=quartz` returns `200 OK` and `[]`. Clients that handled 404 should now check list length.”

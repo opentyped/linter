@@ -1,15 +1,18 @@
-description: "Reconstruct the contract without leaking its implementation."
-when: "The project is being set up or work needs acceptance criteria, a baseline or a blind design."
+description: "Write a self-contained behavior brief for a designer working blind."
+when: "The project needs setup, acceptance criteria, a baseline or a blind design."
 skills: [purpose/requirements, process/review, process/asking]
 goal: |
-  Trace public uses to their callers. Inventory inputs from dependencies and outside systems, outputs,
-  side effects, tests, explanatory comments and reachable branches. For new work use the user's
-  examples.
-  For each case give a domain example and distinguish required, observed only, requested change and
-  unreachable with evidence. Preserve external promises even when local callers are absent.
-  Return a self-contained brief without internal names, file paths, algorithms or proposed solutions.
-  Keep evidence links separately for the coordinator. Resolve material conflicts or identify them
-  explicitly.
+  Trace public operations to their callers. Check inputs from dependencies and outside systems,
+  outputs, side effects, tests, explanatory comments and reachable branches. For new work, use
+  the user's examples. Preserve public promises even without local callers.
+  Give a domain example for each case. Mark it required, observed only, a requested change or
+  unreachable. Resolve material conflicts or state them explicitly.
+  Keep the evidence links for each classification separate for the coordinator. Omit internal
+  names, paths, algorithms and proposed solutions from the brief.
 done: >-
-  Every input, outcome and reachable case is accounted for. A designer can explain the contract from
-  the brief alone and tell which questions remain open.
+  The brief alone explains every input, outcome, reachable case and open question. The
+  coordinator can verify each claim without passing implementation details to the designer.
+example: |-
+  - **Input** Tickets promise free cancellation through 18:00. One customer received a full refund at 18:01.
+  - **Action** Compare the public terms with both cancellation times. Keep the receipt with the coordinator.
+  - **Result** Cancellation at 18:00 requires a full refund. The 18:01 refund is observed only. Is there a grace period?

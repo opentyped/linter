@@ -30,6 +30,12 @@ pub struct Task {
     pub goal: String,
     /// Evidence required to finish.
     pub done: String,
+    /// A worked Markdown example showing an input, the action and the expected result.
+    /// Illustrative only. Use evidence from the actual request for completion.
+    #[serde(default)]
+    #[schemars(!default, length(min = 1))]
+    #[schema(required)]
+    pub example: String,
     /// Ordered skill IDs.
     pub skills: Vec<String>,
     /// Requires a separate agent.
@@ -114,6 +120,16 @@ impl Skill {
 }
 
 impl Task {
+    // Check writes separately so older catalogs and frozen runs remain readable.
+    pub(crate) fn require_example(&self) -> Result<()> {
+        ensure!(
+            !self.example.trim().is_empty(),
+            Error::invalid_argument(format!("{} needs a worked example", self.id))
+                .field("example", "show an input, the action and the expected result")
+        );
+        Ok(())
+    }
+
     pub(crate) fn validate(&self, skills: &BTreeSet<&str>) -> Result<()> {
         identifier("id", &self.id, 2)?;
         let fields = [&self.description, &self.when, &self.goal, &self.done];

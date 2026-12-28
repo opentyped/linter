@@ -1,20 +1,21 @@
-description: "Bound the requested work and its consumers."
-when: >-
-  Setup, review or development needs the ownership boundary.
+description: "Identify the work, its callers and what must stay untouched."
+when: "Setup, review or development needs a clear ownership boundary."
 skills: [structure/responsibility, process/conventions, process/scope, process/review, process/compliance]
 goal: |
-  Name the concept being changed and one adjacent responsibility that must stay outside it.
-  Start from the request and identify the entrypoints, files, tests and direct consumers affected.
-  For setup cover the repository.
-  Distinguish generated, installed and copied material from owned source using build and history
-  evidence. Identify what must remain untouched.
-  For existing setup use stopslop gaps and arch_overview() where available, including files of unknown language.
-  Account for each directory by origin, largest first. Mark test-only areas and give a reason for each
-  proposed exclusion.
-  Use repository history, ignore rules and build metadata before reading source. With no source
-  record the empty scope and planned location. If initialization later refuses an installed
-  directory, revisit its classification before continuing.
+  Start with the request. Check repository history, ignore rules and build metadata before
+  reading source. Name the concept in scope and one adjacent responsibility outside it.
+  Trace affected entrypoints, files, tests and direct consumers. Flag uncertain references.
+  Use build and history evidence to separate owned, generated, installed and copied files.
+  Name what must remain untouched. Suggest a location for any new part. Do not edit files.
+  For setup, cover the repository. With no source, record the empty scope and planned location.
+  With existing source, use `stopslop gaps` and `arch_overview()` where available. Inventory
+  directories by origin, largest first. Include unknown languages, mark test-only areas and
+  justify exclusions. If initialization rejects an installed directory, recheck its origin
+  before continuing.
 done: >-
-  The affected set, its boundary and uncertain references are explicit. A new part has a candidate
-  location. The inventory accounts for every setup directory and all proposed exclusions have
-  evidence.
+  Return the affected set, exclusions, uncertainties and any proposed location. For setup,
+  account for every directory and cite evidence for every exclusion.
+example: |-
+  - **Input** Review how Docs and Search map a UTF-8 byte offset to a line.
+  - **Action** Trace byte 3 of `é\nx` through a Docs link, a search hit and their tests.
+  - **Result** Both `docs/links.rs` and `search/hits.rs` map byte 3 to line 2. Review line lookup and its tests. Leave anchors and ranking alone.

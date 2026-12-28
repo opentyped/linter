@@ -1,5 +1,5 @@
-description: "Separate a tangled operation into independently usable parts."
-when: "Hidden responsibilities or tangled control flow require redesign."
+description: Split a tangled operation into parts a caller can use independently.
+when: An operation hides responsibilities or its control flow needs redesign.
 skills:
   - structure/isolation
   - process/independence
@@ -8,13 +8,18 @@ skills:
   - representation/naming
   - process/testing
 goal: |
-  Collect the related findings. Express each effect as one verb on one subject. Have a fresh reader
-  explain the existing composition and each exit from its code and public contracts alone. Add
-  unexplained cases to the test plan.
-  Design each part from its responsibility. Specify its own types, invariants, refusals and a runnable
-  example. Rewrite the flow as a short sequence of these operations and explain any required ordering.
-  Give each new part a field name and a minimal public contract. Supply a realistic caller example
-  that runs as a test, including a Rust doc test for a Rust public API.
+  Group the findings. Describe each effect with one verb and one subject. Give a fresh reader
+  only the current composition's code and public contracts, without tools or prior context.
+  Record their explanation of the sequence and every exit. Add unexplained cases to the test plan.
+  Name each proposed part in field terms. Define its responsibility, types, invariants, refusals
+  and smallest public contract. Give a realistic caller example that runs as a test for each
+  part. For a public Rust API, use a doc test.
+  Write the proposed flow as a short sequence of calls. Explain required ordering. Leave
+  implementation to the change tasks.
 done: >-
-  Every hidden responsibility has a destination. Each proposed part can be used without knowing its
-  callers and each original exit has a corresponding outcome.
+  Map each hidden responsibility to a part and each original exit to an outcome. Include the
+  independent reading and examples that make sense without knowing the original caller.
+example: |-
+  - **Input** A handler parses seat labels, reserves seats and prints tickets for a group.
+  - **Action** A fresh reader gets only its code and public contracts. Trace `A7` followed by a malformed label.
+  - **Result** `parse(["A7", "?"])` returns `InvalidSeat(2)` before `reserve` or `print` runs. The whole group fails, A7 stays free and no ticket prints.

@@ -1,14 +1,18 @@
-description: "Record the agreed project goal."
-when: "A proposed goal needs to be persisted."
+description: "Save the agreed project goal and verify the stored document."
+when: "The project goal is agreed and ready to save. Setup requires the user's approval first."
 skills: [purpose/requirements, representation/documentation]
 goal: |
-  Use docs_templates_read(id="goal") for the goal template and docs_read(id="goal") for any existing goal.
-  Review changed sources. Preserve unrelated material, established decisions and project
-  terminology. Label provisional assumptions.
-  Save only the agreed goal with docs_save, using goal for both id and template. Send the
-  complete body, location and any file or directory dependencies. During setup an
-  empty file list is valid. For updates include the revision just read. On conflict reread
-  and reconcile before saving.
+  Read `docs_templates_read(id="goal")` and any existing goal with `docs_read(id="goal")`.
+  Review changed sources. Preserve unrelated material, prior decisions and project terms.
+  Label provisional assumptions. Leave unsettled choices open.
+  Save only the agreed goal with `docs_save`. Use `goal` for both id and template. Send the
+  complete body, location, files and folders. Link only existing sources. Setup may start
+  with an empty file list. For updates, include the revision just read. On conflict,
+  reread and reconcile before saving.
 done: >-
-  docs_read(id="goal") returns the agreed goal with stale=false. It distinguishes confirmed
-  decisions from unresolved choices.
+  Verify that `docs_read(id="goal")` returns the agreed text with `stale=false`. Report the
+  confirmed decisions and remaining questions separately.
+example: |-
+  - **Input** A stock counter needs offline counts and excludes cloud sync. There are no source files yet.
+  - **Action** Use the goal template with `files=[]`. Check the stored principles and exclusions against the agreed text.
+  - **Result** Sample readback — `goal`, `stale=false`. “Count stock offline at the depot. Cloud sync is out of scope. Retention is undecided.”

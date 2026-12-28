@@ -1,5 +1,5 @@
-description: "Implement one planned increment."
-when: "The increment requires a source or configuration change."
+description: "Implement one planned change and check its behavior against the baseline."
+when: "The planned increment requires a source or configuration change."
 skills:
   - structure/responsibility
   - process/conventions
@@ -17,19 +17,21 @@ skills:
   - process/refactoring
   - structure/modules
 goal: |
-  Before editing a type, check its proposed responsibility and example call. Record missing
-  boundaries in the task note. If a new operation falls outside them, identify its owner first.
-  Follow sibling conventions. Resolve inconsistencies before introducing another variant.
-  Check placement before adding or moving files. Implement the selected solution within the planned
-  scope, reusing existing parts. Keep unrelated behavior and policies intact.
-  Exercise the affected cases and record any unexpected differences.
-  For decomposition build the simplest parts first with executable public examples. Replace the tangle
-  with their composition. Check real inputs against the baseline. Record any newly discovered defect
-  as separate work with a reproducing case.
-  For each decomposition keep a list of parts, their executable examples, the composed operations
-  and the original exits. Run applicable build and test gates. Keep behavior fixes separate and
-  require a reproducer before correcting a defect.
+  Before editing a type, check its responsibility and an example call. Record missing
+  boundaries in the task note. Identify the owner of any operation outside them first.
+  Follow sibling conventions and resolve inconsistencies before adding another variant.
+  Check placement before adding or moving files. Reuse existing parts and preserve unrelated
+  behavior and policy.
+  For decomposition, build the simplest parts first with executable public examples. Compose
+  them to replace the old logic. List the parts, examples, composed operations and original
+  exits. Replay real inputs against the baseline.
+  Exercise affected cases and run applicable builds and tests. Record unexpected differences.
+  Keep behavior fixes separate. Capture a reproducer for each new defect before correcting it.
 done: >-
-  The planned change exists in the intended location and the local behavior can be checked against
-  the proposal. Extracted parts have passing examples and the composition accounts for each original
-  exit. Newly discovered behavior changes have separate evidence and scope.
+  Show where the proposal is implemented and which tests pass. Rerun any tests from `change/tests`. Each extracted
+  part has a passing example. The composition covers every original exit. Record new defects
+  separately with their scope and evidence.
+example: |-
+  - **Input** Split parcel pricing without changing its known rejection of 20 kg parcels.
+  - **Action** Extract `weight(kg)` and `rate(weight)` with runnable examples. In `quote(kg)`, return weight errors before pricing.
+  - **Result** Before and after — `quote(-1) → invalid`, `quote(19) → $8`, `quote(20) → overweight`. The last case reproduces the separate limit bug.

@@ -1,5 +1,5 @@
-description: "Connect the changed part to its consumers."
-when: "A caller, adapter, entrypoint or data path needs wiring."
+description: "Connect the changed contract to each affected caller."
+when: "A caller, adapter, entrypoint or data path needs to use the changed part."
 skills:
   - structure/interfaces
   - structure/api
@@ -8,8 +8,13 @@ skills:
   - structure/ports
   - structure/architecture
 goal: |
-  Update the listed consumers and select concrete implementations at the appropriate boundary.
-  Follow the transition order and verify each supported entrypoint. Leave incompatible external
-  consumers visible as blockers.
+  Follow the transition plan in order. Select concrete implementations at the intended
+  boundary and update the listed callers. Exercise every supported entrypoint, including
+  older paths still in use. Keep consumer-specific policy out of the shared part.
 done: >-
-  Each affected in-scope caller uses the intended contract and supported older paths remain usable.
+  Show the contract and observed result for each in-scope caller. Verify older supported
+  paths still work. Report incompatible external callers as blockers.
+example: |-
+  - **Input** Image storage gains a bucket driver. Existing disk deployments must keep previews and exports.
+  - **Action** Select the driver at startup. Connect the thumbnail handler and export job through `images.get(key)`.
+  - **Result** For `cover.png`, disk and bucket both yield a 96 px preview and an export with the original bytes.

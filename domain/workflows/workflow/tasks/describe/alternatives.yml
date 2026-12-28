@@ -1,10 +1,15 @@
-description: "Identify usable existing solutions."
-when: "A new capability, shared abstraction or external dependency is under consideration."
+description: "Find existing ways to meet the required behavior."
+when: "The work may need a new capability, shared abstraction or external dependency."
 skills: [process/selection, process/review]
 goal: |
-  Search the standard library, existing code and installed dependencies first. Inspect plausible
-  external options only for remaining needs.
-  Record relevant contracts, limitations, adoption costs and evidence without installing anything.
+  Check the standard library, project code and installed dependencies first. Look outside the
+  project only for unmet needs. Compare the same cases, including the current solution if one
+  exists. Record each option's guarantees, limits, adoption cost and supporting evidence.
+  Do not install anything or commit to a replacement.
 done: >-
-  Each candidate has a concrete use and a known constraint or an explicit gap. The current solution
-  is included when applicable.
+  Give each option's concrete use and a known limit or an explicit gap in the evidence.
+  List any unmet requirements.
+example: |-
+  - **Input** A Python importer splits `"Lee, Kim",7` into three fields.
+  - **Action** Compare the current comma split with `csv.reader` on this row and on `Lee,7`.
+  - **Result** Both handle `Lee,7`. Only the built-in `csv.reader` returns `["Lee, Kim", "7"]` for the quoted name. It still needs a column count check.

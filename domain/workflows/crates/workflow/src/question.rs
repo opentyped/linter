@@ -10,7 +10,7 @@ use std::path::Path;
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Question {
-    /// Start a checklist. Choose `start_new` for empty projects, `start_existing` for adoption, design for features or fixes, refactor for reviews or behavior-preserving changes. Resume existing work with `workflow_status`.
+    /// Start a checklist. Choose `start_new` or `start_existing` for setup, `design` for features or fixes, `refactor` for behavior-preserving changes, `packages` for shared code or `docs` to audit and trim documents. Use `plan` for a read-only proposal. Start a separate `full` run to apply it.
     WorkflowStart(Start),
     /// Resume by run number. Returns the request, prior results, blockers, current assignment, delegation guidance and frozen lessons. Omit run for latest.
     WorkflowStatus {
@@ -28,7 +28,7 @@ pub enum Question {
         /// active to claim, blocked to pause, skipped if inapplicable, done after checking evidence.
         #[schemars(with = "crate::Progress")]
         status: String,
-        /// Evidence, specific blocker or skip reason. Required except for active.
+        /// Evidence, specific blocker or skip reason from this run. Required except for active. Copying the worked example is rejected.
         note: Option<String>,
     },
     /// Write the user-approved stopslop/stopslop.spec and lock it at change/specification. Never pass replacement text. Verify coverage before marking done.
@@ -40,9 +40,9 @@ pub enum Question {
         /// Exact ID. Supply kind too.
         id: Option<String>,
     },
-    /// Create or replace a complete definition in this project. Use group/name for skills and tasks, name for workflows. Edits apply to future runs.
+    /// Create or replace a complete definition in this project. Use group/name for skills and tasks, name for workflows. Each task needs a worked example with an input, action and expected result. Edits apply to future runs.
     CatalogSave {
-        /// A Markdown skill, task or ordered workflow.
+        /// The complete skill, task or workflow object returned by `catalog_read`, without a kind wrapper.
         item: Definition,
     },
 }

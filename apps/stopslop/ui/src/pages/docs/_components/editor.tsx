@@ -107,6 +107,20 @@ function DocumentStatus({
   );
 }
 
+function DocumentSize({ text, limit }: { text: string; limit: number }) {
+  const words = text.match(/\P{White_Space}+/gu)?.length ?? 0;
+  return (
+    <>
+      <span>
+        {words.toLocaleString()} {words === 1 ? 'word' : 'words'}
+      </span>
+      <span>
+        {Array.from(text).length.toLocaleString()} / {limit.toLocaleString()} characters
+      </span>
+    </>
+  );
+}
+
 function Editable({ session, catalog, busy, operation, change, submit }: Props) {
   const { draft, base, incoming } = session;
   const template = catalog.templates.find((item) => item.id === draft.template);
@@ -154,9 +168,7 @@ function Editable({ session, catalog, busy, operation, change, submit }: Props) 
         <span className="docs-grow" role={issue ? 'status' : undefined}>
           {issue}
         </span>
-        <span>
-          {Array.from(draft.body).length.toLocaleString()} / {template.max_chars.toLocaleString()}
-        </span>
+        <DocumentSize text={draft.body} limit={template.max_chars} />
       </LibraryFooter>
     </div>
   );

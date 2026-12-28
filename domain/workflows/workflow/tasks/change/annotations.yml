@@ -1,16 +1,21 @@
-description: "Record reviewed candidates on their source lines."
-when: "A source review should leave durable evidence for a later change."
+description: "Link each supported reuse candidate to a current source annotation."
+when: "A source review needs to leave evidence for a later change."
 skills: [structure/packages, process/review]
 goal: |
-  Limit writes to annotations and the checklist. For each candidate, read its file with
-  annotations_read(path=...) and inspect existing notes on the same range.
-  Expand the method with code_expand. For a smaller selection use exact line numbers.
-  Pass the file path, start_line, inclusive end_line and the file revision as source_revision
-  to annotations_save. Set workflow_id to this run and group by layer and subject, e.g. std/io.
-  State the portable contract, the policy left behind, callers and why to extract or defer.
-  Reuse matching evidence. For a stale note inspect the code again before updating with
-  its latest revision. Preserve the original workflow link when renewing earlier evidence.
-  Check results with annotations_read(workflow_id=...). Record reused IDs separately.
+  Write only annotations and checklist notes. For each candidate, use `annotations_read(path=...)`
+  to check notes on the same lines. Follow `next` with `offset` and restart after edits.
+  Expand the method with `code_expand(targets=[...])`.
+  For a smaller selection, use its exact lines.
+  Reuse matching notes. For a new note, set `workflow_id` to this run. For a stale note,
+  reread the code, keep the original workflow link and supply the note's `id` and latest `revision`.
+  Send `annotations_save` the path, one-based `start_line`, inclusive `end_line` and file revision
+  from `code_expand` as `source_revision`. Group by layer and subject. In the note, state the
+  portable contract, callers, policy that stays local and reason to extract or defer.
 done: >-
-  Each supported candidate points to one current annotation. The checklist accounts for
-  existing notes, rejected candidates and uncertain cases. Zero candidates is a valid result.
+  Verify this run's notes with `annotations_read(workflow_id=...)`. Each supported candidate has
+  one current note. Read reused notes by id. Account for existing notes, rejections and
+  uncertain cases in the checklist. Zero candidates is valid.
+example: |-
+  - **Input** Run 12 finds a byte-to-line lookup at `docs/links.rs:18–22`. Run 9 already recorded note 7.
+  - **Action** Check `annotations_read(id=7)` against those lines and `search/hits.rs:41–49`. Test offset 3 in `é\nx`.
+  - **Result** Both return line 2. Reuse `#7` in `std/position` with its original run link. Docs keeps anchors and Search keeps ranking.

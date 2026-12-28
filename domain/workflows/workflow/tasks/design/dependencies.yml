@@ -1,14 +1,18 @@
-description: "Plan how to correct the dependency graph."
-when: >-
-  A review examines dependencies, a boundary changes or a disputed edge requires correction.
+description: Draw the corrected dependency graph and plan how to reach it.
+when: A review examines dependencies, a boundary changes or a disputed dependency needs repair.
 skills: [structure/architecture, process/refactoring, process/compliance]
 goal: |
-  Show the target graph from entrypoints through packages, modules and types. For each wrong edge
-  identify a move, merge, extracted concept or supplied dependency. Explain how each cycle disappears.
-  Order changes to keep consumers working. Propose enforceable uses, flow and cycles rules where
-  supported. Leave policy changes for explicit setup or policy work.
-  Include a corrected graph and ordered, buildable turns even for an assessment. For an already
-  sound graph, show the properties that hold and explain why no moves are needed.
+  Trace the intended dependencies from entrypoints through packages, modules and types.
+  For each wrong edge, propose a move, merge, extracted concept or dependency supplied by
+  the caller. Show how each cycle disappears. If the graph is sound, show which properties
+  hold and why it needs no changes.
+  Even in an assessment, order the steps so each builds and consumers keep working. Name a
+  check for each step. Suggest enforceable `uses`, `flow` and `cycles` rules where supported.
+  Leave policy edits to explicit setup or policy work.
 done: >-
-  Every disputed edge maps to a corrected relationship or justified exception. The proposed graph is
-  acyclic at each affected level and each transition has a check.
+  Return the target graph and a check for each move. Justify each exception. Show that
+  the target has no cycles at any affected level and account for every disputed edge.
+example: |-
+  - **Input** `api` calls `booking.reserve`, but booking returns `api.Response`. The imports form a cycle.
+  - **Action** Trace a taken seat to HTTP 409. Only the handler needs the status code.
+  - **Result** First build a booking result with a `Taken` case. Then switch the handler and drop the reverse import together. The target is `api → booking` with the same 409 response.

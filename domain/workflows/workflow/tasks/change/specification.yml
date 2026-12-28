@@ -1,14 +1,20 @@
-description: "Apply the agreed architecture policy."
-when: >-
-  Setup or explicitly requested policy work authorizes an agreed specification change.
+description: "Apply the authorized policy and verify which rules cover each layer."
+when: "Setup has user approval for this run, or the user explicitly authorized an agreed policy edit."
 skills: [process/compliance]
 goal: |
-  For setup call workflow_apply(run) to write and lock the exact approved spec.
-  For other authorized policy edits preserve unrelated policy, use stopslop add for required modules
-  and apply the agreed changes to stopslop/stopslop.spec. Run stopslop fmt and stopslop lock after manual edits.
-  Inspect the lock and verify rule invocations in the intended layers. Leave code and findings untouched.
-  Compare the effective rules with each required group. Never turn a recommendation into a policy change
-  without authorization.
+  During setup, use `workflow_apply(run=...)` to write and lock the exact proposal the user
+  approved for this run. Never supply replacement text or approve on the user's behalf.
+  For other authorized changes, preserve unrelated policy. Use `stopslop add` for required
+  modules and edit `stopslop/stopslop.spec` as agreed. After manual edits, run `stopslop fmt`
+  then `stopslop lock`.
+  Inspect the lock. Compare the effective rule invocations in each intended layer with every
+  required group. For CI, run `stopslop lock --export`. Verify a clean checkout can use the
+  approved spec and exported lock. Identify both files for version control and keep the DB local.
+  Leave code and findings untouched. Recommendations need separate authorization.
 done: >-
-  The spec matches the agreed proposal and its lock covers the formatted spec and modules. Each
-  required check has evidence of activation. Report missing coverage as incomplete.
+  Verify the spec matches the proposal and the lock covers the formatted spec and modules.
+  Show evidence that each required check is active. Report missing coverage as incomplete.
+example: |-
+  - **Input** The user approved setup run 12. Its policy requires `uses` on every order module.
+  - **Action** Call `workflow_apply(run=12)`. Inspect the lock and compare every order module's effective checks against the proposal.
+  - **Result** Coverage incomplete. The lock matches, but `refunds.ts` has only `owned`. Its imports escape the required `uses` check.

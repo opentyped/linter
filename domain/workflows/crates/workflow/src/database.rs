@@ -146,6 +146,9 @@ impl Project {
     /// # Errors
     /// Invalid fields, references or storage failure.
     pub fn save(&mut self, item: &Definition) -> Result<()> {
+        if let Definition::Task(task) = item {
+            task.require_example()?;
+        }
         let (kind, id) = item.key();
         edit(&mut self.db, |tx| save_entry(tx, kind, id, item))
     }

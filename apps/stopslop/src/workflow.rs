@@ -151,6 +151,9 @@ fn checklist(out: &mut impl Write, items: &[Item]) -> std::io::Result<()> {
 fn assignment(out: &mut impl Write, item: &Item) -> std::io::Result<()> {
     let task = &item.task;
     writeln!(out, "{}\nWhen: {}\n{}\nDone: {}", task.description, task.when, task.goal, task.done)?;
+    if !task.example.is_empty() {
+        writeln!(out, "\nWorked example\n{}", task.example)?;
+    }
     for lesson in &item.lessons {
         writeln!(out, "\n{}", lesson.body)?;
     }

@@ -4501,6 +4501,7 @@
               "id",
               "template",
               "title",
+              "words",
               "stale",
               "changed",
               "revision"
@@ -4527,6 +4528,11 @@
               },
               "title": {
                 "type": "string"
+              },
+              "words": {
+                "type": "integer",
+                "description": "Whitespace-separated words in the Markdown source, including headings and code.",
+                "minimum": 0
               }
             }
           }
@@ -5408,6 +5414,7 @@
           "when",
           "goal",
           "done",
+          "example",
           "skills",
           "delegate"
         ],
@@ -5423,6 +5430,10 @@
           "done": {
             "type": "string",
             "description": "Evidence required to finish."
+          },
+          "example": {
+            "type": "string",
+            "description": "A worked Markdown example showing an input, the action and the expected result.\nIllustrative only. Use evidence from the actual request for completion."
           },
           "goal": {
             "type": "string",

@@ -1,14 +1,18 @@
-description: "Identify features with no demonstrated user need."
-when: "The review concerns excess functionality or maintenance cost."
+description: "Identify options and behavior with no demonstrated user need."
+when: "The review covers excess functionality or maintenance cost."
 skills: [process/migrations, structure/simplicity, process/review, structure/concepts, representation/code]
 goal: |
-  State the minimum obligations. List each option, mode, cache, fallback, format, parameter and
-  special case per file. Trace it to a guarantee, measurement or caller reaching a user. Preserve
-  uncertain cases for investigation.
-  Rank files by what a reader must hold together. For each removal show the code, tests and branches
-  saved and what users lose.
-  Count concepts and state the reader has to follow across functions. Separate unavoidable domain
-  complexity from features or parameters with no supporting requirement.
+  State the minimum requirements. Inventory each file’s options, modes, caches, fallbacks,
+  formats, parameters and special cases. Trace each to a guarantee, measurement or caller serving
+  a user. Preserve uncertain cases for investigation.
+  Count the concepts and state a reader must track across functions. Rank files by that burden.
+  Separate essential domain rules from unsupported features or parameters. For each proposed
+  removal, show the code, tests and branches saved and what users would lose. Do not remove
+  anything.
 done: >-
-  The inventory separates required, unsupported and uncertain behavior. Each hard file has a simpler
-  candidate or a reason its complexity is essential.
+  Classify each item as required, unsupported or uncertain. For each difficult file, propose a
+  simpler version or explain why its complexity is essential.
+example: |-
+  - **Input** `export.ts` offers CSV and XML and caches output. Only CSV downloads are supported.
+  - **Action** Trace both formats through callers and tests. Look for measurements that justify caching.
+  - **Result** Both callers request CSV. Only a serializer test requests XML. Removing XML saves one encoder, one branch and one test without affecting downloads. Keep the cache pending timing evidence.

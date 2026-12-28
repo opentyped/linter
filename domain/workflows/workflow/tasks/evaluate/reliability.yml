@@ -1,18 +1,20 @@
-description: "Assess concrete ways the subject can fail."
-when: >-
-  A general or reliability review examines failure paths, state, resources or trust boundaries.
+description: "Identify reachable failures and rank the damage they can cause."
+when: "A general or reliability review covers failures, state, resources or trust boundaries."
 skills: [behavior/reliability, behavior/errors, process/review]
 goal: |
-  Follow the highest-impact operations through invalid input, interrupted work and possible
-  interleavings. Check silent defaults and partial writes.
-  Identify the smallest triggering sequence and whether any existing test detects it.
-  Trace impact and affected tests. Rank by reachable damage, explain the first failure and give the
-  smallest correction.
-  Check acquisition and release on every exit including cancellation. Trace growth of queues,
-  caches, file reads and nested scans. Follow external values into paths, commands, queries and
-  rendered pages. Look for an unchecked assumption, missing bound or silent failure. Distinguish a
-  demonstrated defect from an unverified possibility.
+  Trace high-impact operations through invalid input, interruptions and overlapping calls. Check
+  for partial writes, silent defaults and unchecked assumptions. Find the shortest sequence that
+  triggers each failure. Trace affected callers and tests, including whether any test would catch
+  it.
+  Check resource acquisition and release on every exit, including cancellation. Find what bounds
+  queues, caches, file reads and nested scans. Follow external input into paths, commands, queries
+  and rendered pages. Flag missing limits and hidden failures. Distinguish demonstrated defects
+  from unverified risks. Recommend the smallest fix without applying it.
 done: >-
-  Every risk has reachable preconditions, an observable consequence and a confidence level. The
-  highest-risk scenario and its detection gap are identified when risks exist. Account for
-  resources, bounds and outside inputs in scope. Omitted areas have an explanation.
+  Rank risks by reachable damage. Give preconditions, observable effects, confidence and fixes. If
+  risks exist, explain the top failure and detection gap first. Account for resources, bounds and
+  outside inputs. Explain omissions.
+example: |-
+  - **Input** A transfer of $20 starts with balances `(50, 0)`.
+  - **Action** Trace an interruption after the debit at `transfer.rs:42` and before the credit. Check which tests cover that exit.
+  - **Result** Separate commits leave `(30, 0)`, losing $20. Confidence is high because the debit is already committed. The only test reaches both commits. Use one transaction and test rollback between writes.

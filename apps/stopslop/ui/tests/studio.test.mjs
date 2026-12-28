@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
-import { runnerImport } from 'vite';
+import { studio } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/' });
 const { document } = window;
 Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
 for (const key of [
   'HTMLElement',
+  'Element',
+  'DocumentFragment',
+  'MutationObserver',
   'Node',
   'getComputedStyle',
   'ResizeObserver',
@@ -19,24 +22,10 @@ for (const key of [
 after(() => window.happyDOM.close());
 
 const { createRoot } = await import('react-dom/client');
-const config = { resolve: { alias: { '@': process.cwd() + '/src' } } };
-const {
-  module: { Library },
-} = await runnerImport('./src/_components/studio/library.tsx', config);
-const {
-  module: { Editor },
-} = await runnerImport('./src/_components/studio/editor.tsx', {
-  ...config,
-  // The Node runner cannot load React Flow's stylesheet. Supply stages through the editor.
-  plugins: [
-    {
-      name: 'omit-workflow-canvas',
-      transform(_, id) {
-        if (id.endsWith('/studio/graph.tsx')) return 'export function Graph() { return null; }';
-      },
-    },
-  ],
-});
+const { EditorView } = await import('@codemirror/view');
+const vite = await studio();
+const { Library } = await vite.ssrLoadModule('/src/_components/studio/library.tsx');
+const { Editor } = await vite.ssrLoadModule('/src/_components/studio/editor.tsx');
 
 const task = {
   id: 'ui/check',
@@ -45,6 +34,7 @@ const task = {
   when: '',
   goal: '',
   done: '',
+  example: '',
   delegate: false,
 };
 const stage = { name: 'review', tasks: [task.id] };
@@ -85,10 +75,31 @@ test('a new task checks the full ID within its own kind and preserves the group 
   assert.match(document.body.textContent, /Name already in use/);
   assert.ok(button('Save task').disabled);
   await type('ui/write');
+  assert.ok(button('Save task').disabled);
+  const fields = document.querySelectorAll('textarea:not([aria-hidden=true])');
+  const values = [
+    'Review keyboard navigation',
+    'A dialog opens',
+    'Press Escape',
+    'The dialog closes',
+  ];
+  for (const [index, value] of values.entries()) await type(value, fields[index]);
+  assert.match(document.body.textContent, /Add a worked example/);
+  const exampleEditor = () => document.querySelector('.cm-content[aria-label="Worked example"]');
+  for (let i = 0; i < 100 && !exampleEditor(); i++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  const view = EditorView.findFromDOM(exampleEditor());
+  const example = 'Open **Help**. Press Escape. Focus returns to the Help button.';
+  await act(async () => view.dispatch({ changes: { from: 0, insert: '   ' } }));
+  assert.ok(button('Save task').disabled);
+  await act(async () => view.dispatch({ changes: { from: 0, to: 3, insert: example } }));
   assert.equal(button('Save task').disabled, false);
+  assert.ok([...document.querySelectorAll('strong')].some((node) => node.textContent === 'Help'));
   await act(async () => button('Save task').click());
   assert.equal(save.mock.calls[0].arguments[0].id, 'ui/write');
+  assert.equal(save.mock.calls[0].arguments[0].example, example);
   await act(async () => button('Reset').click());
+  assert.equal(view.state.doc.toString(), '');
   assert.equal(input.value, 'ui/');
   assert.ok(button('Save task').disabled);
 });

@@ -5,6 +5,7 @@ import TextField from '@mui/material/TextField';
 import { useState } from 'react';
 
 import { progress } from '@/_components/loading';
+import { MarkdownPreview } from '@/_components/markdown';
 import { Status } from '@/_components/status';
 import { useRead } from '@/_components/studio/history';
 import {
@@ -13,6 +14,7 @@ import {
   readCatalog,
   type Run,
   runLink,
+  taskInstructions,
   workflowsLink,
 } from '@/_components/studio/model';
 import { EarlierNotes, useProgressNote, useRunRequest } from '@/_components/studio/recovery';
@@ -190,7 +192,7 @@ function Update({ run, name, submit }: WorkflowProps & { run: Run }) {
       <strong>
         {item.position} · {item.stage} / {item.task.id}
       </strong>
-      <p>{item.task.goal}</p>
+      <MarkdownPreview value={taskInstructions(item.task)} />
       {name === 'apply' ? (
         <Apply {...{ run, item, submit }} />
       ) : (
@@ -235,7 +237,6 @@ function Mark({ run, item, submit }: StepProps) {
   const approval = item.operation === 'approval';
   return (
     <>
-      <p>Done when · {item.task.done}</p>
       {approval && (
         <Alert severity="info">
           Only a person can approve this task.{' '}

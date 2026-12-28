@@ -1,15 +1,17 @@
-description: "Plan the smallest independently verifiable increments."
-when: "Implementation is requested or a plan is the endpoint."
+description: Plan the smallest changes that each have an independent check.
+when: Implementation is requested or the user wants a plan only.
 skills: [process/refactoring, process/asking, structure/architecture]
 goal: |
-  Use the selected solution or the direct correction for a local fix. Order edits by dependency,
-  including migration, affected callers, tests and removal. Identify checks and scope for each
-  increment.
-  Resolve material tradeoffs before writing. A trivial edit can be one increment.
-  For a decomposition include
-  each part, its runnable example, the composed flow and a new independent reading. Keep discovered
-  behavior fixes separate from structural changes.
+  Start with the selected solution or a direct local fix. Resolve material tradeoffs before
+  editing. Order work by dependency, including prerequisites, migration, callers, tests and
+  removal. Name the scope and check for every step. A trivial fix may need just one step.
+  For a decomposition, include each part and its runnable example, the composed flow and a
+  fresh independent reading of each part and the composition. Repeat after revisions.
+  Keep behavior fixes separate from structural changes. Return the plan without editing files.
 done: >-
-  The plan reaches the requested outcome with a check at every stopping point and no hidden
-  prerequisite. The proposed sequence identifies how obsolete paths will be retired and independent
-  checks repeated.
+  List each step, its prerequisites and expected result, including when to retire old paths
+  and repeat independent checks.
+example: |-
+  - **Input** The desk and the import tool duplicate the occupancy check for A7.
+  - **Action** Separate the shared check from the two caller changes. Set aside an unrelated refund bug.
+  - **Result** Plan — first a runnable example for a taken seat, then the desk with its 409 check, then import with its rejected row check. Delete duplicates only after both match.

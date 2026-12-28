@@ -1,6 +1,7 @@
-description: "Choose contracts for capabilities outside the domain."
+description: Choose how callers use external resources and how to swap drivers.
 when: >-
-  Setup, a general assessment, a ports review or a change concerns access to outside resources.
+  Setup, a general assessment, a ports review or a change concerns access to outside
+  resources.
 skills:
   - structure/ports
   - process/selection
@@ -10,19 +11,21 @@ skills:
   - structure/packages
   - structure/architecture
 goal: |
-  Inventory each outside capability, including existing wrappers, channels, environment, clock,
-  files, network and persistence. For each identify callers, actual verbs and the standard contract.
-  Include test gaps found during assessment. Group by capability and prioritize the most coupled
-  first.
-  Inspect the library interface and supported drivers. Compare cost and user impact for each
-  unsupported feature. Keep adequate tested code. State a narrow contract, startup selection, test
-  driver or real SQL strategy and decorator order.
-  Demonstrate adding or removing a backend and a behavior without editing the domain. Provide an
-  ordered transition with checks and a proposed confine boundary. During review return proposals
-  only.
-  Confirm the library contract from its actual source before recommending it. Identify the level
-  owning the adapter and the feature or work each alternative removes. State any missing evidence.
+  Inventory wrappers, channels, environment, clocks, files, network and storage. Group by
+  capability. List callers, actual operations, standard contracts and known test gaps.
+  Start with the most tightly coupled callers.
+  Inspect the library's source to verify its interface and supported drivers before recommending
+  it. Compare the work each option removes, its cost and the user impact of missing features.
+  Keep tested code that already meets the need.
+  Specify the narrow contract, adapter owner and layer, startup selection, wrapper order and
+  test driver or real SQL test strategy. Show how to add or remove a backend and a behavior
+  without domain edits. Propose a `confine` boundary and order the transition with checks.
+  During review, return proposals only.
 done: >-
-  Each outside capability has consumers, a contract, wiring, substitution evidence and a tested or
-  proposed transition. List feature losses and unresolved choices. An empty inventory records the
-  scope examined.
+  For each capability return consumers, contract, wiring, evidence of substitution and a tested
+  or proposed transition. List feature losses, missing evidence and open choices. For an empty
+  inventory, name the scope examined.
+example: |-
+  - **Input** One venue keeps seating charts on disk. Another uses object storage.
+  - **Action** Compare missing charts and outages for each driver. Put access checks before any cache lookup.
+  - **Result** “Startup chooses disk or bucket behind `charts.get(venue)`. Both return `Missing` for absence and `Unavailable` for outages. Removing the cache changes only startup.”

@@ -1,10 +1,15 @@
-description: "Choose acceptance scenarios for the change."
-when: "Implementation or a migration needs verification."
+description: Choose an observable check for each guarantee.
+when: An implementation or migration needs verification.
 skills: [purpose/requirements, process/testing, process/refactoring]
 goal: |
-  Map each changed or preserved obligation to the cheapest reliable observation. Prefer existing
-  entrypoint tests when they distinguish the cases. Specify inputs, expected outcomes and controlled
-  dependencies for missing cases.
+  Map each changed or preserved guarantee to the least costly check that reliably distinguishes
+  the outcomes. Reuse an entrypoint test when it can expose the failure. For each missing case,
+  specify the input, controlled dependencies, expected result and observable effects.
+  Plan the tests here. Leave writing and running them to the change tasks.
 done: >-
-  Each affected guarantee has an observable check. A new test is justified by a concrete failure it
-  would catch.
+  Return the checks by guarantee. Name the concrete failure that would escape without each
+  proposed test.
+example: |-
+  - **Input** The existing router test reserves A7 once. It cannot catch a replay that creates a second booking.
+  - **Action** Plan two identical requests with key `K9` against the same isolated test database.
+  - **Result** Expect 201 then 200, the same reservation ID twice and exactly one stored row. Checking status alone would miss a duplicate write.

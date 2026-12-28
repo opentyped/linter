@@ -3,12 +3,16 @@ import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { runnerImport } from 'vite';
+import { studio } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/' });
 const { document } = window;
 Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
 for (const key of [
   'HTMLElement',
+  'Element',
+  'DocumentFragment',
+  'MutationObserver',
   'Node',
   'FormData',
   'getComputedStyle',
@@ -162,19 +166,9 @@ test('tool submission announces one accessible status and clears it on failure',
 
 test('Studio exposes saving outside inert controls and keeps a failed draft', async (t) => {
   const calls = requests(t);
-  const { module } = await runnerImport('./src/_components/studio/index.tsx', {
-    ...config,
-    // The Node runner cannot process React Flow's stylesheet. Task editing has no graph.
-    plugins: [
-      {
-        name: 'omit-workflow-graph',
-        transform(_, id) {
-          if (id.endsWith('/studio/graph.tsx'))
-            return 'export function Graph() { throw new Error("Unexpected workflow graph"); }';
-        },
-      },
-    ],
-  });
+  const vite = await studio();
+  const module = await vite.ssrLoadModule('/src/_components/studio/index.tsx');
+  await vite.ssrLoadModule('/src/_components/markdown/editor.tsx');
   const render = mount(t, module.Studio);
   await render({ views: ['task'] });
   loading('Loading catalog…');
@@ -182,7 +176,15 @@ test('Studio exposes saving outside inert controls and keeps a failed draft', as
   loading();
   await click('Retry');
   loading('Loading catalog…');
-  const task = { id: 'ui/check', description: 'old', goal: '', when: '', done: '', skills: [] };
+  const task = {
+    id: 'ui/check',
+    description: 'old',
+    goal: 'Trace callers',
+    when: 'Public API changes',
+    done: 'Show affected calls',
+    example: 'Click Save to call update() from the toolbar.',
+    skills: [],
+  };
   await act(async () =>
     calls[1].resolve(Response.json({ tasks: [task], skills: [], workflows: [] })),
   );

@@ -1,6 +1,5 @@
-description: "Find behavior reusable beyond this domain."
-when: >-
-  A general review or focused assessment examines reuse, placement or extraction.
+description: "Separate portable operations from product rules and provider contracts."
+when: "A broad review or focused assessment covers reuse, placement or extraction."
 skills:
   - structure/packages
   - process/review
@@ -8,14 +7,19 @@ skills:
   - structure/architecture
   - representation/naming
 goal: |
-  Inspect operations outside shared packages. Follow inputs, guarantees, dependencies
-  and actual callers. Separate product decisions, provider-specific behavior and portable
-  operations. Classify each part using structure/packages. Check the layer rules.
-  Use annotations_read(path=...) to recover previous reviews. Verify stale evidence against
-  the current source. Group portable candidates by subject and compare them with existing
-  packages and libraries. Show one caller expression and the policy that must stay local.
-  Record each candidate's range and rationale in the run, including single uses awaiting
-  a second example. Only a change/annotations step persists the review on the source.
+  Inspect operations outside shared packages. Trace inputs, guarantees, dependencies and actual
+  callers. Classify each part as product policy, provider behavior or portable work using
+  `structure/packages`. Check the layer rules.
+  Read prior reviews for each file with `annotations_read(path=...)`. Pass `next` as `offset`
+  for more pages. Recheck stale evidence against current source. Group portable operations by
+  subject. Compare existing packages and libraries. Show a call and the policy that stays local.
+  Record each candidate’s source range and reasoning in the run, including single uses awaiting a
+  second example. Leave source annotations to `change/annotations` and code moves to
+  implementation.
 done: >-
-  Every candidate has source locations, evidence of use, a reference boundary and a reason to reuse,
-  extract or defer.
+  For each candidate, give source locations, evidence of use and the closest package or library
+  contract. Explain what can be shared and why to reuse, extract or defer.
+example: |-
+  - **Input** Docs and search locate lines at `docs/links.rs:18–22` and `search/hits.rs:41–49`.
+  - **Action** Trace byte offset 3 in UTF-8 `é\nx` through both callers. Compare their lookup with `str::lines()` and identify what depends on each caller.
+  - **Result** Both locate `x` on line 2. `str::lines()` yields lines without mapping offsets. Propose `line_at(bytes, 3) → 2` in `packages/position`. Keep anchors in Docs and ranking in Search.

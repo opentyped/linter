@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
-import { runnerImport } from 'vite';
+import { studio } from './studio.mjs';
 
 const window = new Window();
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
@@ -25,6 +25,10 @@ globalThis.Request = class extends Request {
 };
 after(() => window.happyDOM.close());
 const { createRoot } = await import('react-dom/client');
+let respond;
+globalThis.fetch = (request) => respond(request);
+const vite = await studio();
+const { Actions } = await vite.ssrLoadModule('/src/pages/tools/_components/actions/index.tsx');
 const button = (label) =>
   [...document.querySelectorAll('button')].find((el) => el.textContent === label);
 const click = (label) => act(async () => button(label).click());
@@ -45,7 +49,7 @@ async function mount(t, action = 'status') {
   const calls = [];
   const ids = [9, 7];
   const step = {};
-  t.mock.method(globalThis, 'fetch', async (request) => {
+  respond = async (request) => {
     const path = new URL(request.url).pathname;
     calls.push(path);
     if (path === '/api/runs')
@@ -70,7 +74,13 @@ async function mount(t, action = 'status') {
             status: 'pending',
             stage: 'test',
             ...step,
-            task: { id: 'test/run', goal: 'Check', done: 'Checked' },
+            task: {
+              id: 'test/run',
+              when: 'On edit',
+              goal: 'Check',
+              done: 'Checked',
+              example: 'A **new route** has a test.',
+            },
           },
         ],
       });
@@ -81,13 +91,7 @@ async function mount(t, action = 'status') {
       return Response.json({ result: 'Result for ' + (body.run ?? 'latest') });
     }
     throw new Error(path);
-  });
-  const {
-    module: { Actions },
-  } = await runnerImport('./src/pages/tools/_components/actions/index.tsx', {
-    resolve: { alias: { '@': process.cwd() + '/src' } },
-  });
-
+  };
   const root = createRoot(document.body);
   t.after(async () => {
     await act(() => root.unmount());
@@ -152,6 +156,11 @@ async function typeNote(text) {
 test('refresh and switching runs retain only the matching draft until submitted', async (t) => {
   const { calls } = await mount(t, 'mark');
   await select(7);
+  for (let i = 0; i < 100 && !document.body.textContent.includes('Worked example'); i++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  assert.match(document.body.textContent, /Worked example/);
+  assert.match(document.body.textContent, /A new route has a test/);
+  assert.equal(field().value, '');
   await typeNote('seven');
   await click('Refresh');
   assert.equal(field().value, 'seven');

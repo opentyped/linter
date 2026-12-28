@@ -2,7 +2,7 @@
 use crate::{
     Instruction, Item, Skill, StagePreview, Step, Task, Workflow,
     definition::identifier,
-    instruction::{SCOPE, operation},
+    instruction::{operation, scope},
     setup::{APPROVAL, REPORT, is_setup},
 };
 use ::error::Error;
@@ -86,7 +86,7 @@ impl Catalog {
             Error::invalid_argument(format!("unknown stage {stage}"))
                 .field("stage", "unknown stage")
         );
-        Ok(StagePreview { scope: SCOPE.into(), assignments })
+        Ok(StagePreview { scope: scope(mode), assignments })
     }
 
     /// Number the whole schedule before selecting a stage. Only selected tasks need their lessons.

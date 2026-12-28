@@ -2,7 +2,7 @@
 use crate::{
     Catalog, Item, Progress, Update, Workflow,
     definition::NOT_BLANK,
-    instruction::{SCOPE, operation},
+    instruction::{operation, scope},
     refusals::Refusal,
     setup::{APPLY, APPROVAL, PROPOSAL, is_setup},
 };
@@ -71,7 +71,7 @@ impl Run {
         verify: impl FnOnce(&Self, &str) -> Result<()>,
     ) -> Result<()> {
         let current = self.at_position(position)?;
-        let status = update.validate(&note)?;
+        let status = update.validate(&note, &current.task.example)?;
         match update {
             Update::Approve => self.require_approval(position)?,
             Update::LocalMark(_) if self.awaiting_approval() && status == Progress::Done => (),
@@ -173,7 +173,7 @@ impl Run {
                 answer["next"] = json!({"tool":"workflow_mark","run":self.id,"position":i.position,
                     "statuses":self.marks(),"note":"record evidence, reason to skip, or missing input"});
             }
-            answer["scope"] = json!(SCOPE);
+            answer["scope"] = json!(scope(&self.mode));
         } else if let Some(name) = &self.next_workflow {
             answer["next"] = json!({
                 "tool": "workflow_start", "name": name,

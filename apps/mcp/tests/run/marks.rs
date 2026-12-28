@@ -2,6 +2,65 @@ use super::{Agent, made};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 
+#[test]
+fn the_worked_example_cannot_stand_in_for_evidence() -> Result<()> {
+    let mut agent = Agent::at(&made("copied-example")?)?;
+    let started = agent
+        .reply("workflow_start", &json!({"name":"docs", "request":"Check the retry guide."}))?;
+    let example = started["current"]["task"]["example"].as_str().context("example")?;
+    let run = &started["run"];
+    for status in ["done", "skipped", "blocked"] {
+        let mark = json!({"run":run, "position":1, "status":status,
+            "note":format!("  {}\n", example.replace('\n', "  "))});
+        agent.refused("workflow_mark", &mark, "worked example")?;
+        assert_eq!(agent.reply("workflow_status", &json!({"run":run}))?, started);
+    }
+    Ok(())
+}
+
+#[test]
+fn docs_plan_stops_before_editing_and_full_review_keeps_source_links() -> Result<()> {
+    let mut agent = Agent::at(&made("docs-review")?)?;
+    let mut note = json!({
+        "id": "payments", "template": "note", "files": ["bank.py"],
+        "body": "It is important to remember that retries must use the original payment key."
+    });
+    let original = agent.reply("docs_save", &note)?;
+    let mut request = json!({"name":"docs", "mode":"plan", "request":"Review all documents."});
+    let plan = agent.reply("workflow_start", &request)?;
+    assert_eq!(plan["checklist"].as_array().context("checklist")?.len(), 1);
+    assert_eq!(plan["current"]["task"]["id"], "evaluate/documentation");
+    assert_eq!(plan["current"]["task"]["delegate"], true);
+    assert!(plan["scope"].as_str().context("scope")?.contains("Read only"));
+    let mut mark = json!({"run":plan["run"],"position":1,"status":"done",
+        "note":"payments can lose the introduction. Keep the original key requirement."});
+    assert!(agent.reply("workflow_mark", &mark)?["current"].is_null());
+    let read = json!({"id":"payments"});
+    assert_eq!(agent.reply("docs_read", &read)?, original);
+
+    request["mode"] = json!("full");
+    let full = agent.reply("workflow_start", &request)?;
+    assert_ne!(full["scope"], plan["scope"]);
+    mark["run"].clone_from(&full["run"]);
+    let edit = agent.reply("workflow_mark", &mark)?;
+    assert_eq!(edit["current"]["task"]["id"], "change/documentation");
+    note["revision"].clone_from(&original["revision"]);
+    note["body"] = json!("Retry with the original payment key.");
+    let saved = agent.reply("docs_save", &note)?;
+    assert_eq!(saved["words"], 6);
+    assert_eq!(saved["files"], original["files"]);
+    mark["position"] = json!(2);
+    mark["note"] = json!("Trimmed the introduction. Six words remain.");
+    let verify = agent.reply("workflow_mark", &mark)?;
+    assert_eq!(verify["current"]["task"], plan["current"]["task"]);
+    assert_eq!(verify["current"]["stage"], "verify");
+    assert_eq!(agent.reply("docs_read", &read)?, saved);
+    mark["position"] = json!(3);
+    mark["note"] = json!("A retry still requires its original key. Source link preserved.");
+    assert!(agent.reply("workflow_mark", &mark)?["current"].is_null());
+    Ok(())
+}
+
 fn rejected_mark(agent: &mut Agent, mark: &Value, kind: &str, reason: &str) -> Result<Value> {
     let (text, failed) = agent.call("workflow_mark", mark)?;
     assert!(failed, "{text}");
@@ -18,7 +77,8 @@ fn a_run_keeps_its_assignments_after_catalog_edits() -> Result<()> {
     let skill = json!({"id":"bank/calls", "body":"Trace each caller."});
     let task = json!({
         "id":"review/bank", "description":"Review the bank", "when":"On a payment change",
-        "goal":"Trace pay", "done":"Call sites listed", "skills":["bank/calls"], "delegate":true
+        "goal":"Trace pay", "done":"Call sites listed", "skills":["bank/calls"], "delegate":true,
+        "example":"Trace pay from checkout. Record checkout.ts:18 as the caller."
     });
     let flow = json!({
         "id":"audit", "description":"Check payments twice",
@@ -29,6 +89,7 @@ fn a_run_keeps_its_assignments_after_catalog_edits() -> Result<()> {
     }
     let start = json!({"name":"audit", "request":"Review payments without edits."});
     let original = agent.reply("workflow_start", &start)?;
+    assert_eq!(original["current"]["task"]["example"], task["example"]);
     let run = &original["run"];
     let delete = json!({"kind":"workflow","id":"audit"});
     agent.refused("workflow_delete", &delete, "workflow_delete")?;
@@ -37,6 +98,7 @@ fn a_run_keeps_its_assignments_after_catalog_edits() -> Result<()> {
 
     let mut revised = task.clone();
     revised["goal"] = json!("Trace save");
+    revised["example"] = json!("Trace save from pay. Record bank.ts:9 as the caller.");
     let mut shorter = flow;
     shorter["steps"][0]["tasks"] = json!(["review/bank"]);
     let lesson = json!({"id":"bank/calls", "body":"Check return values."});

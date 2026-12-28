@@ -1,13 +1,17 @@
-description: "Judge how reliably a path predicts its contents."
-when: "The review concerns layout or file placement."
+description: "Check whether readers can predict each file’s purpose from its path."
+when: "The review covers layout or file placement."
 skills: [representation/naming, process/independence, process/review, process/compliance]
 goal: |
-  Give a fresh reader only the path inventory. Record predictions for all paths and classify each
-  segment's relation to its parent before opening files. Compare with declarations and consumers
-  afterward.
-  Classify every single-file directory. For misleading or vague paths propose a precise replacement,
-  explain what moves with it and, when a spec exists, check each proposed file with
-  `arch_overview(path="src/pay.ts")`, substituting its repository-relative path.
+  Give a fresh reader only the path inventory, without tools, history or hints. Before opening
+  files, record a prediction for every path and classify how each segment relates to its parent.
+  Then compare predictions with declarations and consumers.
+  Classify every directory containing one file. For vague or misleading paths, propose a precise
+  replacement and say what moves. If a spec exists, call `arch_overview` with each
+  proposed file’s repository-relative path. Leave files in place.
 done: >-
-  Each file has a prediction and actual purpose. Every mismatch and lone directory has a disposition
-  with placement evidence.
+  Pair every file’s prediction with its actual purpose. Give a decision and placement evidence for
+  every mismatch and every single-file directory.
+example: |-
+  - **Input** `src/checkout/helpers/date.ts` is the only file in `helpers/`.
+  - **Action** Record a fresh reader’s prediction from the path alone. Trace the file’s callers, then check `arch_overview(path="src/checkout/refund_deadline.ts")`.
+  - **Result** The reader expected date formatting. Only checkout uses `deadlineFor` and its cutoff table. The spec assigns `refund_deadline.ts` to checkout. Moving both there would empty `helpers/`.

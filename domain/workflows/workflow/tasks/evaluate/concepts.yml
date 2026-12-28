@@ -1,14 +1,18 @@
-description: "Assess each concept independently."
-when: "The review concerns a type, package or its responsibilities."
+description: "Check whether each type, trait and module represents one clear idea."
+when: "The review covers a type, package or its responsibilities."
 skills: [structure/responsibility, structure/concepts, process/review]
 goal: |
-  Inventory every type, trait and module before judging. Define each in one domain sentence or
-  explain why you cannot. Record its owned state, invariant, operations, inputs and outputs. Count the
-  concepts needed to understand it and explain whether each is simpler.
-  Look for disjoint field use, multiple reasons to change, mode switches, borrowed state carried
-  through steps and concepts understood only by reading their callers. Name simpler replacements and
-  redistribute the work.
+  Inventory all types, traits and modules before judging them. Define each in one domain sentence
+  or explain why you cannot. List the state it owns, the rule it enforces, its operations, inputs
+  and outputs. Count the concepts needed to understand it and explain whether each is simpler.
+  Check for operations using unrelated fields, independent reasons to change, mode switches,
+  borrowed state carried across steps and meanings clear only from a caller. Recommend changes
+  without making them.
 done: >-
-  Report examined and simple counts, exceptions with evidence and the worst case to address first.
-  Each rejection identifies the cause and justifies removal or defines each simpler replacement
-  in one domain sentence with its share of the work.
+  Report counts examined and judged simple. Lead with the worst exception. For each rejection,
+  show the evidence and cause. Justify removal or define each simpler replacement in one domain
+  sentence and assign its share of the work.
+example: |-
+  - **Input** Billing has four types, including `Invoice`.
+  - **Action** Define each type in one sentence. Trace which fields `total()` and `paginate()` use and what changes each result.
+  - **Result** Three types are simple. `Invoice.total()` uses lines and tax rates. Move `paginate()` to a print layout that fits rows to pages using paper size and font.

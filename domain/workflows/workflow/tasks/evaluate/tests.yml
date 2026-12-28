@@ -1,11 +1,17 @@
-description: "Assess which requirements the tests prove."
+description: "Identify which user guarantees the test assertions actually prove."
 when: "Existing test coverage is in scope."
 skills: [process/testing, process/review, structure/ports]
 goal: |
-  Map each entrypoint and obligation to actual assertions. Classify every test as entrypoint, isolated
-  unit or real driver. Identify uncontrolled resources and missing testable boundaries.
-  For uncovered cases specify input, controlled dependencies and expected result. Identify important
-  branches needing unit tests. Propose retiring a test only with equivalent coverage identified.
+  Map each entrypoint and requirement to specific assertions. Classify every test as an
+  entrypoint, isolated unit or real driver test. Identify uncontrolled resources and missing
+  boundaries for controlling dependencies.
+  For each uncovered case, give the input, controlled dependencies and expected outcome. Identify
+  important branches needing unit tests. Propose retiring a test only if you can name equivalent
+  coverage. Leave the suite unchanged.
 done: >-
-  Report counts by kind, uncovered cases by impact, missing ports and a disposition for each weak
-  test. No removal loses a demonstrated guarantee.
+  Report counts by kind, gaps ranked by impact, missing ports and what to do with each weak test.
+  Preserve every demonstrated guarantee.
+example: |-
+  - **Input** `POST /charges` promises safe retries. The suite has two router tests and one database test.
+  - **Action** Classify the tests. Look for repeated keys, debit counts and stored charges in their assertions. Check how the handler obtains its bank client.
+  - **Result** Two entrypoint tests check status, one real driver checks a single insert, zero unit tests. No retry is covered. Inject a bank to verify two $12 requests with key `k7` yield one charge ID, one debit and one row.

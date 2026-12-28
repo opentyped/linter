@@ -1,12 +1,16 @@
-description: "Check actual outcomes against the agreed contract."
+description: "Compare observed results with the baseline and the agreed changes."
 when: "A planned increment or the full change can be exercised."
 skills: [process/refactoring, process/testing, structure/removal]
 goal: |
-  Repeat baseline examples under equivalent conditions. Exercise new acceptance cases and refusals.
-  Compare with the requested differences and preserved guarantees.
-  For removals, verify the old entrypoint and its published contract are gone. Exercise a surviving
-  consumer and check that independently owned data remains intact.
-  For refactoring explain every difference and flag any unrequested behavior change.
+  Replay the baseline under equivalent conditions. Exercise new success and refusal cases. Check
+  both intended changes and guarantees that must hold. For a refactor, explain every difference
+  and flag any unrequested behavior change. Leave fixes to a separate change.
+  For a removal, verify that the old entrypoint and its published contract are gone. Exercise a
+  surviving consumer and verify that independently owned data remains intact.
 done: >-
-  A removal needs evidence of both absence and preservation. Block if either is missing.
-  Each case has expected and observed results with a verdict or a specific reason it could not run.
+  Give expected and observed results and a verdict per case, or the specific reason it could not
+  run. Block a removal if evidence of either absence or preservation is missing.
+example: |-
+  - **Input** Retire `POST /login` and preserve profiles. User 7 was Jo before removal.
+  - **Action** Check route registration and exported OpenAPI for `POST /login`. Replay login and compare user 7’s stored name and `GET /users/7` with the baseline.
+  - **Result** The route is unregistered and returns 404. Both profile checks still show Jo. Removal is blocked because OpenAPI still advertises `POST /login` to client generators.

@@ -1,0 +1,20 @@
+description: Identify cuts that preserve what a reader needs to decide, then check the revised text.
+when: Reviewing existing documents or verifying a rewrite.
+skills: [representation/documentation]
+goal: |
+  List `docs_read()` once. Cover every document unless the request narrows the scope.
+  Include fresh documents. Read templates with `docs_templates_read()`.
+  Work one id at a time. Read the body with `docs_read(id=...)`. Check claims against
+  linked sources, tests and recorded decisions. Flag conflicts instead of guessing.
+  During review, record the id, words, decisions and edge cases to preserve. Identify
+  specific cuts or mark the text worth keeping. Do not edit.
+  During verification, reread each id and compare with the review. Check the same cases
+  against the shorter text. Verify headings, links and freshness. Flag lost meaning,
+  new claims, unfinished reviews and changed sources. Leave repairs to a change task.
+done: >-
+  Account for every scoped id, including unchanged and blocked documents. Give the word
+  counts, proposed cuts or verified savings, retained guarantees and unresolved risks.
+example: |-
+  - **Input** The retry guide lists every handler but mentions the duplicate charge risk only once.
+  - **Action** Check the retry test. Ask which key a caller must send after a timeout.
+  - **Result** Keep “Retry with the same key to avoid a second charge.” Drop the handler list. A draft that says only “retry safely” fails review.

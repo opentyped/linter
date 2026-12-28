@@ -1,7 +1,13 @@
-description: "Explain the existing project to a newcomer."
-when: "Existing source is being brought under architecture checks."
+description: "Show a newcomer how the existing programs serve their users."
+when: "Setup is bringing an existing codebase under architecture checks."
 skills: [process/review, purpose/requirements]
 goal: |
-  Read the README, build instructions, manifests and program entrypoints.
-  Trace a representative request. Identify users, programs, subjects and outside systems.
-done: "Each program has an observed purpose and entrypoint. Inferred product intentions are marked."
+  Read the README, build instructions, manifests and program entrypoints. Follow one typical
+  request from input to outcome. Name the users, programs, domain concepts and outside systems
+  it touches. Describe the existing project without proposing changes.
+done: >-
+  Give each program's entrypoint and evidence for its purpose. Label any inferred product intent.
+example: |-
+  - **Input** A depot repository contains a web app and a nightly export job.
+  - **Action** Trace booking `B17` from the dispatch form described in the README to its row in the carrier manifest.
+  - **Result** Dispatchers book parcels through `web/main.ts`. The nightly `jobs/export.py` sends bookings to the carrier. Same-day dispatch is unconfirmed.

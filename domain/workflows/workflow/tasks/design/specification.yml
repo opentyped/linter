@@ -1,7 +1,7 @@
-description: "Translate the proposed architecture into enforceable policy."
+description: Turn design rules into a proposed stopslop.spec with examples of violations.
 when: >-
-  Setup, requested policy work or changed architectural boundaries, entities or decomposed parts
-  require a policy proposal.
+  Setup or requested policy work needs a proposal, or a boundary, entity or decomposed
+  part needs a rule.
 skills:
   - process/conventions
   - process/compliance
@@ -14,22 +14,23 @@ skills:
   - representation/code
   - process/refactoring
 goal: |
-  For each recurring convention name the enforcing check, its scope and a failing example.
-  Use the ownership inventory, proposed graph, entity promises and public questions.
-  Use `arch_rules()` for the catalog, `arch_rules(names=["stopslop.spec"])` for syntax and
-  `arch_rules(names=["uses"])` for a specific rule. Report any coverage left unverified by
-  truncated results.
-  For each applicable group in process/compliance specify the required
-  rules, scope, settings and a representative mistake caught. Include languages, package resolution,
-  permitted dependencies, outside access, folder contents, exclusions with reasons, tests and
-  language tools.
-  Express bounds on methods, parameters and avoidable primitive signatures by language and kind.
-  Demonstrate a valid future extension without naming current entities. Preserve stricter existing
-  policy. Report missing support and existing conflicts. Never weaken a rule to pass.
-  For setup include initialization and CI actions. For development propose only the relevant delta.
-  Separate authorized changes from recommendations. Resolve material changes with the user before
-  writing.
+  Start from the owners, dependency graph, entity guarantees and caller questions. Read
+  `arch_rules()` for the catalog, `arch_rules(names=["stopslop.spec"])` for syntax and
+  `arch_rules(names=["uses"])` for a rule's settings. Flag coverage lost to truncated replies.
+  For each convention and applicable group in `process/compliance`, give the check, scope,
+  settings and a mistake it catches. Cover languages, package resolution, dependencies, external
+  access, folder contents, justified exclusions, tests and language tools.
+  Set limits on methods, parameters and avoidable primitive signatures by language and kind.
+  Show a valid future addition without naming current entities. Preserve stricter rules.
+  Never relax a rule to pass. Separate existing violations from unsupported checks.
+  For setup, explain initialization and CI separately. Put only the exact proposed
+  `stopslop/stopslop.spec` text in the completion note, without Markdown fences.
+  For development, propose only the relevant changes. Resolve material choices with the user.
+  Identify what they authorized and what remains a recommendation. Do not edit the spec.
 done: >-
-  The proposal accounts for each identified required check with documented syntax, expected
-  coverage and evidence for any inapplicable or unsupported constraint. It distinguishes policy gaps
-  from code violations and records which changes are authorized.
+  Return the proposal and expected coverage using documented syntax. Give evidence for each
+  inapplicable or unsupported check. Keep explanations outside the setup completion note.
+example: |-
+  - **Input** An existing project needs an API above its dependency-free `booking` layer.
+  - **Action** Check the `uses` syntax. Try a future cancellation handler and the reverse import.
+  - **Result** Proposed development edit — `layer "api" "api" { uses "booking" }` permits `api → booking`. The reverse still fails. A setup note would require the entire spec.

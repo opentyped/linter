@@ -46,7 +46,7 @@ pub enum Update<'a> {
 }
 
 impl Update<'_> {
-    pub(crate) fn validate(self, note: &str) -> Result<Progress> {
+    pub(crate) fn validate(self, note: &str, example: &str) -> Result<Progress> {
         let status = match self {
             Self::Mark(text) | Self::LocalMark(text) => {
                 text.parse::<Progress>().map_err(|cause| {
@@ -61,6 +61,11 @@ impl Update<'_> {
             status == Progress::Active || !note.trim().is_empty(),
             Error::invalid_argument("provide evidence, a blocker or a skip reason in note")
                 .field("note", "required unless active")
+        );
+        ensure!(
+            note.trim().is_empty() || !note.split_whitespace().eq(example.split_whitespace()),
+            Error::invalid_argument("the worked example cannot serve as evidence for this run")
+                .field("note", "give the observed result, blocker or skip reason")
         );
         Ok(status)
     }

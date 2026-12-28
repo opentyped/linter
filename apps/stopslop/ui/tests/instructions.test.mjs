@@ -75,6 +75,8 @@ const review = {
   when: 'Reviewing a package.',
   goal: 'Trace actual callers.',
   done: 'Candidates have evidence.',
+  example:
+    '- **Input** Two callers.\n- **Action** Trace their reads.\n- **Result** Both need line numbers.',
   skills: lessons.map((lesson) => lesson.id),
 };
 const design = {
@@ -183,6 +185,8 @@ test('stage opens the first assignment with rendered lessons and copies its exac
     review.skills,
   );
   assert.equal(find('dialog ol li strong').textContent, 'Domain.');
+  assert.match(dialog.textContent, /Worked example/);
+  assert.match(dialog.textContent, /Both need line numbers/);
   await click('Copy Markdown');
   assert.equal(find('dialog [role=status]').textContent, 'Copied');
   await click('Markdown');
@@ -199,6 +203,8 @@ test('stage opens the first assignment with rendered lessons and copies its exac
     review.when,
     review.goal,
     review.done,
+    '## Worked example',
+    review.example,
     ...lessons.map((lesson) => lesson.body),
   ])
     assert.ok(raw.includes(text), text);
@@ -210,7 +216,7 @@ test('stage opens the first assignment with rendered lessons and copies its exac
   assert.equal(find('dialog h1').textContent, design.id);
   assert.match(dialog.textContent, /Handle this assignment yourself/);
   assert.ok(dialog.textContent.includes(design.goal));
-  assert.doesNotMatch(dialog.textContent, /Domain\.|Copied/);
+  assert.doesNotMatch(dialog.textContent, /Domain\.|Copied|Worked example|Both need line numbers/);
   await click('Copy Markdown');
   assert.ok((await navigator.clipboard.readText()).includes(design.goal));
   assert.ok((await navigator.clipboard.readText()).includes('Stage review · Task 3 · Coordinator'));

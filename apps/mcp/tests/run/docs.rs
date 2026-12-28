@@ -38,6 +38,10 @@ fn setup_offers_templates_and_accepts_a_goal_before_source_exists() -> Result<()
     wrong["body"] = json!(GOAL.replace("# Goal", "# Transfers"));
     invalid(&mut agent, &wrong)?;
     let saved = agent.reply("docs_save", &goal)?;
+    let words = GOAL.split_whitespace().count();
+    assert_eq!(saved["words"], words);
+    let docs = agent.reply("docs_read", &json!({}))?;
+    assert_eq!(docs["documents"][0]["words"], words);
     assert_eq!(saved["files"], json!([]));
     assert_eq!(saved.get("folders"), Some(&json!([])));
     assert_eq!(saved["stale"], false);
@@ -291,7 +295,8 @@ fn check_finish(name: &str, mut args: Value, path: &str, body: &str) -> Result<(
     let mut agent = Agent::at(&place)?;
     let task = json!({
         "id":"review/bank","description":"Review payments","when":"Payments change",
-        "goal":"Trace pay","done":"Call sites listed","skills":[],"delegate":false
+        "goal":"Trace pay","done":"Call sites listed","skills":[],"delegate":false,
+        "example":"Follow pay from checkout and record checkout.ts:18 as the caller."
     });
     let flow = json!({
         "id":"audit","description":"Check payments",

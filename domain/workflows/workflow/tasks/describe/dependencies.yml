@@ -1,14 +1,16 @@
-description: "Map dependencies from entrypoints down to individual concepts."
+description: "Trace what each entrypoint uses and who depends on it."
 when: >-
-  Setup covers existing source, a general review examines the subject, or affected dependencies or
-  boundaries are in question.
+  Setup covers existing code, a general review covers this area, or a dependency or boundary
+  needs investigation.
 skills: [structure/architecture, process/review]
 goal: |
-  Inventory layers, package manifests, modules and types in scope. From each entrypoint trace declared
-  and actual uses. Group edges separately at each level, retaining intermediate paths and outside
-  consumers.
-  Distinguish confirmed references from name matches. List nodes once with their outgoing edges and
-  the evidence for each.
+  Inventory layers, package manifests, modules and types in scope. Trace declared dependencies
+  and actual uses from each entrypoint. Include intermediate steps and outside callers.
+  Draw a separate map for each level. List each unit once with its outgoing links and cite the
+  evidence for each link. Mark name matches as unconfirmed. Do not redesign the dependencies.
 done: >-
-  Each unit is accounted for, including isolated nodes. A reader can follow each confirmed edge to
-  source and identify unresolved links.
+  Include isolated units and unresolved links. A reader can follow every confirmed link to source.
+example: |-
+  - **Input** Checkout and invoicing display tax. A test helper is also named `tax`.
+  - **Action** Resolve both callers of `receipt::total` and follow its call at `receipt.rs:18`.
+  - **Result** `checkout.rs:9` and `invoice_job.rs:21` call `receipt::total`. Its tax call resolves to `pricing.rs:42`. The helper matches by name only.

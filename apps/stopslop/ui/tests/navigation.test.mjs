@@ -3,7 +3,7 @@ import { after, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { Window } from 'happy-dom';
 import { act, createElement, StrictMode } from 'react';
-import { createServer } from 'vite';
+import { studio } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/#/skills' });
 const { document, location, history } = window;
@@ -28,23 +28,8 @@ globalThis.Request = class extends Request {
 };
 const { createRoot } = await import('react-dom/client');
 const { EditorView } = await import('@codemirror/view');
-const vite = await createServer({
-  configFile: false,
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-  resolve: { alias: { '@': process.cwd() + '/src' } },
-  plugins: [
-    {
-      name: 'omit-workflow-canvas',
-      transform(_, id) {
-        if (id.endsWith('/studio/graph.tsx')) return 'export function Graph() { return null; }';
-      },
-    },
-  ],
-});
-after(async () => {
-  await vite.close();
-  await window.happyDOM.close();
-});
+const vite = await studio();
+after(() => window.happyDOM.close());
 
 const documents = ['first', 'sdk/guide'].map((id) => ({
   id,
@@ -59,6 +44,7 @@ const task = {
   id: 'ui/check',
   description: 'saved task',
   goal: 'Check',
+  example: 'Open Help and press Escape. The dialog closes.',
   when: 'Before saving',
   done: 'Checked',
   delegate: false,
@@ -181,7 +167,9 @@ test('Docs keeps the exact editor on Cancel and prompts once per discarded selec
   assert.equal(location.hash, '#/docs/documents/first');
   assert.equal(unload(), false);
   const original = editor();
+  assert.match(document.body.textContent, /2 words/);
   await editMarkdown();
+  assert.match(document.body.textContent, /3 words/);
   await sidebar('Skills');
   assert.equal(state.prompts, 1);
   assert.equal(location.hash, '#/docs/documents/first');

@@ -1,7 +1,5 @@
-description: "Test whether an unfamiliar reader can use a part or explain a composition."
-when: >-
-  A public boundary is assessed or changed, or a part or composition is extracted or revised at any
-  visibility.
+description: "Check whether a fresh reader can use each part and explain every exit."
+when: "A public boundary is under review or changing, or a part or composition at any visibility is being extracted or revised."
 skills:
   - structure/interfaces
   - structure/api
@@ -12,16 +10,20 @@ skills:
   - representation/documentation
   - process/testing
 goal: |
-  Give a fresh reader only the public surface, descriptions, example and realistic request. Ask for
-  calls, results, refusals and guesses. For a composition supply only its code and public contracts.
-  Ask for each exit in order and its cause.
-  Compare predictions against requirements, callers and tests. Classify each discrepancy as a contract
-  ambiguity, missing test or behavior defect. After a revision use a new reader.
-  For a decomposition repeat the reading on each implemented part and the actual composition even
-  when the external API is identical. Record each reader's misunderstandings and the revision or
-  test prompted by each. Count readers per part and composition.
+  Give a fresh reader only the public surface, descriptions, an example and a realistic request.
+  Withhold tools, history and expected answers. Record predicted calls, results, refusals and
+  guesses. For a composition, show only its code and public contracts. Ask for all exits in order
+  and what causes each.
+  For a decomposition, review every implemented part and the actual composition even if the
+  external API is unchanged. Compare predictions with requirements, callers and tests. Classify
+  each discrepancy as an ambiguous contract, missing test or behavior defect. Record what each
+  reader misunderstood and the revision or test it prompted. Use a new reader after each revision.
 done: >-
-  Every reviewed part and composition has recorded predictions and verdicts. Verification passes
-  only when readers can use each part and explain every exit without guessing. Report unavailable
-  readers separately. Every revised part and exit has a fresh successful reading before claiming
-  independent verification.
+  Give reader counts, predictions and verdicts per part and composition. Report unavailable
+  readers separately. Claim independent verification only when readers can use each part and
+  explain every exit without guessing, with a fresh successful reading for each revised part and
+  exit.
+example: |-
+  - **Input** A protected wallet route gets an invalid body without a session.
+  - **Action** Show a fresh reader only the composition and public contracts. Ask which check stops the request and why. Record the prediction before reading the test.
+  - **Result** One reader guessed 400. The test expects authentication to stop validation with 401. The contract omits check order. A fresh reading of both exits is pending after clarification.

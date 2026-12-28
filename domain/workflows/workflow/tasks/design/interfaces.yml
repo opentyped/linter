@@ -1,6 +1,5 @@
-description: "Propose the smallest usable public contract."
-when: >-
-  Setup defines capabilities, an operation needs a contract or a shared capability is proposed.
+description: Define the smallest public contract that answers each caller's question.
+when: Setup defines capabilities, an operation needs a contract or callers could share one.
 skills:
   - structure/responsibility
   - process/conventions
@@ -14,16 +13,19 @@ skills:
   - structure/simplicity
   - structure/modules
 goal: |
-  Write representative caller examples first. Define inputs, successful outcomes and refusals.
-  Identify existing contracts that already meet the need, and account for compatibility and public
-  examples.
-  Use any shared capability findings. For each member show the signature change, conversions and
-  implementation needed. Demonstrate which consumer branches or repeated calls disappear.
-  During setup express only the consumer questions justified by requirements. For lookup operations
-  distinguish a local miss, unknown with reason, ambiguous candidates and external resolution where
-  applicable. For transports show a shared operation, client contract and mapping of error
-  categories.
+  Write realistic calls first. For setup, limit them to questions the requirements justify.
+  Specify inputs, successes and refusals. Check existing contracts before adding one. Explain
+  compatibility and any changes to public examples.
+  Use findings about shared capabilities. For each member, show the signature change, conversions
+  and implementation needed. Identify caller branches or repeated calls that disappear.
+  Where relevant, distinguish a local lookup miss, an unknown with its reason, ambiguous matches
+  and external resolution. For transports show the shared operation, client contract and how
+  each failure category maps across the boundary. Propose the contract without implementing it.
 done: >-
-  Every operation has a consumer and a defined outcome. A reader can use it without knowing private
-  implementation details. Shared operations preserve the meaning of every member, including
-  refusals. Public failure cases have consistent meanings across callers and transports.
+  Return calls and expected answers that a reader can use without private details. Every
+  operation has a consumer. Preserve each member's outcomes and refusals. Give public failures
+  the same meaning across callers and transports.
+example: |-
+  - **Input** A desk needs to distinguish a new reservation from a retry in one call.
+  - **Action** Compare `reserve(evening, A7, K9)` with its replay and a competing claim using `K10`.
+  - **Result** `Created(R4)` maps to HTTP 201, `Existing(R4)` to 200 and `Taken` to 409. No separate availability lookup is needed.

@@ -1,13 +1,18 @@
-description: "Test whether the public organization makes sense as a whole."
-when: "Reviewing the comprehensibility of a package or larger tree."
+description: "Check whether the whole package tree tells readers where each concept belongs."
+when: "The review covers how easily readers can navigate a package or larger tree."
 skills: [representation/naming, structure/concepts, process/compliance]
 goal: |
-  Use recorded paths and name predictions, obtaining missing ones from fresh readers. Read each
-  qualified name from package to item. Classify types by concept and find directories mixing subjects,
-  missing namespaces and responsibilities a rename cannot fix.
-  Show a corrected tree with one sentence per entry and the operations moving with each concept. Where
-  available, check each proposed file with `arch_overview(path="src/pay.ts")`, substituting its
-  repository-relative path.
+  Use recorded path and name predictions. Ask fresh readers for missing predictions using only the
+  paths or qualified names, without tools, history or hints. Read each qualified name from package
+  to item. Group types by concept. Find directories mixing subjects, missing namespaces and
+  responsibilities that a rename alone cannot fix.
+  Propose a corrected tree. Describe each entry in one sentence and list the operations moving
+  with its concept. When available, call `arch_overview` with each
+  proposed file’s repository-relative path. Leave files in place.
 done: >-
-  The proposed tree accounts for every flagged item, distinguishes siblings and identifies any blocked
+  Account for every flagged item in the tree. Explain how siblings differ and flag any blocked
   placements.
+example: |-
+  - **Input** `shop/orders` contains `Address`, `ShippingLabel` and `ContactAddress`.
+  - **Action** Compare readers’ predictions with the addresses used by `printLabel` and `taxRegion`. Sketch a tree that separates their responsibilities.
+  - **Result** Readers expected delivery throughout. A rename leaves tax rules in orders. `shop/shipping/` should own delivery addresses and labels, `shop/billing/` invoice addresses and tax regions. `shop/orders/` links them.

@@ -1,10 +1,14 @@
-description: "Add evidence for an uncovered behavior."
+description: "Add a test for an uncovered public outcome."
 when: "The test plan identifies a missing executable case."
 skills: [process/testing]
 goal: |
-  Add the smallest meaningful test using project conventions. Exercise the public outcome.
-  Demonstrate the failure before a correction, or the present answer before a refactor, where
-  feasible.
+  Add the smallest test that distinguishes the public outcomes. Follow project conventions.
+  Where feasible, reproduce the failure before a fix or capture the current result before a
+  refactor. Leave production edits to implementation.
 done: >-
-  The test distinguishes the intended outcome and records the baseline result. An expected failure
-  is resolved in the same increment.
+  Record expected and observed results, or explain why the test could not run. Hand the
+  failing case to `change/implementation` with the command that reproduces it.
+example: |-
+  - **Input** A 10% discount starts at ten units. The only test buys eleven.
+  - **Action** Add checkout cases for nine and ten units at $2 each, checking the discount on the receipt.
+  - **Result** Expected discounts — `9 → $0` and `10 → $2`. The faulty `count > 10` gives $0 at ten yet passes the eleven-unit test.

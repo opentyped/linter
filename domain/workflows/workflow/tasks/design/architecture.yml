@@ -1,5 +1,5 @@
-description: "Propose boundaries and allowed dependencies."
-when: "Setup is requested or ownership, external access or dependency direction must change."
+description: Propose who owns each part of the system and what it may depend on.
+when: Setup is requested or ownership, external access or dependency direction must change.
 skills:
   - process/migrations
   - structure/architecture
@@ -17,30 +17,27 @@ skills:
   - behavior/errors
   - process/asking
 goal: |
-  Use the goal, constraints and observed dependencies. Group responsibilities by subject, give each
-  an owner and place it at the most general valid level. Identify allowed uses, entrypoints and
-  outside access.
-  Show a new feature fitting the layout, any current violations and the effect on callers. Surface
-  dependency choices before adoption.
-  Derive domain subjects from the goal and public operations. Test shared work for a more general
-  home. Give each domain a purpose, allowed uses and the references that would cross the new boundary.
-  Include services, build output, deployment and generated clients where present.
-  When available, use `arch_overview()` for layers and `code_outline(targets=["."])` for the root.
-  Inspect owned folders with repository-relative paths, e.g. `code_outline(targets=["src"])` and
-  `arch_dependencies(path="src")`. Follow outline pages using `next` as `offset`. Narrow truncated
-  dependency reports to subdirectories or files and flag any remaining gaps.
-  Compare similar work across domains before drawing borders. Separate startup, transport,
-  use cases, domain invariants and reusable packages. Apply the language's module boundaries.
-  For each program identify its operator, lifetime, machine, entrypoint, error audience, restart
-  state and repository. Justify each network boundary against a direct call. Assign ownership of
-  APIs, tables, UI components, CI, containers, documents and generated clients where present.
-  Present a short table of purposes, levels, permitted uses and present violations. Ask about
-  disputed directions before applying them.
-  For an existing repository compare each top-level folder with the proposal. Use similarity search
-  across domains and inspect each candidate in context. Record confirmed references crossing the
-  proposed border.
+  Derive subjects from the goal, constraints, public operations and observed dependencies.
+  Use `arch_overview()` and `code_outline(targets=["."])` when available. Inspect owned folders
+  using their repository-relative paths. For `src`, use `code_outline(targets=["src"])` and
+  `arch_dependencies(path="src")`. Follow outline pages with `next` as `offset`. Narrow truncated
+  dependency reports to folders or files and record any remaining gaps.
+  For existing code, compare every top-level folder with the proposal. Use similarity search
+  across domains. Inspect each match in context and record confirmed references that would
+  cross a boundary. Place shared work at the most general level its contract allows.
+  Separate startup, transport, use cases, domain rules and reusable packages. Respect each
+  language's module boundaries. Keep one domain when it suffices. Assign owners to APIs,
+  tables, UI components, CI, containers, documents, build output and generated clients.
+  For each program identify its operator, lifetime, machine, repository, entrypoint, who sees
+  errors and what state survives restart. Justify each deployment and each network hop over
+  a direct call.
+  Show how a new feature fits and how proposed moves affect callers. Present dependency choices
+  and ask the user about disputed directions before adoption. Do not move code.
 done: >-
-  A proposed layout explains what belongs where, what each part may use and how cycles and outside
-  access are handled. Show allowed directions and consequences of proposed moves. A single domain
-  needs no invented subdivisions. Each deployment decision has a reason and each applicable language
-  and surface has an owner. List confirmed crossings, intended moves and limits of the review.
+  Return a short table of owners, purposes, levels, permitted uses, external access and current
+  violations. Cover each domain, language and applicable surface. List confirmed crossings,
+  proposed moves, how cycles are avoided, deployment reasons and limits of the review.
+example: |-
+  - **Input** `api/reserve.rs` decides whether A7 is free. A new import tool needs the same decision.
+  - **Action** Trace both callers to the reservations table. They ship together and run on the same machine.
+  - **Result** Proposed layout — `api/` and `import/` call `booking/` directly. Booking owns occupancy and the table. A cancellation route can use it without another service.

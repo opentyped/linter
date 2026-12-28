@@ -1,6 +1,5 @@
-description: "Plan where genuinely reusable operations belong."
-when: >-
-  A review examines reusable work or a reusable capability or duplicate needs a new owner.
+description: Decide which reusable operations to move, where they belong and which to defer.
+when: A review examines reuse, or a shared capability or duplicate needs an owner.
 skills:
   - structure/packages
   - structure/architecture
@@ -9,20 +8,22 @@ skills:
   - process/review
   - representation/naming
 goal: |
-  Group candidates across the repository by subject. Prefer an existing owner or suitable library. For
-  a new general package give its purpose, close cases inside and outside, relevant Go and Rust library
-  boundaries, five plausible related operations and its nearest published alternative. Do not
-  implement speculative operations.
-  Require several useful operations or a repeated need across packages. Otherwise defer extraction
-  with a reason. Show imports and callers after each move and the checks before removing old code.
-  Include earlier candidates from this run and annotations_read(group=...) for each subject.
-  Recheck the selected lines before combining uses. Give each viable field its proposed publication name and comparison
-  with the closest existing library. Rank plans by scope and list candidates waiting for more
-  evidence.
-  Use the field name in concrete caller expressions and confirm its level permits all intended
-  consumers. For each general package give the close cases on both sides of the boundary, its
-  publication description and the reason a nearby library cannot replace it.
+  Group candidates by subject across the repository. Include earlier findings from this run.
+  Read prior notes for each subject with `annotations_read` and its exact `group`. Pass `next`
+  as `offset` for more pages. Recheck each range and caller before combining uses.
+  Prefer an existing owner or a suitable library. Propose a new package only for several useful
+  operations or a repeated need across packages. Otherwise defer and name the missing evidence.
+  For each viable subject, give a publication name and compare the nearest published library.
+  For a new general package, draft its description, give close examples inside and outside its
+  scope, and compare relevant Go and Rust library boundaries. Explain why the nearest library
+  falls short. List five plausible related operations without implementing speculative work.
+  Show concrete calls using the proposed name. Check that every consumer may import it.
+  Rank plans by scope. Show imports and callers after each move and the checks before removing
+  old code. Leave source edits and annotation writes to change tasks.
 done: >-
-  Each group has a justified destination or deferral. Proposed moves preserve dependency direction
-  and have a working transition for each consumer. A review returns the proof and ordered moves
-  without applying them.
+  Return evidence and ordered moves for each group, or explain why it must wait. Each step
+  preserves dependency direction and leaves consumers working. A review stops at the plan.
+example: |-
+  - **Input** Docs and Search separately map byte offsets to lines. Both may import `packages/position`.
+  - **Action** Check annotation 7 in `std/position`. Test both copies on `é\nx` and check whether the package already maps offsets.
+  - **Result** Both return line 2 for byte 3. Propose `position::line_at(bytes, 3) → 2`. Switch Docs, then Search. Remove each copy after matching tests. Leave anchors and ranking local.

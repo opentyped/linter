@@ -1,11 +1,16 @@
-description: "Remove a retired feature and its exclusive dependencies."
+description: "Remove a retired feature and only the parts it owns."
 when: "Removal is authorized or a verified replacement makes the old path obsolete."
 skills: [structure/removal, process/refactoring, process/review, structure/packages]
 goal: |
-  Name the retired boundary and the guarantees that must survive. Check callers, public contracts,
-  exports, build settings and runtime loading. Migrate required consumers before deletion.
-  Remove the owned parts together. Regenerate clients and search for the old paths and identifiers.
-  Explain surviving references. Run affected tests and check the replacement where applicable.
+  Name the retired boundary and the guarantees that must survive. Check callers, public
+  contracts, exports, build settings and runtime loading. Migrate required consumers first.
+  Remove the feature and its exclusive dependencies together. Preserve shared behavior and
+  independently owned data. Regenerate clients. Search for old paths and identifiers and
+  explain every remaining reference. Run affected tests and check any replacement.
 done: >-
-  Record what was removed, the search results and a passing check for each retained guarantee.
-  Block on unresolved consumers, orphaned contracts or loss of unrelated behavior or data.
+  List what was removed, the search results and a passing check for each retained guarantee.
+  Block on unresolved callers, orphaned contracts or loss of unrelated behavior or data.
+example: |-
+  - **Input** Retire CSV receipt downloads. Invoice exports and stored receipts must survive.
+  - **Action** Move the viewer to JSON. Remove the route and regenerate its client. Trace CSV uses. Export an invoice and open receipt `R17`.
+  - **Result** No `downloadReceiptCsv` references remain. Invoices still export CSV through `writeCsv`. Receipt `R17` opens as JSON.

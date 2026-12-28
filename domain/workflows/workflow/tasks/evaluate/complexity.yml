@@ -1,5 +1,5 @@
-description: "Assess whether the solution fits the actual problem."
-when: "The review concerns maintainability, cost or solution quality."
+description: "Find a simpler way to satisfy each difficult operation’s requirements."
+when: "The review covers maintainability, cost or solution quality."
 skills:
   - structure/simplicity
   - structure/isolation
@@ -7,13 +7,17 @@ skills:
   - process/independence
   - structure/concepts
 goal: |
-  Give an uninformed reader the requirements for each difficult operation. Record the simplest
-  sufficient solution before comparing with the implementation.
-  Trace accumulated patches, parallel answers, flags, hidden defaults and misplaced fixes to the
-  underlying decision. Show which concepts and paths disappear under the alternative. Distinguish
-  runtime cost from comprehension burden.
-  Compare the concepts a reader must understand in both designs. Identify any missing domain idea
-  that makes several local exceptions unnecessary.
+  Give a fresh reader only the requirements for each difficult operation. Withhold tools, history,
+  code and prior answers. Record the simplest sufficient solution before comparing it with the
+  implementation.
+  Trace accumulated patches, competing implementations, flags, hidden defaults and misplaced
+  fixes back to the decision behind them. Find any missing concept that removes local exceptions.
+  Compare what readers must understand in each design and which concepts and paths disappear.
+  Assess runtime cost separately. Leave implementation unchanged.
 done: >-
-  Each criticized solution has a concrete simpler alternative covering its cases. Rank by work
-  removed and name the first correction.
+  Show a simpler alternative covering the same cases for every criticism. Rank alternatives by
+  work eliminated and name the first correction.
+example: |-
+  - **Input** An account lookup must distinguish no matches, one match and several matches.
+  - **Action** Give a fresh reader only these cases. Record their simplest solution before comparing it with the lookup and its callers.
+  - **Result** The reader’s `Missing | One(Account) | Ambiguous` replaces a nullable row and two flags. Both callers can drop repairs for inconsistent states. The same rows are scanned.

@@ -1,6 +1,7 @@
-description: "Design the package from its obligations alone."
+description: Delegate a fresh package design using only requirements and unavoidable constraints.
 when: >-
-  A package boundary or responsibility model is being replaced, or independent design is requested.
+  A package boundary or responsibility model is being replaced, or the user requests
+  an independent design.
 skills:
   - structure/responsibility
   - process/independence
@@ -12,21 +13,26 @@ skills:
   - representation/code
   - behavior/errors
 goal: |
-  The coordinator gives a fresh agent only the sanitized brief, externally required constraints and
-  these skills. Exclude tools, history, implementation names, findings and prior designs.
-  Design as if starting from scratch. Classify values, entities, collections, indexes, relations and
-  processes. Give each a domain name, definition, responsibility, state, operations and dependencies.
-  Justify each by a case.
-  Draw the composition tree and separately order concepts from primitives upwards. Mark module
-  boundaries. Show that every dependency points to an earlier layer. Resolve cycles by merging or
-  finding a missing concept.
-  Trace every critical flow in language-neutral pseudocode using only these operations. Distinguish
-  failure cases and unknown outcomes. Explain why repeated work ends. Resolve choices and label assumptions.
-  Where cases vary, select the variant once and define shared behavior once. Show how to add a
-  variant without changing existing variants.
-  For any computation that repeats until stable, name the fixed point and the bound or progress
-  measure that guarantees it is reached.
+  The coordinator gives a fresh agent only the sanitized requirements brief, externally
+  required constraints and listed skills. Withhold tools, history, code, implementation names,
+  findings, sample answers and prior designs. Block if delegation or isolation is unavailable.
+  Keep the independent proposal separate until the primary design is finished. In the shared
+  checklist record only the input boundary and completion. Retain both designs for comparison.
+  Start from scratch. Classify values, entities, collections, indexes, relations and processes.
+  Use domain names. For each concept give its definition, responsibility, state, operations,
+  dependencies and a case that requires it.
+  Draw the composition tree and mark module boundaries. Separately list concepts from simplest
+  to most dependent. Each dependency must point back in that order. Resolve cycles by merging
+  concepts or identifying a missing one.
+  Trace critical flows in language-neutral pseudocode using only those operations. Distinguish
+  failures from unknown outcomes. Resolve choices and label assumptions. Explain why loops end.
+  For convergence, name the fixed point and give a bound or measure of progress.
+  Where cases vary, choose the variant once and share common behavior. Show where a new variant
+  would fit without editing existing ones.
 done: >-
-  The coordinator records the input boundary. Every example can be traced through the proposed
-  model. The tree, dependency order, flows and applicable termination arguments are independently
-  checkable. Each extension example identifies the selection point, shared behavior and changes.
+  Return the input record, tree, dependency order, flows and termination arguments. A reader
+  can trace every example and see what each extension adds, reuses and selects.
+example: |-
+  - **Input** “A seat can be reserved once per show. A group gets all seats or none.”
+  - **Action** Brief a fresh designer with only those requirements and the listed skills. Ask them to trace a pair with one seat taken.
+  - **Result** Independent proposal excerpt — “The show checks both seats before reserving either. If A8 is taken, A7 stays free.”

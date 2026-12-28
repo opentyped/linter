@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, StrictMode } from 'react';
-import { createServer } from 'vite';
+import { studio } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/#/annotations' });
 const { document, location, history } = window;
@@ -26,23 +26,8 @@ globalThis.Request = class extends Request {
   }
 };
 const { createRoot } = await import('react-dom/client');
-const vite = await createServer({
-  configFile: false,
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-  resolve: { alias: { '@': process.cwd() + '/src' } },
-  plugins: [
-    {
-      name: 'omit-workflow-canvas',
-      transform(_, id) {
-        if (id.endsWith('/studio/graph.tsx')) return 'export function Graph() { return null; }';
-      },
-    },
-  ],
-});
-after(async () => {
-  await vite.close();
-  await window.happyDOM.close();
-});
+const vite = await studio();
+after(() => window.happyDOM.close());
 
 const sha = 'ab'.repeat(32);
 const first = {

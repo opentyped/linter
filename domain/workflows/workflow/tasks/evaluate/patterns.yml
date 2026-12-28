@@ -1,13 +1,17 @@
-description: "Judge whether a known pattern resolves a recurring problem."
-when: "Repeated construction, branching, combinations or coordination are under review."
+description: "Decide whether a design pattern simplifies a recurring problem."
+when: "The review covers repeated construction, branching, combinations or coordination."
 skills: [structure/patterns, structure/simplicity, process/review, structure/concepts]
 goal: |
-  Find repeated construction, growing switches, duplicated sequences and tangled collaboration. Trace
-  consumers and changes. Name each problem before choosing a pattern.
-  Compare current code with the simplest idiomatic alternative on a realistic next case. Include
-  affected callers and what disappears.
-  Identify the domain concept a pattern would clarify. Reject extra machinery when a plain operation
-  on that concept solves the same problem.
+  Find repeated setup, growing switches, duplicate sequences and tangled interactions. Trace the
+  callers and what changed. Name the problem before choosing a pattern.
+  Try a realistic next case in the current design and the simplest idiomatic alternative. Show
+  which callers change, what disappears and what the alternative costs. Identify the domain
+  concept the pattern clarifies. Reject extra machinery when one operation on that concept
+  suffices. Recommend changes without applying them.
 done: >-
-  Each recommendation demonstrates a specific simplification and its costs. Rank the strongest
-  change first or explain why no pattern helps.
+  Rank the strongest change first. Show each recommendation’s specific benefit and cost, or
+  explain why no pattern helps.
+example: |-
+  - **Input** Checkout and renewals each select a carrier to buy shipping labels.
+  - **Action** Trace the edits a third carrier would require today and with one shared `buyLabel(shipment)` operation. Compare a factory’s cost.
+  - **Result** Both callers have the shipment. Two edits now replace their switches with one call each. A third carrier then needs one new branch instead of two. A factory saves no further edits.

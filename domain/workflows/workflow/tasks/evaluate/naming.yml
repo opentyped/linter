@@ -1,14 +1,17 @@
-description: "Find misleading identifiers and conflicting vocabulary."
-when: "The review concerns readability, terminology or a broader assessment."
+description: "Find identifiers that mislead readers or give one term conflicting meanings."
+when: "The review covers readability, terminology or the codebase as a whole."
 skills: [representation/naming, process/independence, process/review, structure/concepts]
 goal: |
-  Give a fresh reader qualified identifiers without bodies or explanatory comments. Record expected
-  meanings before comparing with declarations and consumers. Search for synonyms and overloaded terms
-  throughout the repository.
-  For each mismatch propose a field term, check collisions and flag compatibility effects. Summarize
-  the main vocabulary in at most ten definitions.
-  Where a name cannot convey one coherent responsibility, identify the underlying split or missing
-  owner before suggesting a replacement.
+  Show a fresh reader only qualified identifiers. Withhold tools, history, bodies, comments and
+  hints. Record each prediction before comparing it with declarations and consumers. Search the
+  repository for synonyms and terms with more than one meaning.
+  If a name hides unrelated work, identify the split or missing owner first. For each mismatch
+  suggest a domain term, check for collisions and flag compatibility effects. Summarize the main
+  vocabulary in at most ten definitions. Leave renames to implementation.
 done: >-
-  Each identifier in scope has been compared with its prediction. Every discrepancy has a proposed
-  correction or a reason to preserve the spelling.
+  Compare every identifier in scope with its prediction. Give a correction or a reason to keep
+  each disputed spelling.
+example: |-
+  - **Input** Review `orders.findByEmail` and `orders.getById`.
+  - **Action** Show a fresh reader only the two names. Record how many orders they expect from each. Check callers, related names and exported uses.
+  - **Result** The reader expected one each. `getById` returns at most one, but callers iterate `findByEmail`. `orders.listByEmail` is available and matches other collections. Renaming the export would break imports.

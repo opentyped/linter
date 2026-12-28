@@ -13,6 +13,7 @@ import {
   proposalFor,
   type Run,
   runAnnotationsLabel,
+  taskInstructions,
   workflowsLink,
 } from './model';
 import { EarlierNotes, useProgressNote, useRunRequest } from './recovery';
@@ -148,15 +149,7 @@ function Snapshot({ item }: { item: Item }) {
   return (
     <S.Snapshot>
       <strong>{task.description}</strong>
-      <p>
-        <b>When</b> {task.when}
-      </p>
-      <p>
-        <b>Goal</b> {task.goal}
-      </p>
-      <p>
-        <b>Done when</b> {task.done}
-      </p>
+      <MarkdownPreview value={taskInstructions(task)} />
       {task.delegate && <p>Delegated task</p>}
       {task.skills.map((id) => {
         const lesson = lessons.find((s) => s.id === id);

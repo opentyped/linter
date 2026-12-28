@@ -1,10 +1,16 @@
-description: "Prepare the repository to run architecture checks."
-when: "Setup needs initialization, ignore rules or CI integration."
+description: "Prepare ignore rules and existing CI for architecture checks."
+when: "Setup needs repository initialization, updated ignore rules or CI integration."
 skills: [process/compliance, process/scope]
 goal: |
-  Leave spec creation to workflow_apply at change/specification. Keep installed dependencies and build output out of source control
-  using evidence from the project. Integrate stopslop check into existing CI using its tool setup.
-  Report missing CI or missing prerequisites. Leave architecture policy to the specification change.
+  Check whether the repository is initialized. Use `stopslop init` only if needed.
+  Use build and history evidence to keep installed dependencies and build output out of
+  source control. Check effective exclusions and verify no owned source is hidden.
+  Add `stopslop check` to existing CI after tool setup. Report missing prerequisites.
+  Leave the spec, exported lock and clean checkout check to `change/specification`.
 done: >-
-  Generated output is excluded appropriately and CI
-  integration or its absence is documented.
+  List the ignored paths and evidence for each. Identify the CI job and check step, or
+  explain what is missing.
+example: |-
+  - **Input** The web build installs into `node_modules/` and writes `dist/`. CI installs Stopslop.
+  - **Action** Add both ignore entries. Run `git check-ignore` on each directory and on `src/index.ts`. Add `stopslop check` to CI.
+  - **Result** Only the two build directories are ignored. CI still needs the approved spec and exported lock.

@@ -58,6 +58,30 @@ fn cached_reads_preserve_old_snapshots() -> Result<()> {
 }
 
 #[test]
+fn examples_are_required_on_edit_without_rewriting_historical_tasks() -> Result<()> {
+    let mut project = previous_project()?;
+    initialize(&mut project.db)?;
+    project.db.execute_batch(
+        "UPDATE workflow_definition SET content=json_remove(content,'$.example') WHERE kind='task';
+         UPDATE workflow_run SET content=json_remove(content,'$.items[0].task.example');",
+    )?;
+    let old = project.status(Some(1))?;
+    let mut task = old.items[0].task.clone();
+    assert!(task.example.is_empty());
+    let historical = project.start("refactor", "Legacy".into(), "full".into())?;
+    assert!(historical.items[0].task.example.is_empty());
+    let error = project.save(&Definition::Task(task.clone())).unwrap_err();
+    assert_eq!(Error::from(error).kind, Kind::InvalidArgument);
+    task.example = "Trace the receipt from checkout to the PDF export.".into();
+    project.save(&Definition::Task(task))?;
+    initialize(&mut project.db)?;
+    let seeded = project.start("refactor", "Refreshed".into(), "full".into())?;
+    assert!(!seeded.items[0].task.example.is_empty());
+    assert!(project.status(Some(1))?.items[0].task.example.is_empty());
+    Ok(())
+}
+
+#[test]
 fn old_writers_invalidate_only_the_updated_run() -> Result<()> {
     let project = previous_project()?;
     let db = &project.db;

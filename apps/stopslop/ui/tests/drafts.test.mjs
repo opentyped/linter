@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
-import { createServer } from 'vite';
+import { studio } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/' });
 const { document } = window;
@@ -28,30 +28,23 @@ globalThis.Request = class extends Request {
 const { createRoot } = await import('react-dom/client');
 const { EditorView } = await import('@codemirror/view');
 const { createMemoryRouter, RouterProvider, useParams } = await import('react-router');
-const vite = await createServer({
-  configFile: false,
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-  resolve: { alias: { '@': process.cwd() + '/src' } },
-  plugins: [
-    {
-      name: 'omit-workflow-canvas',
-      transform(_, id) {
-        if (id.endsWith('/studio/graph.tsx')) return 'export function Graph() { return null; }';
-      },
-    },
-  ],
-});
-after(async () => {
-  await vite.close();
-  await window.happyDOM.close();
-});
+const vite = await studio();
+after(() => window.happyDOM.close());
 
 const tools = ['workflow_mark', 'workflow_start', 'catalog_save', 'arch_check'].map((name) => ({
   name,
   description: name,
   inputSchema: {},
 }));
-const task = { id: 'ui/check', goal: 'Review', done: 'Checked', skills: [] };
+const task = {
+  id: 'ui/check',
+  description: 'Check a dialog',
+  when: 'Review',
+  example: '',
+  goal: 'Review',
+  done: 'Checked',
+  skills: [],
+};
 const catalog = {
   skills: [],
   tasks: [task],

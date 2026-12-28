@@ -1,8 +1,13 @@
-description: "Identify limits on the solution."
-when: "The work depends on existing policy, compatibility or the intended environment."
+description: "List the limits a solution must respect and where they apply."
+when: "Policy, compatibility or the operating environment could restrict the solution."
 skills: [purpose/requirements, process/review, process/asking, process/compliance]
 goal: |
-  Read existing goals, architecture, supported versions and deployment constraints. Identify data,
-  external services, compatibility promises and cost limits.
-  For a new project take these from the request and flag missing decisions.
-done: "Each binding constraint has a source and scope. Unknowns are distinguished from hard limits."
+  Read the goal, architecture, supported versions and deployment rules. Identify required
+  data, external services, compatibility promises and cost limits. For a new project, use
+  the request and flag missing decisions. Leave solution choices open.
+done: >-
+  Give the source and scope of every binding limit. List unresolved decisions separately.
+example: |-
+  - **Input** A stock counter must work at depots with unreliable connections.
+  - **Action** Compare the field manual's offline guarantee with the storage policy for handhelds.
+  - **Result** The manual requires eight hours of offline counting at depots. The policy caps each handheld's queue at 64 MiB. Retention after sync is undecided.

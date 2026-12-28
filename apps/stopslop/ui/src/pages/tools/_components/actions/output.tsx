@@ -7,6 +7,7 @@ import {
   completedAssignments,
   type Document,
   runAnnotationsLabel,
+  taskInstructions,
 } from '@/_components/studio/model';
 import { annotationsLink } from '@/api/routes';
 
@@ -84,15 +85,7 @@ function Progress({ brief }: { brief: Brief }) {
             {item.position} · {item.stage} / {item.task.id} · {item.status}
           </strong>
           <p>{item.task.description}</p>
-          <p>
-            <b>When</b> {item.task.when}
-          </p>
-          <p>
-            <b>Goal</b> {item.task.goal}
-          </p>
-          <p>
-            <b>Done when</b> {item.task.done}
-          </p>
+          <MarkdownPreview value={taskInstructions(item.task)} />
           {item.lessons.map((skill) => (
             <details key={skill.id}>
               <summary>{skill.id}</summary>
@@ -159,15 +152,7 @@ function Definition({ item }: { item: Document }) {
         ))}
       {'goal' in item && (
         <>
-          <p>
-            <b>When</b> {item.when}
-          </p>
-          <p>
-            <b>Goal</b> {item.goal}
-          </p>
-          <p>
-            <b>Done when</b> {item.done}
-          </p>
+          <MarkdownPreview value={taskInstructions(item)} />
           <p>
             <b>Skills</b> {item.skills.join(', ') || 'None'}
           </p>

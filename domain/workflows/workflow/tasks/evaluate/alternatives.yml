@@ -1,5 +1,5 @@
-description: "Compare possible solutions against the same criteria."
-when: "There are competing proposals or an independent design."
+description: "Compare finished proposals and identify decisions still open."
+when: "Competing proposals exist or an independent design was requested."
 skills:
   - process/review
   - process/selection
@@ -7,13 +7,15 @@ skills:
   - process/asking
   - structure/simplicity
 goal: |
-  Compare each proposal on the same examples, constraints, callers, migration cost and failure
-  cases. Explain disagreements and show which criteria each candidate satisfies.
-  If no candidate fits, return the unmet requirements for redesign. Resolve material choices with
-  the user.
-  Compare the independent proposal with the primary design only after both are complete. Explain
-  which disagreements expose missing requirements. Pass the comparison to the planning agent for the
-  decision.
+  Keep the independent and primary designs separate until both are complete. Compare all proposals
+  on the same examples, constraints, callers, migration costs and failure cases. Show which
+  criteria each meets and which disagreements reveal missing requirements.
+  If none fits, return the unmet requirements for redesign. Resolve material choices with the
+  user. Leave unanswered choices open. Send the comparison to the planning agent for the decision.
 done: >-
-  A reader can reproduce the comparison and see which proposal is viable and where a decision is still
-  needed. Every material disagreement has supporting evidence or a named unresolved question.
+  Show enough evidence to repeat the comparison. Identify viable proposals and pending decisions.
+  Support each material disagreement with evidence or a specific open question.
+example: |-
+  - **Input** Two designs page through orders by offset or cursor. Mobile clients use offsets.
+  - **Action** Read two orders from `[A,B,C]`. Insert `X` first. Fetch the next page at offset 2 and after cursor `B`.
+  - **Result** Offset 2 repeats `B`. The cursor returns `C` but requires a mobile update. Must offsets work during rollout?

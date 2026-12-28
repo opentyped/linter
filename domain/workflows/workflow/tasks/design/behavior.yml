@@ -1,9 +1,15 @@
-description: "Specify the observable flows of the proposed solution."
-when: "The change introduces outcomes, state transitions or interactions that need a decision."
+description: Trace what callers see and what state survives each outcome.
+when: A change requires decisions about outcomes, state transitions or interactions.
 skills: [behavior/reliability, behavior/errors, structure/isolation]
 goal: |
-  Trace a representative input through the proposed operations. Explain choices, stopping
-  conditions, failures and visible effects. Cover simultaneous or repeated requests only where the
-  contract permits them.
-  Identify which outcomes change and which stay stable.
-done: "All relevant acceptance examples have predicted outcomes including failure and recovery."
+  Trace representative inputs through the proposed operations. At each decision show what
+  continues, what stops, what changes and what callers see. Explain failures and recovery.
+  Consider overlapping calls or retries only where the contract permits them. Distinguish
+  changed outcomes from guarantees that must hold. Predict behavior without changing code.
+done: >-
+  Return a predicted outcome for every relevant acceptance example, including visible
+  effects, resulting state and recovery after failure.
+example: |-
+  - **Input** The server reserves evening seat A7 as `R4` for key `K9`. The reply is lost. Retries are allowed.
+  - **Action** Trace the same request key through a retry, then a different clerk's claim on A7.
+  - **Result** The retry returns `R4`. The other clerk sees `Taken`. Only one reservation exists, and the matinee is unaffected.

@@ -14,6 +14,8 @@ pub struct Summary {
     id: String,
     template: String,
     title: String,
+    /// Whitespace-separated words in the Markdown source, including headings and code.
+    words: usize,
     #[serde(flatten)]
     links: Links,
     /// Whether any associated file changed or disappeared.
@@ -43,6 +45,7 @@ impl ReviewedDoc {
             id: self.id.clone(),
             template: self.template.clone(),
             title: first.strip_prefix("# ").unwrap_or(first).trim().to_owned(),
+            words: self.body.split_whitespace().count(),
             links: self.evidence.links.clone(),
             stale: !changed.is_empty(),
             changed,

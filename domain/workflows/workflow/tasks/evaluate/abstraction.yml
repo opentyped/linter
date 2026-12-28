@@ -1,5 +1,5 @@
-description: "Find missing common contracts across the repository."
-when: "The work concerns duplicated operations, polymorphism or shared interfaces."
+description: "Find operations that callers can use through one contract."
+when: "The review covers duplicate operations, polymorphism or shared interfaces."
 skills:
   - structure/interfaces
   - structure/concepts
@@ -7,14 +7,18 @@ skills:
   - structure/simplicity
   - representation/naming
 goal: |
-  Inventory operations and consumers of the selected types. Search repository-wide for related
-  methods, similarly shaped code and capabilities shared by a collection and its members. Check
-  meaning even when names differ.
-  Compare inputs, output and failure semantics. Try standard interfaces first. Show the signature,
-  adaptations per member, a shared caller and the code that would disappear. Reject false
-  similarities.
-  Name each candidate in the field’s vocabulary. Prefer an established name when its semantics agree
-  and check the proposed name from the caller’s namespace.
+  List the selected types, their operations and consumers. Search the repository for related
+  methods and similar code, even under different names. Compare collections with their members
+  too.
+  Check that inputs, results, partial results, exhaustion and failures mean the same thing. Try
+  standard interfaces first. Reject matches that would change behavior.
+  For each viable group, show the signature, how each member fits, one shared caller and the code
+  it could drop. Use an established domain term if it fits. Read it in the caller’s namespace.
+  Propose the contract without changing code.
 done: >-
-  Each group has one meaning, concrete members and a demonstrated caller benefit or a reason to keep
-  it separate. Rank viable groups by simplification.
+  Give each group one meaning, name its members and show the caller benefit or why they must stay
+  separate. Rank viable groups by how much they simplify.
+example: |-
+  - **Input** A Go importer counts rows in files and uploaded bytes with separate loops.
+  - **Action** Compare how both loops handle a final read that returns bytes and an error. Check each source against `io.Reader`.
+  - **Result** Both process the bytes first. `countRows(r io.Reader)` accepts `file` and `bytes.NewReader(upload)`, removing the source switch and duplicate loop.

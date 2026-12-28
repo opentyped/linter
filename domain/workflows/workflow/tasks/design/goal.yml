@@ -1,18 +1,19 @@
-description: "Propose a concise project goal."
-when: >-
-  Setup drafts the goal or reconciles it with the proposed structure, contracts and policy.
+description: Draft the project goal, then reconcile it with the proposed design.
+when: Setup needs its first goal draft or a second pass after the policy proposal.
 skills: [purpose/requirements, process/asking, representation/naming, structure/services]
 goal: |
-  Use docs_templates_read(id="goal") for the goal template. If a goal exists, read docs_read(id="goal") and
-  check stale claims against changed paths. Keep the proposal in the run for approval.
-  Leave persistence to change/goal.
-  Draft purpose, users, exclusions, principles and vocabulary. Record known programs, access, data,
-  outside needs, testing expectations and constraints. Preserve established decisions.
-  Present material guesses together and distinguish proposals from answers.
-  On the second pass incorporate the agreed architecture, vocabulary, failure reporting, library
-  choices and testing decisions. Keep the goal to a page where practical. Show changes to previous
-  assumptions and distinguish any open questions.
+  Read `docs_templates_read(id="goal")`. For an existing goal, read `docs_read(id="goal")`
+  and check stale claims against the changed paths. Preserve established decisions.
+  Describe the purpose, users, exclusions, principles and vocabulary. Record known programs,
+  access, data, external needs, tests and constraints. Present key assumptions together.
+  Distinguish proposals from confirmed answers.
+  On the second pass include the agreed architecture, terms, failure reporting, library choices
+  and tests. Show which assumptions changed and which questions remain. Aim for one page.
+  Keep the draft in the run for approval. Only `change/goal` saves it.
 done: >-
-  The proposal follows the goal template and explains what belongs, what is excluded and what
-  could change the architecture.
-  Before applying, confirm consistency with the latest architecture and policy proposals.
+  Return a draft that follows the template and names the decisions that could change the
+  architecture. Check it against the latest architecture and policy proposals before applying it.
+example: |-
+  - **Input** The draft assumes each desk stores bookings locally. Both clerks need the same seat availability.
+  - **Action** Revise the storage assumption and spell out what “available” means for two shows.
+  - **Result** Draft excerpt — “Clerks share one booking service. A7 can be reserved once per show. Payment stays at the till. Offline sales would require a conflict policy.”

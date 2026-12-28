@@ -1,6 +1,5 @@
-description: "Propose a model people in the field can recognize."
-when: >-
-  Setup establishes the subject vocabulary, a model changes or the request concerns entities.
+description: Name and define the concepts that callers need.
+when: Setup establishes vocabulary, a model changes or the request concerns entities.
 skills:
   - structure/responsibility
   - structure/concepts
@@ -10,17 +9,22 @@ skills:
   - structure/architecture
   - process/review
 goal: |
-  Work from the most general layer up. For each caller or intended user write the questions they ask
-  in field terms. Extract candidate nouns before inspecting the existing type inventory. For new
-  projects use only established requirements. Avoid speculative implementation types.
-  Classify values, identities, collections, indexes, relations and processes. Compare with existing
-  types. Identify unsupported candidates, misplaced operations and omissions. Check external
-  obligations before proposing removal.
-  For entity setup or a new or replacement model give only the candidate names to two fresh readers
-  separately. Record predicted operations and confidence before revealing contracts. Resolve
-  disagreements and revise misleading names. Show composition, impossible states and distinct
-  unknown outcomes.
+  Start at the most general layer. Write each caller's or intended user's questions in their
+  own terms. List candidate nouns before inspecting existing types. For new projects use only
+  established requirements.
+  Classify values, identities, collections, indexes, relations and processes. Compare them with
+  the type inventory. Identify omissions, unsupported types and misplaced operations. Check
+  external obligations before proposing removal. Avoid speculative implementation types.
+  For entity setup or a new or replacement model, give only the candidate names to two fresh
+  readers separately, without tools. Record each reader's predicted operations and confidence
+  before revealing contracts or comparing answers. Resolve disagreements, revise misleading
+  names and repeat with fresh readers. Block if either reading is unavailable.
+  Show how concepts fit together, which states are impossible and which unknowns differ.
 done: >-
-  Every candidate has a definition, required example and position in the model or an explained
-  disposition. Each existing type is accounted for. Required readings include both predictions and
-  how disagreement was settled. Missing readers leave the check incomplete.
+  For each candidate give a definition, a required example and its place or reason for
+  rejection. Account for every existing type. Include both required readings and how each
+  disagreement was settled.
+example: |-
+  - **Input** Two readers of `Seat` predict “find a row” with high confidence and “reserve” with low confidence.
+  - **Action** Split the permanent location from occupancy per show. Give `SeatNumber` and `ShowReservations` to two new readers without definitions.
+  - **Result** Both confidently place lookup on the number and booking on the show. Reserving A7 for the matinee leaves it free tonight.

@@ -198,6 +198,9 @@ export const Fields = styled(Grid)`
       padding: 16px 20px;
     }
   }
+  &[data-kind='task'] {
+    --md-body: clamp(155px, 24vh, 255px);
+  }
   &[data-kind='workflow'] {
     &:has(> :nth-child(2)) {
       grid-template-columns: minmax(145px, 25%) 1fr;

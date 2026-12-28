@@ -1,4 +1,4 @@
-description: "Judge the direction and ownership of dependencies."
+description: "Trace dependencies that cross boundaries or put work in the wrong place."
 when: "Existing boundaries are being established, reviewed or changed."
 skills:
   - structure/removal
@@ -8,14 +8,18 @@ skills:
   - process/review
   - process/compliance
 goal: |
-  Compare actual edges with allowed relationships and the purposes of the parts. Trace cycles at
-  each relevant level. Look for external access outside its owner and reusable work trapped in a
-  domain.
-  Trace removal of each changed feature. Flag orphaned contracts and unrelated behavior lost with it.
-  Distinguish confirmed rule violations from proposed improvements.
-  Compare levels by actual purpose, from entrypoint down to general packages. Show paths for each
-  cycle, upward edge, reach into another part's internals and dependency better supplied by a caller.
-  Separate existing check output from additional findings.
+  Compare actual dependencies with allowed ones and each part’s purpose, from entrypoints to
+  general packages. At each relevant level, trace cycles, upward dependencies, access to another
+  part’s internals and dependencies the caller could supply. Find external access outside its
+  owner and reusable operations buried in a domain.
+  Trace what removing each changed feature would leave behind or take with it. Flag orphaned
+  contracts and loss of unrelated behavior. Keep existing check output separate from extra
+  findings. Distinguish confirmed violations from suggested improvements. Leave changes to
+  implementation.
 done: >-
-  Each disputed boundary has a concrete edge or responsibility, consequence and evidence. Report
-  levels examined, paths through each violation and the smallest correction for every disputed edge.
+  List the levels examined. For each disputed edge or responsibility, give the dependency path,
+  evidence, consequence and smallest correction.
+example: |-
+  - **Input** Shared packages may not import domains. Receipts now use a default currency in the shared money formatter.
+  - **Action** Follow the imports from checkout through the formatter. Find who uses the default and trace what removing receipts would affect.
+  - **Result** `money/format.go:18` closes the forbidden cycle `checkout → money → checkout`. Only receipts need the default. Pass currency from checkout to `format` so invoices stay independent.

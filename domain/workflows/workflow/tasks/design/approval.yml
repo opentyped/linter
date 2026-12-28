@@ -1,8 +1,15 @@
-description: Obtain the user's approval of the proposed architecture.
-when: Before applying the setup proposal.
+description: Wait for the user to approve this run's proposal.
+when: A workflow requires the user's decision before proceeding.
 skills: [process/asking]
 goal: |
-  Show the exact proposed stopslop/stopslop.spec from design/specification and the reconciled goal.
-  Explain permitted dependencies, exclusions and checks. Wait for the user to approve this run
-  in the UI or CLI. If they request changes, mark blocked with their feedback and restart setup with that feedback.
-done: The user approved the proposal for this run.
+  Show the proposed action and the evidence the user needs to decide.
+  For setup, include the reconciled goal, exact `stopslop/stopslop.spec` proposal,
+  allowed dependencies, exclusions and checks.
+  Wait for approval of this run in the UI or CLI. Never grant or skip it yourself.
+  On rejection record the blocker and requested changes. For setup, restart with the
+  feedback. Check `workflow_status` before resuming. Leave edits to change tasks.
+done: The run records the user's approval of this exact proposal.
+example: |-
+  - **Input** Run 12 proposes one booking service and excludes generated clients from checks.
+  - **Action** Present the reconciled goal and exact spec. Explain `api → booking` and what the exclusion means.
+  - **Result** “The dependency check would skip generated clients. Run 12 is waiting for your decision in the UI or CLI.”

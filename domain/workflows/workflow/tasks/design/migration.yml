@@ -1,10 +1,16 @@
-description: "Plan a safe transition between supported states."
-when: "Existing callers, stored data or deployed versions must cross a compatibility boundary."
+description: Plan how old and new versions can coexist and recover safely.
+when: Callers, stored data or deployed versions must cross a compatibility boundary.
 skills: [process/migrations, process/refactoring]
 goal: |
-  For database changes, record whether the team needs coordinated upgrades and what data must survive.
-  Identify old and new consumers, formats and the period of coexistence. Order compatibility
-  changes, data movement and retirement. Define rollback or recovery before irreversible work.
+  Identify old and new consumers, their formats and how long they must coexist. For database
+  changes record what data must survive and whether the team needs coordinated upgrades.
+  Order compatibility work, data movement and retirement. Define rollback or recovery before
+  any irreversible step. For retained data include backup, conversion and verification.
+  This plan does not authorize a reset or any data changes.
 done: >-
-  Each intermediate state has supported readers and writers, a verification method and a recovery
-  path.
+  For each intermediate state list supported readers and writers, a verification check and
+  a recovery path. State when compatibility can end.
+example: |-
+  - **Input** Old desks send only `A7`. All bookings are for the matinee. New desks also send a show.
+  - **Action** Trace an evening booking through the old reader. It would incorrectly block A7 for the matinee.
+  - **Result** Plan — back up bookings, assign existing rows to the matinee and compare every ID. Until old desks retire, matinee-only sales keep rollback possible.

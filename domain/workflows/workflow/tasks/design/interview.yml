@@ -1,10 +1,15 @@
-description: Agree on the architectural constraints with the user.
-when: Starting a project or adopting architecture checks.
+description: Agree on the first use case and the rules for organizing the project.
+when: A new project starts or an existing project adopts architecture checks.
 skills: [structure/responsibility, process/asking, purpose/requirements]
 goal: |
-  Ask who uses the project, the first use case, languages, deployment and data requirements.
-  From the first use case, propose what the core concept owns and what stays outside it.
-  Use established answers. Propose a folder tree, allowed dependency directions, API boundaries,
-  tests and design rules. Show a forbidden example per rule. Ask which choices to change.
-  Record answers and unresolved decisions. Never assume approval. Leave project files untouched.
-done: The user has answered material questions and reviewed a concrete layout and design rules.
+  Use known answers. Ask about users, the first use case, languages, deployment and data needs.
+  Use the first case to show what the core concept owns and what stays outside it. Propose a
+  folder tree, allowed dependencies, API boundaries, tests and design rules. Give one forbidden
+  example per rule. Ask which choices to change. Leave files untouched and approval pending.
+done: >-
+  Record the user's answers, the layout and rules they reviewed, and any open decisions.
+  All questions that affect the design need answers.
+example: |-
+  - **Input** Two box office clerks need to reserve seat A7 for the evening show.
+  - **Action** Ask whether the desks share bookings and who takes payment. Sketch `api/ → booking/` and a test for two claims on A7.
+  - **Result** “Both desks share one service. Booking rejects the second claim and cannot import the API. The till handles payment. What would you change?”
