@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        on: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-15]
+        on: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-26]
     runs-on: ${{ matrix.on }}
     timeout-minutes: 6
     steps:
