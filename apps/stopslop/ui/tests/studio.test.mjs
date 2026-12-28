@@ -97,9 +97,10 @@ test('a new task checks the full ID within its own kind and preserves the group 
   const view = await exampleView();
   assert.equal(view.state.doc.toString(), stub);
   assert.match(document.body.textContent, /three worked example bullets/);
+  assert.match(document.body.textContent, /Indent with 0–3 spaces \(no tabs\)/);
   assert.ok(button('Save task').disabled);
   const example =
-    '  - **Input** Open **Help**.  \n \n- **Action**  Press Escape.\n- **Result** Focus returns to Help.\n';
+    '  - **Input** Open **Help**.  \n \n   - **Action**  Press Escape.\n - **Result** Focus returns to Help.\n';
   await replaceExample(view, example);
   assert.equal(button('Save task').disabled, false);
   const preview = document.querySelector('[aria-label="Worked example preview"]');
@@ -129,6 +130,22 @@ test('a missing example stays empty until the user inserts the template', async 
   await act(async () => button('Reset').click());
   assert.equal(view.state.doc.toString(), '');
   assert.equal(save.mock.callCount(), 0);
+});
+
+test('worked examples treat NEL as whitespace and BOM as content', async (t) => {
+  const render = mount(t, Editor);
+  await render({ kind: 'task', original: task, dirty: t.mock.fn() });
+  const view = await exampleView();
+  const bullets = '- **Input** Help is open.\n- **Action** Press Escape.\n- **Result** ';
+
+  await replaceExample(view, bullets + 'Help closes.\n\u0085');
+  assert.equal(button('Save task').disabled, false, 'a NEL-only line is blank');
+  await replaceExample(view, bullets + 'Help closes.\n\ufeff');
+  assert.ok(button('Save task').disabled, 'a BOM-only line is an extra line');
+  await replaceExample(view, bullets + '\u0085');
+  assert.ok(button('Save task').disabled, 'NEL leaves the result empty');
+  await replaceExample(view, bullets + '\ufeff');
+  assert.equal(button('Save task').disabled, false, 'BOM counts as result text');
 });
 
 test('legacy Markdown is preserved and malformed worked examples block saving', async (t) => {

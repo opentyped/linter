@@ -1,6 +1,8 @@
 import { Button } from '@mui/material';
 import { useState } from 'react';
 
+import { trimWhitespaceEnd } from '@/_components/markdown/whitespace';
+
 import { Fields } from './fields';
 import { Graph } from './graph';
 import {
@@ -44,13 +46,13 @@ function taskIssue(task: Task) {
     return 'Complete the description, when to use the task, instructions and completion criteria';
   const lines = task.example
     .split('\n')
-    .map((line) => line.trimEnd().replace(/^ {1,3}/u, ''))
+    .map((line) => trimWhitespaceEnd(line).replace(/^ {1,3}/u, ''))
     .filter(Boolean);
   if (
     lines.length !== exampleLabels.length ||
     !exampleLabels.every((label, i) => lines[i]?.startsWith(label + ' '))
   )
-    return `Use three worked example bullets in order (${exampleLabels.join(', ')}). Start at the left margin and add text after each label.`;
+    return `Use three worked example bullets in order (${exampleLabels.join(', ')}). Indent with 0–3 spaces (no tabs). Add text after each label.`;
   return '';
 }
 
