@@ -5,14 +5,13 @@ mod builtins;
 mod code;
 mod excerpt;
 mod languages;
-mod packages;
 mod repository;
 mod root;
 
 pub use builtins::Builtins;
 pub use code::{Code, File, Installation, Selection, Suite};
 pub use excerpt::Excerpt;
+pub use hash::Sha256 as Revision;
 pub use languages::Languages;
-pub use packages::PackageFiles;
 pub use repository::{Entries, Entry, Repository};
-pub use root::{Root, read_error};
+pub use root::{Root, read_error, read_source};

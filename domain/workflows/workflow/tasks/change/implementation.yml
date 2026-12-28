@@ -1,7 +1,9 @@
 description: "Implement one planned increment."
 when: "The increment requires a source or configuration change."
 skills:
+  - structure/responsibility
   - process/conventions
+  - process/compliance
   - process/migrations
   - structure/removal
   - structure/isolation
@@ -15,6 +17,8 @@ skills:
   - process/refactoring
   - structure/modules
 goal: |
+  Before editing a type, check its proposed responsibility and example call. Record missing
+  boundaries in the task note. If a new operation falls outside them, identify its owner first.
   Follow sibling conventions. Resolve inconsistencies before introducing another variant.
   Check placement before adding or moving files. Implement the selected solution within the planned
   scope, reusing existing parts. Keep unrelated behavior and policies intact.

@@ -31,8 +31,8 @@ mod tests {
 
     #[test]
     fn locates_what_is_printed() {
-        let (root, app) = (Root::from("/home/repo".to_owned()), Path::from("apps/linter"));
-        assert_eq!(root.locate("src/main.rs", &app), Path::from("apps/linter/src/main.rs"));
+        let (root, app) = (Root::from("/home/repo".to_owned()), Path::from("apps/stopslop"));
+        assert_eq!(root.locate("src/main.rs", &app), Path::from("apps/stopslop/src/main.rs"));
         assert_eq!(root.locate("/home/repo/apps/a.rs", &app), Path::from("apps/a.rs"));
         assert_eq!(root.locate("/usr/lib/a.rs", &app), Path::from("/usr/lib/a.rs"));
         assert_eq!(root.locate("a.rs", &Path::default()), Path::from("a.rs"));

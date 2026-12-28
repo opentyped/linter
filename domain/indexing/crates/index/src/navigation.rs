@@ -5,14 +5,50 @@ mod outline;
 mod page;
 mod rank;
 mod search;
+mod text;
 
-use crate::Index;
+use crate::{Index, storage::Storage};
 use anyhow::{Result, ensure};
+use download::Cache;
 use error::Kind;
 use page::Item;
 pub use page::Page;
 use schemars::JsonSchema;
 use serde::Deserialize;
+use source::Root;
+use std::{
+    ops::Deref,
+    path::Path,
+    sync::{Arc, Mutex, PoisonError},
+};
+
+/// Retain one project's index across graph queries. Line windows need only the working tree.
+#[derive(Default)]
+pub struct Navigator {
+    recent: Mutex<Option<Arc<Index>>>,
+}
+
+impl Navigator {
+    /// Start without an open index.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { recent: Mutex::new(None) }
+    }
+
+    /// Resolve a selection under the caller's project directory.
+    ///
+    /// # Errors
+    /// Invalid selection, unavailable source or a failed index refresh.
+    pub fn answer(&self, directory: &Path, cache: &Cache, query: Navigation) -> Result<Page> {
+        query.select(directory, cache, || {
+            let mut recent = self.recent.lock().unwrap_or_else(PoisonError::into_inner);
+            let (index, _) = Index::open_or_refresh(directory, cache, recent.take())?;
+            *recent = Some(Arc::clone(&index));
+            drop(recent);
+            Ok(index)
+        })
+    }
+}
 
 /// Public navigation requests. All returned targets are relative to the repository root.
 #[derive(Deserialize, JsonSchema, utoipa::ToSchema)]
@@ -56,6 +92,11 @@ pub enum Navigation {
         #[schema(minimum = 0, maximum = 3)]
         #[schemars(range(min = 0, max = 3))]
         depth: Option<u32>,
+        /// Return only the exact path:line targets with 0–30 lines on each side. Lines start at 1.
+        /// Omit depth or set it to 0. Long lines may be clipped to keep each excerpt together.
+        #[schema(minimum = 0, maximum = 30)]
+        #[schemars(range(min = 0, max = 30))]
+        context: Option<u32>,
         /// Previous page's next value.
         offset: Option<usize>,
     },
@@ -80,6 +121,37 @@ impl Navigation {
     /// # Errors
     /// Invalid selection or unavailable index.
     pub fn answer(self, index: &Index) -> Result<Page> {
+        self.select(&index.root.here, &index.cache, || Ok(index))
+    }
+
+    fn select<I: Deref<Target = Index>>(
+        self,
+        directory: &Path,
+        cache: &Cache,
+        open: impl FnOnce() -> Result<I>,
+    ) -> Result<Page> {
+        if let Self::CodeExpand { targets, depth, context: Some(radius), offset } = self {
+            validate(&targets)?;
+            ensure!(
+                depth.unwrap_or_default() == 0,
+                Kind::InvalidArgument.message("context requires depth 0")
+            );
+            ensure!(radius <= 30, Kind::InvalidArgument.message("context must be 0–30"));
+            let root = Root::repository(directory, Storage::has_arch)?;
+            let storage = Storage::of(&root.directory, cache);
+            // Apply the same database and sidecar path policy without opening SQLite.
+            store::local::inspect(storage.directory())?;
+            let files = storage.entries(&root.directory)?;
+            let selection = source::Builtins::selection(&files, &root.directory)?;
+            let items =
+                text::Reader::new(&root.directory).context(&selection.read, &targets, radius)?;
+            return Ok(Page::source(items, offset, false));
+        }
+        let index = open()?;
+        self.indexed(&index)
+    }
+
+    fn indexed(self, index: &Index) -> Result<Page> {
         let _snapshot = crate::lock::Lock::read(&index.storage)?;
         let page = match self {
             Self::CodeSearch { query, within, limit, offset } => search::page(
@@ -93,7 +165,7 @@ impl Navigation {
                 validate(&targets)?;
                 Page::outline(outline::answer(index, &targets, kind.as_deref(), depth)?, offset)
             }
-            Self::CodeExpand { targets, depth, offset } => {
+            Self::CodeExpand { targets, depth, offset, .. } => {
                 validate(&targets)?;
                 let depth = depth.unwrap_or_default();
                 ensure!(depth <= 3, Kind::InvalidArgument.message("source depth must be 0–3"));

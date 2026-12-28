@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 rule "rustfmt" { run "cargo fmt" }
 
 rustfmt

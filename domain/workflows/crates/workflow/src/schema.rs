@@ -12,5 +12,6 @@ pub(super) fn indexed(db: &Connection) -> Result<bool> {
 }
 
 pub(super) fn install(db: &Connection) -> Result<()> {
-    db.execute_batch(include_str!("schema.sql")).map_err(storage)
+    db.execute_batch(store::Schema::Runs.sql()?).map_err(storage)?;
+    db.execute_batch(store::Schema::Workflows.sql()?).map_err(storage)
 }

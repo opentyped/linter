@@ -43,7 +43,7 @@ impl Catalog {
     pub fn released() -> Result<Self> {
         Self::own()?.context(error::Kind::FailedPrecondition.message(
             "this program was built by hand, and knows no release: \
-             https://github.com/opentyped/linter/releases has those that do",
+             https://github.com/opentyped/stopslop/releases has those that do",
         ))
     }
 

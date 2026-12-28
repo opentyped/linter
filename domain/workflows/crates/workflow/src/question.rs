@@ -31,7 +31,7 @@ pub enum Question {
         /// Evidence, specific blocker or skip reason. Required except for active.
         note: Option<String>,
     },
-    /// Write the user-approved arch/arch.spec and lock it at change/specification. Never pass replacement text. Verify coverage before marking done.
+    /// Write the user-approved stopslop/stopslop.spec and lock it at change/specification. Never pass replacement text. Verify coverage before marking done.
     WorkflowApply(Apply),
     /// List definitions or read one complete definition before editing. Skill and task IDs include a group, e.g. structure/api.
     CatalogRead {

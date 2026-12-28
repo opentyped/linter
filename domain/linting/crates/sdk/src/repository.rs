@@ -11,7 +11,35 @@ pub struct Repository {
     files: RefCell<HashMap<Path, File>>,
 }
 
+/// One resolved use of a function or method in production code.
+pub struct Usage {
+    /// Whether this reference invokes the function directly.
+    pub called: bool,
+    /// Whether an unresolved reference might also name the function.
+    pub uncertain: bool,
+    /// Referenced function or method.
+    pub declaration: crate::declaration::Id,
+    /// Innermost declaration containing the reference.
+    pub caller: crate::declaration::Id,
+    /// File containing the reference.
+    pub path: Path,
+    /// Line containing the reference.
+    pub line: crate::Line,
+}
+
 impl Repository {
+    /// Resolved use sites across the repository, excluding imports and tests.
+    pub fn function_uses(&self) -> impl Iterator<Item = Usage> {
+        code::function_uses().into_iter().map(|site| Usage {
+            called: site.called,
+            uncertain: site.uncertain,
+            declaration: crate::declaration::Id::new(site.declaration),
+            caller: crate::declaration::Id::new(site.caller),
+            path: Path::from(site.path),
+            line: crate::Line::from(site.line),
+        })
+    }
+
     /// What is at `path`, any path of the repository, in the area or not.
     #[must_use]
     pub fn file(&self, path: &Path) -> File {

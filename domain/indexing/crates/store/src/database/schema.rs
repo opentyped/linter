@@ -6,29 +6,27 @@ use rusqlite::Connection;
 use sea_query::{Alias, Query, SqliteQueryBuilder, Table};
 
 use super::run;
-
-/// The tables.
-const SQL: &str = include_str!("../schema.sql");
+use crate::Schema;
 
 /// Current index tables, including the FTS table whose shadow tables `SQLite` manages.
 const INDEX: [&str; 6] =
     ["file", super::ownership::DECLARATION, "reference", "mention", "fingerprint", "posting"];
 
-/// These two are rebuilt too, but their rows come along.
-const SURVIVORS: [&str; 2] = ["embedding", "note"];
+/// Keep cached embeddings. Project annotations have no dependency on index rows.
+const SURVIVORS: [&str; 1] = ["embedding"];
 
 /// Where `SQLite` keeps which form a file is in.
 const VERSION: &str = "user_version";
 
-/// The form the tables are in: another when `schema.sql` is.
-fn version() -> i32 {
-    let [a, b, c, d, ..] = <[u8; 32]>::from(Sha256::of(SQL.as_bytes()));
-    i32::from_be_bytes([a, b, c, d])
+/// Editing other sections must never invalidate the code index.
+fn version() -> Result<i32> {
+    let [a, b, c, d, ..] = <[u8; 32]>::from(Sha256::of(Schema::Index.sql()?.as_bytes()));
+    Ok(i32::from_be_bytes([a, b, c, d]))
 }
 
 /// Whether the tables are as `schema.sql` makes them.
 pub(crate) fn is_current(on: &Connection) -> Result<bool> {
-    Ok(on.pragma_query_value(None, VERSION, |row| row.get::<_, i32>(0))? == version())
+    Ok(on.pragma_query_value(None, VERSION, |row| row.get::<_, i32>(0))? == version()?)
 }
 
 /// Only the tables the index owns in the shared file.
@@ -40,7 +38,8 @@ fn tables(on: &Connection) -> Result<Vec<String>> {
         let name: String = row.get(0)?;
         if INDEX.contains(&name.as_str())
             || SURVIVORS.contains(&name.as_str())
-            || retired(&row.get::<_, String>(1)?)
+            || (retired(&row.get::<_, String>(1)?)
+                && (name != "note" || !on.prepare("SELECT 1 FROM note LIMIT 1")?.exists([])?))
         {
             owned.push(name);
         }
@@ -65,11 +64,11 @@ pub(crate) fn remake(on: &Connection) -> Result<()> {
     for table in &tables {
         on.execute(&Table::drop().table(Alias::new(table)).build(SqliteQueryBuilder), [])?;
     }
-    on.execute_batch(SQL)?;
+    on.execute_batch(Schema::Index.sql()?)?;
     for table in survivors {
         bring_back(on, table)?;
     }
-    Ok(on.pragma_update(None, VERSION, version())?)
+    Ok(on.pragma_update(None, VERSION, version()?)?)
 }
 
 /// Has what was copied of `table` in it again, as far as there is still a column for it.

@@ -1,10 +1,10 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 language "rust"
 rule "once"
 
 once length=8
 -- one.rs --
-const FILE: &str = "arch.spec";
+const FILE: &str = "stopslop.spec";
 const KEY: &str = "key";
 
 #[serde(rename_all = "snake_case")]
@@ -13,10 +13,10 @@ struct SaidO;
 const KEY: &str = "key";
 
 fn name() -> &'static str {
-    "arch.spec"
+    "stopslop.spec"
 }
 
 #[serde(rename_all = "snake_case")]
 struct SaidO;
 -- findings --
-other.rs:4: writes "arch.spec" again, after one.rs
+other.rs:4: writes "stopslop.spec" again, after one.rs

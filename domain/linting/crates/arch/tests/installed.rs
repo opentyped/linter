@@ -25,8 +25,8 @@ fn installed_code_is_refused() -> Result<()> {
     let spec =
         format!("language \"{}/domain/parsing/languages/javascript.toml\"\n", root.display());
     let check = |spec: &str| -> Result<()> {
-        fs::create_dir_all(place.join("arch"))?;
-        fs::write(place.join("arch/arch.spec"), spec)?;
+        fs::create_dir_all(place.join("stopslop"))?;
+        fs::write(place.join("stopslop/stopslop.spec"), spec)?;
         let arch = Arch::open(&place, &cache)?;
         arch.save(&arch.pin(&DigestMap::default())?)?;
         Linter::locked(&arch)?.lint(Trust::Programs).map(drop)

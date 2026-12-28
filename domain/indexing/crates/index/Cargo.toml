@@ -15,6 +15,7 @@ clap.workspace = true
 download.workspace = true
 graph.workspace = true
 hash.workspace = true
+io.workspace = true
 model2vec-rs.workspace = true
 notify.workspace = true
 position.workspace = true

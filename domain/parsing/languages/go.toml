@@ -29,6 +29,20 @@ default = "inside"
 manifest = "go.mod"
 workspace = "go.work"
 module = "../../../target/wasm32-wasip2/release/gomod.wasm"
+# Public package roots from https://pkg.go.dev/std. A dotless path can also be a private module.
+library = [
+    "archive/tar", "archive/zip", "bufio", "bytes", "cmp",
+    "compress/bzip2", "compress/flate", "compress/gzip", "compress/lzw", "compress/zlib",
+    "container/heap", "container/list", "container/ring", "context", "crypto", "database/sql",
+    "debug/buildinfo", "debug/dwarf", "debug/elf", "debug/gosym", "debug/macho", "debug/pe", "debug/plan9obj",
+    "embed", "encoding", "errors", "expvar", "flag", "fmt",
+    "go/ast", "go/build", "go/constant", "go/doc", "go/format", "go/importer", "go/parser",
+    "go/printer", "go/scanner", "go/token", "go/types", "go/version",
+    "hash", "html", "image", "index/suffixarray", "io", "iter", "log", "maps", "math", "mime",
+    "net", "os", "path", "plugin", "reflect", "regexp", "runtime", "slices", "sort", "strconv",
+    "strings", "structs", "sync", "syscall", "testing", "text/scanner", "text/tabwriter",
+    "text/template", "time", "unicode", "unique", "unsafe", "weak",
+]
 
 [query]
 closing = "*/"
@@ -108,21 +122,35 @@ text = '''
 [(interpreted_string_literal) (raw_string_literal) (rune_literal) (int_literal) (float_literal) (imaginary_literal) (true) (false)] @literal
 (import_spec path: (_) @not)
 (field_declaration tag: (_) @not)
-(comment) @comment
+; Link adjacent comments. Before a statement list, target its first statement.
+((comment) @comment . [(comment) @of (statement_list . (_) @of)]?)
 
 [
   (short_var_declaration left: (expression_list (identifier) @local))
-  (range_clause left: (expression_list (identifier) @local))
-  (receive_statement left: (expression_list (identifier) @local))
+  (range_clause left: (expression_list (identifier) @local) ":=")
+  (receive_statement left: (expression_list (identifier) @local) ":=")
   (type_switch_statement alias: (expression_list (identifier) @local))
-  (func_literal parameters: (parameter_list (parameter_declaration name: (_) @local)))
+  (func_literal (parameter_list (parameter_declaration name: (_) @local)))
   (method_declaration receiver: (parameter_list (parameter_declaration name: (_) @local)))
   (type_parameter_declaration name: (_) @local.type)
 ]
-(block (statement_list (var_declaration (var_spec name: (_) @local))))
 ; `view := view()` calls what is declared outside.
 (statement_list (short_var_declaration left: (_) @locals) @locals.since) @locals.until
-(statement_list (var_declaration (var_spec name: (_) @locals)) @locals.since) @locals.until
+; Each var spec binds after its own initializer, even in a group or a case.
+(statement_list (var_declaration [
+  (var_spec name: (_) @local @locals) @locals.since
+  (var_spec_list (var_spec name: (_) @local @locals) @locals.since)
+])) @locals.until
+; Initializers and clause bindings end with their statement, case or function literal.
+(if_statement initializer: (short_var_declaration left: (_) @locals) @locals.since) @locals.until
+(for_statement (for_clause initializer: (short_var_declaration left: (_) @locals) @locals.since)) @locals.until
+(for_statement (range_clause left: (_) @locals ":=") @locals.since) @locals.until
+(expression_switch_statement initializer: (short_var_declaration left: (_) @locals) @locals.since) @locals.until
+(type_switch_statement initializer: (short_var_declaration left: (_) @locals) @locals.since) @locals.until
+(type_switch_statement alias: (_) @locals value: (_) @locals.since) @locals.until
+(communication_case (receive_statement left: (_) @locals ":=") @locals.since) @locals.until
+; Both parameters and named results belong to the function literal.
+(func_literal (parameter_list) @locals @locals.since) @locals.until
 
 (import_spec !name path: (_ [(interpreted_string_literal_content) (raw_string_literal_content)] @import))
 (import_spec name: (package_identifier) @alias path: (_ [(interpreted_string_literal_content) (raw_string_literal_content)] @import))

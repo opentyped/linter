@@ -41,7 +41,7 @@ impl<T> Context<T> for Option<T> {
 }
 
 /// A foreign error (`std::io`, `reqwest`, `serde_json`, ...) as an [`Error`]
-/// of the kind only the place it happens knows: [`Error::wrap`], kept as the
+/// of the kind only the place it happens knows: [`Kind::wrap`], kept as the
 /// cause.
 pub trait Wrap<T> {
     /// The failure as an [`Error`] of `kind`, keeping the cause private.
@@ -53,7 +53,7 @@ pub trait Wrap<T> {
 
 impl<T, E: std::error::Error + Send + Sync + 'static> Wrap<T> for std::result::Result<T, E> {
     fn wrap(self, kind: Kind) -> Result<T> {
-        self.map_err(|error| Error::wrap(kind, error))
+        self.map_err(|error| kind.wrap(error))
     }
 }
 

@@ -3,6 +3,9 @@ use schemars::{JsonSchema, Schema};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+/// Budget in UTF-8 bytes for a text answer or a page of results.
+pub(crate) const MOST_BYTES: usize = 40_000;
+
 /// One, as an agent is told of it.
 #[derive(Clone, Debug, serde::Serialize, utoipa::ToSchema)]
 pub struct Tool {
@@ -19,6 +22,20 @@ pub struct Tool {
 impl Tool {
     /// JSON Schema field describing a tool or argument.
     const DESCRIPTION: &str = "description";
+
+    /// An operation with no inputs beyond the server's project selection.
+    #[must_use]
+    pub fn without_arguments(name: &str, description: &str) -> Self {
+        Self {
+            name: name.into(),
+            description: description.into(),
+            takes: Map::from_iter([
+                ("type".into(), json!("object")),
+                (PROPERTIES.into(), json!({})),
+                ("additionalProperties".into(), json!(false)),
+            ]),
+        }
+    }
 
     /// One for each variant of `T`, which says what it is for and what it takes.
     #[must_use]

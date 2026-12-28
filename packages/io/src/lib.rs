@@ -1,6 +1,7 @@
-//! What is written and read, beside the standard library's `io`: a line said to a reader that may go
-//! away.
+//! Bounded reads beneath a directory and writes to a reader that may go away.
 
 mod line;
+mod rooted;
 
 pub use line::{line, written};
+pub use rooted::{RootedError, read_rooted};

@@ -3,7 +3,7 @@ name = "store"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "What is known of a codebase, kept in one file: declarations, what uses what, vectors, notes"
+description = "What is known of a codebase, kept in one file: declarations, what uses what, vectors, annotations"
 
 [lib]
 doctest = false
@@ -14,6 +14,7 @@ anyhow.workspace = true
 clap.workspace = true
 graph.workspace = true
 hash.workspace = true
+io.workspace = true
 position.workspace = true
 rusqlite.workspace = true
 schemars.workspace = true
@@ -26,9 +27,6 @@ strum.workspace = true
 tempfile.workspace = true
 text.workspace = true
 utoipa.workspace = true
-
-[target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
 lang.workspace = true

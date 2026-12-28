@@ -1,8 +1,8 @@
 //! `whole`: a type is written whole in the file that declares it: who reads the type reads all it can do there.
 //! An `impl` stands in the file that declares the type it is for, or, of a trait, in the file that declares the
 //! trait; a method written outside its type, as Go's with a receiver, stands in the file that declares the type of
-//! its receiver. One anywhere else is written apart from its type; one in a file below the directory of its type's
-//! declaration, nothing lets off: neither a `linter:allow` comment, nor an `except`, nor what was accepted.
+//! its receiver. An implementation in a file below the directory of its type's declaration is a firm
+//! finding. Neither a `stopslop:allow` comment nor an `except` can exempt it.
 //!
 //! ```kdl
 //! whole path="**/*.rs"

@@ -118,73 +118,28 @@ impl<'a> Borders<'a> {
         self.sees[from].contains(&to)
     }
 
-    /// What a manifest around the file `file`, in `language`, needs and `text`, named there,
-    /// starts with: of the nearest, or of all around where they reach that far.
-    pub(crate) fn dependency(
-        &self,
-        language: &Language,
-        file: FileId,
-        text: &str,
-    ) -> Option<&'a Dependency> {
-        let separator = &language.definition.modules.separator;
-        let around = around(self.all, language, &self.files[file.index()].path);
-        let far = self.of_file(file)?.manifest.visibility == Visibility::Installed;
-        around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
-            let needs = package.manifest.dependencies.iter();
-            let needs =
-                needs.filter(|one| one.called.text().is_some_and(|it| starts(text, it, separator)));
-            needs.max_by_key(|one| one.called.text().map_or(0, str::len))
-        })
-    }
-
-    /// The package of the project `text`, named in the file `file`, in `language`, starts with, and
-    /// how long its name is. What a manifest around the file needs comes first: it says which one
-    /// it means.
+    /// A declared dependency takes precedence over a same-named project package.
     pub(crate) fn longest(
         &self,
         language: &Language,
         file: FileId,
         text: &str,
     ) -> Option<(&'a Package, usize)> {
-        let separator = &language.definition.modules.separator;
-        if let Some(one) = self.dependency(language, file, text) {
-            let Source::Local(directory) = &one.source else { return None };
-            let called = one.called.text().map_or(0, str::len);
-            return Some((self.local(language, directory)?, called));
-        }
-        let near = self.of_file(file);
-        let reached = |one: &&Package| {
-            near.is_none_or(|near| match near.manifest.visibility {
-                Visibility::Declared | Visibility::Transitive => near.path == one.path,
-                Visibility::Workspace | Visibility::Installed => {
-                    let linked = near.linking == Linking::WhenFits && near.shares_workspace(one);
-                    linked || near.path == one.path
-                }
-            })
-        };
-        let named = self.of(language).filter(reached);
-        let named = named.filter(|one| starts(text, one.called(), separator));
-        let named: Vec<&Package> = named.collect();
-        let longest = named.iter().map(|package| package.called().len()).max()?;
-        let named = named.into_iter().filter(|package| package.called().len() == longest);
-        // When several share a name, the name does not say which.
-        named.exactly_one().ok().map(|package| (package, longest))
+        let path = PackagePath { borders: self, language, file, text };
+        let Some(one) = path.dependency() else { return path.project() };
+        let Source::Local(directory) = &one.source else { return None };
+        let called = one.called.text().map_or(0, str::len);
+        Some((self.local(language, directory)?, called))
     }
 
-    /// Where `text`, named in the file `file` in `language`, leads when it is in no file here: the
-    /// package from outside that a manifest around it needs, the root of the language's own
-    /// library it starts with, or nothing known.
+    /// Classify a path that led to no project file.
     pub(crate) fn outside(&self, language: &Language, file: FileId, text: &str) -> Outside {
-        if let Some(one) = self.dependency(language, file, text) {
-            return match one.source {
-                Source::Local(_) => Outside::Unknown,
-                _ => Outside::External(one.package.clone()),
-            };
+        let path = PackagePath { borders: self, language, file, text };
+        match path.dependency().or_else(|| path.distribution()) {
+            Some(one) if matches!(one.source, Source::Local(_)) => Outside::Unknown,
+            Some(one) => Outside::External(one.package.clone()),
+            None => path.library(),
         }
-        let separator = &language.definition.modules.separator;
-        let library = language.definition.package.iter().flat_map(|package| &package.library);
-        let mut library = library.filter(|root| starts(text, root, separator));
-        library.next().map_or(Outside::Unknown, |root| Outside::Library(root.clone()))
     }
 
     /// What `find` has where `text`, named in the file at `file` in `language`, is by a name the
@@ -198,4 +153,74 @@ impl<'a> Borders<'a> {
     ) -> Option<T> {
         self.aliases.get(language.definition.family())?.resolve(file, text, find)
     }
+}
+
+/// A path can only name packages visible from its importing file.
+struct PackagePath<'r, 'a> {
+    borders: &'r Borders<'a>,
+    language: &'r Language,
+    file: FileId,
+    text: &'r str,
+}
+
+impl<'a> PackagePath<'_, 'a> {
+    fn packages(&self) -> Vec<&'a Package> {
+        let path = &self.borders.files[self.file.index()].path;
+        around(self.borders.all, self.language, path)
+    }
+
+    /// Installed dependencies can also come from an enclosing manifest.
+    fn dependency(&self) -> Option<&'a Dependency> {
+        let separator = &self.language.definition.modules.separator;
+        let far = self.borders.of_file(self.file)?.manifest.visibility == Visibility::Installed;
+        let limit = if far { usize::MAX } else { 1 };
+        self.packages().into_iter().take(limit).find_map(|package| {
+            let needs = package.manifest.dependencies.iter();
+            let needs = needs.filter(|one| {
+                one.called.text().is_some_and(|name| starts(self.text, name, separator))
+            });
+            needs.max_by_key(|one| one.called.text().map_or(0, str::len))
+        })
+    }
+
+    /// A distribution can supply additional modules under unrelated names.
+    fn distribution(&self) -> Option<&'a Dependency> {
+        if !self.language.definition.package.as_ref()?.distribution_names {
+            return None;
+        }
+        let separator = &self.language.definition.modules.separator;
+        let root = self.text.split(separator).next()?.replace('_', "-");
+        let mut dependencies = self.packages().into_iter().flat_map(|p| &p.manifest.dependencies);
+        dependencies.find(|one| one.package == root)
+    }
+
+    fn library(&self) -> Outside {
+        let separator = &self.language.definition.modules.separator;
+        let Some(package) = &self.language.definition.package else { return Outside::Unknown };
+        let root = package.library.iter().find(|root| starts(self.text, root, separator));
+        root.map_or(Outside::Unknown, |root| Outside::Library(root.clone()))
+    }
+
+    /// When several packages share the longest name, the path is ambiguous.
+    fn project(&self) -> Option<(&'a Package, usize)> {
+        let separator = &self.language.definition.modules.separator;
+        let near = self.borders.of_file(self.file);
+        let named = self
+            .borders
+            .of(self.language)
+            .filter(|one| near.is_none_or(|from| reaches(from, one)))
+            .filter(|one| starts(self.text, one.called(), separator));
+        let longest = named.max_set_by_key(|one| one.called().len());
+        let [package] = longest.as_slice() else { return None };
+        Some((*package, package.called().len()))
+    }
+}
+
+fn reaches(from: &Package, to: &Package) -> bool {
+    if from.path == to.path {
+        return true;
+    }
+    matches!(from.manifest.visibility, Visibility::Workspace | Visibility::Installed)
+        && from.linking == Linking::WhenFits
+        && from.shares_workspace(to)
 }

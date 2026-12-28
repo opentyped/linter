@@ -21,7 +21,7 @@
 //! [`Programs`] run what the spec lets the rule run. What is wrong is a [`Finding`]; a line that cannot be
 //! checked is a [`Refusal`], said once and not per file. A [`Filter`] takes the files a line's paths name, and a
 //! [`name::Pattern`] the names, packages and calls its words name. What the rule's file says of itself, its inner doc, is what
-//! `linter describe` says of it: its name, what it is for, and a block of `kdl` with how a spec says it.
+//! `stopslop describe` says of it: its name, what it is for, and a block of `kdl` with how a spec says it.
 
 mod area;
 pub mod code;

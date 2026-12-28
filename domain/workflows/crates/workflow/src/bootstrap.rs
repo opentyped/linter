@@ -1,4 +1,4 @@
-//! Read bundled Markdown and YAML on explicit seed requests.
+//! Read bundled YAML on explicit seed requests.
 use crate::{
     Catalog, Skill, Step, Task, Workflow,
     catalog::COMPLIANCE,
@@ -12,6 +12,12 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
 static SOURCE: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../workflow");
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Lesson {
+    body: String,
+}
 
 #[derive(Deserialize)]
 struct Layout {
@@ -31,8 +37,9 @@ impl Bootstrap {
     }
 
     fn load() -> Result<Catalog> {
-        let skills =
-            Self::grouped("skills")?.map(|entry| entry.map(Self::skill)).collect::<Result<_>>()?;
+        let skills = Self::grouped("skills")?
+            .map(|entry| entry.and_then(Self::skill))
+            .collect::<Result<_>>()?;
         let tasks = Self::grouped("tasks")?
             .map(|entry| entry.and_then(Self::task))
             .collect::<Result<_>>()?;
@@ -52,14 +59,20 @@ impl Bootstrap {
     }
 
     fn read(kind: &str, file: &'static File<'static>) -> Result<Self> {
+        ensure!(
+            file.path().extension().is_some_and(|ext| ext == "yml"),
+            "expected YAML at {}",
+            file.path().display()
+        );
         let path = file.path().strip_prefix(kind)?.with_extension("");
         let id = path.to_string_lossy().replace('\\', "/");
         let text = file.contents_utf8().context("invalid UTF-8 in catalog")?;
         Ok(Self { id, text })
     }
 
-    fn skill(self) -> Skill {
-        Skill { id: self.id, body: self.text.into() }
+    fn skill(self) -> Result<Skill> {
+        let lesson: Lesson = serde_saphyr::from_str(self.text).with_context(|| self.id.clone())?;
+        Ok(Skill { id: self.id, body: lesson.body })
     }
 
     fn delegate(&self) -> bool {
@@ -93,6 +106,28 @@ impl Bootstrap {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skill_preserves_the_path_id_and_literal_body() -> Result<()> {
+        let entry = Bootstrap {
+            id: "process/example".into(),
+            text: "body: |\n  # Example\n\n  - Keep: this\n    indentation.\n",
+        };
+        let skill = entry.skill()?;
+        assert_eq!(skill.id, "process/example");
+        assert_eq!(skill.body, "# Example\n\n- Keep: this\n  indentation.\n");
+        Ok(())
+    }
+
+    #[test]
+    fn skill_requires_a_body_and_rejects_embedded_ids() -> Result<()> {
+        for text in ["# Bare Markdown", "{}", "id: other/name\nbody: example"] {
+            let entry = Bootstrap { id: "process/example".into(), text };
+            let error = entry.skill().err().context("accepted invalid skill")?;
+            assert_eq!(error.to_string(), "process/example");
+        }
+        Ok(())
+    }
 
     #[test]
     fn non_mapping_task_preserves_the_source_id_internally() -> Result<()> {

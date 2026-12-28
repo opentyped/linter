@@ -8,7 +8,7 @@ mod index;
 mod lock;
 mod lookup;
 mod navigation;
-pub use navigation::{Navigation, Page as CodePage};
+pub use navigation::{Navigation, Navigator, Page as CodePage};
 mod question;
 mod storage;
 mod watcher;

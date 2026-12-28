@@ -7,7 +7,7 @@ use pack::{
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 
-// linter:allow once -- each manager has tables of its own, and some share a name
+// stopslop:allow once -- each manager has tables of its own, and some share a name
 const TABLES: [(&str, Purpose); 2] =
     [("dependencies", Purpose::Use), ("dev_dependencies", Purpose::Development)];
 

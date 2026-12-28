@@ -1,28 +1,25 @@
 //! Selected source and nearby signatures. Only outgoing, resolved edges expand into source.
-use std::{
-    collections::{BTreeSet, VecDeque},
-    fs::File,
-    io::Read as _,
-};
+use std::collections::{BTreeSet, VecDeque};
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Result, ensure};
 use error::Kind as FailureKind;
 use graph::Kind;
 use position::Line;
 use store::{Declaration, Directory, reference::Target};
 
-use super::Item;
+use super::{
+    Item,
+    text::{INVALID_LINE, Reader},
+};
 use crate::Index;
 
 /// Limits on work before pagination, shared across all selected roots.
 const VISITS: usize = 128;
-const FILE_BYTES: u64 = 2 * 1024 * 1024;
-const READ_BYTES: u64 = 16 * 1024 * 1024;
 
 pub(super) fn answer(index: &Index, targets: &[String], depth: u32) -> Result<(Vec<Item>, bool)> {
-    let mut remaining = READ_BYTES;
-    let Selection { roots, mut items } = selections(index, targets, &mut remaining, true)?;
-    let limited = dependencies(index, &roots, depth, &mut items, &mut remaining)?;
+    let mut reader = Reader::new(index.root());
+    let Selection { roots, mut items } = selections(index, targets, &mut reader, true)?;
+    let limited = dependencies(index, &roots, depth, &mut items, &mut reader)?;
     for one in &roots {
         for usage in index.store.references().find_of(one)? {
             items.push(Item::declaration(&usage.by, "consumer"));
@@ -40,26 +37,26 @@ pub(super) struct Selection {
 }
 
 pub(super) fn resolve(index: &Index, targets: &[String]) -> Result<Selection> {
-    let mut remaining = READ_BYTES;
-    selections(index, targets, &mut remaining, false)
+    let mut reader = Reader::new(index.root());
+    selections(index, targets, &mut reader, false)
 }
 
 fn selections(
     index: &Index,
     targets: &[String],
-    remaining: &mut u64,
+    reader: &mut Reader<'_>,
     with_source: bool,
 ) -> Result<Selection> {
     let mut seen = BTreeSet::new();
     let mut selection = Selection { items: Vec::new(), roots: Vec::new() };
     for target in targets {
         let name = target.trim().trim_start_matches("./").replace("::", ".");
-        let (mut item, one) = locate(index, &name)?;
+        let (mut item, one) = locate(index, &name, with_source)?;
         if !seen.insert(item.target.clone()) {
             continue;
         }
         if with_source || (one.is_none() && item.line.is_some()) {
-            selected_source(index, &mut item, one.as_ref(), remaining)?;
+            reader.select(&mut item, one.as_ref())?;
         }
         selection.items.push(item);
         selection.roots.extend(one);
@@ -67,8 +64,16 @@ fn selections(
     Ok(selection)
 }
 
-fn locate(index: &Index, name: &str) -> Result<(Item, Option<Declaration>)> {
+fn locate(index: &Index, name: &str, with_source: bool) -> Result<(Item, Option<Declaration>)> {
     let line = name.rsplit_once(':').and_then(|(path, n)| Some((path, n.parse::<u32>().ok()?)));
+    // Impact needs an unambiguous root. Only a line without a declaration start
+    // may fall back to the enclosing body or file.
+    if !with_source
+        && line.is_some()
+        && let Some(one) = crate::lookup::optional(index.store.declarations().get_named(name))?
+    {
+        return Ok((Item::declaration(&one, "selected"), Some(one)));
+    }
     let one = match line {
         Some((path, n)) => containing(index, path, n)?,
         None => named(index, name)?,
@@ -105,7 +110,7 @@ fn indexed(index: &Index, path: &str) -> Result<bool> {
 
 /// Search can return a literal inside a body or between declarations.
 fn containing(index: &Index, path: &str, n: u32) -> Result<Option<Declaration>> {
-    ensure!(n > 0, FailureKind::InvalidArgument.message("line numbers start at 1"));
+    ensure!(n > 0, FailureKind::InvalidArgument.message(INVALID_LINE));
     let all = index.store.declarations().find_in_file(path)?;
     ensure!(
         !all.is_empty() || indexed(index, path)?,
@@ -118,89 +123,13 @@ fn containing(index: &Index, path: &str, n: u32) -> Result<Option<Declaration>> 
         .min_by_key(|d| (d.body.first != line, d.body.count())))
 }
 
-fn selected_source(
-    index: &Index,
-    item: &mut Item,
-    one: Option<&Declaration>,
-    remaining: &mut u64,
-) -> Result<()> {
-    source(index, item, one, remaining)?;
-    let text = item.source.as_deref().with_context(|| {
-        FailureKind::FailedPrecondition.message(format!(
-            "cannot expand {}: expected a regular UTF-8 text file within the read limits",
-            item.target
-        ))
-    })?;
-    ensure!(
-        !text.trim().is_empty(),
-        FailureKind::NotFound.message(format!("no source at {}", item.target))
-    );
-    Ok(())
-}
-
-fn source(
-    index: &Index,
-    item: &mut Item,
-    one: Option<&Declaration>,
-    remaining: &mut u64,
-) -> Result<()> {
-    let Some(text) = read(index, &item.path, remaining)
-        .map_err(|error| source::read_error(error, &item.path))?
-    else {
-        return Ok(());
-    };
-    let (first, last) = match (one, item.line) {
-        (Some(d), _) if d.kind != Kind::File => {
-            (u32::from(d.lines.first).max(1), u32::from(d.lines.last))
-        }
-        (None, Some(n)) => (n.saturating_sub(8).max(1), n.saturating_add(8)),
-        _ => {
-            item.source = Some(text);
-            item.line = Some(1);
-            return Ok(());
-        }
-    };
-    let lines =
-        text.lines().skip((first - 1) as usize).take(last.saturating_sub(first - 1) as usize);
-    let snippet = lines.collect::<Vec<_>>();
-    if let Some(n) = item.line {
-        ensure!(
-            n >= first && ((n - first) as usize) < snippet.len(),
-            FailureKind::NotFound.message(format!("no such line: {}:{n}", item.path))
-        );
-    }
-    item.source = Some(snippet.join("\n"));
-    item.line = Some(first);
-    Ok(())
-}
-
-/// Never follow a symlink out of the indexed tree or load a growing file without a bound.
-fn read(index: &Index, path: &str, remaining: &mut u64) -> std::io::Result<Option<String>> {
-    let file = index.root().join(path);
-    if !file.starts_with(index.root()) {
-        return Ok(None);
-    }
-    let meta = file.symlink_metadata()?;
-    let limit = FILE_BYTES.min(*remaining);
-    if !meta.is_file() || meta.len() > limit || file.canonicalize()? != file {
-        return Ok(None);
-    }
-    let mut bytes = Vec::new();
-    File::open(file)?.take(limit + 1).read_to_end(&mut bytes)?;
-    *remaining = remaining.saturating_sub(bytes.len() as u64);
-    if bytes.len() as u64 > limit || bytes.contains(&0) {
-        return Ok(None);
-    }
-    Ok(String::from_utf8(bytes).ok())
-}
-
 /// The first visit is the shortest path from any selection. The boundary gets signatures only.
 fn dependencies(
     index: &Index,
     roots: &[Declaration],
     depth: u32,
     items: &mut Vec<Item>,
-    remaining: &mut u64,
+    reader: &mut Reader<'_>,
 ) -> Result<bool> {
     let mut limited = false;
     let mut seen: BTreeSet<_> = roots.iter().map(|one| one.id).collect();
@@ -217,7 +146,7 @@ fn dependencies(
             }
             let mut item = Item::declaration(&next, "dependency");
             if levels > 0 && seen.len() <= VISITS {
-                source(index, &mut item, Some(&next), remaining)?;
+                reader.attach(&mut item, Some(&next))?;
                 limited |= item.source.is_none();
                 queue.push_back((next, levels - 1));
             }

@@ -1,6 +1,5 @@
 use super::{
-    evidence::{Evidence, Links, Sources},
-    files::Hashes,
+    evidence::{Evidence, Hashes, Links, Sources},
     input::Input,
     rejection::Rejection,
 };
@@ -67,7 +66,10 @@ impl ReviewedDoc {
         sources: &mut Sources<'_>,
     ) -> Result<Self> {
         let generation = Self::next_generation(previous, &input, sources)?;
-        let evidence = sources.capture(input.files, input.package)?;
+        let location = input.location.unwrap_or_else(|| {
+            previous.map_or_else(|| ".".to_owned(), |doc| doc.evidence.links.location.clone())
+        });
+        let evidence = sources.capture(input.files, location, input.folders)?;
         Ok(Self { id: input.id, template: input.template, body: input.body, evidence, generation })
     }
 
@@ -86,7 +88,7 @@ impl ReviewedDoc {
     fn review(&self, input: &Input, live: &Hashes) -> Result<i64> {
         self.check_revision(input, live)?;
         let changed = !self.evidence.links.files.iter().eq(input.distinct_files())
-            || self.evidence.links.package != input.package;
+            || self.evidence.links.folders != input.folders;
         if changed || *live != self.evidence.hashes {
             ensure!(
                 !self.body.split_whitespace().eq(input.body.split_whitespace()),

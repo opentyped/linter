@@ -127,13 +127,15 @@ impl Graph {
 impl From<Code> for Graph {
     /// Finds out what each name in `code` is, on every core.
     fn from(code: Code) -> Self {
-        let Code { files, project, languages, left_out } = code;
+        let Code { mut files, project, languages, left_out } = code;
+        // Direct callers may supply paths in any order. File IDs must match binary lookup.
+        files.sort_by(|a, b| a.path.cmp(&b.path));
         let Project { packages, workspaces, aliases } = project;
         let ignored = left_out.iter().map(ToString::to_string).collect();
         let mut graph = Self { languages, ignored, ..Self::default() };
         let (mut links, mut locals, mut exports) = (Vec::new(), Vec::new(), Vec::new());
         let (mut namespaces, mut test_modules) = (Vec::new(), Vec::new());
-        for source::File { path, language, test, unit } in files {
+        for source::File { path, parsed, test, unit } in files {
             let unit = unit.after(graph.declarations.len() as u32);
             links.push(unit.links);
             locals.push(unit.locals);
@@ -141,7 +143,8 @@ impl From<Code> for Graph {
             namespaces.push(unit.namespaces);
             test_modules.push(unit.test_modules);
             let (pieces, comments, broken) = (unit.pieces, unit.comments, unit.error);
-            let file = File { path, language, test, broken, pieces, comments, ..File::default() };
+            let mut file = File { path, test, broken, pieces, comments, ..File::default() };
+            (file.language, file.revision) = parsed.unzip();
             graph.push(file, unit.declarations);
         }
         let modules = Modules::new(&graph.files, &namespaces);

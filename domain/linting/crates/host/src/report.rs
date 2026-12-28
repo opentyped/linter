@@ -10,9 +10,6 @@ use crate::finding::Finding;
 pub struct Report {
     /// What has to be fixed.
     pub findings: Vec<Finding>,
-    /// What is wrong, and was accepted: see `arch.accepted`.
-    #[serde(rename = "known")]
-    pub accepted: Vec<Finding>,
     /// What the spec or a comment lets stand.
     pub excepted: Vec<Finding>,
     /// The rules that were not asked, as they run programs: whatever they find is not here.
@@ -34,14 +31,8 @@ impl Report {
             };
             found.path == Spec::FILE || asked.iter().any(near)
         };
-        for found in [&mut self.findings, &mut self.accepted, &mut self.excepted] {
-            found.retain(about);
-        }
-    }
-
-    /// Everything that is wrong, accepted or not: not what the spec or a comment lets stand.
-    pub fn all(&self) -> impl Iterator<Item = &Finding> {
-        self.findings.iter().chain(&self.accepted)
+        self.findings.retain(about);
+        self.excepted.retain(about);
     }
 }
 

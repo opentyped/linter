@@ -3,9 +3,9 @@ use anyhow::{Result, ensure};
 use error::Error;
 use std::{fs::Metadata, path::Path};
 
-pub(crate) const FILE: &str = "arch.db";
+pub(crate) const FILE: &str = "stopslop.db";
 pub(crate) const DATABASE_FILES: [&str; 4] =
-    [FILE, "arch.db-wal", "arch.db-shm", "arch.db-journal"];
+    [FILE, "stopslop.db-wal", "stopslop.db-shm", "stopslop.db-journal"];
 
 /// Inspect the database and `SQLite` sidecars without opening them. Missing files are allowed.
 ///

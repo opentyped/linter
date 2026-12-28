@@ -1,0 +1,28 @@
+mod annotations;
+mod architecture;
+mod catalog;
+mod docs;
+mod map;
+mod openapi;
+mod problems;
+mod run;
+mod selections;
+mod templates;
+mod tools;
+
+use super::state::Resources;
+
+pub(super) fn all() -> Resources {
+    Resources::new()
+        .merge(annotations::routes())
+        .merge(architecture::routes())
+        .merge(catalog::routes())
+        .merge(docs::routes())
+        .merge(templates::routes())
+        .merge(run::routes())
+        .merge(selections::routes())
+        .merge(tools::routes())
+        .merge(map::routes())
+        .merge(problems::routes())
+        .merge(openapi::routes())
+}

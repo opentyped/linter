@@ -50,7 +50,7 @@ pub(crate) fn locate<'a>(
     let roots: Vec<Anchor> =
         parts.iter().map_while(|part| system.roots.get(part).copied()).collect();
     if !roots.is_empty() {
-        let base = anchored(borders, site, here, &roots);
+        let base = ModuleOrigin { borders, site }.anchored(here, &roots);
         return map.under(system, &base, &parts[roots.len()..], &rest);
     }
     let beside = match system.home {
@@ -110,21 +110,41 @@ fn packaged<'a>(
     })
 }
 
-/// Where the modules of the package that `site` is in start, as `borders` has it, when it is one of them.
-fn source(borders: &Borders, site: Site) -> Option<String> {
-    let path = &site.file().path;
-    let package = borders.of_file(site.units.file_of(site.from))?;
-    let inside = |source: &&String| RelativePath::new(path).starts_with(source);
-    package.program(path).or_else(|| package.manifest.layout.roots.iter().find(inside).cloned())
+/// An import and its visibility restriction interpret relative roots at the same site.
+struct ModuleOrigin<'r, 'a> {
+    borders: &'r Borders<'a>,
+    site: Site<'a>,
 }
 
-/// Apply the configured roots to a logical module, including inline modules.
-fn anchored(borders: &Borders, site: Site, here: String, roots: &[Anchor]) -> String {
-    roots.iter().fold(here, |base, root| match root {
-        Anchor::Home => base,
-        Anchor::Parent => path::directory(&base).to_owned(),
-        Anchor::Package => source(borders, site).unwrap_or(base),
-    })
+impl ModuleOrigin<'_, '_> {
+    fn source(&self) -> Option<String> {
+        let Self { borders, site } = *self;
+        let path = &site.file().path;
+        let package = borders.of_file(site.units.file_of(site.from))?;
+        let inside = |source: &&String| RelativePath::new(path).starts_with(source);
+        package.program(path).or_else(|| package.manifest.layout.roots.iter().find(inside).cloned())
+    }
+
+    /// Apply the configured roots to a logical module, including inline modules.
+    fn anchored(&self, here: String, roots: &[Anchor]) -> String {
+        roots.iter().fold(here, |base, root| match root {
+            Anchor::Home => base,
+            Anchor::Parent => path::directory(&base).to_owned(),
+            Anchor::Package => self.source().unwrap_or(base),
+        })
+    }
+
+    fn boundary(&self, modules: &Modules, scope: &str) -> Option<String> {
+        let site = self.site;
+        let here = site.start(modules.name(site.units.file_of(site.from)))?;
+        let system = &site.language.definition.modules;
+        let parts = system.split(scope, &system.separator);
+        let roots: Vec<_> =
+            parts.iter().map_while(|part| system.roots.get(part.trim()).copied()).collect();
+        let base = self.anchored(here, &roots);
+        let suffix = parts[roots.len()..].iter().map(|part| part.trim());
+        Some(suffix.fold(base, |path, part| RelativePath::new(&path).join(part).into_string()))
+    }
 }
 
 /// Restricted imports are visible in the named module and all its descendants.
@@ -132,20 +152,11 @@ pub(super) fn visible(env: &Environment, from: DeclarationId, import: Import) ->
     let Some(scope) = &import.scope else { return import.passed };
     let units = env.units;
     let Some(language) = units.file(import.declaration).language.as_deref() else { return false };
-    let module = |id| Site::new(units, id, language).start(env.modules.name(units.file_of(id)));
-    let Some(caller) = module(from) else { return false };
-    let Some(here) = module(import.declaration) else { return false };
+    let caller = Site::new(units, from, language);
+    let Some(caller) = caller.start(env.modules.name(units.file_of(from))) else { return false };
     let site = Site::new(units, import.declaration, language);
-    let boundary = boundary(&env.borders, site, here, scope);
-    RelativePath::new(&caller).starts_with(boundary)
-}
-
-fn boundary(borders: &Borders, site: Site, here: String, scope: &str) -> String {
-    let system = &site.language.definition.modules;
-    let parts = system.split(scope, &system.separator);
-    let roots: Vec<_> =
-        parts.iter().map_while(|part| system.roots.get(part.trim()).copied()).collect();
-    let base = anchored(borders, site, here, &roots);
-    let suffix = parts[roots.len()..].iter().map(|part| part.trim());
-    suffix.fold(base, |path, part| RelativePath::new(&path).join(part).into_string())
+    let origin = ModuleOrigin { site, borders: &env.borders };
+    origin
+        .boundary(&env.modules, scope)
+        .is_some_and(|boundary| RelativePath::new(&caller).starts_with(boundary))
 }

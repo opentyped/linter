@@ -3,7 +3,7 @@ name = "pack"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "What every pack, one package manager taught to the linter, is written with"
+description = "What every pack, one package manager taught to Stopslop, is written with"
 
 [lib]
 doctest = false

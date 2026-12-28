@@ -10,7 +10,7 @@ use spec::rule::Permission;
 use crate::contract::process::{Host, Output};
 
 /// What a rule may ask of the system's processes, for one check: to run a command in the
-/// repository, as far as arch.spec lets it.
+/// repository, as far as stopslop.spec lets it.
 pub(crate) struct Process {
     root: PathBuf,
     permissions: Vec<Permission>,

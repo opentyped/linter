@@ -16,23 +16,23 @@ fn refused(text: &str) -> String {
 
 #[test]
 fn mistakes_name_their_line() {
-    assert!(refused("\nnames case=\"snake\"").starts_with("arch.spec:2: no `rule \"names\""));
-    assert!(refused("layer \"a\"").starts_with("arch.spec:1"));
+    assert!(refused("\nnames case=\"snake\"").starts_with("stopslop.spec:2: no `rule \"names\""));
+    assert!(refused("layer \"a\"").starts_with("stopslop.spec:1"));
     assert!(
         refused("rule \"x\" \"x.wasm\"\nx {\n except \"a.rs\"\n}")
-            .starts_with("arch.spec:3: `except` needs a reason")
+            .starts_with("stopslop.spec:3: `except` needs a reason")
     );
     assert!(refused("tests \"a\" { except \"b\" reason=\"c\" }").contains("nothing inside"));
     assert!(refused("rule \"x\" \"x.wasm\" { write \"a\" }").contains("may only be allowed"));
     assert!(
         refused("layer \"a\" \"a\" {\n language \"x\"\n}")
-            .starts_with("arch.spec:2: `language` belongs outside")
+            .starts_with("stopslop.spec:2: `language` belongs outside")
     );
-    assert!(refused("layer \"a\" {").starts_with("arch.spec:1"));
+    assert!(refused("layer \"a\" {").starts_with("stopslop.spec:1"));
     assert!(refused("rule \"x\" \"x.wasm\" { run \" \" }").contains("the commands"));
     assert!(
         refused("language \"a\"\nlanguage \"a\"")
-            .starts_with("arch.spec:2: language `a` is given twice")
+            .starts_with("stopslop.spec:2: language `a` is given twice")
     );
     assert!(refused("rule \"layer\" \"x.wasm\"").contains("the spec's own word"));
 }
@@ -46,7 +46,7 @@ fn model_is_not_said_anywhere() {
 #[test]
 fn a_check_gives_its_rule_only_what_it_reads() {
     let check = |values: &str| refused(&format!("rule \"r\" \"r.wasm\"\nr {values}"));
-    assert!(check("#null").starts_with("arch.spec:2: `#null` says nothing"));
+    assert!(check("#null").starts_with("stopslop.spec:2: `#null` says nothing"));
     assert!(check("#inf").contains("no whole number"));
     assert!(check("123456789012345678901234567890").contains("no whole number"));
     assert!(check("(u8)1").contains("`(u8)` is read by nothing"));

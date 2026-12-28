@@ -6,7 +6,8 @@ goal: |
   segment's relation to its parent before opening files. Compare with declarations and consumers
   afterward.
   Classify every single-file directory. For misleading or vague paths propose a precise replacement,
-  explain what moves with it and call architecture(path) when a spec exists.
+  explain what moves with it and, when a spec exists, check each proposed file with
+  `arch_overview(path="src/pay.ts")`, substituting its repository-relative path.
 done: >-
   Each file has a prediction and actual purpose. Every mismatch and lone directory has a disposition
   with placement evidence.

@@ -1,6 +1,6 @@
-# Whether this directory, or one above it, has an arch.spec: where `linter` looks for it too.
+# Whether this directory, or one above it, has a stopslop.spec: where `stopslop` looks for it too.
 has_spec() (
-  while [ ! -f arch/arch.spec ]; do
+  while [ ! -f stopslop/stopslop.spec ]; do
     [ "$(pwd -P)" != / ] && cd -P .. || return 1
   done
 )

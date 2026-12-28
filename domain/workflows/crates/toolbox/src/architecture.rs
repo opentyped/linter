@@ -15,10 +15,10 @@ pub(super) enum Inquiry {
     /// Show dependency arrows, declared permissions and uses, flow and cycle findings. Pass a file or directory to inspect incoming and outgoing references.
     #[serde(rename = "arch_dependencies")]
     Dependencies { path: Option<String> },
-    /// List rules and languages or describe selected names. Request `["arch.spec"]` for spec syntax.
+    /// List rules and languages or describe selected names. Use `["stopslop.spec"]` for spec syntax and `["allow"]` for source comments.
     #[serde(rename = "arch_rules")]
     Rules { names: Option<Vec<String>> },
-    /// Check selected paths or the whole repository. Skips rules that run repository programs.
+    /// Check paths or the whole repository. Skips rules that run programs. Firm findings require a fix.
     #[serde(rename = "arch_check")]
     Check { paths: Option<Vec<String>> },
 }

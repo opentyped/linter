@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 rule "pair"
 
 pair "sql/*.up.sql" "sql/*.down.sql" hint="say how to undo it"
@@ -8,5 +8,5 @@ pair "sql/*.none" "*"
 -- sql/one.up.sql --
 -- sql/two.up.sql --
 -- findings --
-arch/arch.spec:4: no code is in `sql/*.none`
 sql/two.up.sql: has no `sql/two.down.sql`
+stopslop/stopslop.spec:4: no code is in `sql/*.none`

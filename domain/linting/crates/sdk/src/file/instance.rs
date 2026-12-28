@@ -16,7 +16,7 @@ pub struct Instance {
 }
 
 impl Instance {
-    /// The one the linter tells, of a layer inside `around`.
+    /// The one Stopslop tells, of a layer inside `around`.
     pub(crate) fn told(around: &Layer, instance: files::Instance) -> Self {
         let files::Instance { layer, path, level } = instance;
         Self { layer: around.join(&layer), path: Path::from(path), level }

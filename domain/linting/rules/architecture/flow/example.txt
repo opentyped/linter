@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 language "rust"
 rule "flow"
 
@@ -48,7 +48,7 @@ bank = { path = "../bank" }
 use bank::Wallet;
 pub struct Words;
 -- findings --
-arch/arch.spec:4: `lost` does not say how general it is
 bank/api.rs:1: is external, and uses `crate::Wallet` of `bank`, which is domain
+stopslop/stopslop.spec:4: `lost` does not say how general it is
 text/Cargo.toml:4: is std, and uses `bank` of `bank`, which is domain
 text/src/lib.rs:1: is std, and uses `bank::Wallet` of `bank`, which is domain

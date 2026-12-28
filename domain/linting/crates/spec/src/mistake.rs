@@ -19,7 +19,7 @@ impl Mistake {
     }
 }
 
-/// `arch.spec:2: …`.
+/// `stopslop.spec:2: …`.
 impl Display for Mistake {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         write!(f, "{}: {}", self.line, self.message)

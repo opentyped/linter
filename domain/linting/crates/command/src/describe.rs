@@ -18,7 +18,7 @@ use spec::Glossary;
 #[serde(transparent)]
 pub struct Descriptions(Vec<Description>);
 
-/// What one name says of itself: a rule, a language, `arch.spec`, or a word of it.
+/// What one name says of itself: a rule, a language, `stopslop.spec`, or a word of it.
 #[derive(Debug)]
 pub(crate) struct Description {
     /// As it was asked.
@@ -34,7 +34,7 @@ pub(crate) struct Description {
 /// Whose words a description is.
 #[derive(Debug)]
 pub(crate) enum Origin {
-    /// Those of what the spec names, or of arch.spec itself.
+    /// Those of what the spec names, or of stopslop.spec itself.
     Spec,
     /// The release's: as the spec does not name it, or as what the spec names could not be read, and why.
     Release(Option<String>),
@@ -67,11 +67,11 @@ impl Description {
     ///
     /// # Errors
     ///
-    /// When it is neither, nor a word of arch.spec; or when what the spec names cannot be read, and the release
+    /// When it is neither, nor a word of stopslop.spec; or when what the spec names cannot be read, and the release
     /// has nothing in its place.
     fn of(arch: Option<&Arch>, catalog: Option<&Catalog>, name: &str) -> Result<Self> {
         // How a spec is written is asked by its name.
-        if name == "arch.spec" {
+        if Path::new(spec::Spec::FILE).file_name() == Some(name.as_ref()) {
             return Ok(Self::glossary(name, Glossary::default().text().to_owned()));
         }
         let entry = catalog.and_then(|catalog| catalog.get(name).ok());
@@ -93,17 +93,17 @@ impl Description {
         Ok(Self { name: name.to_owned(), about, example, origin })
     }
 
-    /// What arch.spec says of `name`, one of the words it is written with.
+    /// What stopslop.spec says of `name`, one of the words it is written with.
     fn word(name: &str) -> Result<Self> {
         let about = Glossary::default().about(name).with_context(|| {
             Kind::NotFound.message(format!(
-                "no rule or language, and no word of arch.spec, is called `{name}`"
+                "no rule or language, and no word of stopslop.spec, is called `{name}`"
             ))
         })?;
         Ok(Self::glossary(name, about))
     }
 
-    /// That arch.spec says `about` of `name`, which is itself or one of its words.
+    /// That stopslop.spec says `about` of `name`, which is itself or one of its words.
     fn glossary(name: &str, about: String) -> Self {
         Self { name: name.to_owned(), about, example: None, origin: Origin::Spec }
     }
@@ -112,7 +112,7 @@ impl Description {
     fn hint(&self) -> Option<String> {
         match &self.origin {
             Origin::Spec => None,
-            Origin::Release(None) => Some(format!("to have it: linter add {}", self.name)),
+            Origin::Release(None) => Some(format!("to have it: stopslop add {}", self.name)),
             Origin::Release(Some(why)) => {
                 Some(format!("this is the release's: what the spec names could not be read: {why}"))
             }

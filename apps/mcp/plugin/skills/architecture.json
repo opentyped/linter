@@ -1,0 +1,76 @@
+{
+  "name": "architecture",
+  "description": "Works with stopslop.spec, the file that says which layers a repository has, what each may use, and what its code and files look like; `stopslop` holds the repository to it. Use it before adding or moving files where there is a stopslop.spec, when `stopslop check` finds something, and when someone wants an architecture, layers, boundaries or conventions set up, written down, enforced or changed.",
+  "sections": [
+    {
+      "instructions": [
+        "The plugin CLI is `../../bin/stopslop`. Examples below use MCP unless prefixed with `stopslop`."
+      ]
+    },
+    {
+      "title": "Workflows",
+      "instructions": [
+        "For a new installation run `stopslop init` followed by `stopslop seed` in the project directory. Then start `start_new` for an empty project or `start_existing` for existing code.",
+        "Resume with `workflow_status`. For new work, list workflows with `catalog_read(kind=\"workflow\")` and call `workflow_start(name, request)`. Use `design` for features and fixes, `refactor` for structural changes or `refactor` with `mode=review` for assessment only. Use `mode=plan` for a proposal.",
+        "Follow the current task and its lessons. Delegate when required. Use `workflow_mark` at the current position with evidence for completion, a skip reason or a blocker. Only `change/` tasks edit files."
+      ]
+    },
+    {
+      "title": "Project documents",
+      "instructions": [
+        "Use `docs_templates_read()` for templates and `docs_read()` for documents and folders. Read the goal with `docs_read(id=\"goal\")` when present. Use `docs_read(path=\"src/pay.ts\")` for direct and recursive links or `docs_read(folder=\"src\")` for an exact folder link. Read relevant documents by ID.",
+        "After edits, check `docs_read(stale=true)` across the repository. Inspect each document's `changed` paths. In an authorized change task, correct the text and links with `docs_save`. Send the ID, template, full body, location, files, folders and the current revision for updates. On conflict, reread and reconcile. A note links one file only. Other documents can stand alone or track individual files, directories, or both. The location groups documents. Only dependencies trigger review. Folders track Git-visible additions, edits and deletions recursively.",
+        "Recheck `docs_read(stale=true)` before finishing. Any remaining result blocks a full run. Report out-of-scope blockers. Keep plans and reviews read-only."
+      ]
+    },
+    {
+      "title": "Writing code",
+      "instructions": [
+        {
+          "steps": [
+            "With a spec, use `arch_overview()` for layers and `arch_overview(path=\"src/pay.ts\")` before adding or moving a file.",
+            "Use `code_search(query=\"payment retry\")` for existing code and `code_outline(targets=[\"src\"])` for declarations.",
+            "Copy `files[].items[].target` into `code_expand(targets=[\"src/pay.ts:42\"])` for source and dependencies, then `code_impact(targets=[\"src/pay.ts:42\"])` for consumers and tests. Verify `possible` matches. Pass `next` as `offset` to continue.",
+            "Run the relevant tests and `arch_check(paths=[\"src/pay.ts\"])` for changed files."
+          ]
+        },
+        "Never weaken a rule to make a check pass. For an authorized exception, use `stopslop:allow <rule> -- <reason>` in a trailing comment or directly above the affected declaration. Use `stopslop:allow-file <rule> -- <reason>` for a whole file. Firm findings require a fix."
+      ]
+    },
+    {
+      "title": "Setting it up",
+      "instructions": [
+        "A perfect architecture is where things can be added and removed, and nothing has to be modified. The spec defines that: where things go, how they have to be, and from where they may be used. A line the next feature or the next library would have to edit is a list of what is there today, and does not belong in it.",
+        {
+          "steps": [
+            "Only when setup is requested, start `start_new` for an empty project or `start_existing` for existing code. Interview the person and consult `stopslop describe stopslop.spec` for syntax.",
+            "At `design/specification`, record the exact proposed `stopslop/stopslop.spec` as the completion note without fences.",
+            "At `design/approval`, show the proposal and goal, then stop. Only the person may approve in the UI or with `stopslop workflow approve RUN POSITION`.",
+            "Resume with `workflow_status`. At `change/goal`, save the approved goal with `docs_save` using ID and template `goal`. Link existing files only. Setup permits an empty file list. Verify `docs_read(id=\"goal\")` returns `stale=false` before marking done.",
+            "At `change/specification`, call `workflow_apply` with the run number alone. Verify the lock and coverage with `stopslop gaps`, `arch_overview()` and `arch_check()` before marking done."
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Adding a rule",
+      "instructions": [
+        "Use `arch_dependencies()` to compare observed dependency arrows with layer order and permissions. Pass `path=\"src/pay.ts\"` to trace callers and dependencies. Fix the reported edge, rerun the same query, then run `arch_check()`. Keep the agreed layer order unless a policy change is approved.",
+        "List rules with `arch_rules()` and inspect syntax with `arch_rules(names=[\"nesting\"])`. For an authorized policy change, use `stopslop add nesting`, edit the relevant layer, then run `stopslop lock` and `arch_check()`.",
+        "Where none fits, one can be written: https://github.com/opentyped/stopslop/tree/main/example/short"
+      ]
+    },
+    {
+      "title": "Also",
+      "instructions": [
+        {
+          "notes": [
+            "`stopslop search init` gets a model of 64 MB, once: then code is found by what a question means too, and not only by its words.",
+            "In CI: `- uses: opentyped/stopslop@{tag}`, or `stopslop check`, which ends with 1 when it finds something.",
+            "`stopslop check <path>…` tells only of those files; `--json` gives everything as JSON."
+          ]
+        }
+      ]
+    }
+  ]
+}

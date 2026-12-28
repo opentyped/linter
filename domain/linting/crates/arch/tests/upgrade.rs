@@ -1,4 +1,4 @@
-//! What was kept beside the code up to 0.1.3 is moved into `arch/`, and what is there already never is.
+//! What was kept beside the code up to 0.1.3 is moved into `stopslop/`, and what is there already never is.
 
 use std::{
     fs::{create_dir_all, remove_dir_all, write},
@@ -22,10 +22,10 @@ fn repository(name: &str) -> Result<PathBuf> {
 #[test]
 fn a_spec_in_arch_stays_where_it_is() -> Result<()> {
     let place = repository("upgraded")?;
-    create_dir_all(place.join("arch"))?;
-    write(place.join("arch/arch.spec"), "")?;
-    assert!(!arch::upgrade(&place.join("arch"))?);
-    assert!(place.join("arch/arch.spec").is_file() && !place.join("arch/arch").exists());
+    create_dir_all(place.join("stopslop"))?;
+    write(place.join("stopslop/stopslop.spec"), "")?;
+    assert!(!arch::upgrade(&place.join("stopslop"))?);
+    assert!(place.join("stopslop/stopslop.spec").is_file() && !place.join("stopslop/stopslop").exists());
     Ok(())
 }
 
@@ -34,6 +34,6 @@ fn a_repository_called_arch_is_upgraded() -> Result<()> {
     let place = repository("old/arch")?;
     write(place.join("arch.spec"), "")?;
     assert!(arch::upgrade(&place)?);
-    assert!(place.join("arch/arch.spec").is_file() && !place.join("arch.spec").exists());
+    assert!(place.join("stopslop/stopslop.spec").is_file() && !place.join("arch.spec").exists());
     Ok(())
 }

@@ -30,7 +30,7 @@ pub enum Output {
 }
 
 impl Output {
-    /// Whether it is a check that found something new: what a person's exit code says.
+    /// Whether the check has active findings and should exit with status 1.
     #[must_use]
     pub const fn has_findings(&self) -> bool {
         matches!(self, Self::Report(report) if !report.findings.is_empty())

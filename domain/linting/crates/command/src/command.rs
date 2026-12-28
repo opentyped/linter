@@ -10,13 +10,12 @@ use serde::Deserialize;
 use spec::DigestMap;
 
 use crate::{
-    Output, accept, add, catalog, check, dependencies, describe::Descriptions, forget, format,
-    gaps::Gaps, lock, overview::Overview, place::Placement, upgrade,
+    Output, add, catalog, check, dependencies, describe::Descriptions, format, gaps::Gaps, lock,
+    overview::Overview, place::Placement, upgrade,
 };
 
-/// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the
-/// person to decide, as what is wrong may stay or what the spec names may be another, is marked a `decision`: an
-/// agent is neither offered it nor has it done.
+/// Commands for a project spec. Operations marked `decision` require a person to choose
+/// whether to change the pinned modules.
 #[derive(Debug, Subcommand, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
@@ -34,8 +33,7 @@ pub enum Command {
         /// Its path.
         path: String,
     },
-    /// Say what is not as the spec says, and was not accepted, and how to fix it. Ask after changing
-    /// files.
+    /// Report current violations of the spec and how to fix them. Run after changing files.
     Check {
         /// Only what is wrong in these files or directories; everywhere without them.
         #[serde(default)]
@@ -45,7 +43,7 @@ pub enum Command {
         #[serde(default = "leave_programs")]
         no_run: bool,
     },
-    /// Show what is left to describe: files that arch.spec has no place for, as whole directories,
+    /// Show what is left to describe: files that stopslop.spec has no place for, as whole directories,
     /// and what it says of nothing. What Git ignores is left out.
     Gaps {
         /// The most of each kind.
@@ -55,37 +53,34 @@ pub enum Command {
     },
     /// List the rules and languages there are, each on one line.
     Catalog {},
-    /// Say all that a rule or a language says of itself: what it is for, how arch.spec says it, and
+    /// Say all that a rule or a language says of itself: what it is for, how stopslop.spec says it, and
     /// what it finds. Read it before writing its line.
     Describe {
-        /// As the catalog or arch.spec calls them; `arch.spec` is how one is written.
+        /// As the catalog or stopslop.spec calls them; `stopslop.spec` is how one is written.
         #[arg(required = true)]
         names: Vec<String>,
     },
-    /// Have arch.spec name rules or languages of the catalog, so that its lines can use them.
+    /// Have stopslop.spec name rules or languages of the catalog, so that its lines can use them.
     Add {
         /// As the catalog calls them.
         #[arg(required = true)]
         names: Vec<String>,
     },
-    /// Accept arch.spec as it is now, and what modules it names that were not locked yet. Until then a
-    /// changed one is refused.
+    /// Lock the current stopslop.spec and pin any new modules. Checks require a matching lock.
     Lock {
         /// Ask every URL again, and take what it answers now.
         #[arg(long)]
         #[schemars(extend("decision" = true))]
         #[serde(default)]
         update: bool,
+        /// Also write stopslop/stopslop.lock for CI. Share it with the matching spec.
+        #[arg(long)]
+        #[serde(default)]
+        export: bool,
     },
-    /// Accept all that is wrong now: later checks tell only what is new.
-    #[schemars(extend("decision" = true))]
-    Accept {},
-    /// Forget the accepted problems that are gone.
-    #[schemars(extend("decision" = true))]
-    Forget {},
-    /// Write arch.spec in the one form it has, and lock it again: what it says stays as it is.
+    /// Write stopslop.spec in the one form it has, and lock it again: what it says stays as it is.
     Fmt {},
-    /// Have arch.spec name the rules and languages of the release this program is of, and lock it.
+    /// Have stopslop.spec name the rules and languages of the release this program is of, and lock it.
     #[schemars(extend("decision" = true))]
     Upgrade {},
 }
@@ -124,18 +119,15 @@ impl Command {
                 Output::Descriptions(Descriptions::of(directory, cache, names)?)
             }
             Self::Add { names } => Output::Addition(add::add(&mut open()?, names)?),
-            Self::Lock { update } => {
+            Self::Lock { update, export } => {
                 let arch = open()?;
-                // Updated, nothing known is trusted: every module is fetched again.
                 if *update {
-                    arch.save(&arch.pin(&DigestMap::default())?)
+                    arch.save(&arch.pin(&DigestMap::default())?)?;
                 } else {
-                    lock::relock(&arch)
-                }?;
-                Output::Message("locked".to_owned())
+                    lock::relock(&arch)?;
+                }
+                Output::Message(if *export { lock::export(&arch)? } else { "locked".to_owned() })
             }
-            Self::Accept {} => Output::Message(accept::accept(&open()?)?),
-            Self::Forget {} => Output::Message(forget::forget(&open()?)?),
             Self::Upgrade {} => Output::Message(upgrade::upgrade(directory, cache)?),
             Self::Fmt {} => Output::Message(format::format(&mut open()?)?),
         })

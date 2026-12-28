@@ -17,6 +17,57 @@ pub struct RunSummary {
     pub status: String,
 }
 
+const REVIEW_INTERVAL: i64 = 5;
+
+/// Suggest a review only after completed implementation work. Compute it after
+/// freezing the run so a later review can clear the suggestion without a rewrite.
+pub(super) fn suggest(db: &Connection, run: &mut Run) -> Result<()> {
+    let implemented = run
+        .items
+        .iter()
+        .any(|item| item.task.id == "change/implementation" && item.status == "done");
+    if run.mode != "full" || run.current().is_some() || !implemented {
+        return Ok(());
+    }
+    if schema::initialized(db)? && schema::indexed(db)? && review_due(db, run.id)? {
+        run.next_workflow = Some("packages".into());
+    }
+    Ok(())
+}
+
+fn review_due(db: &Connection, through: i64) -> Result<bool> {
+    let available = db.query_row(
+        "SELECT EXISTS (SELECT 1 FROM workflow_definition WHERE kind='workflow' AND id='packages')",
+        [], |row| row.get::<_, bool>(0),
+    ).map_err(storage)?;
+    if !available {
+        return Ok(false);
+    }
+    // An active review already covers the preceding changes. Plans and skipped
+    // implementation steps do not count toward the next review.
+    let mut recent = db
+        .prepare(
+            "SELECT p.name FROM workflow_progress p JOIN workflow_run r ON p.id = r.id
+         WHERE (p.name = 'packages' OR (p.status = 'complete' AND p.id <= ?1))
+           AND json_extract(r.content, '$.mode') = 'full'
+           AND (p.name = 'packages' OR EXISTS (
+             SELECT 1 FROM json_each(r.content, '$.items') i
+             WHERE json_extract(i.value, '$.task.id') = 'change/implementation'
+               AND json_extract(i.value, '$.status') = 'done'
+           ))
+         ORDER BY p.id DESC LIMIT ?2",
+        )
+        .map_err(storage)?;
+    let mut rows = recent.query(params![through, REVIEW_INTERVAL]).map_err(storage)?;
+    for _ in 0..REVIEW_INTERVAL {
+        let Some(row) = rows.next().map_err(storage)? else { return Ok(false) };
+        if row.get::<_, String>(0).map_err(storage)? == "packages" {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 pub(super) fn read_run(db: &Connection, id: Option<i64>) -> Result<Run> {
     ensure!(id.is_none_or(|n| n > 0), crate::refusals::invalid_run_id("run"));
     match snapshot(db, id)? {

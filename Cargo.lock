@@ -127,7 +127,7 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
 name = "arch"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "download",
@@ -136,7 +136,6 @@ dependencies = [
  "graph",
  "hash",
  "host",
- "kdl",
  "lang",
  "rusqlite",
  "serde",
@@ -145,6 +144,7 @@ dependencies = [
  "source",
  "spec",
  "store",
+ "tempfile",
  "wasm",
 ]
 
@@ -470,7 +470,7 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "command"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arch",
@@ -874,7 +874,7 @@ dependencies = [
 
 [[package]]
 name = "download"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "cacache",
@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "error"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -1241,7 +1241,7 @@ dependencies = [
 
 [[package]]
 name = "graph"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "download",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "hash"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "hex",
  "serde",
@@ -1329,7 +1329,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "host"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "error",
@@ -1566,7 +1566,7 @@ dependencies = [
 
 [[package]]
 name = "index"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1574,6 +1574,7 @@ dependencies = [
  "error",
  "graph",
  "hash",
+ "io",
  "model2vec-rs",
  "notify",
  "position",
@@ -1631,7 +1632,11 @@ dependencies = [
 
 [[package]]
 name = "io"
-version = "0.2.1"
+version = "0.3.0"
+dependencies = [
+ "rustix",
+ "tempfile",
+]
 
 [[package]]
 name = "io-extras"
@@ -1778,7 +1783,7 @@ dependencies = [
 
 [[package]]
 name = "lang"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "hash",
@@ -1865,40 +1870,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "linter"
-version = "0.2.1"
-dependencies = [
- "anyhow",
- "arch",
- "axum",
- "clap",
- "command",
- "download",
- "error",
- "git2",
- "graph",
- "host",
- "http-body-util",
- "include_dir",
- "index",
- "io",
- "itertools",
- "mime_guess",
- "serde",
- "serde_json",
- "spec",
- "store",
- "tempfile",
- "tokio",
- "toolbox",
- "tower",
- "ureq",
- "utoipa",
- "utoipa-axum",
- "workflow",
-]
-
-[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1963,12 +1934,13 @@ checksum = "4facc753ae494aeb6e3c22f839b158aebd4f9270f55cd3c79906c45476c47ab4"
 
 [[package]]
 name = "mcp"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arch",
  "clap",
  "download",
+ "error",
  "git2",
  "rmcp",
  "serde_json",
@@ -2230,7 +2202,7 @@ dependencies = [
 
 [[package]]
 name = "pack"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "jsonc-parser",
@@ -2241,7 +2213,7 @@ dependencies = [
 
 [[package]]
 name = "pack-cargo"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pack",
@@ -2250,7 +2222,7 @@ dependencies = [
 
 [[package]]
 name = "pack-composer"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pack",
@@ -2258,7 +2230,7 @@ dependencies = [
 
 [[package]]
 name = "pack-dotnet"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pack",
@@ -2267,7 +2239,7 @@ dependencies = [
 
 [[package]]
 name = "pack-foundry"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pack",
@@ -2275,7 +2247,7 @@ dependencies = [
 
 [[package]]
 name = "pack-gomod"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pack",
@@ -2284,7 +2256,7 @@ dependencies = [
 
 [[package]]
 name = "pack-maven"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pack",
@@ -2293,7 +2265,7 @@ dependencies = [
 
 [[package]]
 name = "pack-npm"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "nodejs-semver",
@@ -2303,7 +2275,7 @@ dependencies = [
 
 [[package]]
 name = "pack-pubspec"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pack",
@@ -2312,7 +2284,7 @@ dependencies = [
 
 [[package]]
 name = "pack-pyproject"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "pack",
@@ -2320,9 +2292,10 @@ dependencies = [
 
 [[package]]
 name = "packaging"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
+ "io",
  "itertools",
  "lang",
  "path",
@@ -2350,7 +2323,7 @@ checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
 
 [[package]]
 name = "path"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "globset",
  "relative-path",
@@ -2404,7 +2377,7 @@ dependencies = [
 
 [[package]]
 name = "position"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
 ]
@@ -2735,28 +2708,28 @@ dependencies = [
 
 [[package]]
 name = "rule-agree"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-calls"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-carries"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-clippy"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
  "serde_json",
@@ -2764,28 +2737,28 @@ dependencies = [
 
 [[package]]
 name = "rule-cohesive"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-confine"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-copies"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-cycles"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "pathfinding",
  "sdk",
@@ -2793,21 +2766,21 @@ dependencies = [
 
 [[package]]
 name = "rule-deny"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-documented"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-each"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
  "serde",
@@ -2816,14 +2789,14 @@ dependencies = [
 
 [[package]]
 name = "rule-empty"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-eslint"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
  "serde",
@@ -2832,105 +2805,113 @@ dependencies = [
 
 [[package]]
 name = "rule-external"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-factory"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-files"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-flow"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-free"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-inherit"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
+name = "rule-markdown"
+version = "0.3.0"
+dependencies = [
+ "path",
+ "sdk",
+]
+
+[[package]]
 name = "rule-nesting"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-once"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-opens"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-origins"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-owned"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-pair"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-prettier"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-resolved"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-rest"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "proc-macro2",
  "sdk",
@@ -2940,29 +2921,37 @@ dependencies = [
 
 [[package]]
 name = "rule-rustfmt"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-siblings"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
  "text",
 ]
 
 [[package]]
+name = "rule-single"
+version = "0.3.0"
+dependencies = [
+ "pathfinding",
+ "sdk",
+]
+
+[[package]]
 name = "rule-slim"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-tree"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
  "text",
@@ -2970,28 +2959,28 @@ dependencies = [
 
 [[package]]
 name = "rule-tsc"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-twins"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-unique"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-unsaid"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
  "text",
@@ -2999,14 +2988,14 @@ dependencies = [
 
 [[package]]
 name = "rule-untracked"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-unused"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
  "text",
@@ -3014,14 +3003,14 @@ dependencies = [
 
 [[package]]
 name = "rule-uses"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-vague"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "relative-path",
  "sdk",
@@ -3030,14 +3019,14 @@ dependencies = [
 
 [[package]]
 name = "rule-versions"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
 
 [[package]]
 name = "rule-whole"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "sdk",
 ]
@@ -3214,7 +3203,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "sdk"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "path",
  "position",
@@ -3348,7 +3337,7 @@ dependencies = [
 
 [[package]]
 name = "setting"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3438,7 +3427,7 @@ dependencies = [
 
 [[package]]
 name = "source"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "download",
@@ -3447,6 +3436,7 @@ dependencies = [
  "globset",
  "hash",
  "include_dir",
+ "io",
  "lang",
  "packaging",
  "path",
@@ -3459,7 +3449,7 @@ dependencies = [
 
 [[package]]
 name = "spec"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "hash",
@@ -3538,18 +3528,52 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
+name = "stopslop"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "arch",
+ "axum",
+ "clap",
+ "command",
+ "download",
+ "error",
+ "git2",
+ "graph",
+ "host",
+ "http-body-util",
+ "include_dir",
+ "index",
+ "io",
+ "itertools",
+ "mime_guess",
+ "serde",
+ "serde_json",
+ "spec",
+ "store",
+ "tempfile",
+ "tokio",
+ "toolbox",
+ "tower",
+ "ureq",
+ "utoipa",
+ "utoipa-axum",
+ "workflow",
+]
+
+[[package]]
 name = "store"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
  "error",
  "graph",
  "hash",
+ "io",
  "lang",
  "position",
  "rusqlite",
- "rustix",
  "schemars",
  "sea-query",
  "serde",
@@ -3670,7 +3694,7 @@ dependencies = [
 
 [[package]]
 name = "text"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
  "strum",
@@ -3880,7 +3904,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "toolbox"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4198,7 +4222,7 @@ dependencies = [
 
 [[package]]
 name = "wasm"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "download",
@@ -4964,7 +4988,7 @@ dependencies = [
 
 [[package]]
 name = "workflow"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arch",

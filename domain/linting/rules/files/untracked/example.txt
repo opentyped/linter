@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 rule "untracked"
 
 untracked max=3
@@ -7,5 +7,5 @@ layer "notes" "notes" { untracked max=2 }
 -- notes/b.txt --
 -- notes/c.txt --
 -- findings --
-.: 4 files are not tracked, more than 3: arch/arch.spec, notes/a.txt, notes/b.txt, notes/c.txt
+.: 4 files are not tracked, more than 3: notes/a.txt, notes/b.txt, notes/c.txt, stopslop/stopslop.spec
 notes: 3 files are not tracked, more than 2: notes/a.txt, notes/b.txt, notes/c.txt

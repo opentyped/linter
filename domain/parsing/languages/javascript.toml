@@ -26,7 +26,9 @@ roots = { "." = "here", ".." = "parent" }
 here = "directory"
 index = ["index"]
 # TypeScript is imported by the name of what it compiles to.
-endings = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"]
+endings = [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]
+implicit = [".ts", ".tsx", ".js", ".jsx"]
+sources = { ".js" = [".ts", ".tsx"], ".jsx" = [".ts", ".tsx"], ".mjs" = [".mts"], ".cjs" = [".cts"] }
 
 [imports.names]
 nameless = "default"
@@ -174,23 +176,24 @@ text = '''
 (arrow_function parameters: (formal_parameters (identifier) @local))
 (function_expression parameters: (formal_parameters (identifier) @local))
 
+; Specifier fields can be anonymous tokens, as in `default as View` and `View as default`.
 (import_statement . source: (string (string_fragment) @import))
 (import_statement
-  (import_clause (named_imports (import_specifier name: (_) @name !alias)))
+  (import_clause (named_imports (import_specifier name: _ @name !alias)))
   source: (string (string_fragment) @import))
 (import_statement
-  (import_clause (named_imports (import_specifier name: (_) @name alias: (_) @alias)))
+  (import_clause (named_imports (import_specifier name: _ @name alias: _ @alias)))
   source: (string (string_fragment) @import))
 (import_statement (import_clause (identifier) @alias @nameless) source: (string (string_fragment) @import))
 (import_statement
   (import_clause (namespace_import (identifier) @alias))
   source: (string (string_fragment) @import))
 ; What is here by one name, and by another to who imports it.
-(export_statement !source (export_clause (export_specifier name: (_) @export alias: (_) @alias)))
+(export_statement !source (export_clause (export_specifier name: _ @export alias: _ @alias)))
 (export_statement "default" @nameless value: (identifier) @export)
 (export_statement "default" @nameless declaration: (_ name: (_) @export))
-(export_statement !declaration (export_clause (export_specifier name: (_) @name !alias)) source: (string (string_fragment) @import))
-(export_statement !declaration (export_clause (export_specifier name: (_) @name alias: (_) @alias)) source: (string (string_fragment) @import))
+(export_statement !declaration (export_clause (export_specifier name: _ @name !alias)) source: (string (string_fragment) @import))
+(export_statement !declaration (export_clause (export_specifier name: _ @name alias: _ @alias)) source: (string (string_fragment) @import))
 (export_statement (namespace_export (_) @alias) source: (string (string_fragment) @import))
 (export_statement "*" @open source: (string (string_fragment) @import))
 (call_expression function: (import) arguments: (arguments . (string (string_fragment) @import)))

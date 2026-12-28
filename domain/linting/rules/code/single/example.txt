@@ -1,0 +1,85 @@
+-- stopslop/stopslop.spec --
+language "rust"
+language "typescript"
+rule "single"
+
+single
+-- lib.rs --
+fn guidance(limit: u32, used: u32, held: u32, margin: u32) -> u32 {
+    limit.saturating_sub(used + held + margin)
+}
+fn remaining() -> u32 {
+    guidance(100, 30, 5, 10)
+}
+
+fn subtotal(price: u32, qty: u32, fee: u32) -> u32 { price * qty + fee }
+fn quote(price: u32, qty: u32, fee: u32, tax: u32) -> u32 { subtotal(price, qty, fee) + tax }
+pub fn balance(cash: u32, credit: u32, due: u32, hold: u32) -> u32 { cash + credit - due - hold }
+fn checkout() {
+    let due = quote(10, 2, 1, 2) + quote(5, 3, 0, 1);
+    let _ = balance(100, 0, due, 5);
+}
+
+fn accrue(sum: u32, rate: u32, fee: u32, days: u32) -> u32 {
+    if days == 0 { return sum; }
+    accrue(sum + rate - fee, rate, fee, days - 1)
+}
+fn forecast() -> u32 { accrue(100, 5, 1, 7) }
+
+fn trace(id: u32, old: u32, new: u32, time: u32) { println!("{id} {old} {new} {time}"); } // stopslop:allow single -- keep a breakpoint on updates
+fn update() { trace(1, 10, 20, 42); }
+
+// stopslop:allow single -- keep the audit events together
+mod audit {
+    fn record(user: u32, item: u32, qty: u32, cost: u32) {
+        println!("{user} {item} {qty} {cost}");
+    }
+    fn purchase() { record(7, 12, 2, 50); }
+}
+fn even(n: i32, a: i32, b: i32, c: i32) -> bool { n == 0 || odd(n-1, a, b, c) }
+fn odd(n: i32, a: i32, b: i32, c: i32) -> bool { n != 0 && even(n-1, a, b, c) }
+fn parity() -> bool { even(2, 3, 4, 5) }
+fn emit(a: i32, b: i32, c: i32, d: i32) -> i32 { a + b + c + d }
+fn both() { let callback = emit; let value = emit(1, 2, 3, 4); }
+struct Wallet;
+impl Wallet { fn save(&self, a: u32, b: u32, c: u32, d: u32) {} }
+trait Store { fn save(&self, a: u32, b: u32, c: u32, d: u32); }
+fn write<T: Store>(w: Wallet, t: T) { w.save(1, 2, 3, 4); t.save(1, 2, 3, 4); }
+-- routes/users.rs --
+pub(super) fn routes(host: &str, port: u16, prefix: &str, version: u8) -> String {
+    format!("{host}:{port}/{prefix}/v{version}/users")
+}
+fn register() -> String { routes("localhost", 8080, "api", 1) }
+-- generated.ts --
+// stopslop:allow-file single -- generated wire adapters
+function encode(id: number, x: number, y: number, z: number) {
+    return [id, x, y, z];
+}
+export function origin() { return encode(1, 0, 0, 0); }
+-- totals.ts --
+function refund(price: number, count: number, tax: number, fee: number) {
+    const units = Math.max(0, count);
+    const base = price * units;
+    const discount = Math.floor(base / 100);
+    const net = base - discount;
+    const rate = tax / 100;
+    const duty = Math.round(net * rate);
+    const gross = net + duty;
+    const service = Math.max(0, fee);
+    const total = gross - service;
+    const credit = Math.max(0, total);
+    return credit;
+}
+function reconcile(paid: number) {
+    return paid - refund(500, 1, 8, 10);
+}
+function compare(a: number, b: number, c: number, d: number) { return a + b - c - d; }
+const checks: Array<(a: number, b: number, c: number, d: number) => number> = [];
+checks.push(compare);
+export function adjust(value: number, fee: number, tax: number, credit: number) {
+    return value + fee + tax - credit;
+}
+export function invoice() { return adjust(reconcile(1080), 5, 2, 1); }
+-- findings --
+lib.rs:1: `guidance` takes 4 arguments for one call at lib.rs:5
+totals.ts:1: `refund` takes 4 arguments for one call at totals.ts:15

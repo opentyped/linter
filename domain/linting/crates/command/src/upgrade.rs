@@ -11,7 +11,7 @@ use spec::{Module, Spec};
 use crate::lock;
 
 /// Has the spec of the repository `directory` is in name what it has of another release as it is in this one, and
-/// locks it; what it did, a line each. A spec kept beside the code, as before 0.1.4, is moved into `arch/` first, and
+/// locks it; what it did, a line each. A spec kept beside the code, as before 0.1.4, is moved into `stopslop/` first, and
 /// only then must it be locked.
 ///
 /// # Errors
@@ -19,6 +19,9 @@ use crate::lock;
 /// When there is no release, the spec cannot be moved or read, it is not locked, or it cannot be locked again.
 pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let moved = arch::upgrade(directory)?;
+    if moved {
+        return Ok("Moved the project to stopslop/. Run `stopslop upgrade` again to update release modules.".into());
+    }
     let mut arch = Arch::open(directory, cache)?;
     arch.locked()?.map_err(arch::NoLock::failure)?;
     let catalog = Catalog::released()?;
@@ -26,7 +29,6 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     arch.replace(&addresses)?;
     lock::relock(&arch)?;
     let mut says = vec![format!("{} of {} now, and locked", addresses.len(), catalog.version)];
-    says.extend(moved.then(|| "it is in arch/ now, with what is beside it".to_owned()));
     says.extend(gone);
     Ok(says.join("\n"))
 }
@@ -36,22 +38,102 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
 fn counterparts(spec: &Spec, catalog: &Catalog) -> (BTreeMap<String, String>, BTreeSet<String>) {
     let (mut addresses, mut gone) = (BTreeMap::new(), BTreeSet::new());
     for url in spec.modules().map(Module::address) {
-        let Some((to, file)) = counterpart(url, catalog) else { continue };
-        if catalog.entries.iter().any(|entry| entry.url == to) {
-            addresses.insert(url.to_owned(), to);
-        } else {
-            gone.insert(format!("{} has no {file}: {url} stays", catalog.version));
+        let entries = catalog.entries.iter().map(|entry| entry.url.as_str());
+        match counterpart(url, &catalog.version, entries) {
+            Some(Ok(to)) => {
+                addresses.insert(url.to_owned(), to.to_owned());
+            }
+            Some(Err(file)) => {
+                gone.insert(format!("{} has no {file}: {url} stays", catalog.version));
+            }
+            None => {}
         }
     }
     (addresses, gone)
 }
 
-/// What `url`, `<releases>/<version>/<file>`, would be in the release of `catalog`, and its file; nothing when it is
-/// of that release already, or of none that one is beside.
-fn counterpart<'a>(url: &'a str, catalog: &Catalog) -> Option<(String, &'a str)> {
+const RELEASES: &str = "https://github.com/opentyped/stopslop/releases/download";
+const PREVIOUS: &str = "https://github.com/opentyped/linter/releases/download";
+
+/// An earlier release asset has either a catalog URL or a filename missing from this release.
+/// Leave current assets and unrelated addresses alone.
+fn counterpart<'a, 'b>(
+    url: &'a str,
+    version: &str,
+    entries: impl Iterator<Item = &'b str>,
+) -> Option<Result<&'b str, &'a str>> {
     let (of, file) = url.rsplit_once('/')?;
-    let (releases, version) = of.rsplit_once('/')?;
-    let release = format!("{releases}/{}/", catalog.version);
-    let beside = catalog.entries.iter().any(|entry| entry.url.starts_with(&release));
-    (version != catalog.version && beside).then(|| (release + file, file))
+    let (releases, tag) = of.rsplit_once('/')?;
+    if tag.is_empty() || file.is_empty() || !releases.starts_with("https://") {
+        return None;
+    }
+    let prefix = match Path::new(file).extension()?.to_str()? {
+        "wasm" => "rule-",
+        "toml" => "language-",
+        _ => return None,
+    };
+    let mut candidate = None;
+    for entry in entries {
+        let Some((directory, asset)) = entry.rsplit_once('/') else { continue };
+        let Some((root, current)) = directory.rsplit_once('/') else { continue };
+        if current != version || !(root == releases || (root == RELEASES && releases == PREVIOUS)) {
+            continue;
+        }
+        if entry == url {
+            return None;
+        }
+        if asset == file {
+            return Some(Ok(entry));
+        }
+        if asset.strip_prefix(prefix) == Some(file) {
+            candidate = Some(Ok(entry));
+        } else if tag != version && candidate.is_none() {
+            candidate = Some(Err(file));
+        }
+    }
+    candidate
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PREVIOUS, RELEASES, counterpart};
+
+    #[test]
+    fn old_and_prefixed_assets_follow_the_catalog() {
+        let rule = format!("{RELEASES}/v2/rule-uses.wasm");
+        let language = format!("{RELEASES}/v2/language-rust.toml");
+        let entries = [rule.as_str(), language.as_str()];
+        for root in [PREVIOUS, RELEASES] {
+            for (file, expected) in [
+                ("uses.wasm", rule.as_str()),
+                ("rule-uses.wasm", rule.as_str()),
+                ("rust.toml", language.as_str()),
+                ("language-rust.toml", language.as_str()),
+            ] {
+                let old = format!("{root}/v1/{file}");
+                assert_eq!(counterpart(&old, "v2", entries.into_iter()), Some(Ok(expected)));
+            }
+        }
+        for url in entries {
+            assert_eq!(counterpart(url, "v2", entries.into_iter()), None);
+        }
+        let plain = format!("{RELEASES}/v2/uses.wasm");
+        let both = [rule.as_str(), plain.as_str()];
+        assert_eq!(counterpart(&plain, "v2", both.into_iter()), None);
+        let old = format!("{RELEASES}/v1/uses.wasm");
+        assert_eq!(counterpart(&old, "v2", both.into_iter()), Some(Ok(plain.as_str())));
+        let removed = format!("{PREVIOUS}/v1/gone.wasm");
+        assert_eq!(counterpart(&removed, "v2", entries.into_iter()), Some(Err("gone.wasm")));
+    }
+
+    #[test]
+    fn the_previous_repository_is_only_an_alias_for_the_official_release() {
+        let old = format!("{PREVIOUS}/v1/uses.wasm");
+        let other = "https://github.com/another/stopslop/releases/download/v2/rule-uses.wasm";
+        assert_eq!(counterpart(&old, "v2", [other].into_iter()), None);
+        let current = format!("{RELEASES}/v2/rule-uses.wasm");
+        for url in ["./v1/uses.wasm", "/tmp/uses.wasm", "https://example.org/v1/uses.wasm", other] {
+            assert_eq!(counterpart(url, "v2", [current.as_str()].into_iter()), None);
+        }
+    }
 }

@@ -1,24 +1,33 @@
+use super::create::{CreateTemplate, MAX_CHARS};
 use anyhow::{Context as _, Result, ensure};
 use error::{Error, Kind};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 
 /// Editor prompts and validation limits from the project's template catalog.
-#[derive(Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 #[schema(as = DocumentTemplate)]
 pub struct Template {
     pub(super) id: String,
-    description: String,
-    starter: String,
-    sections: Vec<String>,
+    #[serde(flatten)]
+    content: Outline,
     max_chars: usize,
     min_files: usize,
     max_files: usize,
-    pub(super) package_allowed: bool,
+    #[serde(alias = "package_allowed")]
+    pub(super) folder_allowed: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(as = TemplateOutline)]
+struct Outline {
+    description: String,
+    starter: String,
+    sections: Vec<String>,
 }
 
 fn body_error(message: &str) -> Error {
-    Error::invalid_argument(message).field("body", message)
+    Error::invalid_argument(message).at("body")
 }
 
 impl Template {
@@ -28,15 +37,27 @@ impl Template {
         starter: &'static str,
         sections: &'static [&'static str],
     ) -> Self {
-        Self {
+        Self::from_input(CreateTemplate {
             id: id.into(),
             description: description.into(),
             starter: starter.into(),
             sections: sections.iter().map(|s| String::from(*s)).collect(),
-            max_chars: 100_000,
+            max_chars: None,
+        })
+    }
+
+    pub(super) fn from_input(input: CreateTemplate) -> Self {
+        Self {
+            id: input.id,
+            content: Outline {
+                description: input.description,
+                starter: input.starter,
+                sections: input.sections,
+            },
+            max_chars: input.max_chars.unwrap_or(MAX_CHARS),
             min_files: 0,
             max_files: 100,
-            package_allowed: true,
+            folder_allowed: true,
         }
     }
 
@@ -46,17 +67,18 @@ impl Template {
             .find(|t| t.id == id)
             .context(Kind::NotFound.message("unknown document template"))
     }
-
     fn note() -> Self {
         Self {
             id: "note".into(),
-            description: "A short note about one file.".into(),
-            starter: String::new(),
-            sections: Vec::new(),
+            content: Outline {
+                description: "A short note about one file.".into(),
+                starter: String::new(),
+                sections: Vec::new(),
+            },
             max_chars: 2000,
             min_files: 1,
             max_files: 1,
-            package_allowed: false,
+            folder_allowed: false,
         }
     }
 }
@@ -106,9 +128,17 @@ pub(super) fn defaults() -> [Template; 6] {
 impl Template {
     pub(super) fn validate(&self, id: &str, count: usize, body: &str) -> Result<()> {
         self.validate_target(id, count)?;
+        self.validate_markdown(body, true)
+    }
+
+    pub(super) fn validate_starter(&self) -> Result<()> {
+        self.validate_markdown(&self.content.starter, false)
+    }
+
+    fn validate_markdown(&self, body: &str, require_content: bool) -> Result<()> {
         self.text(body)?;
-        if !self.sections.is_empty() {
-            self.headings(body)?;
+        if !self.content.sections.is_empty() {
+            self.content.headings(body, require_content, &self.id)?;
         }
         Ok(())
     }
@@ -157,21 +187,27 @@ impl Template {
         ensure!(!body.contains('\0'), body_error("Remove NUL characters from Markdown"));
         Ok(())
     }
+}
 
-    fn headings(&self, body: &str) -> Result<()> {
+impl Outline {
+    fn headings(&self, body: &str, require_content: bool, template: &str) -> Result<()> {
         let mut lines = document_lines(body);
         let Some(Line::Title(heading)) = lines.next() else {
             anyhow::bail!(Kind::InvalidArgument.message("expected # Title"));
         };
         ensure!(!heading[1..].trim().is_empty(), Kind::InvalidArgument.message("expected # Title"));
         ensure!(
-            self.id != "goal" || heading == "# Goal",
+            template != "goal" || heading == "# Goal",
             Kind::InvalidArgument.message("expected # Goal")
         );
-        self.check_sections(lines)
+        self.check_sections(lines, require_content)
     }
 
-    fn check_sections<'a>(&self, lines: impl Iterator<Item = Line<'a>>) -> Result<()> {
+    fn check_sections<'a>(
+        &self,
+        lines: impl Iterator<Item = Line<'a>>,
+        require_content: bool,
+    ) -> Result<()> {
         let mut sections = self.sections.iter();
         let mut pending = false;
         for line in lines {
@@ -180,7 +216,8 @@ impl Template {
                     anyhow::bail!(Kind::InvalidArgument.message("expected a single title"))
                 }
                 Line::Section(name) => {
-                    pending = self.section_heading(name, pending, &mut sections)?;
+                    let required = self.section_heading(name, pending, &mut sections)?;
+                    pending = required && require_content;
                 }
                 Line::Content => pending = false,
                 Line::Marker => {}

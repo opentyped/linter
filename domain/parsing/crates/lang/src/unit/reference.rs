@@ -16,6 +16,8 @@ pub struct Reference {
     pub point: Point,
     /// What is named.
     pub name: Name,
+    /// Whether this occurrence is the callee of a direct call.
+    pub called: bool,
     /// What it is looked for as.
     pub role: Role,
     /// Where looking it up starts.
@@ -46,6 +48,8 @@ pub enum Role {
     MemberOrValue,
     /// An unqualified method invocation, eligible for static imports.
     Method,
+    /// A method invoked through a value, separate from names in the module system.
+    Selector,
 }
 
 /// Where looking a name up starts, from the declaration it is in.

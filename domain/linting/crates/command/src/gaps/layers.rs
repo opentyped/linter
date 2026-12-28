@@ -1,4 +1,4 @@
-//! What the spec leaves unsaid of its layers, a line each: `api (arch.spec:18)`.
+//! What the spec leaves unsaid of its layers, a line each: `api (stopslop.spec:18)`.
 
 use spec::{
     Layer, Spec,
@@ -19,7 +19,7 @@ pub(super) fn unchecked(spec: &Spec) -> Vec<String> {
     select(spec, |_, chain| !checked(chain))
 }
 
-/// Each path of a layer of `spec` that no file of `places` is in: `idle nowhere/* (arch.spec:23)`.
+/// Each path of a layer of `spec` that no file of `places` is in: `idle nowhere/* (stopslop.spec:23)`.
 pub(super) fn vacancies(spec: &Spec, places: &Places) -> Vec<String> {
     let layers = spec.layers();
     let line = |Vacancy { layer, glob }: Vacancy| {

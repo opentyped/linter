@@ -1,4 +1,5 @@
 use serde::Serialize;
+use source::Revision;
 use store::Declaration;
 
 #[derive(Serialize, Clone, utoipa::ToSchema)]
@@ -12,19 +13,27 @@ pub(super) struct Item {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub(super) line: Option<u32>,
+    /// Inclusive final line of the selection before source pagination.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub(super) end_line: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub(super) source: Option<String>,
+    /// SHA-256 of the complete source file before clipping or line splitting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>, nullable = false, pattern = "^[0-9a-f]{64}$")]
+    pub(super) revision: Option<Revision>,
 }
 
 /// Keep owners visible when two packages or types expose the same method.
 fn signature(d: &Declaration) -> String {
     let mut label = d.signature.clone();
-    if d.qualified != d.name && !d.name.is_empty() {
+    if d.qualified() != d.name && !d.name.is_empty() {
         let needle = format!(" {}", d.name);
         if let Some(at) = label.find(&needle) {
             let start = at + 1;
-            label.replace_range(start..start + d.name.len(), &d.qualified);
+            label.replace_range(start..start + d.name.len(), d.qualified());
         }
     }
     bounded(label)
@@ -49,7 +58,9 @@ impl Item {
             label: signature(d),
             role: role.into(),
             line: Some(d.body.first.into()),
+            end_line: None,
             source: None,
+            revision: None,
         }
     }
 
@@ -60,16 +71,21 @@ impl Item {
             label: path.into(),
             role: role.into(),
             source: None,
+            revision: None,
             line: None,
+            end_line: None,
         }
     }
 
     fn estimated_bytes(&self) -> usize {
+        // A revision adds 64 hex digits and 14 bytes of JSON framing.
+        let revision = if self.revision.is_some() { 78 } else { 0 };
         self.target.len()
             + self.label.len()
             + self.source.as_ref().map_or(0, String::len)
             + self.path.len()
-            + 70
+            + revision
+            + 94
     }
 
     fn chunks(mut self) -> Vec<Self> {
@@ -95,6 +111,44 @@ impl Item {
 }
 
 const CHUNK: usize = 16000;
+
+/// Fit every requested line in one chunk so pagination cannot separate the target from its context.
+pub(super) fn excerpt(lines: &[&str]) -> String {
+    // A final empty line needs its own terminator to remain visible.
+    let trailing = lines.last() == Some(&"");
+    let breaks = lines.len().saturating_sub(1) + usize::from(trailing);
+    let limit = line_limit(lines, CHUNK - breaks);
+    let mut source = String::new();
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 {
+            source.push('\n');
+        }
+        if line.len() > limit {
+            source.push_str(&line[..line.floor_char_boundary(limit - '…'.len_utf8())]);
+            source.push('…');
+        } else {
+            source.push_str(line);
+        }
+    }
+    if trailing {
+        source.push('\n');
+    }
+    source
+}
+
+/// Share the remaining space among lines too long to fit in full.
+fn line_limit(lines: &[&str], mut remaining: usize) -> usize {
+    let mut widths = lines.iter().map(|line| line.len()).collect::<Vec<_>>();
+    widths.sort_unstable();
+    for (i, width) in widths.into_iter().enumerate() {
+        let share = remaining / (lines.len() - i);
+        if width > share {
+            return share;
+        }
+        remaining -= width;
+    }
+    CHUNK
+}
 
 /// Prefer whole lines, including when a single line spans multiple pages.
 fn boundary(rest: &str) -> usize {
@@ -171,7 +225,17 @@ impl Page {
 
 #[cfg(test)]
 mod tests {
-    use super::{Item, Page};
+    use super::{CHUNK, Item, Page, excerpt};
+
+    #[test]
+    fn excerpt_preserves_exact_fits_and_final_blank_lines() {
+        let full = "x".repeat(CHUNK);
+        assert!(excerpt(&[&full]) == full);
+        assert_eq!(excerpt(&["before", ""]), "before\n\n");
+        let clipped = excerpt(&[&full, "focus", ""]);
+        assert!(clipped.len() <= CHUNK);
+        assert!(clipped.ends_with("…\nfocus\n\n"));
+    }
 
     #[test]
     fn continuation_preserves_unicode_and_line_numbers() {

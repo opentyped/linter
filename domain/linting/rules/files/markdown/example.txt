@@ -1,0 +1,30 @@
+-- stopslop/stopslop.spec --
+rule "markdown"
+
+ignore "fixture.md" reason="outside the rule's input"
+markdown max=5 { allow "README.md" "example/**/README.md" }
+-- .gitignore --
+/local.md
+-- README.md --
+éé
+-- docs/README.md --
+-- example/README.md --
+1234
+-- example/a/b/README.md --
+éé!
+-- example/a/readme.md --
+-- fixture.md --
+-- local.md --
+-- notes.MARKdown --
+-- notes.MdX --
+-- notes.md.txt --
+-- notes.mkd --
+-- example/other/readme.MD --
+-- findings --
+docs/README.md: Markdown is not allowed here
+example/a/b/README.md: Markdown is 6 bytes, more than 5
+example/a/readme.md: Markdown is not allowed here
+example/other/readme.MD: Markdown is not allowed here
+notes.MARKdown: Markdown is not allowed here
+notes.MdX: Markdown is not allowed here
+notes.mkd: Markdown is not allowed here

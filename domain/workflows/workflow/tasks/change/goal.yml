@@ -4,9 +4,9 @@ skills: [purpose/requirements, representation/documentation]
 goal: |
   Use docs_templates_read(id="goal") for the goal template and docs_read(id="goal") for any existing goal.
   Review changed sources. Preserve unrelated material, established decisions and project
-  terminology. Label provisional assumptions. Leave the bootstrap goal.md untouched.
+  terminology. Label provisional assumptions.
   Save only the agreed goal with docs_save, using goal for both id and template. Send the
-  complete body, existing file links and any applicable package manifest. During setup an
+  complete body, location and any file or directory dependencies. During setup an
   empty file list is valid. For updates include the revision just read. On conflict reread
   and reconcile before saving.
 done: >-

@@ -9,7 +9,7 @@ use std::{
 use serde::{Serialize, Serializer, ser::SerializeMap as _};
 use store::declaration;
 
-use super::{Declaration, note};
+use super::Declaration;
 
 /// What a question is about, with its code, by file, and how that hangs together.
 #[derive(Debug, Serialize)]
@@ -76,9 +76,9 @@ pub struct Piece {
     /// What it is.
     #[serde(flatten)]
     pub(crate) declaration: Declaration,
-    /// What was noted on it, each as it is shown with it: `ada on save: rounds down`.
+    /// Current annotations on the selected lines.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) notes: Vec<String>,
+    pub(crate) annotations: Vec<String>,
     /// How many are known to use it.
     pub(crate) users: usize,
     /// How many more may, by its name alone.
@@ -93,7 +93,7 @@ impl Display for Piece {
         let Self { declaration, users, maybe, .. } = self;
         let maybe = if *maybe > 0 { format!(", maybe {maybe} more") } else { String::new() };
         writeln!(f, "{declaration}  (used in {users} places{maybe})")?;
-        note::show(f, &self.notes)?;
+        super::annotations::show(f, &self.annotations)?;
         self.code.fmt(f)
     }
 }

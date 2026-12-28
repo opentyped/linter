@@ -1,0 +1,156 @@
+//! Project source eligible for document links and annotation ranges.
+use anyhow::{Context as _, Result, ensure};
+use error::{Error, Kind};
+use hash::Sha256;
+use io::RootedError;
+use std::{io::ErrorKind, path::Path};
+
+pub(crate) fn missing() -> Error {
+    Error::not_found("linked file not found").with_reason("missing_file")
+}
+
+pub(crate) fn validate(path: &str) -> Result<()> {
+    ensure!(
+        path.len() <= 4096
+            && !path.contains(['\\', ':'])
+            && !path.chars().any(char::is_control)
+            && path.split('/').all(valid_component),
+        Kind::InvalidArgument.message("expected a repository-relative path")
+    );
+    ensure!(
+        !crate::local::is_internal(Path::new(path)),
+        Error::invalid_argument("cannot track local stopslop state").with_reason("internal_file")
+    );
+    ensure!(!database(path), Kind::InvalidArgument.message("cannot track a database"));
+    Ok(())
+}
+
+fn valid_component(part: &str) -> bool {
+    !part.is_empty() && !part.ends_with(['.', ' ']) && !part.eq_ignore_ascii_case(".git")
+}
+
+fn database(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    [".db", ".sqlite", ".sqlite3"].iter().any(|suffix| lower.ends_with(suffix))
+}
+
+// Git can still list a tracked file after it was removed from the working tree.
+// Only a missing path counts as absent. Unsafe paths must fail a new review.
+pub(crate) fn observed(root: &Path, path: &str) -> Result<Option<String>> {
+    Ok(source(root, path)?.map(|bytes| Sha256::of(&bytes).to_string()))
+}
+
+/// Read the same validated bytes used to hash a tracked file.
+pub(crate) fn read(root: &Path, path: &str) -> Result<Vec<u8>> {
+    source(root, path)?.with_context(|| missing().with("path", path))
+}
+
+const LIMIT: u64 = 16 * 1024 * 1024;
+
+fn source(root: &Path, path: &str) -> Result<Option<Vec<u8>>> {
+    validate(path)?;
+    let bytes = match io::read_rooted(root, path, LIMIT) {
+        Ok(bytes) => bytes,
+        Err(RootedError::Io(error)) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(read_error(error)),
+    };
+    ensure!(
+        !bytes.starts_with(b"SQLite format 3\0"),
+        Kind::FailedPrecondition.message("invalid tracked file")
+    );
+    Ok(Some(bytes))
+}
+
+fn read_error(error: RootedError) -> anyhow::Error {
+    let message = match error {
+        RootedError::Io(cause) => return io_error(cause),
+        RootedError::SymbolicLink | RootedError::HardLink | RootedError::NotLocal => {
+            error.to_string()
+        }
+        RootedError::NotRegular | RootedError::TooLarge => {
+            "expected regular file up to 16 MiB".into()
+        }
+        RootedError::LimitExceeded => "invalid tracked file".into(),
+    };
+    anyhow::Error::new(error).context(Kind::FailedPrecondition.message(message))
+}
+
+fn io_error(error: std::io::Error) -> anyhow::Error {
+    let public = match error.kind() {
+        ErrorKind::PermissionDenied => Kind::PermissionDenied.message("cannot read tracked file"),
+        ErrorKind::NotADirectory | ErrorKind::InvalidInput => {
+            Kind::FailedPrecondition.message("unsafe tracked file path")
+        }
+        _ => return error.into(),
+    };
+    anyhow::Error::new(error).context(public)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ErrorKind, Kind, Result, RootedError, Sha256, observed, read, read_error};
+    use error::Error;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn hashes_source_bytes() -> Result<()> {
+        let root = tempdir()?;
+        let bytes = b"\xff\0source";
+        fs::write(root.path().join("file"), bytes)?;
+        assert_eq!(read(root.path(), "file")?, bytes);
+        assert_eq!(observed(root.path(), "file")?, Some(Sha256::of(bytes).to_string()));
+        Ok(())
+    }
+
+    #[test]
+    fn missing_source() -> Result<()> {
+        let root = tempdir()?;
+        assert_eq!(observed(root.path(), "missing")?, None);
+        let error = Error::from(read(root.path(), "missing").unwrap_err());
+        assert_eq!(error.kind, Kind::NotFound);
+        assert_eq!(error.reason.as_deref(), Some("missing_file"));
+        assert_eq!(error.details.metadata["path"], "missing");
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_unsafe_sources() -> Result<()> {
+        let root = tempdir()?;
+        for path in ["../file", ".git/HEAD", "Stopslop/UI.JSON", "file.SQLITE3"] {
+            let failure = Error::from(read(root.path(), path).unwrap_err());
+            assert_eq!(failure.kind, Kind::InvalidArgument, "{path}");
+        }
+        fs::write(root.path().join("file"), b"SQLite format 3\0header")?;
+        let failure = Error::from(observed(root.path(), "file").unwrap_err());
+        assert_eq!(failure.kind, Kind::FailedPrecondition);
+        assert_eq!(failure.message, "invalid tracked file");
+        Ok(())
+    }
+
+    #[test]
+    fn preserves_refusal_messages() {
+        for cause in [RootedError::SymbolicLink, RootedError::HardLink, RootedError::NotLocal] {
+            let message = cause.to_string();
+            let failure = Error::from(read_error(cause));
+            assert_eq!(failure.kind, Kind::FailedPrecondition);
+            assert_eq!(failure.message, message);
+        }
+    }
+
+    #[test]
+    fn keeps_io_causes() {
+        for (kind, expected) in [
+            (ErrorKind::PermissionDenied, Kind::PermissionDenied),
+            (ErrorKind::NotADirectory, Kind::FailedPrecondition),
+            (ErrorKind::InvalidInput, Kind::FailedPrecondition),
+            (ErrorKind::Other, Kind::Internal),
+        ] {
+            let cause = std::io::Error::new(kind, "private");
+            let failure = Error::from(read_error(RootedError::Io(cause)));
+            assert_eq!(failure.kind, expected);
+            assert!(!failure.message.contains("private"));
+            assert_eq!(failure.find::<std::io::Error>().map(std::io::Error::kind), Some(kind));
+        }
+    }
+}

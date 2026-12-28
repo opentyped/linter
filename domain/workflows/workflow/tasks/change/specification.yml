@@ -4,8 +4,8 @@ when: >-
 skills: [process/compliance]
 goal: |
   For setup call workflow_apply(run) to write and lock the exact approved spec.
-  For other authorized policy edits preserve unrelated policy, use linter add for required modules
-  and apply the agreed changes to arch/arch.spec. Run linter fmt and linter lock after manual edits.
+  For other authorized policy edits preserve unrelated policy, use stopslop add for required modules
+  and apply the agreed changes to stopslop/stopslop.spec. Run stopslop fmt and stopslop lock after manual edits.
   Inspect the lock and verify rule invocations in the intended layers. Leave code and findings untouched.
   Compare the effective rules with each required group. Never turn a recommendation into a policy change
   without authorization.

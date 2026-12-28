@@ -44,24 +44,10 @@ impl Mention {
 
 /// Those in `file`, which says `text`, of `names`.
 fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<Mention> {
-    // What is declared on a line, and what is known to be named there.
-    let mut known: HashSet<(Line, &str)> = HashSet::new();
-    for node in graph.declarations_of(file) {
-        known.insert((node.syntax.lines.first, &node.syntax.name));
-    }
-    for (line, to) in
-        graph.references_of(file).iter().filter_map(|it| Some((it.line, it.target.declaration()?)))
-    {
-        known.insert((line, &graph.declarations[to.index()].syntax.name));
-    }
+    let known = resolved_names(graph, file);
     let text = uncommented(file, text);
     let lines = text.lines().count() as u32;
-    // Those inside others come after them: the last that takes a line has it.
-    let mut of = vec![DeclarationId::from(file.declarations.start); lines as usize + 1];
-    for node in graph.declarations_of(file) {
-        let (first, last) = (u32::from(node.syntax.lines.first), u32::from(node.syntax.lines.last));
-        of[first.min(lines) as usize..=last.min(lines) as usize].fill(node.id);
-    }
+    let of = line_owners(graph, file, lines);
     let mut found: BTreeMap<(DeclarationId, &str), Mention> = BTreeMap::new();
     let numbers = iter::successors(Some(Line::from(1)), |line| Some(line.next()));
     for (line, written) in numbers.zip(text.lines()) {
@@ -95,4 +81,29 @@ fn uncommented(file: &File, text: &str) -> String {
         blank.replace_range(own, &spaces.collect::<String>());
     }
     blank
+}
+
+/// Suppress text matches already accounted for by the graph.
+fn resolved_names<'a>(graph: &'a Graph, file: &'a File) -> HashSet<(Line, &'a str)> {
+    // What is declared on a line, and what is known to be named there.
+    let mut known: HashSet<(Line, &str)> = HashSet::new();
+    for node in graph.declarations_of(file) {
+        known.insert((node.syntax.lines.first, &node.syntax.name));
+    }
+    for (line, to) in
+        graph.references_of(file).iter().filter_map(|it| Some((it.line, it.target.declaration()?)))
+    {
+        known.insert((line, &graph.declarations[to.index()].syntax.name));
+    }
+    known
+}
+
+fn line_owners(graph: &Graph, file: &File, lines: u32) -> Vec<DeclarationId> {
+    // Those inside others come after them: the last that takes a line has it.
+    let mut of = vec![DeclarationId::from(file.declarations.start); lines as usize + 1];
+    for node in graph.declarations_of(file) {
+        let (first, last) = (u32::from(node.syntax.lines.first), u32::from(node.syntax.lines.last));
+        of[first.min(lines) as usize..=last.min(lines) as usize].fill(node.id);
+    }
+    of
 }

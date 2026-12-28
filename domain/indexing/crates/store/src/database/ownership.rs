@@ -8,6 +8,10 @@ use super::failure::database_error;
 
 pub(crate) const DECLARATION: &str = "declaration";
 
+pub(crate) const ANNOTATION: &str = "annotation";
+pub(crate) const START_LINE: &str = "start_line";
+pub(crate) const WORKFLOW_ID: &str = "workflow_id";
+
 pub(crate) const DOCUMENTS: &str = "docs_documents";
 
 pub(crate) const TEMPLATES: &str = "docs_templates";
@@ -56,27 +60,31 @@ fn project(db: &Connection) -> rusqlite::Result<bool> {
 }
 
 /// Check stable columns, allowing additions and unrelated tables. Older indexes used
-/// `symbol` before `declaration`; their notes have the same fields as today's.
+/// `symbol` before `declaration`; a legacy note table may still carry user data.
 fn recognized(db: &Connection, table: &str) -> rusqlite::Result<bool> {
     let (key, fields): (&[&str], &[&str]) = match table {
         "architecture_state" => (&["path"], &["content"]),
         WORKFLOW_DEFINITION => (&["kind", "id"], &["content"]),
         "workflow_run" | TEMPLATES => (&["id"], &["content"]),
         DOCUMENTS => (&["id"], &["template", "body", "hashes", "generation"]),
+        ANNOTATION => (
+            &["id"],
+            &[
+                "subject",
+                "path",
+                START_LINE,
+                "end_line",
+                "digest",
+                "note",
+                "generation",
+                WORKFLOW_ID,
+            ],
+        ),
         "note" => (&["id"], &["path", "symbol", "author", "text"]),
         DECLARATION | "symbol" => (&["id"], &["file", "parent", "kind", "name", "first", "last"]),
         _ => return Ok(false),
     };
-    matches_columns(db, table, key, fields)
-}
-
-/// Matching the primary key also rules out incidental column names in unrelated tables.
-fn matches_columns(
-    db: &Connection,
-    table: &str,
-    key: &[&str],
-    fields: &[&str],
-) -> rusqlite::Result<bool> {
+    // Match the primary key too. Incidental column names are insufficient.
     let sql = "SELECT name, pk FROM pragma_table_info(?1, 'main') ORDER BY pk";
     let mut query = db.prepare(sql)?;
     let mut rows = query.query([table])?;

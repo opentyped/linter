@@ -60,11 +60,12 @@ impl Addition {
         if !self.lacking.is_empty() {
             let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
             return Some(format!(
-                "it uses others it does not name: linter add {}",
+                "it uses others it does not name: stopslop add {}",
                 lacking.join(" ")
             ));
         }
-        (!self.locked).then(|| "it is not locked, as it was changed before: linter lock".to_owned())
+        (!self.locked)
+            .then(|| "it is not locked, as it was changed before: stopslop lock".to_owned())
     }
 }
 
@@ -72,13 +73,13 @@ impl Addition {
 impl Display for Addition {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         let mut says: Vec<String> =
-            self.added.iter().map(|name| format!("arch.spec names `{name}` now")).collect();
+            self.added.iter().map(|name| format!("stopslop.spec names `{name}` now")).collect();
         if self.added.is_empty() {
-            says.push("arch.spec names that already".to_owned());
+            says.push("stopslop.spec names that already".to_owned());
         }
         if !self.idle.is_empty() {
             let idle = self.idle.join(" ");
-            says.push(format!("no line uses it yet, and how one does: linter describe {idle}"));
+            says.push(format!("no line uses it yet, and how one does: stopslop describe {idle}"));
         }
         says.extend(self.hint());
         f.write_str(&says.join("\n"))

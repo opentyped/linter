@@ -1,13 +1,13 @@
 name: entities
 about: Decides which types there are, what each stands for and is responsible for, and what it can be asked.
 after: [layout]
-writes: [arch/arch.spec, goal.md]
+writes: [stopslop/stopslop.spec, goal.md]
 skills: [design/entities, design/naming, design/functions, objectives/storage, design/errors, method/refactor, structure/layers]
 done:
   rules: [cohesive, empty, each]
   clean: true
 brief: |
-  Take one layer at a time, the most general first. Find what it is made of, and have the linter hold it.
+  Take one layer at a time, the most general first. Find what it is made of, and have Stopslop hold it.
 
   1. Requirements first, and no type before them. `show` who uses the layer, and write down in a sentence
      each what they ask of it. What nobody asks for is not designed, but proposed to be removed.

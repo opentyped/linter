@@ -36,7 +36,7 @@ mod tests {
 
     #[test]
     fn readers_share_a_generation_until_the_last_answer_finishes() -> Result<()> {
-        let path = std::env::temp_dir().join(format!("linter-readers-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("stopslop-readers-{}", std::process::id()));
         create_dir_all(&path)?;
         let storage = Storage::Cache(path.clone());
         let first = Lock::read(&storage)?;

@@ -54,13 +54,15 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
     for _ in 0..2 {
         let refused = Arch::init(&place, &catalog, &cache).err().map(|error| error.to_string());
         assert!(refused.is_some_and(|error| error.starts_with("downloading")));
-        assert!(!place.join("arch").exists());
+        assert!(!place.join("stopslop").exists());
     }
     let none = Arch::open(&place, &cache).err().map(error::Error::from);
     assert_eq!(none.as_ref().and_then(|e| e.reason.as_deref()), Some(arch::MISSING_SPEC));
-    // Who begins is told what to do with what is wrong already. What the release was built with is not fetched.
+    // A new project already has its lock and can run its first check.
     let catalog = built(entries)?;
-    assert!(Arch::init(&place, &catalog, &cache)?.text().contains("`linter accept`"));
+    let arch = Arch::init(&place, &catalog, &cache)?;
+    arch.locked()??;
+    assert!(arch.text().contains("`stopslop check`"));
     assert!(Arch::open(&place, &cache).is_ok() && Arch::init(&place, &catalog, &cache).is_err());
     Ok(())
 }
@@ -68,20 +70,20 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
 #[test]
 fn a_spec_that_cannot_be_written_leaves_no_lock() -> Result<()> {
     let place = repository("unwritten")?;
-    create_dir_all(place.join("arch"))?;
+    create_dir_all(place.join("stopslop"))?;
     // Where the spec would be is a link to where nothing can be written.
-    symlink(place.join("none/arch.spec"), place.join("arch/arch.spec"))?;
+    symlink(place.join("none/stopslop.spec"), place.join("stopslop/stopslop.spec"))?;
     assert!(Arch::init(&place, &built(entries()?)?, &Cache::locate()?).is_err());
-    assert!(!place.join("arch/arch.db").exists());
-    assert!(!place.join("arch/arch.lock").exists());
+    assert!(!place.join("stopslop/stopslop.db").exists());
+    assert!(!place.join("stopslop/stopslop.lock").exists());
     Ok(())
 }
 
 #[test]
 fn a_spec_above_is_named() -> Result<()> {
     let place = repository("below")?;
-    create_dir_all(place.join("arch"))?;
-    write(place.join("arch/arch.spec"), "")?;
+    create_dir_all(place.join("stopslop"))?;
+    write(place.join("stopslop/stopslop.spec"), "")?;
     create_dir_all(place.join("app"))?;
     write(place.join("app/main.js"), "export const two = 2;\n")?;
     let refused = Arch::init(&place.join("app"), &built(entries()?)?, &Cache::locate()?);

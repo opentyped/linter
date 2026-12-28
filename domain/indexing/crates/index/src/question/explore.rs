@@ -42,7 +42,7 @@ fn piece(subject: &Subject, code: Code) -> Result<Piece> {
     let callers = subject.callers()?;
     Ok(Piece {
         declaration: answer::Declaration::from(subject.declaration()),
-        notes: subject.notes()?,
+        annotations: subject.annotations()?,
         users: callers.certain().len(),
         maybe: callers.maybe().len(),
         code,

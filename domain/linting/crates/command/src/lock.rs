@@ -2,7 +2,14 @@
 
 use anyhow::Result;
 use arch::{Arch, catalog::Catalog};
-use spec::Lock;
+use spec::{Lock, Stored as _};
+
+/// Only an explicit export publishes the lock outside the project database.
+pub(crate) fn export(arch: &Arch) -> Result<String> {
+    let approved = arch.locked()?.map_err(arch::NoLock::failure)?;
+    arch::export_lock(&arch.root.directory, &approved)?;
+    Ok(format!("locked and exported {}", Lock::FILE))
+}
 
 /// Locks the spec of `arch` as it is: what was locked already stays so, and what is of the release is as it was
 /// released.

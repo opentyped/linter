@@ -42,7 +42,7 @@ pub(crate) fn directory_error(error: Error) -> Error {
     classify(error, Kind::Internal, "cannot access the project directory")
 }
 
-/// That there is no lock of a spec's very text, and why: checking it waits for `linter lock`.
+/// That there is no lock of a spec's very text, and why: checking it waits for `stopslop lock`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoLock {
     /// There is no stored lock.
@@ -63,9 +63,9 @@ impl NoLock {
 impl Display for NoLock {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.write_str(match self {
-            Self::Missing => "there is no architecture lock: run `linter lock`",
+            Self::Missing => "there is no architecture lock: run `stopslop lock`",
             Self::Changed => {
-                "arch.spec changed since it was locked: run `linter lock` if it is meant"
+                "stopslop.spec changed since it was locked: run `stopslop lock` if it is meant"
             }
         })
     }
@@ -84,7 +84,7 @@ mod tests {
         for reason in [NoLock::Missing, NoLock::Changed] {
             let failure = Failure::from(reason.failure());
             assert_eq!(failure.kind, Kind::FailedPrecondition);
-            assert!(failure.message.contains("linter lock"));
+            assert!(failure.message.contains("stopslop lock"));
         }
     }
 
@@ -95,8 +95,8 @@ mod tests {
             crate::finished("\nundeclared\n").err().context("accepted an undeclared rule")?;
         let failure = Failure::from(error);
         assert_eq!(failure.kind, Kind::InvalidArgument);
-        assert!(failure.message.contains("arch.spec:2"));
-        assert!(failure.message.contains("linter add undeclared"));
+        assert!(failure.message.contains("stopslop.spec:2"));
+        assert!(failure.message.contains("stopslop add undeclared"));
         Ok(())
     }
 

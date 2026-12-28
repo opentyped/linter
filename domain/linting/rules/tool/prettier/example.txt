@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 rule "prettier" { run "node_modules/.bin/prettier" }
 
 layer "silent" "silent" { prettier "src" }

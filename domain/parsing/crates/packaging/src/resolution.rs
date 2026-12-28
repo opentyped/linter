@@ -4,9 +4,7 @@ use anyhow::Result;
 
 use crate::{
     Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
-    contract::{self, manifests::Fit},
-    manifests::ManifestMap,
-    membership::Membership,
+    contract::manifests::Fit, manifests::ManifestMap, membership::Membership,
 };
 
 /// Has `one`, which the manifest at `path` of `manifests` states, be from where it is taken: a
@@ -20,12 +18,14 @@ pub(crate) fn resolve(
     membership: &Membership,
     pack: &Pack,
 ) -> Result<()> {
+    let resolver = Resolver { path, manifests, membership, pack };
     if matches!(one.source, Source::Member | Source::Linked) {
-        one.source = named(one, path, manifests, membership, pack)?;
+        one.source = resolver.named(one)?;
     }
-    if matches!(one.source, Source::Registry | Source::Unknown) {
-        let replaced = replaced(one, path, manifests, membership, pack)?;
-        one.source = replaced.unwrap_or_else(|| one.source.clone());
+    if matches!(one.source, Source::Registry | Source::Unknown)
+        && let Some(source) = resolver.replacement(one)?
+    {
+        one.source = source;
     }
     let Source::Local(directory) = &one.source else { return Ok(()) };
     let mut there = manifests.in_directory(directory);
@@ -35,130 +35,111 @@ pub(crate) fn resolve(
     Ok(())
 }
 
-/// Where the package of the project that `one`, stated at `path`, is by its name is: the one of
-/// that name that shares a workspace with it, else the one in the project, when it is by name;
-/// when together, the one that shares a workspace with it where it fits, else a registry.
-fn named(
-    one: &Dependency,
-    path: &str,
-    manifests: &ManifestMap,
-    membership: &Membership,
-    pack: &Pack,
-) -> Result<Source> {
-    let all = manifests.find_by_name(&one.package);
-    let (near, far): (Vec<_>, Vec<_>) =
-        all.partition(|(it, _)| membership.shares_workspace(it, path));
-    Ok(match (&one.source, near.as_slice(), far.as_slice()) {
-        (Source::Linked, [(it, said)], _) => {
-            together(it, said, &one.requirement, membership.linking(path), pack)?
-        }
-        (Source::Linked, [], _) => Source::Registry,
-        (Source::Member, [(it, _)], _) | (Source::Member, [], [(it, _)]) => {
-            Source::Local(path::directory(it).to_owned())
-        }
-        _ => Source::Unknown,
-    })
-}
-
-/// Where the manifest at `found`, which says `said`, is taken from, when `requirement` is what will
-/// do and its workspaces take a member as `linking` says.
-fn together(
-    found: &str,
-    said: &contract::manifests::Manifest,
-    requirement: &Requirement,
-    linking: Linking,
-    pack: &Pack,
-) -> Result<Source> {
-    let own = match &said.version {
-        Version::Said(version) => Some(version.as_str()),
-        Version::Unsaid => None,
-        Version::Unknown => return Ok(Source::Unknown),
-    };
-    let Requirement::Said(requirement) = requirement else { return Ok(Source::Unknown) };
-    let linked = match linking {
-        Linking::WhenFits => Fit::Yes,
-        Linking::Never => Fit::No,
-        Linking::Unknown => Fit::Unknown,
-    };
-    Ok(match pack.fits(own, requirement)?.and(linked) {
-        Fit::Yes => Source::Local(path::directory(found).to_owned()),
-        Fit::No => Source::Registry,
-        Fit::Unknown => Source::Unknown,
-    })
-}
-
-/// Where `one`, stated at `path`, is taken from instead, when the first replacement in force for
-/// it holds; not known when it may hold.
-fn replaced(
-    one: &Dependency,
-    path: &str,
-    manifests: &ManifestMap,
-    membership: &Membership,
-    pack: &Pack,
-) -> Result<Option<Source>> {
-    let replacements = replacements(path, manifests, membership);
-    for it in replacements.into_iter().filter(|it| it.by.package == one.package) {
-        let source = match &it.by.source {
-            Source::Member => named(&it.by, path, manifests, membership, pack)?,
-            source => source.clone(),
-        };
-        if !matches!(source, Source::Local(_) | Source::Address(_)) {
-            continue;
-        }
-        let of = match (&it.version, &one.requirement) {
-            (Version::Unsaid, _) => Fit::Yes,
-            (Version::Said(of), Requirement::Said(requirement)) if of == requirement => Fit::Yes,
-            (Version::Said(_), _) => Fit::No,
-            (Version::Unknown, _) => Fit::Unknown,
-        };
-        let fits =
-            if it.when_fits { fits(&it.by, &one.requirement, manifests, pack)? } else { Fit::Yes };
-        match of.and(fits) {
-            Fit::No => {}
-            Fit::Yes => return Ok(Some(source)),
-            Fit::Unknown => return Ok(Some(Source::Unknown)),
-        }
-    }
-    Ok(None)
-}
-
-/// What the manifest at `path` of `manifests` takes instead of what it asks for, the first that
-/// holds deciding: what its workspaces in the deepest directory that has one say, then the
-/// manifests there, then where one of those workspaces is joint, those that share a
-/// workspace with it. Its own, where it is in none.
-fn replacements<'a>(
-    path: &str,
+/// Resolve both dependencies and their replacements from the declaring manifest's workspaces.
+struct Resolver<'a> {
+    path: &'a str,
     manifests: &'a ManifestMap,
-    membership: &Membership<'a>,
-) -> Vec<&'a Replacement> {
-    let around: Vec<&Workspace> = membership.workspaces(path).collect();
-    let Some(nearest) = around.iter().map(|one| one.directory()).max_by_key(|it| it.len()) else {
-        return manifests.get(path).into_iter().flat_map(|one| &one.replacements).collect();
-    };
-    let there: Vec<&Workspace> =
-        around.into_iter().filter(|one| one.directory() == nearest).collect();
-    let said = there.iter().flat_map(|one| &one.replacements);
-    let roots = manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
-    let joint = there.iter().any(|one| one.reach == Reach::Workspace);
-    let fellows = |(one, _): &(&String, _)| joint && membership.shares_workspace(one, path);
-    let fellows = manifests.into_iter().filter(fellows);
-    said.chain(roots).chain(fellows.flat_map(|(_, one)| &one.replacements)).collect()
+    membership: &'a Membership<'a>,
+    pack: &'a Pack,
 }
 
-/// Whether the package of `manifests` in the directory `by` is taken from is one that
-/// `requirement` takes.
-fn fits(
-    by: &Dependency,
-    requirement: &Requirement,
-    manifests: &ManifestMap,
-    pack: &Pack,
-) -> Result<Fit> {
-    let Source::Local(directory) = &by.source else { return Ok(Fit::Unknown) };
-    let mut there = manifests.in_directory(directory);
-    match (there.next().map(|(_, it)| &it.version), requirement) {
-        (Some(Version::Said(own)), Requirement::Said(requirement)) => {
-            pack.fits(Some(own), requirement)
+impl Resolver<'_> {
+    /// Prefer a unique workspace member. Only an explicit member can fall back to a unique
+    /// package elsewhere in the project.
+    fn named(&self, one: &Dependency) -> Result<Source> {
+        let all = self.manifests.find_by_name(&one.package);
+        let (near, far): (Vec<_>, Vec<_>) =
+            all.partition(|(it, _)| self.membership.shares_workspace(it, self.path));
+        Ok(match (&one.source, near.as_slice(), far.as_slice()) {
+            (Source::Linked, [(it, said)], _) => {
+                self.linked(it, &said.version, &one.requirement)?
+            }
+            (Source::Linked, [], _) => Source::Registry,
+            (Source::Member, [(it, _)], _) | (Source::Member, [], [(it, _)]) => {
+                Source::Local(path::directory(it).to_owned())
+            }
+            _ => Source::Unknown,
+        })
+    }
+
+    /// Link a workspace member only when its version fits and the workspace permits it.
+    fn linked(&self, found: &str, version: &Version, requirement: &Requirement) -> Result<Source> {
+        let own = match version {
+            Version::Said(version) => Some(version.as_str()),
+            Version::Unsaid => None,
+            Version::Unknown => return Ok(Source::Unknown),
+        };
+        let Requirement::Said(requirement) = requirement else { return Ok(Source::Unknown) };
+        let linked = match self.membership.linking(self.path) {
+            Linking::WhenFits => Fit::Yes,
+            Linking::Never => Fit::No,
+            Linking::Unknown => Fit::Unknown,
+        };
+        Ok(match self.pack.fits(own, requirement)?.and(linked) {
+            Fit::Yes => Source::Local(path::directory(found).to_owned()),
+            Fit::No => Source::Registry,
+            Fit::Unknown => Source::Unknown,
+        })
+    }
+
+    /// The first applicable replacement decides the source, even when its fit is uncertain.
+    fn replacement(&self, one: &Dependency) -> Result<Option<Source>> {
+        for it in self.replacements().into_iter().filter(|it| it.by.package == one.package) {
+            let source = match &it.by.source {
+                Source::Member => self.named(&it.by)?,
+                source => source.clone(),
+            };
+            if !matches!(source, Source::Local(_) | Source::Address(_)) {
+                continue;
+            }
+            let of = match (&it.version, &one.requirement) {
+                (Version::Unsaid, _) => Fit::Yes,
+                (Version::Said(of), Requirement::Said(requirement)) if of == requirement => {
+                    Fit::Yes
+                }
+                (Version::Said(_), _) => Fit::No,
+                (Version::Unknown, _) => Fit::Unknown,
+            };
+            let fits =
+                if it.when_fits { self.fits(&it.by.source, &one.requirement)? } else { Fit::Yes };
+            match of.and(fits) {
+                Fit::No => {}
+                Fit::Yes => return Ok(Some(source)),
+                Fit::Unknown => return Ok(Some(Source::Unknown)),
+            }
         }
-        _ => Ok(Fit::Unknown),
+        Ok(None)
+    }
+
+    /// The nearest workspaces' replacements, then their roots', then fellow members' for a
+    /// joint workspace. Outside a workspace, only the declaring manifest's replacements apply.
+    fn replacements(&self) -> Vec<&Replacement> {
+        let around: Vec<&Workspace> = self.membership.workspaces(self.path).collect();
+        let nearest = around.iter().map(|one| one.directory()).max_by_key(|it| it.len());
+        let Some(nearest) = nearest else {
+            let own = self.manifests.get(self.path);
+            return own.into_iter().flat_map(|one| &one.replacements).collect();
+        };
+        let there: Vec<&Workspace> =
+            around.into_iter().filter(|one| one.directory() == nearest).collect();
+        let said = there.iter().flat_map(|one| &one.replacements);
+        let roots = self.manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
+        let joint = there.iter().any(|one| one.reach == Reach::Workspace);
+        let fellows =
+            |(one, _): &(&String, _)| joint && self.membership.shares_workspace(one, self.path);
+        let fellows = self.manifests.into_iter().filter(fellows);
+        said.chain(roots).chain(fellows.flat_map(|(_, one)| &one.replacements)).collect()
+    }
+
+    /// Whether the replacement's declared local source satisfies the requested version.
+    fn fits(&self, source: &Source, requirement: &Requirement) -> Result<Fit> {
+        let Source::Local(directory) = source else { return Ok(Fit::Unknown) };
+        let mut there = self.manifests.in_directory(directory);
+        match (there.next().map(|(_, it)| &it.version), requirement) {
+            (Some(Version::Said(own)), Requirement::Said(requirement)) => {
+                self.pack.fits(Some(own), requirement)
+            }
+            _ => Ok(Fit::Unknown),
+        }
     }
 }

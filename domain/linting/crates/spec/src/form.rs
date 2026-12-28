@@ -1,4 +1,4 @@
-//! A spec as `linter fmt` writes it: the same spec, in the one form it has. What says the same is in one
+//! A spec as `stopslop fmt` writes it: the same spec, in the one form it has. What says the same is in one
 //! place, the most general first: languages, rules, what is left out, the checks of everything, then the
 //! layers. Comments stay with what they are written above, and a line between two things stays one.
 

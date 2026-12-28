@@ -1,0 +1,117 @@
+import { Button } from '@mui/material';
+import { useState } from 'react';
+
+import { Fields } from './fields';
+import { Graph } from './graph';
+import {
+  blank,
+  type Catalog,
+  type Document,
+  type Kind,
+  part,
+  records,
+  type Step,
+  validId,
+} from './model';
+import { Start } from './runs';
+import * as S from './styles';
+
+type Props = {
+  catalog: Catalog;
+  kind: Kind;
+  original?: Document;
+  group: string;
+  save: (value: Document) => void;
+  remove: (id: string) => void;
+  start: (request: string, mode: string) => void;
+  dirty: (changed: boolean) => void;
+};
+
+function stageIssue(steps: Step[]) {
+  if (!steps.length || steps.some((step) => !step.tasks.length))
+    return 'Add at least one task per stage';
+  const names = steps.map((step) => step.name);
+  if (!names.every((name) => part.test(name)))
+    return 'Use lowercase stage names with digits, - or _';
+  if (new Set(names).size !== names.length) return 'Use unique stage names';
+  return '';
+}
+
+export function Editor({ catalog, kind, original, group, save, remove, start, dirty }: Props) {
+  const base = original ?? blank(kind, group);
+  const [value, set] = useState(base);
+  const changed = JSON.stringify(value) !== JSON.stringify(base);
+  const change = (next: Document) => {
+    set(next);
+    dirty(JSON.stringify(next) !== JSON.stringify(base));
+  };
+  const workflow = 'steps' in value;
+
+  function validationMessage() {
+    if (!validId(value.id, kind)) return 'Enter a valid name';
+    if (!original && records(catalog, kind).some((item) => item.id === value.id))
+      return 'Name already in use';
+    return workflow ? stageIssue(value.steps) : '';
+  }
+
+  const issue = validationMessage();
+  const skills = catalog.skills.map((skill) => skill.id);
+  const Container = workflow ? 'div' : S.Scroll;
+  return (
+    <S.Editor>
+      <S.Bar>
+        <h2>{original?.id ?? 'New ' + kind}</h2>
+        <S.Actions>
+          {original && (
+            <Button
+              color="error"
+              onClick={() => {
+                if (confirm('Delete ' + original.id + '?')) remove(original.id);
+              }}
+            >
+              Delete
+            </Button>
+          )}
+          {changed && (
+            <Button
+              onClick={() => {
+                change(base);
+              }}
+            >
+              Reset
+            </Button>
+          )}
+          <Button
+            variant="contained"
+            disabled={!changed || !!issue}
+            onClick={() => {
+              save(value);
+            }}
+          >
+            Save {kind}
+          </Button>
+        </S.Actions>
+      </S.Bar>
+      {issue && <S.Hint>{issue}</S.Hint>}
+      <Container>
+        <Fields {...{ kind, value, change, skills }} existing={!!original} />
+      </Container>
+      {workflow && (
+        <>
+          <Graph
+            steps={value.steps}
+            tasks={catalog.tasks}
+            change={(steps) => {
+              change({ ...value, steps });
+            }}
+          />
+          {original && !changed ? (
+            <Start name={value.id} start={start} />
+          ) : (
+            <S.Hint>Save the workflow to start a run.</S.Hint>
+          )}
+        </>
+      )}
+    </S.Editor>
+  );
+}

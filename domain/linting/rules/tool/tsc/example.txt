@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 language "typescript"
 ignore "*/node_modules/**" reason="stands in for what npm installs"
 rule "tsc" { run "node_modules/.bin/tsc" }

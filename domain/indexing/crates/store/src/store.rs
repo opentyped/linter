@@ -3,7 +3,7 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::{
-    Notes, Snapshot,
+    Snapshot,
     code::{Declaration, Declarations, Dependents, Files, Fingerprint, Mentions, References},
     database::{Database, path},
     embedding::{DigestMap, Encoder, Vectors},
@@ -19,7 +19,7 @@ impl Store {
     /// What it is called, in the directory it is kept in.
     pub const FILE: &str = path::FILE;
 
-    /// Open a prepared directory, importing cached notes only on first creation.
+    /// Open a prepared directory, importing a cached index only on first creation.
     ///
     /// # Errors
     /// Returns an error if the directory cannot be locked or the database cannot be copied or opened.
@@ -144,11 +144,5 @@ impl Store {
     #[must_use]
     pub fn dependents(&self) -> Dependents<'_> {
         Dependents::from(&self.database)
-    }
-
-    /// What was said of the code.
-    #[must_use]
-    pub fn notes(&self) -> Notes<'_> {
-        Notes::from(&self.database)
     }
 }

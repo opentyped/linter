@@ -15,7 +15,7 @@ pub struct Finding {
 /// Where a finding is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Location {
-    /// The spec itself: the linter gives it the line that asked.
+    /// The spec itself: Stopslop gives it the line that asked.
     Spec,
     /// A file or a directory, and the line when it is about one.
     At(Path, Option<Line>),
@@ -65,13 +65,13 @@ impl Finding {
         Self { hint, ..self }
     }
 
-    /// The same, and nothing lets it off: neither a `linter:allow` comment nor an `except`.
+    /// The same, and nothing lets it off: neither a `stopslop:allow` comment nor an `except`.
     #[must_use]
     pub fn firm(self) -> Self {
         Self { firm: true, ..self }
     }
 
-    /// As it is sent to the linter.
+    /// As it is sent to Stopslop.
     pub(crate) fn sent(self) -> contract::Finding {
         let (path, line) = match self.location {
             Location::Spec => (SPEC.to_owned(), None),
@@ -81,5 +81,5 @@ impl Finding {
     }
 }
 
-/// Where the linter has the spec, as `spec::Spec::FILE` says: a rule's module cannot take that crate.
-const SPEC: &str = "arch/arch.spec";
+/// Where Stopslop has the spec, as `spec::Spec::FILE` says: a rule's module cannot take that crate.
+const SPEC: &str = "stopslop/stopslop.spec";

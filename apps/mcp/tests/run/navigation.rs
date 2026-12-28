@@ -1,4 +1,7 @@
 //! Depth controls source visibility. Continuation offsets must not lose or repeat results.
+#[path = "context.rs"]
+mod context;
+
 use super::{Agent, item, made};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
@@ -125,6 +128,149 @@ fn startup_queries_find_programs_despite_symbol_and_documentation_collisions() -
     Ok(())
 }
 
+#[test]
+fn scoped_search_selects_the_right_method_on_a_shared_line() -> Result<()> {
+    let place = made("scoped-methods")?;
+    std::fs::create_dir_all(place.join("src"))?;
+    write(
+        place.join("src/fees.ts"),
+        "class Overseas { quote() { return 1; } tax() {} } class Local { quote() {} }\n",
+    )?;
+    write(place.join("fees.py"), "class Overseas:\n    def quote(self):\n        return 3\n")?;
+    let mut agent = Agent::at(&place)?;
+    let both = agent.reply("code_search", &json!({"query":"Overseas.quote"}))?;
+    assert_eq!(targets(&both)?.len(), 2, "{both}");
+    for scope in ["src", "src/fees.ts"] {
+        let hits =
+            agent.reply("code_search", &json!({"query":"Overseas.quote", "within":scope}))?;
+        let selected = targets(&hits)?;
+        assert_eq!(selected, ["src/fees.ts:Overseas.quote"], "{hits}");
+        let page = agent.reply("code_expand", &json!({"targets":selected}))?;
+        let found = item(&page, "selected")?;
+        assert!(found["label"].as_str().is_some_and(|s| s.contains("quote")), "{page}");
+        assert_eq!(found["target"], selected[0]);
+    }
+    let args = json!({"targets":["src/fees.ts:Overseas"]});
+    let outline = agent.reply("code_outline", &args)?;
+    assert_eq!(
+        targets(&outline)?,
+        ["src/fees.ts:Overseas", "src/fees.ts:Overseas.quote", "src/fees.ts:Overseas.tax"]
+    );
+    let args = json!({"targets":["src/fees.ts:Overseas.quote"],"depth":0});
+    assert_eq!(targets(&agent.reply("code_outline", &args)?)?, ["src/fees.ts:Overseas.quote"]);
+    Ok(())
+}
+
+#[test]
+fn outline_follows_the_selected_type_into_its_impl() -> Result<()> {
+    let place = super::empty_repository("separate-impls")?;
+    write(
+        place.join("types.rs"),
+        "struct A; struct B;\nimpl A { fn f(&self) { fn local() {} local(); } } impl B { fn f(&self) {} }\n",
+    )?;
+    let mut agent = Agent::at(&place)?;
+    let args = json!({"targets":["types.rs:A"],"depth":1});
+    assert_eq!(targets(&agent.reply("code_outline", &args)?)?, ["types.rs:A", "types.rs:A.f"]);
+    let args = json!({"targets":["types.rs:A"],"depth":2});
+    assert_eq!(
+        targets(&agent.reply("code_outline", &args)?)?,
+        ["types.rs:A", "types.rs:A.f", "types.rs:A.f.local"]
+    );
+    Ok(())
+}
+
+#[test]
+fn outline_keeps_nested_fields_when_the_receiver_and_method_are_filtered_out() -> Result<()> {
+    let place = super::empty_repository("receiver-fields")?;
+    write(
+        place.join("fees.go"),
+        "package fees\ntype A struct{}\nfunc (a A) f() { type Local struct { count int }; _ = Local{} }\n",
+    )?;
+    let mut agent = Agent::at(&place)?;
+    let args = json!({"targets":["fees.go:A"],"kind":"field"});
+    assert_eq!(targets(&agent.reply("code_outline", &args)?)?, ["fees.go:A.f.Local.count"]);
+    Ok(())
+}
+
+#[test]
+fn impact_keeps_callers_that_begin_on_the_selected_line() -> Result<()> {
+    let place = super::empty_repository("inline-callers")?;
+    let file = place.join("fees.ts");
+    let fee = "export function fee() { return 1; }";
+    let pay = "export function pay() { return fee(); }";
+    let checkout = "export function checkout() { return pay(); }";
+    write(&file, format!("{fee} {pay} {checkout}\n"))?;
+    let mut agent = Agent::at(&place)?;
+    let line = json!({"targets":["fees.ts:1"]});
+    agent.refused("code_impact", &line, "fees.ts:pay")?;
+    let context = agent.reply("code_expand", &json!({"targets":["fees.ts:1"],"context":0}))?;
+    assert_eq!(item(&context, "selected")?["source"], format!("{fee} {pay} {checkout}"));
+    let args = json!({"targets":["fees.ts:fee"],"depth":1});
+    let expanded = agent.reply("code_expand", &args)?;
+    assert_eq!(item(&expanded, "consumer")?["target"], "fees.ts:pay");
+    assert_eq!(targets(&agent.reply("code_impact", &args)?)?, ["fees.ts:pay"]);
+    let args = json!({"targets":["fees.ts:fee"],"depth":2});
+    assert_eq!(targets(&agent.reply("code_impact", &args)?)?, ["fees.ts:pay", "fees.ts:checkout"]);
+    write(file, format!("{fee}\n{pay}\n{checkout}\n"))?;
+    assert_eq!(targets(&agent.reply("code_impact", &line)?)?, ["fees.ts:2", "fees.ts:3"]);
+    Ok(())
+}
+
+#[test]
+fn accessor_targets_round_trip_without_changing_their_labels() -> Result<()> {
+    let place = super::empty_repository("inline-accessors")?;
+    let file = place.join("ledger.ts");
+    let get = "get amount() { return 1; }";
+    let set = "set amount(n: number) {}";
+    write(&file, format!("class Ledger {{ {get} {set} }}\n"))?;
+    let mut agent = Agent::at(&place)?;
+    let query = json!({"query":"Ledger.amount"});
+    let search = agent.reply("code_search", &query)?;
+    let hits = targets(&search)?;
+    assert_eq!(hits, ["ledger.ts:Ledger.amount#1", "ledger.ts:Ledger.amount#2"]);
+    for (target, signature) in hits.iter().zip(["Ledger.amount()", "Ledger.amount(n: number)"]) {
+        let args = json!({"targets":[target]});
+        let page = agent.reply("code_expand", &args)?;
+        let selected = item(&page, "selected")?;
+        assert_eq!(selected["target"], *target);
+        assert!(selected["label"].as_str().is_some_and(|s| s.contains(signature)), "{page}");
+        assert_eq!(targets(&agent.reply("code_outline", &args)?)?, [*target]);
+        let impact = agent.reply("code_impact", &args)?;
+        assert!(targets(&impact)?.is_empty(), "{target} returned {impact}");
+        let exact = agent.reply("code_search", &json!({"query":target}))?;
+        assert_eq!(targets(&exact)?, [*target]);
+    }
+    write(file, format!("class Ledger {{\n{get}\n{set}\n}}\n"))?;
+    assert_eq!(targets(&agent.reply("code_search", &query)?)?, ["ledger.ts:2", "ledger.ts:3"]);
+    Ok(())
+}
+
+#[test]
+fn quoted_method_targets_preserve_punctuation_and_accessor_identity() -> Result<()> {
+    let place = super::empty_repository("quoted-targets")?;
+    let code =
+        r#"class C { "x.y"(){} get "x:y"(){return 1} set "x:y"(v){} "x::y"(){} "x%3Ay"(){} }"#;
+    write(place.join("fees.js"), code)?;
+    let mut agent = Agent::at(&place)?;
+    let args = json!({"targets":["fees.js:C"],"kind":"method","depth":1});
+    let page = agent.reply("code_outline", &args)?;
+    let hits = targets(&page)?;
+    assert_eq!(hits.len(), 5, "{page}");
+    let names = [r#""x.y"()"#, r#""x:y"()"#, r#""x:y"(v)"#, r#""x::y"()"#, r#""x%3Ay"()"#];
+    for (target, name) in hits.into_iter().zip(names) {
+        let args = json!({"targets":[target]});
+        let expanded = agent.reply("code_expand", &args)?;
+        let selected = item(&expanded, "selected")?;
+        assert_eq!(selected["target"], target);
+        assert!(selected["label"].as_str().is_some_and(|s| s.contains(name)), "{expanded}");
+        let exact = agent.reply("code_search", &json!({"query":target}))?;
+        assert_eq!(targets(&exact)?, [target]);
+        assert_eq!(targets(&agent.reply("code_outline", &args)?)?, [target]);
+        agent.reply("code_impact", &args)?;
+    }
+    Ok(())
+}
+
 fn targets(page: &Value) -> Result<Vec<&str>> {
     page["files"]
         .as_array()
@@ -133,6 +279,45 @@ fn targets(page: &Value) -> Result<Vec<&str>> {
         .flat_map(|group| group["items"].as_array().into_iter().flatten())
         .map(|item| item["target"].as_str().context("missing target"))
         .collect()
+}
+
+#[test]
+fn ignored_markers_refresh_indexed_files_and_callers() -> Result<()> {
+    let place = made("installation-markers")?;
+    write(place.join(".gitignore"), "pyvenv.cfg\nignored.txt\n")?;
+    for directory in ["library/a", "library/b"] {
+        let folder = place.join(directory);
+        std::fs::create_dir_all(&folder)?;
+        write(folder.join("fee.py"), "from bank import save\n\ndef amount(): return save(1)\n")?;
+        write(folder.join("notes.txt"), "example\n")?;
+    }
+    let mut agent = Agent::at(&place)?;
+    let args = json!({"targets":["library"],"kind":"file","depth":2});
+    let mut check = |visible: &[&str]| -> Result<()> {
+        let files = agent.reply("code_outline", &args)?;
+        let search = agent.reply("code_search", &json!({"query":"amount","within":"library"}))?;
+        let impact = agent.reply("code_impact", &json!({"targets":["bank.py:1"]}))?;
+        for dir in ["a", "b"] {
+            let present = visible.contains(&dir);
+            let target = format!("library/{dir}/fee.py:3");
+            let note = format!("library/{dir}/notes.txt");
+            assert_eq!(targets(&files)?.contains(&note.as_str()), present, "{files}");
+            assert_eq!(targets(&search)?.contains(&target.as_str()), present, "{search}");
+            assert_eq!(targets(&impact)?.contains(&target.as_str()), present, "{impact}");
+        }
+        Ok(())
+    };
+    let [first, second] = ["a", "b"].map(|dir| place.join(format!("library/{dir}/pyvenv.cfg")));
+    check(&["a", "b"])?;
+    write(&first, "")?;
+    check(&["b"])?;
+    write(&first, "new contents")?;
+    write(place.join("library/b/ignored.txt"), "")?;
+    check(&["b"])?;
+    std::fs::rename(first, &second)?;
+    check(&["a"])?;
+    std::fs::remove_file(second)?;
+    check(&["a", "b"])
 }
 
 #[test]
@@ -307,7 +492,7 @@ fn live_tools_refuse_linked_storage_and_recover() -> Result<()> {
     let mut agent = Agent::at(&place)?;
     let args = json!({"targets":["bank.py"]});
     let before = agent.reply("code_outline", &args)?;
-    let journal = place.join("arch/arch.db-journal");
+    let journal = place.join("stopslop/stopslop.db-journal");
     std::os::unix::fs::symlink(place.join(".git/private-target"), &journal)?;
     for (name, input) in
         [("code_outline", &args), ("docs_read", &json!({})), ("workflow_status", &json!({}))]
@@ -328,7 +513,7 @@ fn live_tools_refuse_linked_storage_and_recover() -> Result<()> {
 
 #[cfg(unix)]
 #[test]
-#[ignore = "requires the optional embedding model installed with linter search init"]
+#[ignore = "requires the optional embedding model installed with stopslop search init"]
 fn search_observes_model_eviction_and_restoration() -> Result<()> {
     use std::{
         fs::{create_dir_all, remove_file},
@@ -337,7 +522,7 @@ fn search_observes_model_eviction_and_restoration() -> Result<()> {
     };
     let place = made("model-eviction")?;
     let cache = place.join(".git/cache");
-    let local = cache.join("opentyped/linter");
+    let local = cache.join("opentyped/stopslop");
     create_dir_all(&local)?;
     let blobs = download::Cache::locate()?.directory().join("content-v2");
     let link = local.join("content-v2");

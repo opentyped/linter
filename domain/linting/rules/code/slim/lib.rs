@@ -53,7 +53,6 @@ fn check(ctx: &Context) -> Verdict {
             let Weight { name, path, line, lines, decisions } = it;
             format!("`{name}` at {path}:{line}: lines={lines}, decisions={decisions}")
         });
-        // The counts are in the hint: what was accepted stays known while they change.
         let message = format!("fewer than {most} in a hundred of its functions are slim");
         let hint = format!(
             "{slim}/{total} pass, {required} required. Limits per function: {lines} lines and {decisions} decisions. Over limit: {}",

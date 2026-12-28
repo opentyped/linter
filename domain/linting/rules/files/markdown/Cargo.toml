@@ -1,0 +1,18 @@
+[package]
+name = "rule-markdown"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Forbid Markdown except at named paths within a byte limit"
+
+[lib]
+name = "markdown"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+path.workspace = true
+sdk.workspace = true
+
+[lints]
+workspace = true

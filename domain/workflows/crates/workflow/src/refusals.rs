@@ -43,7 +43,7 @@ impl fmt::Display for Refusal {
             Self::Required(task) => write!(f, "{task} is required for setup"),
             Self::Approval { run, position } => write!(
                 f,
-                "only a person can approve in the UI or with linter workflow approve {run} {position}"
+                "only a person can approve in the UI or with stopslop workflow approve {run} {position}"
             ),
         }
     }

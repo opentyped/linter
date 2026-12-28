@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 
 use crate::{Refusal, contract::process};
 
-/// The programs the spec lets a rule run, which the linter runs for it.
+/// The programs the spec lets a rule run, which Stopslop runs for it.
 #[derive(Clone, Debug)]
 pub struct Programs {
     root: OnceLock<Root>,

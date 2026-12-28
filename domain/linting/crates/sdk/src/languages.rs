@@ -11,7 +11,7 @@ pub struct Languages {
 }
 
 impl Languages {
-    /// Those of the project, as the linter tells them.
+    /// Those of the project, as Stopslop tells them.
     pub(crate) fn told() -> Self {
         Self { kinds: Kind::ALL.iter().copied().filter(|kind| code::is_spoken(*kind)).collect() }
     }

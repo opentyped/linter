@@ -1,12 +1,12 @@
 #!/bin/sh
-# Installs the programs of a release, as GitHub built them: into LINTER_BIN, or ~/.local/bin.
-#   curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
-# LINTER_VERSION=v<version> takes that release, and not the latest.
+# Installs the programs of a release, as GitHub built them: into STOPSLOP_BIN, or ~/.local/bin.
+#   curl -fsSL https://github.com/opentyped/stopslop/releases/latest/download/install.sh | sh
+# STOPSLOP_VERSION=v<version> takes that release, and not the latest.
 set -eu
 
-releases=https://github.com/opentyped/linter/releases
-version=${LINTER_VERSION:-}
-bin=${LINTER_BIN:-$HOME/.local/bin}
+releases=https://github.com/opentyped/stopslop/releases
+version=${STOPSLOP_VERSION:-}
+bin=${STOPSLOP_BIN:-$HOME/.local/bin}
 mkdir -p "$bin"
 bin=$(cd "$bin" && pwd)
 
@@ -21,7 +21,7 @@ case "$(uname -m)" in
   *) echo "there is no build for $(uname -m)" >&2; exit 1 ;;
 esac
 
-file=linter-$machine-$system.tar.gz
+file=stopslop-$machine-$system.tar.gz
 if [ -n "$version" ]; then from=$releases/download/$version; else from=$releases/latest/download; fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

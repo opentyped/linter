@@ -3,7 +3,7 @@
 mod chain;
 mod pom;
 
-// linter:allow-file once -- each manager has words of its own, and some are the same
+// stopslop:allow-file once -- each manager has words of its own, and some are the same
 use anyhow::Result;
 use chain::{Chain, Managed};
 use pack::{

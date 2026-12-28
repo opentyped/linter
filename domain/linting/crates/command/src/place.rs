@@ -136,7 +136,7 @@ mod tests {
         let error = Placement::of(&arch, "file").err().context("accepted a nameless layer")?;
         let failure = Failure::from(error);
         assert_eq!(failure.kind, Kind::InvalidArgument);
-        assert!(failure.message.contains("arch.spec:2"), "{failure}");
+        assert!(failure.message.contains("stopslop.spec:2"), "{failure}");
         Ok(())
     }
 }

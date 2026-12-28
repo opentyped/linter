@@ -15,29 +15,26 @@ Stopslop helps you and your AI agents understand a codebase and check that chang
 
 Stopslop builds an abstract syntax tree (AST) for each file it parses across 13 languages.
 It indexes definitions and references so you can find a function and trace its callers.
-Enable embeddings with `linter search init` to ask questions like “Where do we retry failed payments?”
+Enable embeddings with `stopslop search init` to ask questions like “Where do we retry failed payments?”
 
 Through MCP, agents can find code with `code_search`, scan signatures with `code_outline`,
 and read selected functions with `code_expand`.
 
 ## Linting rules
 
-If the domain must never import the database client, write that rule in `arch/arch.spec`.
-Run `linter check` locally or in CI to see exactly which import broke it.
+If the domain must never import the database client, write that rule in `stopslop/stopslop.spec`.
+Run `stopslop check` to see exactly which import broke it.
+For CI, run `stopslop lock --export` and commit `stopslop/stopslop.spec` and `stopslop/stopslop.lock`.
 
-## Documents
+## Documents and annotations
 
-Link a document to files or a package. Change the code and Stopslop flags the document for review.
-For example, editing a payment handler can flag its retry policy for an update.
+Link a document to files or directories. Change the code and Stopslop flags the document for review.
+To track a specific function, annotate its lines. Stopslop flags the note when those lines change.
 
 ## Skills, tasks and workflows
 
 A **workflow** is a checklist your agent follows. Each **task** defines what counts as done
 and links to **skills** that explain how to do it.
-
-<p align="center">
-  <img src=".github/assets/workflow.svg" alt="Example refactor workflow. The old login route returns 404. The removal skill also requires the agent to check that existing users can still sign in." width="900">
-</p>
 
 Connect the included `mcp` server to your agent to run a setup, design or refactoring workflow.
 
@@ -55,9 +52,9 @@ edit documents and follow workflow progress in your browser.
 ```sh
 curl -fsSL https://github.com/opentyped/stopslop/releases/latest/download/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
-linter init
-linter seed
-linter ui
+stopslop init
+stopslop seed
+stopslop ui
 ```
 
 Open the printed URL and choose **New project** or **Existing project**.

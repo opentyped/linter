@@ -2,11 +2,11 @@
 use error::Error;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use serde_path_to_error::Segment;
+use serde_path_to_error::{Path, Segment};
 use utoipa::PartialSchema;
 
 /// JSON Schema field containing the named input definitions.
-// linter:allow once -- JSON Schema and Maven both prescribe the key properties independently
+// stopslop:allow once -- JSON Schema and Maven both prescribe the key properties independently
 pub(crate) const PROPERTIES: &str = "properties";
 
 /// Decode a request using its `OpenAPI` fields for diagnostics.
@@ -47,20 +47,22 @@ pub(crate) fn invalid<T: DeserializeOwned>(
     if let Some(key) = required.find(|key| !fields.contains_key(*key)) {
         return field(tool, key, "missing field", "required");
     }
-    // Trace only failed decodes. Nested keys and enum variants can contain user data.
-    if let Err(error) = serde_path_to_error::deserialize::<_, T>(input) {
-        let mut path = error.path().iter();
-        if let Some(Segment::Map { key }) = path.nth(usize::from(tool.is_some()))
-            && let Some(property) = known.get(key)
-        {
-            return mismatch(tool, key, property, path.next());
-        }
+    // Trace only failed decodes.
+    match serde_path_to_error::deserialize::<_, T>(input) {
+        Err(error) => mismatch(tool, known, error.path()),
+        Ok(_) => fallback(tool),
     }
-    fallback(tool)
 }
 
-fn mismatch(tool: Option<&str>, key: &str, property: &Value, child: Option<&Segment>) -> Error {
-    match child {
+/// Skip the tool tag and expose only documented fields and array indices.
+/// Nested keys and enum variants can contain user data.
+fn mismatch(tool: Option<&str>, known: &Map<String, Value>, path: &Path) -> Error {
+    let mut path = path.iter();
+    let Some(Segment::Map { key }) = path.nth(usize::from(tool.is_some())) else {
+        return fallback(tool);
+    };
+    let Some(property) = known.get(key) else { return fallback(tool) };
+    match path.next() {
         Some(Segment::Seq { index }) if property.get("items").is_some() => {
             field(tool, &format!("{key}[{index}]"), "invalid field", &expected(&property["items"]))
         }
@@ -94,7 +96,7 @@ fn unknown(key: &str, tool: Option<&str>) -> Error {
         || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     {
         let message = "unknown field in request body";
-        return Error::invalid_argument(message).field("body", message);
+        return Error::invalid_argument(message).at("body");
     }
     field(tool, key, "unknown field", "unknown field")
 }
@@ -104,5 +106,5 @@ fn fallback(tool: Option<&str>) -> Error {
         return Error::invalid_argument(format!("invalid arguments for {name}"));
     }
     let message = "request body must match the documented JSON schema";
-    Error::invalid_argument(message).field("body", message)
+    Error::invalid_argument(message).at("body")
 }

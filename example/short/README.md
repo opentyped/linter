@@ -4,12 +4,12 @@
 `check` reads the limit from `ctx.setting`, visits the sources selected by the
 spec in `ctx.area` and asks `ctx.repository` for their declarations. Each
 finding points to the first line of the function. `sdk::rule!(check)` exports
-the callback and the opening documentation used by `linter describe`.
+the callback and the opening documentation used by `stopslop describe`.
 
 ## Build
 
 Run from the checkout root with the repository toolchain, the
-`wasm32-wasip2` target and `linter` on PATH. The first command builds the
+`wasm32-wasip2` target and `stopslop` on PATH. The first command builds the
 package reader used by the checkout's Rust language definition. The second
 builds the rule in its own workspace against the local SDK.
 
@@ -27,29 +27,37 @@ The first run may download the Rust grammar.
 ```sh
 sample=$(mktemp -d)
 git init -q "$sample"
-mkdir "$sample/arch" "$sample/src"
+mkdir "$sample/stopslop" "$sample/src"
 cp example/short/fixture.rs "$sample/src/lib.rs"
 printf '[package]\nname = "sample"\nversion = "0.1.0"\n' > "$sample/Cargo.toml"
-cat > "$sample/arch/arch.spec" <<EOF_SPEC
+cat > "$sample/stopslop/stopslop.spec" <<EOF_SPEC
 language "$PWD/domain/parsing/languages/rust.toml"
 rule "short" "$PWD/example/short/target/wasm32-wasip2/release/short.wasm"
 
 short max=3
 EOF_SPEC
-linter -C "$sample" fmt
-linter -C "$sample" lock
-linter -C "$sample" describe short
-linter -C "$sample" check
+stopslop -C "$sample" fmt
+stopslop -C "$sample" lock
+stopslop -C "$sample" describe short
+stopslop -C "$sample" check
 ```
 
 Expect exit status 1 and one finding at `src/lib.rs:5` for `total` saying
 `function is too long`. The three-line `double` is exactly at the limit.
-Change `max=3` to `max=7` in the temporary spec. Lock the change and
+
+To exempt just `total`, put this comment directly above it in the sample's
+`src/lib.rs` and run the check again. Expect one exception and no findings.
+
+```rust
+// stopslop:allow short -- keep the loop visible for the debugger
+```
+
+Remove the comment and change `max=3` to `max=7` in the temporary spec. Lock the change and
 check again. Both functions should pass.
 
 ```sh
-linter -C "$sample" lock
-linter -C "$sample" check
+stopslop -C "$sample" lock
+stopslop -C "$sample" check
 ```
 
 ## Adapting another rule

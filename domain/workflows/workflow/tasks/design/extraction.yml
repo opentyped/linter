@@ -15,8 +15,8 @@ goal: |
   implement speculative operations.
   Require several useful operations or a repeated need across packages. Otherwise defer extraction
   with a reason. Show imports and callers after each move and the checks before removing old code.
-  Include prior marks by subject from the run and existing signed notes if available. Revalidate
-  each before combining uses. Give each viable field its proposed publication name and comparison
+  Include earlier candidates from this run and annotations_read(group=...) for each subject.
+  Recheck the selected lines before combining uses. Give each viable field its proposed publication name and comparison
   with the closest existing library. Rank plans by scope and list candidates waiting for more
   evidence.
   Use the field name in concrete caller expressions and confirm its level permits all intended

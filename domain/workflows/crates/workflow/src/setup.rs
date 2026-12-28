@@ -13,8 +13,8 @@ pub(crate) fn is_setup(name: &str) -> bool {
     NAMES.contains(&name)
 }
 
-pub(super) const INIT: &str = "Missing local project database. Run `linter init`.";
-pub(super) const SEED: &str = "Missing project defaults. Run `linter seed`.";
+pub(super) const INIT: &str = "Missing local project database. Run `stopslop init`.";
+pub(super) const SEED: &str = "Missing project defaults. Run `stopslop seed`.";
 
 /// Next action for a project without an architecture specification.
 #[derive(Clone, Copy)]
@@ -47,14 +47,14 @@ impl Setup {
         match self {
             Self::Init => INIT.into(),
             Self::Seed => SEED.into(),
-            Self::Restore => "A setup workflow is missing. `linter seed` restores defaults \
+            Self::Restore => "A setup workflow is missing. `stopslop seed` restores defaults \
                 and overwrites bundled skills and tasks."
                 .into(),
-            Self::Start => "Run `linter workflow start start_existing` for existing code or \
-                `linter workflow start start_new` for an empty project (MCP `workflow_start`)."
+            Self::Start => "Run `stopslop workflow start start_existing` for existing code or \
+                `stopslop workflow start start_new` for an empty project (MCP `workflow_start`)."
                 .into(),
             Self::Resume { run: id } => format!(
-                "Resume setup with `linter workflow status {id}` (MCP `workflow_status`, run {id})."
+                "Resume setup with `stopslop workflow status {id}` (MCP `workflow_status`, run {id})."
             ),
         }
     }

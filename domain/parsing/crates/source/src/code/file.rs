@@ -7,15 +7,15 @@ use lang::{Declaration, Language, Parser, Unit, unit::declaration::Kind};
 use packaging::Package;
 use position::{Line, Lines};
 
-use crate::Root;
+use crate::{Revision, Root};
 
 /// A file of the code, read.
 #[derive(Default)]
 pub struct File {
     /// Its path from the root, with `/`.
     pub path: String,
-    /// Its language; none when no language reads it.
-    pub language: Option<Arc<Language>>,
+    /// The language that read it and the digest of its original bytes, absent for unread files.
+    pub parsed: Option<(Arc<Language>, Revision)>,
     /// Whether all of it is test code.
     pub test: bool,
     /// What it says.
@@ -36,8 +36,7 @@ impl File {
     }
 
     /// The one at `path` under `root`, test code where `test`, read in `language` with `parser`.
-    /// A symbolic link is broken at its start: what it leads to is read where it is, or is not
-    /// the repository's.
+    /// A refused path is marked broken before the first line, without parsing its target.
     ///
     /// # Errors
     ///
@@ -49,13 +48,14 @@ impl File {
         root: &Root,
         parser: &mut Parser,
     ) -> Result<Self> {
-        if root.directory.join(&path).is_symlink() {
+        let Some(bytes) = crate::read_source(&root.directory, &path)? else {
             let unit = Unit { error: Some(Line::from(0)), ..Unit::default() };
             return Ok(Self { path, test, unit, ..Self::default() });
-        }
-        let code = String::from_utf8_lossy(&root.read(&path)?).into_owned();
+        };
+        let parsed = Some((Arc::clone(language), Revision::of(&bytes)));
+        let code = String::from_utf8_lossy(&bytes);
         let name = path.rsplit('/').next().unwrap_or_default();
         let unit = parser.read(language, name, &code).with_context(|| path.clone())?;
-        Ok(Self { path, language: Some(Arc::clone(language)), test, unit })
+        Ok(Self { path, parsed, test, unit })
     }
 }

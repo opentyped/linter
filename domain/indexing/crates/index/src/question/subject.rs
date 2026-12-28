@@ -1,6 +1,8 @@
 use anyhow::{Result, ensure};
 use error::Kind as FailureKind;
 use graph::Kind;
+use position::Lines;
+use source::{Excerpt, Revision};
 use store::Declaration;
 
 use crate::{
@@ -45,22 +47,10 @@ impl<'a> Subject<'a> {
         &self.declaration
     }
 
-    /// What was noted on it, each as it is shown with it: `ada on save: rounds down`, or `ada: …` on a file. Of a
-    /// file, also what was noted on what is in it.
-    ///
-    /// # Errors
-    ///
-    /// When the index cannot be read.
-    pub(crate) fn notes(&self) -> Result<Vec<String>> {
+    /// Show only annotations whose reviewed lines still match the file.
+    pub(crate) fn annotations(&self) -> Result<Vec<String>> {
         let one = &self.declaration;
-        let all = self.index.store.notes().find_in_file(&one.path)?.into_iter();
-        let of = all.filter(|note| one.kind == Kind::File || note.qualified == one.qualified);
-        let line =
-            |store::Note { qualified, author, text, .. }: store::Note| match qualified.as_str() {
-                "" => format!("{author}: {text}"),
-                _ => format!("{author} on {qualified}: {text}"),
-            };
-        Ok(of.map(line).collect())
+        current(self.index, &one.path, (one.kind != Kind::File).then_some(one.lines))
     }
 
     /// What uses it: where that is certain, and what may, by its name alone.
@@ -122,18 +112,28 @@ impl<'a> Subject<'a> {
         Ok(found)
     }
 
-    /// All of it: what it is, what was noted on it, its code, what uses it and what it uses.
+    /// All of it: what it is, its annotations, its code, what uses it and what it uses.
     ///
     /// # Errors
     ///
     /// When the index or its file cannot be read.
     pub(crate) fn detail(&self) -> Result<Detail> {
+        let one = &self.declaration;
+        // The review token must identify exactly the bytes the user saw, including line endings.
+        let bytes = self.index.root.read(&one.path)?;
+        let excerpt = (one.kind != Kind::File)
+            .then(|| Excerpt::of(&String::from_utf8_lossy(&bytes), one.lines));
+        let range = excerpt.as_ref().and_then(Excerpt::range);
         Ok(Detail {
-            declaration: answer::Declaration::from(&self.declaration),
-            notes: self.notes()?,
+            declaration: answer::Declaration::from(one),
+            path: one.path.clone(),
+            start_line: range.map(|lines| lines.first),
+            end_line: range.map(|lines| lines.last),
+            source_revision: Revision::of(&bytes),
+            annotations: self.annotations()?,
             users: self.callers()?,
             uses: self.callees()?,
-            code: self.code()?,
+            code: excerpt.map_or_else(String::new, |code| format!("{code}\n")),
         })
     }
 
@@ -147,19 +147,26 @@ impl<'a> Subject<'a> {
         let dependents = found.iter().map(Dependent::from).collect();
         Ok(Impact { dependents, maybe: self.callers()?.into_maybe() })
     }
+}
 
-    /// Keeps what `author` says of it: in place of what they said of it before.
-    ///
-    /// # Errors
-    ///
-    /// When `text` says nothing, or the index cannot be written.
-    pub(crate) fn note(&self, text: &str, author: &str) -> Result<()> {
-        ensure!(
-            !text.trim().is_empty(),
-            FailureKind::InvalidArgument.message("there is nothing to note")
-        );
-        let Declaration { path, qualified, .. } = self.declaration.clone();
-        let (author, text) = (author.to_owned(), text.to_owned());
-        self.index.store.notes().add(&store::Note { path, qualified, author, text })
-    }
+/// Current notes overlapping the displayed lines, or all current notes for a whole file.
+pub(super) fn current(index: &Index, path: &str, lines: Option<Lines>) -> Result<Vec<String>> {
+    let filters = store::annotations::AnnotationFilter {
+        path: Some(path),
+        stale: Some(false),
+        ..Default::default()
+    };
+    let page = store::annotations::list(index.root(), &filters)?;
+    Ok(page
+        .annotations
+        .into_iter()
+        .map(|item| item.content)
+        .filter(|a| {
+            lines.is_none_or(|span| {
+                a.range.start_line <= u32::from(span.last)
+                    && a.range.end_line >= u32::from(span.first)
+            })
+        })
+        .map(|a| format!("{} at {}–{}: {}", a.group, a.range.start_line, a.range.end_line, a.note))
+        .collect())
 }

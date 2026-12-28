@@ -47,12 +47,6 @@ impl ProjectError {
         }
     }
 
-    /// Keep driver diagnostics private. Supply a specific public message with
-    /// a kind constructor and `caused_by` when the operation is known.
-    pub fn wrap(kind: Kind, source: impl Into<Source>) -> Self {
-        Self::new(kind, kind.as_str().replace('_', " ")).caused_by(source)
-    }
-
     constructors! {
     cancelled => Cancelled,
     unknown => Unknown,
@@ -77,6 +71,13 @@ impl ProjectError {
     pub fn with_reason(mut self, reason: impl Into<Cow<'static, str>>) -> Self {
         self.reason = Some(reason.into());
         self
+    }
+
+    /// Report this error's public message against one input field.
+    #[must_use]
+    pub fn at(self, field: impl Into<String>) -> Self {
+        let message = self.message.clone();
+        self.field(field, message)
     }
 
     /// The same, with field `field` failing for `message`.
@@ -147,6 +148,11 @@ impl std::error::Error for ProjectError {
 }
 
 impl Kind {
+    /// Keep the original error private and expose only this classification.
+    pub fn wrap(self, source: impl Into<Source>) -> crate::Error {
+        self.message(self.as_str().replace('_', " ")).caused_by(source)
+    }
+
     /// Build a public error from a classification and caller-safe message.
     pub fn message(self, message: impl Into<String>) -> crate::Error {
         crate::Error::new(self, message)

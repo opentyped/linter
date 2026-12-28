@@ -1,37 +1,66 @@
+use super::folders::Folders;
 use anyhow::Result;
 use error::Error;
 use serde::{Deserialize, Serialize};
-use source::PackageFiles;
 use std::{collections::BTreeMap, path::Path};
 
-use super::{
-    files::{self, Hashes},
-    rejection::Rejection,
-};
+use super::{input::file_field, rejection::Rejection};
+use crate::tracked;
 
-#[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+pub(super) type Hashes = BTreeMap<String, String>;
+
+#[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
 #[schema(as = DocumentLinks)]
 pub(super) struct Links {
     pub(super) files: Vec<String>,
-    #[schema(required)]
-    pub(super) package: Option<String>,
+    pub(super) location: String,
+    pub(super) folders: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 pub(super) struct Evidence {
     #[serde(flatten)]
     pub(super) links: Links,
     pub(super) hashes: Hashes,
 }
 
+#[derive(Deserialize)]
+struct Stored {
+    files: Vec<String>,
+    location: Option<String>,
+    #[serde(default)]
+    folders: Vec<String>,
+    folder: Option<String>,
+    package: Option<String>,
+    hashes: Hashes,
+}
+
+fn parent_folder(path: &str) -> String {
+    path.rsplit_once('/').map_or(".", |(parent, _)| parent).to_owned()
+}
+
 impl Evidence {
     // Early documents stored only the explicit path-to-hash map.
     pub(super) fn decode(json: &str) -> Result<Self> {
-        if let Ok(evidence) = serde_json::from_str(json) {
-            return Ok(evidence);
+        if let Ok(mut old) = serde_json::from_str::<Stored>(json) {
+            // Keep the reviewed hashes so newly included nested files require review.
+            let folder = old.folder.or_else(|| old.package.as_deref().map(parent_folder));
+            let location = old.location.or_else(|| folder.clone()).unwrap_or_else(|| ".".into());
+            old.folders.extend(folder);
+            return Ok(Self {
+                links: Links { files: old.files, location, folders: old.folders },
+                hashes: old.hashes,
+            });
         }
         let hashes: Hashes = serde_json::from_str(json)?;
-        Ok(Self { links: Links { files: hashes.keys().cloned().collect(), package: None }, hashes })
+        Ok(Self {
+            links: Links {
+                files: hashes.keys().cloned().collect(),
+                location: ".".into(),
+                folders: vec![],
+            },
+            hashes,
+        })
     }
 
     pub(super) fn matches(&self, live: &Hashes, path: Option<&str>, stale: Option<bool>) -> bool {
@@ -56,19 +85,18 @@ impl Evidence {
 /// Each operation observes a path once, including paths shared by several documents.
 pub(super) struct Sources<'a> {
     root: &'a Path,
-    packages: PackageFiles,
+    folders: Folders,
     seen: BTreeMap<String, Result<Option<String>>>,
 }
 
 impl<'a> Sources<'a> {
     pub(super) fn new(root: &'a Path, discover: bool) -> Result<Self> {
-        let packages =
-            if discover { PackageFiles::discover(root)? } else { PackageFiles::default() };
-        Ok(Self { root, packages, seen: BTreeMap::new() })
+        let folders = if discover { Folders::discover(root)? } else { Folders::default() };
+        Ok(Self { root, folders, seen: BTreeMap::new() })
     }
 
-    pub(super) fn manifests(&self) -> Vec<String> {
-        self.packages.manifests()
+    pub(super) fn folders(&self) -> Vec<String> {
+        self.folders.folders()
     }
 
     pub(super) fn observe(&mut self, evidence: &Evidence) -> Hashes {
@@ -79,8 +107,8 @@ impl<'a> Sources<'a> {
                 Self::hash(self.root, &mut self.seen, path).unwrap_or_default(),
             );
         }
-        if let Some(manifest) = &evidence.links.package {
-            self.package(&mut live, manifest);
+        for folder in &evidence.links.folders {
+            self.folder(&mut live, folder);
         }
         live
     }
@@ -91,31 +119,36 @@ impl<'a> Sources<'a> {
         seen: &mut BTreeMap<String, Result<Option<String>>>,
         path: &str,
     ) -> Option<String> {
-        match seen.entry(path.to_owned()).or_insert_with(|| files::observed(root, path)) {
+        match seen.entry(path.to_owned()).or_insert_with(|| tracked::observed(root, path)) {
             Ok(hash) => hash.clone(),
             Err(_) => Some(String::new()),
         }
     }
 
-    fn package(&mut self, live: &mut Hashes, manifest: &str) {
-        let Some(members) = self.packages.members(manifest) else {
-            live.insert(manifest.to_owned(), String::new());
-            return;
-        };
-        for path in members.iter().filter(|path| !crate::local::is_internal(Path::new(path))) {
+    fn folder(&mut self, live: &mut Hashes, folder: &str) {
+        let mut found = false;
+        for path in self.folders.members(folder) {
             if let Some(hash) = Self::hash(self.root, &mut self.seen, path) {
                 live.insert(path.clone(), hash);
+                found = true;
             }
         }
-        live.entry(manifest.to_owned()).or_default();
+        if !found {
+            live.insert(folder.to_owned(), String::new());
+        }
     }
 
     pub(super) fn capture(
         &mut self,
         files: Vec<String>,
-        package: Option<String>,
+        location: String,
+        folders: Vec<String>,
     ) -> Result<Evidence> {
-        let mut evidence = Evidence { links: Links { files, package }, hashes: Hashes::new() };
+        if location != "." && self.folders.members(&location).next().is_none() {
+            return Err(self.failure(&location, "location", Rejection::MissingFolder).into());
+        }
+        let mut evidence =
+            Evidence { links: Links { files, location, folders }, hashes: Hashes::new() };
         let live = self.observe(&evidence);
         self.require_hashes(&evidence.links, &live)?;
         evidence.links.files.sort();
@@ -125,24 +158,29 @@ impl<'a> Sources<'a> {
     }
 
     fn require_hashes(&mut self, links: &Links, live: &Hashes) -> Result<()> {
-        // Check explicit links in request order. A missing package can overwrite the
+        // Check explicit links in request order. A missing folder can overwrite the
         // same path in the merged hashes even when the file itself was readable.
         for (index, path) in links.files.iter().enumerate() {
             if !matches!(self.seen.get(path), Some(Ok(Some(_)))) {
-                return Err(self.failure(path, files::field(index), Rejection::MissingFile).into());
+                return Err(self.failure(path, file_field(index), tracked::missing()).into());
             }
         }
         if let Some((path, _)) = live.iter().find(|(_, hash)| hash.is_empty()) {
-            return Err(self.failure(path, "package", Rejection::MissingPackage).into());
+            return Err(self.failure(path, "folders", Rejection::MissingFolder).into());
         }
         Ok(())
     }
 
-    fn failure(&mut self, path: &str, field: impl Into<String>, missing: Rejection) -> Error {
+    fn failure(
+        &mut self,
+        path: &str,
+        field: impl Into<String>,
+        missing: impl Into<Error>,
+    ) -> Error {
         if let Some(Err(error)) = self.seen.remove(path) {
-            return files::at(error, field);
+            return Error::from(error).at(field);
         }
-        files::at(missing, field).with("path", path)
+        missing.into().at(field).with("path", path)
     }
 }
 
@@ -160,11 +198,14 @@ mod tests {
             anyhow::anyhow!("private cause").context(Kind::PermissionDenied.message("denied"));
         sources.seen.insert("a".into(), Err(error));
         let evidence = Evidence {
-            links: super::Links { files: files.clone(), package: None },
+            links: super::Links { files: files.clone(), location: ".".into(), folders: vec![] },
             hashes: Hashes::new(),
         };
         assert_eq!(sources.observe(&evidence)["a"], "");
-        let error = sources.capture(files, None).err().context("unreadable evidence saved")?;
+        let error = sources
+            .capture(files, ".".into(), vec![])
+            .err()
+            .context("unreadable evidence saved")?;
         let failure = Failure::from(error);
         assert_eq!(failure.kind, Kind::PermissionDenied);
         assert_eq!(failure.message, "denied");

@@ -29,7 +29,7 @@ impl Deref for Instances {
     }
 }
 
-/// As the linter tells them, the outermost first: each is of a layer inside that of the one before.
+/// As Stopslop tells them, the outermost first: each is of a layer inside that of the one before.
 impl From<Vec<files::Instance>> for Instances {
     fn from(told: Vec<files::Instance>) -> Self {
         let mut around = Layer::default();

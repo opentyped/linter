@@ -1,4 +1,4 @@
-// linter:allow-file once -- each manager has words of its own, and some are the same
+// stopslop:allow-file once -- each manager has words of its own, and some are the same
 use roxmltree::Node;
 
 /// What is asked of an element of a POM, by the local names of what is in it: a `pom.xml` may be in

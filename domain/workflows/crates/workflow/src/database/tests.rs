@@ -149,7 +149,7 @@ fn foreign_database_is_not_a_seed_target() -> Result<()> {
     use std::fs;
     let root = std::env::temp_dir().join(format!("workflow-foreign-{}", std::process::id()));
     fs::create_dir(&root)?;
-    fs::create_dir(root.join("arch"))?;
+    fs::create_dir(root.join("stopslop"))?;
     let path = root.join(arch::DATABASE);
     Connection::open(&path)?.execute_batch("CREATE TABLE private(data TEXT)")?;
     let original = fs::read(&path)?;
@@ -163,5 +163,33 @@ fn foreign_database_is_not_a_seed_target() -> Result<()> {
         assert!(!failure.message.contains("seed") && !failure.message.contains("private"));
     }
     assert_eq!(original, after);
+    Ok(())
+}
+
+#[test]
+fn only_completed_changes_prompt_a_package_review() -> Result<()> {
+    let mut project = Project { db: Connection::open_in_memory()?, directory: PathBuf::new() };
+    initialize(&mut project.db)?;
+    let mut changes = 0;
+    for mode in ["full", "plan", "skip", "full", "full", "full", "full"] {
+        let mut run = project.start("design", "change".into(), mode.replace("skip", "full"))?;
+        if mode == "full" {
+            changes += 1;
+        }
+        for item in &mut run.items {
+            item.status = if mode == "skip" { "skipped" } else { "done" }.into();
+        }
+        let tx = project.db.transaction()?;
+        store(&tx, &run)?;
+        tx.commit()?;
+        let answer = project.status(Some(run.id))?.brief();
+        assert_eq!(answer["next"]["name"] == "packages", changes == 5);
+    }
+    let last = project.status(None)?.id;
+    project.start("packages", "review".into(), "plan".into())?;
+    assert_eq!(project.status(Some(last))?.next_workflow.as_deref(), Some("packages"));
+    let review = project.start("packages", "review".into(), "full".into())?;
+    assert!(review.items.iter().any(|i| i.task.id == "change/annotations"));
+    assert!(project.status(Some(last))?.next_workflow.is_none());
     Ok(())
 }

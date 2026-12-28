@@ -9,7 +9,7 @@ use anyhow::Result;
 use graph::{DeclarationId, File, FileId, Graph, Kind, Mention, Name, Reference, Target};
 use position::{Line, Lines};
 use rusqlite::Connection;
-use store::{Declaration, Directory, Document, Encoder, Fingerprint, Note, Snapshot, Store};
+use store::{Declaration, Directory, Document, Encoder, Fingerprint, Schema, Snapshot, Store};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters([char; 2]);
@@ -47,6 +47,7 @@ fn code() -> (Graph, Vec<Document>) {
         target: Target::Declaration { id: 1.into(), file: FileId::from(0), origins: Vec::new() },
         test: false,
         imported: false,
+        called: true,
     };
     let mut graph = Graph::default();
     graph.files = vec![file("bank.x", 0..2), file("shop.x", 2..4)];
@@ -90,6 +91,22 @@ fn store(name: &str) -> Result<(PathBuf, Store)> {
     Ok((place, store))
 }
 
+fn add_annotation(place: &Path, note: &str) -> Result<()> {
+    let db = Connection::open(place.join("a.db"))?;
+    db.execute_batch(Schema::Runs.sql()?)?;
+    db.execute_batch(Schema::Annotations.sql()?)?;
+    db.execute(
+        "INSERT INTO annotation (path, subject, note, start_line, end_line, digest, generation)
+         VALUES ('bank.x', 'review', ?1, 2, 2, ?2, 1)",
+        [note, &"0".repeat(64)],
+    )?;
+    Ok(())
+}
+
+fn annotation(path: &Path) -> Result<String> {
+    Ok(Connection::open(path)?.query_row("SELECT note FROM annotation", [], |row| row.get(0))?)
+}
+
 #[test]
 fn code_is_found_again() -> Result<()> {
     let (place, store) = store("code")?;
@@ -119,19 +136,13 @@ fn code_is_found_again() -> Result<()> {
     assert_eq!(names(store.about("who is keeping what?", None::<&Letters>, 9)?), ["save"]);
     assert_eq!(names(store.about("b", Some(&LETTERS), 1)?), ["pay"]);
     // What was read before is gone, and what was said is not.
-    let says = Note {
-        path: "bank.x".into(),
-        qualified: "save".into(),
-        author: "me".into(),
-        text: "slow".into(),
-    };
-    store.notes().add(&says)?;
+    add_annotation(&place, "slow")?;
     store.keep(&snapshot(&fingerprint("second"), &Graph::default(), &[]), Some(&LETTERS))?;
     assert!(
         store.declarations().get_named("save").is_err()
             && store.about("keeping", Some(&LETTERS), 9)?.is_empty()
     );
-    assert_eq!(store.notes().find_in_file("bank.x")?, [says]);
+    assert_eq!(annotation(&place.join("a.db"))?, "slow");
     assert_empty_index(&place)?;
     // Who closes it last leaves one file.
     drop(Store::open(&place.join("a.db"))?);
@@ -151,8 +162,7 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     let path = place.join("a.db");
     let before = Connection::open(&path)?;
     before.execute_batch(
-        "drop table note;
-        create table note(id integer primary key, mood text, text text, author text, symbol text, path text);
+        "create table note(id integer primary key, mood text, text text, author text, symbol text, path text);
         create index note_at on note(path);
         insert into note values (7, 'bad', 'slow', 'me', 'save', 'bank.x');
         create table stamp(text text not null) strict;
@@ -182,14 +192,15 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     assert!(!vectors.is_empty());
     drop(before);
     let store = Store::open(&path)?;
-    let [path, qualified, author, text] = ["bank.x", "save", "me", "slow"].map(str::to_owned);
-    assert_eq!(
-        store.notes().find_under(&Directory::default())?,
-        [Note { path, qualified, author, text }]
-    );
-    // Who looks again says it again.
-    store.notes().forget("me", &["bank.x".to_owned()])?;
-    assert!(store.notes().find_under(&Directory::default())?.is_empty());
+    // Unanchored historical data stays intact and is never treated as reviewed code.
+    let legacy = Connection::open(&path)?;
+    let fields: (String, String, String, String) = legacy.query_row(
+        "SELECT path, symbol, author, text FROM note WHERE id = 7",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+    )?;
+    assert_eq!(fields, ("bank.x".into(), "save".into(), "me".into(), "slow".into()));
+    drop(legacy);
     // The code is read again, and a table of the form before is no more.
     assert!(
         !store.is_of(&fingerprint("first"))? && store.declarations().get_named("save").is_err()
@@ -370,24 +381,18 @@ fn corrupt_cache_does_not_preempt_a_retry() -> Result<()> {
     assert!(Store::open_in(&local, Some(&cache)).is_err());
     assert!(!local.join(Store::FILE).exists());
     std::fs::remove_file(&cached)?;
-    let note = Note {
-        path: "bank.x".into(),
-        qualified: "save".into(),
-        author: "me".into(),
-        text: "cached".into(),
-    };
-    original.notes().add(&note)?;
+    add_annotation(&place, "cached")?;
     original.copy(&cached)?;
-    let restored = Store::open_in(&local, Some(&cache))?;
-    assert_eq!(restored.notes().find_in_file("bank.x")?, [note]);
+    Store::open_in(&local, Some(&cache))?;
+    assert_eq!(annotation(&local.join(Store::FILE))?, "cached");
     Ok(())
 }
 
 #[test]
 fn foreign_database_survives_index_and_docs_open() -> Result<()> {
     let (place, _) = store("foreign-storage")?;
-    create_dir_all(place.join("arch"))?;
-    let path = place.join("arch").join(Store::FILE);
+    create_dir_all(place.join("stopslop"))?;
+    let path = place.join("stopslop").join(Store::FILE);
     Connection::open(&path)?.execute_batch(
         "CREATE TABLE note(id INTEGER PRIMARY KEY, text TEXT);
          INSERT INTO note VALUES(1, 'private');
@@ -410,7 +415,7 @@ fn foreign_database_survives_index_and_docs_open() -> Result<()> {
 }
 
 #[test]
-fn failed_import_leaves_project_untouched_and_retry_preserves_notes() -> Result<()> {
+fn failed_import_leaves_project_untouched_and_retry_preserves_annotations() -> Result<()> {
     let (place, original) = store("retry_init")?;
     let base = place.join("cache");
     let cache = store::local::cached(&place, &base);
@@ -422,20 +427,17 @@ fn failed_import_leaves_project_untouched_and_retry_preserves_notes() -> Result<
     let error = store::init(&place, Some(&base)).unwrap_err();
     assert_eq!(error::Error::from(error).kind, error::Kind::FailedPrecondition);
     assert_eq!(std::fs::read(&ignore)?, b"out/");
-    assert!(!place.join("arch").exists());
+    assert!(!place.join("stopslop").exists());
     std::fs::remove_file(&cached)?;
-    let note = Note {
-        path: "bank.x".into(),
-        qualified: "save".into(),
-        author: "me".into(),
-        text: "retry".into(),
-    };
-    original.notes().add(&note)?;
+    add_annotation(&place, "retry")?;
     original.copy(&cached)?;
+    std::fs::create_dir(place.join("stopslop"))?;
+    let ui = place.join("stopslop/ui.json");
+    std::fs::write(&ui, "{}")?;
     store::init(&place, Some(&base))?;
-    let local = Store::open(&place.join("arch/arch.db"))?;
-    assert_eq!(local.notes().find_in_file("bank.x")?, [note]);
-    assert_eq!(std::fs::read(&ignore)?, b"out/\n/arch/\n");
+    assert_eq!(std::fs::read(&ui)?, b"{}");
+    assert_eq!(annotation(&place.join("stopslop/stopslop.db"))?, "retry");
+    assert_eq!(std::fs::read(&ignore)?, b"out/\n/stopslop/\n");
     Ok(())
 }
 

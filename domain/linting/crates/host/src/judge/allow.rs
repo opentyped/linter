@@ -1,23 +1,21 @@
-//! A `linter:allow` comment, which lets findings off: `linter:allow nesting -- why`.
+//! A `stopslop:allow` comment, which lets findings off: `stopslop:allow nesting -- why`.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use graph::{Comment, File};
 use position::{Line, Lines};
 use spec::{Name, Rules};
 
-use super::fault::Fault;
 use crate::finding::Finding;
 
 /// What one starts with, after its comment's marks.
-const ALLOW: &str = "linter:allow";
+const ALLOW: &str = "stopslop:allow";
 /// What follows that where it lets off in the whole file.
 const FILE: &str = "-file";
 /// What comes between its rules and why.
 const WHY: &str = "--";
 
-/// A `linter:allow` comment of a file, as it lets findings off: with the rules it names that
-/// have let one off.
+/// A source directive, the rules it names and the effect it had on each.
 pub(crate) struct Allow<'a> {
     file: &'a File,
     comment: &'a Comment,
@@ -27,10 +25,15 @@ pub(crate) struct Allow<'a> {
     why: &'a str,
     /// Where it lets them off.
     reach: Reach,
-    reached: BTreeSet<&'a str>,
+    reached: BTreeMap<&'a str, Effect>,
 }
 
-/// Where a `linter:allow` comment lets findings off.
+enum Effect {
+    FirmOnly,
+    Suppressed,
+}
+
+/// Where a `stopslop:allow` comment lets findings off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Reach {
     /// In the whole file, and where a finding has no line.
@@ -40,46 +43,61 @@ enum Reach {
 }
 
 impl<'a> Allow<'a> {
-    /// The `linter:allow` comment `comment` of `file` is, when it is one: after its marks, its
-    /// first line starts `linter:allow` (about the lines the comment is about) or
-    /// `linter:allow-file` (about the whole file), its word ending there, then names rules parted
-    /// by commas or spaces, then `--` and why.
+    /// Read a directive on the first line of a regular comment.
     pub(crate) fn read(file: &'a File, comment: &'a Comment) -> Option<Self> {
-        let text = comment.text.trim_start_matches(|letter: char| !letter.is_alphanumeric());
-        let text = text.lines().next()?.strip_prefix(ALLOW)?;
+        // The parser also captures documentation strings. Never skip quotes or Markdown.
+        let first = comment.text.lines().next()?;
+        let body = ["//", "/*", "#"].into_iter().find_map(|open| first.strip_prefix(open))?;
+        let body = body.trim_start_matches([' ', '\t']);
+        let text = body.strip_prefix(ALLOW).or_else(|| body.strip_prefix("linter:allow"))?;
         let (rules, why) = text.split_once(WHY).unwrap_or((text, ""));
         let whole = rules.strip_prefix(FILE);
-        // Its word ends where its rules start: `linter:allowed` is none.
-        let rules = Some(whole.unwrap_or(rules));
-        let rules = rules.filter(|rules| rules.is_empty() || rules.starts_with([',', ' ']))?;
+        // Its word ends where its rules start: `stopslop:allowed` is none.
+        let rules = whole.unwrap_or(rules);
+        let separators = [',', ' ', '\t'];
+        if !rules.is_empty() && !rules.starts_with(separators) {
+            return None;
+        }
         let reach = if whole.is_some() { Reach::File } else { Reach::Lines(comment.about) };
-        let rules = rules.split([',', ' ']).filter(|rule| !rule.is_empty()).collect();
-        Some(Self { file, comment, rules, why: why.trim(), reach, reached: BTreeSet::new() })
+        let rules = rules.split(separators).filter(|rule| !rule.is_empty()).collect();
+        Some(Self { file, comment, rules, why: why.trim(), reach, reached: BTreeMap::new() })
     }
 
-    /// What is wrong with its form, where `rules` are the spec's: it names no rule, one of no
-    /// `rules`, or no reason. Then it lets nothing off.
-    pub(crate) fn fault(&self, rules: &Rules) -> Option<Fault<'a>> {
-        let (file, comment) = (self.file, self.comment);
-        let unknown = self.rules.iter().find(|name| !rules.contains(&Name::from(**name))).copied();
+    fn problem(&self, message: impl Into<String>) -> Finding {
+        Finding::new("allow", &self.file.path, Some(self.comment.line), message)
+            .hint("stopslop:allow <rule> -- <why>, or remove it")
+    }
+
+    /// Reject an invalid directive before it can hide a finding.
+    pub(crate) fn fault(&self, rules: &Rules) -> Option<Finding> {
         if self.rules.is_empty() {
-            Some(Fault::AllowWithoutRule(file, comment))
-        } else if let Some(rule) = unknown {
-            Some(Fault::AllowUnknownRule(file, comment, rule))
-        } else if self.why.is_empty() {
-            Some(Fault::AllowWithoutReason(file, comment))
+            Some(self.problem("names no rule"))
+        } else if let Some(rule) =
+            self.rules.iter().find(|name| !rules.contains(&Name::from(**name)))
+        {
+            Some(self.problem(format!("names `{rule}`, which is no rule of stopslop.spec")))
         } else {
-            None
+            self.why.is_empty().then(|| self.problem("does not say why"))
         }
     }
 
-    /// Lets `finding` off when it is in its file, of a rule it names, and on its lines.
-    pub(crate) fn let_off(&mut self, finding: &Finding) -> bool {
-        let here = finding.path == self.file.path && self.reaches(finding.line);
-        let named = self.rules.iter().copied().find(|rule| *rule == finding.rule);
-        let Some(rule) = named.filter(|_| here) else { return false };
-        self.reached.insert(rule);
+    /// Record the match even when a firm finding must stay in the report.
+    pub(crate) fn matches(&mut self, finding: &Finding) -> bool {
+        let Some(rule) = self.matching_rule(finding) else { return false };
+        if finding.firm {
+            self.reached.entry(rule).or_insert(Effect::FirmOnly);
+        } else {
+            self.reached.insert(rule, Effect::Suppressed);
+        }
         true
+    }
+
+    /// The rule named by this directive that applies at the finding's location.
+    fn matching_rule(&self, finding: &Finding) -> Option<&'a str> {
+        if finding.path != self.file.path || !self.reaches(finding.line) {
+            return None;
+        }
+        self.rules.iter().copied().find(|&rule| rule == finding.rule)
     }
 
     /// Whether it holds on `line`; what is on no line is the file's.
@@ -90,13 +108,20 @@ impl<'a> Allow<'a> {
         }
     }
 
-    /// That it lets off a rule which found nothing in its reach: the first such of its rules,
-    /// but for those of `unasked`, which were not asked.
-    pub(crate) fn idle(&self, unasked: &[String]) -> Option<Fault<'a>> {
-        let idle =
-            |rule: &&str| !self.reached.contains(rule) && !unasked.iter().any(|it| it == *rule);
-        let rule = self.rules.iter().copied().find(idle)?;
-        Some(Fault::AllowLetsOffNothing(self.file, self.comment, rule))
+    /// Explain each checked rule that the directive could not suppress.
+    pub(crate) fn idle(&self, unasked: &[String]) -> impl Iterator<Item = Finding> {
+        self.rules.iter().filter_map(|&rule| match self.reached.get(rule) {
+            Some(Effect::Suppressed) => None,
+            Some(Effect::FirmOnly) => {
+                let message = format!("cannot suppress firm findings from `{rule}`");
+                Some(
+                    self.problem(message)
+                        .hint("remove this allowance and fix the reported violation"),
+                )
+            }
+            None if unasked.iter().any(|it| it == rule) => None,
+            None => Some(self.problem(format!("lets `{rule}` off, which finds nothing here"))),
+        })
     }
 }
 
@@ -106,6 +131,28 @@ mod tests {
     use position::{Line, Lines};
 
     use super::{Allow, Reach};
+
+    #[test]
+    fn examples_and_docstrings_never_suppress_findings() {
+        let file = File::default();
+        let directive = "stopslop:allow nesting -- special price tier";
+        let recognized = |prefix: &str| {
+            let comment = Comment {
+                line: Line::from(1),
+                text: format!("{prefix}{directive}"),
+                about: Lines::one(Line::from(2)),
+            };
+            Allow::read(&file, &comment).is_some()
+        };
+        for prefix in ["// ", "# ", "/* ", "//", "#\t"] {
+            assert!(recognized(prefix), "{prefix:?}");
+        }
+        for prefix in
+            ["// `", "# - ", "// > ", "/*\n", "\"\"\"", "'''", "/// ", "//! ", "/* * ", ""]
+        {
+            assert!(!recognized(prefix), "{prefix:?}");
+        }
+    }
 
     #[test]
     fn its_word_ends_where_its_rules_start() {
@@ -118,12 +165,13 @@ mod tests {
             };
             Allow::read(&file, &comment).map(|allow| allow.reach)
         };
-        assert_eq!(read("// linter:allow-file nesting, slim -- why"), Some(Reach::File));
+        assert_eq!(read("// linter:allow-file nesting -- legacy"), Some(Reach::File));
+        assert_eq!(read("// stopslop:allow-file nesting, slim -- why"), Some(Reach::File));
         assert_eq!(
-            read("// linter:allow nesting -- why"),
+            read("// stopslop:allow nesting -- why"),
             Some(Reach::Lines(Lines::one(Line::from(1))))
         );
-        assert!(read("// linter:allowed nesting").is_none());
-        assert!(read("// linter:allow-filed nesting").is_none());
+        assert!(read("// stopslop:allowed nesting").is_none());
+        assert!(read("// stopslop:allow-filed nesting").is_none());
     }
 }

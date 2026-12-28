@@ -17,9 +17,9 @@ fn a_module_is_replaced_whatever_its_text() -> Result<()> {
     if place.exists() {
         remove_dir_all(&place)?;
     }
-    create_dir_all(place.join("arch"))?;
+    create_dir_all(place.join("stopslop"))?;
     Repository::init(&place)?;
-    let spec = place.join("arch/arch.spec");
+    let spec = place.join("stopslop/stopslop.spec");
     write(&spec, "rule \"a\" \"x\\\\\\\"y\\\".wasm\"\na\n")?;
     let mut arch = Arch::open(&place, &Cache::locate()?)?;
     arch.replace(&BTreeMap::from([("x\\\"y\".wasm".to_owned(), "z.wasm".to_owned())]))?;

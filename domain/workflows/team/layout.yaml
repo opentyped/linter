@@ -1,7 +1,7 @@
 name: layout
 about: Decides which folders there are, what is in each, and what may use what.
 after: [scope]
-writes: [arch/arch.spec, goal.md]
+writes: [stopslop/stopslop.spec, goal.md]
 skills: [structure/layers, structure/levels, design/naming, objectives/ui, structure/documentation, languages/rust, languages/typescript, languages/python]
 done:
   files: [goal.md]
@@ -25,7 +25,7 @@ brief: |
      where the language has packages: what an import does not lead to, no other rule sees.
   7. What should hold and does not is a finding, and stays one. Do not loosen a rule, let a file off or
      accept it: list what is wrong, how much, and what it would take. To fix it or to accept it with
-     `linter accept` is for the person, and so is a file that does not parse.
+     `stopslop accept` is for the person, and so is a file that does not parse.
 
   Where nobody answers, write it all the same, and write down what you would have asked and what you took, and take what is
   easiest to undo.

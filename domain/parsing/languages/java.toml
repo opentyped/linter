@@ -23,6 +23,7 @@ inherited = "first"
 
 [imports.names]
 generics = "<"
+member = "::"
 
 [package]
 manifest = "pom.xml"
@@ -92,9 +93,18 @@ text = '''
   (enhanced_for_statement name: (_) @local)
   (catch_formal_parameter name: (_) @local)
   (lambda_expression parameters: (identifier) @local)
+  (lambda_expression parameters: (formal_parameters (formal_parameter name: (_) @local)))
   (inferred_parameters (identifier) @local)
   (type_parameter (type_identifier) @local.type)
 ]
+
+; A local variable starts at its declarator. A loop variable is not in its iterable.
+(block (local_variable_declaration declarator: (variable_declarator name: (_) @locals @locals.since))) @locals.until
+(constructor_body (local_variable_declaration declarator: (variable_declarator name: (_) @locals @locals.since))) @locals.until
+(for_statement init: (local_variable_declaration declarator: (variable_declarator name: (_) @locals @locals.since))) @locals.until
+(enhanced_for_statement name: (_) @locals value: (_) @locals.since) @locals.until
+(catch_clause (catch_formal_parameter) @locals @locals.since) @locals.until
+(lambda_expression parameters: (_) @locals @locals.since) @locals.until
 
 (import_declaration "static"? @import.static [(scoped_identifier) (identifier)] @import .)
 (import_declaration "static"? @import.static [(scoped_identifier) (identifier)] @import (asterisk) @open)
@@ -105,8 +115,13 @@ text = '''
 (method_invocation object: (this) name: (_) @reference.member)
 (field_access object: (this) field: (_) @reference.member)
 (method_invocation object: (identifier) arguments: (_) @arguments) @reference
+; Only dotted names, not the result of a call or an array lookup.
+((method_invocation object: (field_access) @_path arguments: (_) @arguments) @reference
+  (#match? @_path "^[\\w$\\s.]+$"))
 (field_access object: (identifier)) @reference
-(method_reference . (identifier) @reference.type)
+(method_reference . (identifier) "::" (identifier)) @reference
+(method_reference . (this) "::" (identifier) @reference.member)
+(method_reference . (identifier) @reference.type "::" "new")
 (annotation name: (identifier) @reference)
 (marker_annotation name: (identifier) @reference)
 '''

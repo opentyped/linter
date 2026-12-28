@@ -2,6 +2,7 @@ description: "Design the package from its obligations alone."
 when: >-
   A package boundary or responsibility model is being replaced, or independent design is requested.
 skills:
+  - structure/responsibility
   - process/independence
   - structure/concepts
   - structure/interfaces
@@ -20,11 +21,12 @@ goal: |
   boundaries. Show that every dependency points to an earlier layer. Resolve cycles by merging or
   finding a missing concept.
   Trace every critical flow in language-neutral pseudocode using only these operations. Distinguish
-  failures and unknowns, explain termination of repeated work and show how another variant fits beside
-  the shared behavior. Resolve design choices and label assumptions.
+  failure cases and unknown outcomes. Explain why repeated work ends. Resolve choices and label assumptions.
+  Where cases vary, select the variant once and define shared behavior once. Show how to add a
+  variant without changing existing variants.
   For any computation that repeats until stable, name the fixed point and the bound or progress
   measure that guarantees it is reached.
 done: >-
   The coordinator records the input boundary. Every example can be traced through the proposed
-  model. The tree, dependency order, flows and applicable extension and termination arguments are
-  complete and independently checkable.
+  model. The tree, dependency order, flows and applicable termination arguments are independently
+  checkable. Each extension example identifies the selection point, shared behavior and changes.

@@ -6,12 +6,12 @@ goal: |
   and migration instructions where applicable. Run executable examples when supported.
   Where a document family has a checked shape, update the authoritative source and run its format or
   generation check.
-  Use docs_read(path=...) for affected files and docs_read(package=...) for a linked manifest.
+  Use docs_read(path=...) for affected files and docs_read(folder=...) for a linked folder.
   Check docs_read(stale=true) across the repository. Read each relevant document by id and inspect
   changed paths, including additions and deletions. Correct the text and any obsolete links.
   Check docs_templates_read for the required sections. A note links exactly one file. Other
-  documents can stand alone. Link files or a package when changes should require review.
-  Use docs_save with the full body, files, any package and the revision for an existing document.
+  documents can stand alone. Link files or directories when changes should require review.
+  Use docs_save with the full body, location, files, folders and the revision for an existing document.
   Reread and reconcile conflicts. Report out-of-scope corrections as blockers.
 done: >-
   A reader can follow current usage and distinguish any compatibility limits. Recheck

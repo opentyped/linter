@@ -1,6 +1,6 @@
 use std::fmt;
 
-/// Why a line of the spec cannot be checked: one sentence for who wrote it, which the linter puts after the
+/// Why a line of the spec cannot be checked: one sentence for who wrote it, which Stopslop puts after the
 /// line's number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal(String);

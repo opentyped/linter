@@ -102,7 +102,7 @@ impl Role {
     pub(crate) const fn of(role: Option<reference::Role>) -> Self {
         match role {
             None => Self::Path,
-            Some(reference::Role::Value) => Self::Value,
+            Some(reference::Role::Value | reference::Role::Selector) => Self::Value,
             Some(reference::Role::Type) => Self::Type,
             Some(reference::Role::Member) => Self::Member,
             Some(reference::Role::Method) => Self::Method,

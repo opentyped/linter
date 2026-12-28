@@ -1,18 +1,18 @@
 name: scope
 about: Only what this project wrote is read, and nothing that was installed, built or generated.
-writes: [.gitignore, arch/arch.spec]
+writes: [.gitignore, stopslop/stopslop.spec]
 skills: [structure/scope]
 done:
-  files: [arch/arch.spec, arch/arch.lock]
+  files: [stopslop/stopslop.spec, stopslop/stopslop.lock]
   rules: [untracked]
 brief: |
-  Make sure the linter reads this project and nothing else, however large the repository is.
+  Make sure Stopslop reads this project and nothing else, however large the repository is.
 
-  1. Without an arch.spec, call `init`. When it refuses for code that was installed or built, that is
+  1. Without an stopslop.spec, call `init`. When it refuses for code that was installed or built, that is
      your first finding: decide what each such directory is.
   2. Read `gaps` and `overview`. Ask of every directory, the largest first: did somebody write this here?
   3. What was installed or built belongs in .gitignore. What others wrote and is kept here, and what is
-     generated and committed, belongs in arch.spec as `ignore "<path>/**" reason="<why>"`. What is test
+     generated and committed, belongs in stopslop.spec as `ignore "<path>/**" reason="<why>"`. What is test
      code as a whole is named with `tests`.
   4. Look at what `gaps` says is in no language: fonts, images, modules that were built. Code is not all
      that can be somebody else's.

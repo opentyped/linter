@@ -2,6 +2,7 @@ description: "Propose a model people in the field can recognize."
 when: >-
   Setup establishes the subject vocabulary, a model changes or the request concerns entities.
 skills:
+  - structure/responsibility
   - structure/concepts
   - representation/naming
   - representation/code

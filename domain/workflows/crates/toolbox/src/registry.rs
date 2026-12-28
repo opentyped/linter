@@ -1,22 +1,18 @@
-use crate::{Tool, architecture::Inquiry};
+use crate::{Tool, architecture::Inquiry, tool::MOST_BYTES};
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, LazyLock, Mutex, PoisonError},
+    sync::LazyLock,
 };
 
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use error::Kind;
-use index::{CodePage, Index, Navigation};
+use index::{CodePage, Navigation, Navigator};
 use serde_json::{Map, Value};
 
 /// What a tool can be told of where it is asked.
 const DIRECTORY: &str = "directory";
 const WHERE: &str = "The repository, or a directory in it: an absolute path";
-
-/// How many bytes of UTF-8 an answer has at most, not letters: an agent has room for so much, and pays for it each
-/// time.
-const MOST_BYTES: usize = 40_000;
 
 /// As much of `answer` as an agent has room for, in whole lines, and how much more there is: what comes first
 /// matters most.
@@ -36,6 +32,7 @@ enum Family {
     Code,
     Spec,
     Docs,
+    Annotations,
     Workflow,
 }
 
@@ -46,6 +43,7 @@ static PUBLIC: LazyLock<Vec<(Tool, Family)>> = LazyLock::new(|| {
         (Family::Code, Tool::of::<Navigation>()),
         (Family::Spec, Tool::of::<Inquiry>()),
         (Family::Docs, Tool::of::<crate::Docs>()),
+        (Family::Annotations, Tool::of::<crate::Annotations>()),
         (Family::Workflow, Tool::of::<workflow::Question>()),
     ] {
         tools.extend(entries.into_iter().map(|tool| (tool, family)));
@@ -58,30 +56,34 @@ pub struct Toolbox {
     /// Where the repository is; without it, each call has to say.
     directory: Option<PathBuf>,
     cache: Cache,
-    /// Retain only the last project, including its compiled grammars.
-    recent: Mutex<Option<Arc<Index>>>,
+    navigator: Navigator,
 }
 
 impl Toolbox {
     /// That of the repository `directory` is in, or of any. Downloads are kept in `cache`.
     #[must_use]
     pub const fn new(directory: Option<PathBuf>, cache: Cache) -> Self {
-        Self { directory, cache, recent: Mutex::new(None) }
+        Self { directory, cache, navigator: Navigator::new() }
     }
 
     /// Every tool.
     #[must_use]
     pub fn tools(&self) -> Vec<Tool> {
-        PUBLIC
-            .iter()
-            .map(|(tool, _)| {
-                if self.directory.is_none() {
-                    tool.clone().with(DIRECTORY, WHERE)
-                } else {
-                    tool.clone()
-                }
-            })
-            .collect()
+        PUBLIC.iter().map(|(tool, _)| self.scoped(tool.clone())).collect()
+    }
+
+    /// Apply this server's repository policy to a transport-specific tool.
+    #[must_use]
+    pub fn scoped(&self, tool: Tool) -> Tool {
+        if self.directory.is_none() { tool.with(DIRECTORY, WHERE) } else { tool }
+    }
+
+    /// Consume the directory argument using the same policy as discovery.
+    ///
+    /// # Errors
+    /// Reject a missing or relative path in anywhere mode and overrides in fixed mode.
+    pub fn directory(&self, arguments: &mut Map<String, Value>) -> error::Result<PathBuf> {
+        self.place(arguments.remove(DIRECTORY).as_ref()).map_err(error::Error::from)
     }
 
     /// Execute exactly one advertised tool. JSON pages must never be truncated as text.
@@ -100,24 +102,24 @@ impl Toolbox {
         &self,
         name: &str,
     ) -> Option<impl FnOnce(Map<String, Value>) -> error::Result<String> + '_> {
-        let (tool, family) = PUBLIC.iter().find(|(tool, _)| tool.name == name)?;
+        let entry = PUBLIC.iter().find(|(tool, _)| tool.name == name)?;
         Some(move |mut arguments: Map<String, Value>| {
-            let directory = self.place(arguments.remove(DIRECTORY).as_ref())?;
-            self.dispatch(*family, &directory, tool, arguments).map_err(error::Error::from)
+            let directory = self.directory(&mut arguments)?;
+            self.dispatch(entry, &directory, arguments).map_err(error::Error::from)
         })
     }
 
     fn dispatch(
         &self,
-        family: Family,
+        entry: &(Tool, Family),
         directory: &Path,
-        tool: &Tool,
         arguments: Map<String, Value>,
     ) -> Result<String> {
+        let (tool, family) = entry;
         match family {
             Family::Code => {
                 let query: Navigation = tool.decode(arguments)?;
-                Ok(serde_json::to_string(&query.answer(&*self.index(directory)?)?)?)
+                Ok(serde_json::to_string(&self.navigator.answer(directory, &self.cache, query)?)?)
             }
             Family::Spec => {
                 let query: Inquiry = tool.decode(arguments)?;
@@ -125,6 +127,10 @@ impl Toolbox {
             }
             Family::Docs => {
                 let query: crate::Docs = tool.decode(arguments)?;
+                Ok(serde_json::to_string(&query.answer(&workflow::root(directory)?)?)?)
+            }
+            Family::Annotations => {
+                let query: crate::Annotations = tool.decode(arguments)?;
                 Ok(serde_json::to_string(&query.answer(&workflow::root(directory)?)?)?)
             }
             Family::Workflow => {
@@ -139,16 +145,7 @@ impl Toolbox {
     /// # Errors
     /// Missing project binding, invalid selection or unavailable index.
     pub fn navigate(&self, query: Navigation) -> Result<CodePage> {
-        query.answer(&*self.index(&self.place(None)?)?)
-    }
-
-    /// The index of the repository `directory` is in, as its code is now.
-    fn index(&self, directory: &Path) -> Result<Arc<Index>> {
-        let mut recent = self.recent.lock().unwrap_or_else(PoisonError::into_inner);
-        let (index, _) = Index::open_or_refresh(directory, &self.cache, recent.take())?;
-        *recent = Some(Arc::clone(&index));
-        drop(recent);
-        Ok(index)
+        self.navigator.answer(&self.place(None)?, &self.cache, query)
     }
 
     /// A fixed project cannot be overridden by tool arguments.

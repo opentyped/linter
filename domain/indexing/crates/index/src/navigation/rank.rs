@@ -51,45 +51,27 @@ pub(super) fn merge(
         if precise && tier > 1 {
             continue;
         }
-        let position = tie_break(&positions, &item, tier, precise);
+        // The store already orders exact names by usage.
+        let position = if tier == 1 {
+            usize::MAX
+        } else {
+            positions.get(&item.target).copied().unwrap_or(usize::MAX)
+        };
         candidates.push(((tier, position), item));
     }
     for item in literal {
         candidates.push(((2, 0), item));
     }
-    candidates.extend(approximate(query, scope, related, precise));
+    let terms: Vec<_> = query.split_whitespace().filter(|w| w.len() > 2).collect();
+    let eligible = related.iter().filter(|d| inside(scope, &d.path)).filter(|d| {
+        !precise || Path::new(&d.path).file_stem().is_some_and(|s| s.eq_ignore_ascii_case(query))
+    });
+    for (i, d) in eligible.enumerate() {
+        candidates.push(((3, cost(d, i, &terms)), Item::declaration(d, "match")));
+    }
     candidates.sort_by_key(|(key, _)| *key);
     let mut seen = HashSet::new();
     candidates.into_iter().map(|(_, item)| item).filter(|i| seen.insert(i.target.clone())).collect()
-}
-
-// Match counts already order exact names by usage. Break other ties by hybrid rank.
-fn tie_break(positions: &HashMap<String, usize>, item: &Item, tier: u8, precise: bool) -> usize {
-    if precise && tier == 1 {
-        return usize::MAX;
-    }
-    positions.get(&item.target).copied().unwrap_or(usize::MAX)
-}
-
-// When a symbol matches exactly, only add related implementations whose file has
-// the same name. Avoid filling the result with weak semantic neighbors.
-fn approximate(
-    query: &str,
-    scope: &str,
-    related: &[Declaration],
-    precise: bool,
-) -> Vec<((u8, usize), Item)> {
-    let terms: Vec<_> = query.split_whitespace().filter(|w| w.len() > 2).collect();
-    related
-        .iter()
-        .filter(|d| inside(scope, &d.path))
-        .filter(|d| {
-            !precise
-                || Path::new(&d.path).file_stem().is_some_and(|s| s.eq_ignore_ascii_case(query))
-        })
-        .enumerate()
-        .map(|(i, d)| ((3, cost(d, i, &terms)), Item::declaration(d, "match")))
-        .collect()
 }
 
 // Prefer signatures that cover multiple query terms. Give a small boost to a

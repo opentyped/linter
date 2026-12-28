@@ -14,7 +14,7 @@ use crate::{
     scope::Scope,
 };
 
-/// What `arch.spec` says, as read: the modules it names, its layers, its checks, and what is left out. A check may
+/// What `stopslop.spec` says, as read: the modules it names, its layers, its checks, and what is left out. A check may
 /// call a rule it does not declare, until it is [`finished`](Spec::finished).
 #[derive(Clone, Debug, Default)]
 pub struct Spec {
@@ -29,8 +29,8 @@ pub struct Spec {
 
 impl Spec {
     /// Its path, from the root.
-    // linter:allow once -- a rule is compiled apart, and knows nothing of this
-    pub const FILE: &str = "arch/arch.spec";
+    // stopslop:allow once -- a rule is compiled apart, and knows nothing of this
+    pub const FILE: &str = "stopslop/stopslop.spec";
 
     /// The languages, in the order written.
     #[must_use]
@@ -90,12 +90,12 @@ impl Spec {
     ///
     /// # Errors
     ///
-    /// At the first check that does not: `` arch.spec:2: no `rule "names" "<url>"` is declared: linter add names ``.
+    /// At the first check that does not: `` stopslop.spec:2: no `rule "names" "<url>"` is declared: stopslop add names ``.
     pub fn finished(self) -> Result<Self, Mistake> {
         let mistake = self.undeclared().next().map(|check| {
             Mistake::new(
                 check.line(),
-                format!("no `rule \"{0}\" \"<url>\"` is declared: linter add {0}", check.rule()),
+                format!("no `rule \"{0}\" \"<url>\"` is declared: stopslop add {0}", check.rule()),
             )
         });
         mistake.map_or(Ok(self), Err)

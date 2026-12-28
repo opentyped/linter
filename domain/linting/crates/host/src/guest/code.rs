@@ -6,7 +6,7 @@ use spec::layer::Places;
 use crate::{
     contract::code::{
         Declaration, Declared, Host, Kind, Name, Origin, Param, Piece, Reference, Resolution,
-        Target,
+        Target, Usage,
     },
     repository::Repository,
 };
@@ -96,6 +96,31 @@ impl Code {
 }
 
 impl Host for Code {
+    fn function_uses(&mut self) -> Vec<Usage> {
+        let graph = &self.repository.graph;
+        let uncertain = graph::Unresolved::from(graph);
+        let sites = graph.references.iter().filter(|site| !site.test && !site.imported);
+        sites
+            .filter_map(|site| {
+                let id = site.target.declaration()?;
+                let node = &graph.declarations[id.index()];
+                let kind = node.syntax.kind;
+                if !matches!(kind, graph::Kind::Function | graph::Kind::Method) {
+                    return None;
+                }
+                Some(Usage {
+                    called: site.called,
+                    uncertain: uncertain
+                        .may_name(&graph.files[node.file.index()], &node.syntax.name),
+                    declaration: id.into(),
+                    caller: site.from.into(),
+                    path: graph.path(&graph.declarations[site.from.index()]).to_owned(),
+                    line: site.line.into(),
+                })
+            })
+            .collect()
+    }
+
     fn declarations(&mut self, path: String) -> Vec<Declaration> {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };

@@ -1,0 +1,17 @@
+body: |
+  # When to introduce a type or function
+
+  - Give incompatible units distinct types when the compiler would otherwise accept either.
+    For example, use `ByteOffset` and `CharOffset` instead of two `usize` parameters.
+  - In Rust, move fields valid in only one case into that enum variant.
+  - If every caller passes a literal mode flag, name the operations separately.
+  - For a private helper called once, name the operation without referring to its caller.
+    Inline steps that only continue the caller’s work, regardless of length.
+  - If several arguments describe one object, move the operation to its owner. Introduce a type
+    only when it enforces a rule. Never bundle arguments just to pass a parameter limit.
+  - Keep independently testable calculations and required entry points. When suppressing
+    `single`, state the contract that requires the boundary.
+  - Let `from_config_path` read the file and delegate validation to `from_config`.
+    Callers with parsed settings can skip I/O.
+  - Put sorting, filtering and paging on the collection.
+  - Pass cancellation and tracing together in the request context.

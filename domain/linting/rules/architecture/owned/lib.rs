@@ -14,7 +14,7 @@ fn check(ctx: &Context) -> Verdict {
     let lost = area.sources.iter().filter(|path| repository.file(path).instances.len() <= depth);
     let tell = |path: &Path| {
         let found = Finding::at(path, None, "is in no layer");
-        found.hint("move it into a layer, or name its layer in arch.spec")
+        found.hint("move it into a layer, or name its layer in stopslop.spec")
     };
     Ok(lost.map(tell).collect())
 }

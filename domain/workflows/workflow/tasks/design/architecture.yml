@@ -25,19 +25,22 @@ goal: |
   Derive domain subjects from the goal and public operations. Test shared work for a more general
   home. Give each domain a purpose, allowed uses and the references that would cross the new boundary.
   Include services, build output, deployment and generated clients where present.
-  Use arch_overview() and code_outline(targets) for owned top-level folders when available. Compare similar work across
-  domains before drawing borders. Separate startup, transport, use cases, domain invariants and
-  reusable packages. Apply the language's module boundaries.
+  When available, use `arch_overview()` for layers and `code_outline(targets=["."])` for the root.
+  Inspect owned folders with repository-relative paths, e.g. `code_outline(targets=["src"])` and
+  `arch_dependencies(path="src")`. Follow outline pages using `next` as `offset`. Narrow truncated
+  dependency reports to subdirectories or files and flag any remaining gaps.
+  Compare similar work across domains before drawing borders. Separate startup, transport,
+  use cases, domain invariants and reusable packages. Apply the language's module boundaries.
   For each program identify its operator, lifetime, machine, entrypoint, error audience, restart
   state and repository. Justify each network boundary against a direct call. Assign ownership of
   APIs, tables, UI components, CI, containers, documents and generated clients where present.
   Present a short table of purposes, levels, permitted uses and present violations. Ask about
   disputed directions before applying them.
   For an existing repository compare each top-level folder with the proposal. Use similarity search
-  across domains and inspect each candidate in context. Record each actual reference crossing the
+  across domains and inspect each candidate in context. Record confirmed references crossing the
   proposed border.
 done: >-
   A proposed layout explains what belongs where, what each part may use and how cycles and outside
   access are handled. Show allowed directions and consequences of proposed moves. A single domain
   needs no invented subdivisions. Each deployment decision has a reason and each applicable language
-  and surface has an owner. List each crossing reference and intended move.
+  and surface has an owner. List confirmed crossings, intended moves and limits of the review.

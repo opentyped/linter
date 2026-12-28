@@ -1,4 +1,4 @@
-//! `arch.spec`, read: the modules a codebase is checked with, its layers, and the checks that
+//! `stopslop.spec`, read: the modules a codebase is checked with, its layers, and the checks that
 //! apply in them. `glossary.rs` says how one is written.
 
 mod add;

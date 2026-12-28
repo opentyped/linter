@@ -266,8 +266,12 @@ mod tests {
         for (target, expected) in
             [("unknown.rs:0", Kind::InvalidArgument), ("unknown.rs:1", Kind::NotFound)]
         {
-            let request =
-                Navigation::CodeExpand { targets: vec![target.into()], depth: None, offset: None };
+            let request = Navigation::CodeExpand {
+                targets: vec![target.into()],
+                depth: None,
+                context: None,
+                offset: None,
+            };
             assert_eq!(rejected(request.answer(&index))?.kind, expected);
         }
         Ok(())

@@ -13,7 +13,7 @@ goal: |
   For review include the target dependency graph, extraction demonstrations and port transitions
   when applicable. Retain the detailed plans with the run. Show which rules would prevent
   recurrence. For setup report findings by rule, severity, effort and choices, including parse
-  failures. Only the user may accept findings.
+  failures. Report exceptions separately from unresolved findings.
 done: >-
   The user can tell what was established, what remains unresolved and whether the requested endpoint
   was reached. Each summary finding points to the affected locations and a verified cause or clearly

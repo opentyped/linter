@@ -4,9 +4,14 @@ use std::str::FromStr;
 
 use anyhow::bail;
 
-use crate::unit::{declaration::Kind, locals::Space, piece::Shape, reference::Role};
+use crate::unit::{
+    declaration::Kind,
+    locals::{Receiver, Space},
+    piece::Shape,
+    reference::Role,
+};
 
-// linter:allow twins -- what a query can say of code is what a spec can ask of it
+// stopslop:allow twins -- what a query can say of code is what a spec can ask of it
 /// What a capture of the query says of the syntax it captures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Capture {
@@ -28,6 +33,10 @@ pub(crate) enum Capture {
     Of,
     /// The type a method is written for, when it is written outside it.
     Owner,
+    /// The type a trait is implemented for, including its arguments.
+    ImplOwner,
+    /// How a method takes its receiver.
+    ReceiverForm(Receiver),
     /// A name the declaration gives to a value or type of its own: it hides what is declared
     /// outside.
     Local(Space),
@@ -127,13 +136,17 @@ impl Capture {
 }
 
 /// The words of the captures that are neither a kind nor a shape, each with what it says.
-const WORDS: [(&str, Capture); 46] = [
+const WORDS: &[(&str, Capture)] = &[
     ("name", Capture::Name),
     ("alias", Capture::Alias),
     ("public", Capture::Public),
     ("private", Capture::Private),
     ("of", Capture::Of),
     ("owner", Capture::Owner),
+    ("impl.owner", Capture::ImplOwner),
+    ("receiver.value", Capture::ReceiverForm(Receiver::Value)),
+    ("receiver.shared", Capture::ReceiverForm(Receiver::Shared)),
+    ("receiver.mutable", Capture::ReceiverForm(Receiver::Mutable)),
     ("attribute", Capture::Attribute),
     ("returns", Capture::Returns),
     ("returns.of", Capture::ReturnsOf),
@@ -157,6 +170,7 @@ const WORDS: [(&str, Capture); 46] = [
     ("reference", Capture::Reference(Role::Value)),
     ("reference.member", Capture::Reference(Role::Member)),
     ("reference.method", Capture::Reference(Role::Method)),
+    ("reference.selector", Capture::Reference(Role::Selector)),
     ("method.static", Capture::StaticMethod),
     ("method.variadic", Capture::Variadic),
     ("import.static", Capture::StaticImport),

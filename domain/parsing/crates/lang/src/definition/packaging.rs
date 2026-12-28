@@ -29,6 +29,10 @@ pub struct Packaging {
     /// what a path starting with one is of. `std`.
     #[serde(default)]
     pub library: Vec<String>,
+    /// Accept a matching distribution name as evidence of a declared import.
+    /// A different import name cannot prove that a distribution is unused.
+    #[serde(default)]
+    pub distribution_names: bool,
 }
 
 impl Packaging {

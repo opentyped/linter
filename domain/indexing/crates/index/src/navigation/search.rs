@@ -47,18 +47,25 @@ fn answer(
     let query = query.trim().trim_start_matches("./");
     ensure!(!query.is_empty(), FailureKind::InvalidArgument.message("provide a search query"));
     let scope = scope_path(within.unwrap_or(""));
-    if let Some(item) = exact(index, query, scope)? {
-        return Ok((vec![item], false));
+    let directory = Directory::from(scope.to_owned());
+    if query.contains(['.', ':', '/']) {
+        let found = index.store.declarations().find_named(&query.replace("::", "."), &directory)?;
+        if !found.is_empty() {
+            return Ok((found.iter().map(exact_item).collect(), false));
+        }
     }
     let lower = query.to_lowercase();
     let normalized = rank::normalize(&lower);
-    let files = index.store.files().find_under(&Directory::from(scope.to_owned()))?;
+    let files = index.store.files().find_under(&directory)?;
     let count = limit.max(64);
     let mut hits = names(index, query, scope, count)?;
     hits.extend(path_matches(&files, &lower));
     let startup = rank::startup(&normalized);
     if startup {
-        hits.extend(startup_matches(index, scope, &lower, &normalized, count)?);
+        hits.extend(programs(index, scope, &normalized)?);
+        if normalized != lower {
+            hits.extend(names(index, &normalized, scope, count)?);
+        }
     }
     let selector = !startup && rank::selector(query);
     let (lines, incomplete) = if hits.is_empty() && !rank::question(&lower) {
@@ -66,27 +73,10 @@ fn answer(
     } else {
         (vec![], false)
     };
-    let related = if selector { vec![] } else { related(index, &normalized, scope, count)? };
+    // A subtree filter may discard the first matches from the global index.
+    let window = if scope.is_empty() { count } else { 2000 };
+    let related = if selector { vec![] } else { index.about(&normalized, window)? };
     Ok((rank::merge(&normalized, scope, hits, lines, &related), incomplete))
-}
-
-fn related(index: &Index, query: &str, scope: &str, count: usize) -> Result<Vec<Declaration>> {
-    // Take the full fusion window when filtering to a subtree.
-    index.about(query, if scope.is_empty() { count } else { 2000 })
-}
-
-fn startup_matches(
-    index: &Index,
-    scope: &str,
-    lower: &str,
-    normalized: &str,
-    count: usize,
-) -> Result<Vec<(u8, Item)>> {
-    let mut hits = programs(index, scope, normalized)?;
-    if normalized != lower {
-        hits.extend(names(index, normalized, scope, count)?);
-    }
-    Ok(hits)
 }
 
 fn programs(index: &Index, scope: &str, query: &str) -> Result<Vec<(u8, Item)>> {
@@ -105,15 +95,6 @@ fn programs(index: &Index, scope: &str, query: &str) -> Result<Vec<(u8, Item)>> 
         entries.retain(|d| mentioned(&d.path));
     }
     Ok(entries.iter().map(|d| (0, Item::declaration(d, "startup"))).collect())
-}
-
-fn exact(index: &Index, query: &str, scope: &str) -> Result<Option<Item>> {
-    if !query.contains(['.', ':', '/']) {
-        return Ok(None);
-    }
-    let name = query.replace("::", ".");
-    let found = crate::lookup::optional(index.store.declarations().get_named(&name))?;
-    Ok(found.filter(|d| inside(scope, &d.path)).as_ref().map(exact_item))
 }
 
 fn exact_item(d: &Declaration) -> Item {
@@ -203,7 +184,7 @@ fn qualified(index: &Index, name: &str, scope: &str) -> Result<Vec<(u8, Item)>> 
     let tail = format!(".{name}");
     let found = candidates(index, leaf, scope)?;
     let matches = found.iter().filter(|d| {
-        let full = d.qualified.to_lowercase();
+        let full = d.qualified().to_lowercase();
         full == name || full.ends_with(&tail)
     });
     Ok(matches.map(|d| (0, Item::declaration(d, "match"))).collect())
@@ -211,46 +192,20 @@ fn qualified(index: &Index, name: &str, scope: &str) -> Result<Vec<(u8, Item)>> 
 
 /// Search only indexed text, including files without a parser. Bound cold reads on a miss.
 fn literal(root: &Root, files: &[File], query: &str, limit: usize) -> Result<(Vec<Item>, bool)> {
-    let mut scan = Scan { remaining: 16 * 1024 * 1024, incomplete: false };
+    let mut scan = super::text::Reader::scan(&root.directory);
     let mut items = Vec::new();
     for (i, file) in files.iter().enumerate() {
         if items.len() >= limit {
             break;
         }
-        if i >= 2048 || scan.remaining == 0 {
+        if i >= 2048 || scan.exhausted() {
             return Ok((items, true));
         }
-        if let Some(text) = scan.text(root, &file.path)? {
+        if let Some(text) = scan.read(&file.path)? {
             items.extend(lines(file, &text, query, limit - items.len()));
         }
     }
-    Ok((items, scan.incomplete))
-}
-
-struct Scan {
-    remaining: u64,
-    incomplete: bool,
-}
-
-impl Scan {
-    fn text(&mut self, root: &Root, path: &str) -> Result<Option<String>> {
-        let Some(size) = regular_size(root, path)? else { return Ok(None) };
-        if size > self.remaining.min(1024 * 1024) {
-            self.incomplete = true;
-            return Ok(None);
-        }
-        self.remaining -= size;
-        let bytes = root.read(path)?;
-        Ok(String::from_utf8(bytes).ok().filter(|text| !text.contains('\0')))
-    }
-}
-
-fn regular_size(root: &Root, path: &str) -> Result<Option<u64>> {
-    let file = root.directory.join(path);
-    let reading = |error| source::read_error(error, path);
-    let meta = file.symlink_metadata().map_err(reading)?;
-    let regular = meta.is_file() && file.canonicalize().map_err(reading)? == file;
-    Ok(regular.then_some(meta.len()))
+    Ok((items, scan.incomplete()))
 }
 
 fn lines(file: &File, text: &str, query: &str, limit: usize) -> Vec<Item> {
@@ -268,6 +223,8 @@ fn lines(file: &File, text: &str, query: &str, limit: usize) -> Vec<Item> {
             label: raw.trim().chars().take(160).collect(),
             role: "match".into(),
             source: None,
+            revision: None,
+            end_line: None,
             line: Some(line),
         })
         .collect()

@@ -3,22 +3,50 @@
 use std::collections::HashMap;
 
 use lang::definition::{ModuleSystem, modules::Home};
-use relative_path::RelativePathBuf;
+use relative_path::{RelativePath, RelativePathBuf};
 
 use super::Place;
 
-use crate::FileId;
+use crate::{FileId, unit::Units};
 
 /// The files of one family of languages by the module they are.
 #[derive(Default)]
 pub(crate) struct ModuleMap {
     /// A module may be several files: some languages have one be all of a directory.
     files: HashMap<String, Vec<FileId>>,
+    /// A test sees the files of its declared package in this directory, including other tests.
+    test_packages: HashMap<String, HashMap<String, Vec<FileId>>>,
+    /// Keep the actual stem and ending for imports that distinguish files of one module.
+    paths: HashMap<String, FileId>,
 }
 
 impl ModuleMap {
     pub(crate) fn insert(&mut self, module: String, file: FileId) {
         self.files.entry(module).or_default().push(file);
+    }
+
+    pub(super) fn record_package(&mut self, module: &str, package: &str, file: FileId) {
+        let packages = self.test_packages.entry(module.to_owned()).or_default();
+        packages.entry(package.to_owned()).or_default().push(file);
+    }
+
+    /// Imports and production callers see the ordinary module. In a test build, the
+    /// package clause separates internal tests from an external test package.
+    pub(crate) fn siblings(&self, home: &str, units: Units, from: FileId) -> &[FileId] {
+        if units.files[from.index()].test
+            && let Some(packages) = self.test_packages.get(home)
+        {
+            return units
+                .namespace(from)
+                .and_then(|name| packages.get(name))
+                .map_or(&[], Vec::as_slice);
+        }
+        self.get(home)
+    }
+
+    /// Implementations are recorded before the files describing them.
+    pub(crate) fn record_path(&mut self, path: &str, id: FileId) {
+        self.paths.entry(path.to_owned()).or_insert(id);
     }
 
     /// The files of `module`.
@@ -67,28 +95,44 @@ impl ModuleMap {
         base: &str,
         parts: &[String],
     ) -> Option<&[FileId]> {
-        let exact = |parts: &[String]| self.indexed(system, base, parts);
-        exact(parts).or_else(|| {
-            // `./wallet.js` is the module `./wallet`.
-            let (last, outer) = parts.split_last()?;
-            let stem =
-                system.endings.iter().find_map(|ending| last.strip_suffix(ending.as_str()))?;
-            exact(&[outer, &[stem.to_owned()]].concat())
-        })
+        let path: RelativePathBuf =
+            [base].into_iter().chain(parts.iter().map(String::as_str)).collect();
+        if system.extensions.endings.is_empty() {
+            return self.files.get(path.as_str()).map(Vec::as_slice);
+        }
+        self.source(system, path.as_str()).map(std::slice::from_ref)
     }
 
-    /// The files of the module at `parts` under `base`: by its name, or as the index file that
-    /// stands for its directory. `../index` is the module `..`, when that is no file beside the
-    /// directory too.
-    fn indexed(&self, system: &ModuleSystem, base: &str, parts: &[String]) -> Option<&[FileId]> {
-        let module = |parts: &[String]| -> RelativePathBuf {
-            [base].into_iter().chain(parts.iter().map(String::as_str)).collect()
+    fn source(&self, system: &ModuleSystem, path: &str) -> Option<&FileId> {
+        let extensions = &system.extensions;
+        for ending in &extensions.endings {
+            if let Some(stem) = path.strip_suffix(ending.as_str()) {
+                return extensions
+                    .sources
+                    .get(ending)
+                    .and_then(|sources| self.with_ending(stem, sources))
+                    .or_else(|| self.paths.get(path));
+            }
+        }
+        // An explicit index must name a real file. Only a directory import can
+        // fall back to its index, after trying a sibling file of the same name.
+        let implicit = extensions.implicit.as_ref().unwrap_or(&extensions.endings);
+        let direct = |stem: &str| self.with_ending(stem, implicit);
+        let index = || {
+            system.index.iter().find_map(|name| {
+                let stem = RelativePath::new(path).join(name);
+                direct(stem.as_str())
+            })
         };
-        let files = Some(self.get(module(parts).as_str())).filter(|it| !it.is_empty());
-        files.or_else(|| {
-            let (last, outer) = parts.split_last()?;
-            let inner = self.get(module(outer).as_str());
-            (system.index.contains(last) && inner.len() == 1).then_some(inner)
+        direct(path).or_else(index)
+    }
+
+    fn with_ending(&self, stem: &str, endings: &[String]) -> Option<&FileId> {
+        let mut candidate = stem.to_owned();
+        endings.iter().find_map(|ending| {
+            candidate.truncate(stem.len());
+            candidate.push_str(ending);
+            self.paths.get(&candidate)
         })
     }
 }

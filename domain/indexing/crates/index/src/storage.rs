@@ -2,28 +2,29 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use download::Cache;
+use source::{Entry, Repository};
 use store::Store;
 
 /// The directory of a repository that keeps what it is held to, and its index beside that.
-const ARCH: &str = "arch";
+const ARCH: &str = "stopslop";
 
 /// Where the index of a repository is kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Storage {
-    /// In the repository's `arch/`, beside what else is kept of it.
+    /// In the repository's `stopslop/`, beside what else is kept of it.
     Arch(PathBuf),
     /// In the cache, where the repository has no place for it: nothing is written where nobody asked for it.
     Cache(PathBuf),
 }
 
 impl Storage {
-    /// Where the index of the repository at `root` is kept: in its `arch/` where that is a place for it, and else
+    /// Where the index of the repository at `root` is kept: in its `stopslop/` where that is a place for it, and else
     /// in `cache`.
     pub(crate) fn of(root: &Path, cache: &Cache) -> Self {
         if Self::has_arch(root) { Self::arch(root) } else { Self::cache(root, cache) }
     }
 
-    /// The one in the `arch/` of the repository at `root`.
+    /// The one in the `stopslop/` of the repository at `root`.
     pub(crate) fn arch(root: &Path) -> Self {
         Self::Arch(root.join(ARCH))
     }
@@ -33,11 +34,11 @@ impl Storage {
         Self::Cache(store::local::cached(root, cache.directory()))
     }
 
-    /// Whether `directory` has an `arch/` of its own, and with it a place for an index: one that holds what the
-    /// repository is held to, or an index. A directory `arch/` of other things is none.
+    /// Whether `directory` has a `stopslop/` of its own, and with it a place for an index: one that holds what the
+    /// repository is held to, or an index. A directory `stopslop/` of other things is none.
     pub(crate) fn has_arch(directory: &Path) -> bool {
         let arch = directory.join(ARCH);
-        arch.join("arch.spec").is_file() || arch.join(Store::FILE).symlink_metadata().is_ok()
+        arch.join(store::local::SPEC).is_file() || arch.join(Store::FILE).symlink_metadata().is_ok()
     }
 
     /// The directory it is in.
@@ -46,10 +47,19 @@ impl Storage {
         directory
     }
 
-    /// Whether the file at `path`, from the root of the repository, is the index or one kept beside it: it is no
-    /// file of the code, also where Git was not told so. None is, of one kept in the cache.
+    /// Enumerate the working tree without Stopslop's own runtime files.
+    pub(crate) fn entries(&self, root: &Path) -> Result<Vec<Entry>> {
+        let mut entries = Repository::open(root)?.entries(root)?.all;
+        entries.retain(|entry| entry.file().is_none_or(|path| !self.holds(Path::new(path))));
+        Ok(entries)
+    }
+
+    /// Exclude project UI state even before init places the index in stopslop/.
     pub(crate) fn holds(&self, path: &Path) -> bool {
-        matches!(self, Self::Arch(_)) && store::local::is_internal(path)
+        match self {
+            Self::Arch(_) => store::local::is_internal(path),
+            Self::Cache(_) => store::local::is_ui(path),
+        }
     }
 
     /// Makes the directory, where it is not there, and a `.gitignore` that hides the index and what is kept beside
@@ -60,6 +70,14 @@ impl Storage {
     /// When it cannot be written.
     pub(crate) fn prepare(&self) -> Result<()> {
         store::local::prepare(self.directory())
+    }
+}
+
+#[test]
+fn ui_state_is_private_before_and_after_init() {
+    for storage in [Storage::Cache("cache".into()), Storage::Arch("stopslop".into())] {
+        assert!(storage.holds(Path::new("stopslop/ui.json")));
+        assert!(!storage.holds(Path::new("src/stopslop/ui.json")));
     }
 }
 

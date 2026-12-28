@@ -16,6 +16,7 @@ git2.workspace = true
 globset.workspace = true
 hash.workspace = true
 include_dir.workspace = true
+io.workspace = true
 lang.workspace = true
 packaging.workspace = true
 path.workspace = true

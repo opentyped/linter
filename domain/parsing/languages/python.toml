@@ -27,6 +27,33 @@ default = "first"
 
 [package]
 manifest = "pyproject.toml"
+distribution_names = true
+# Public roots in CPython 3.14 sys.stdlib_module_names.
+library = [
+    "__future__", "abc", "annotationlib", "antigravity", "argparse", "array", "ast", "asyncio",
+    "atexit", "base64", "bdb", "binascii", "bisect", "builtins", "bz2", "cProfile", "calendar",
+    "cmath", "cmd", "code", "codecs", "codeop", "collections", "colorsys", "compileall",
+    "compression", "concurrent", "configparser", "contextlib", "contextvars", "copy", "copyreg",
+    "csv", "ctypes", "curses", "dataclasses", "datetime", "dbm", "decimal", "difflib", "dis",
+    "doctest", "email", "encodings", "ensurepip", "enum", "errno", "faulthandler", "fcntl",
+    "filecmp", "fileinput", "fnmatch", "fractions", "ftplib", "functools", "gc", "genericpath",
+    "getopt", "getpass", "gettext", "glob", "graphlib", "grp", "gzip", "hashlib", "heapq", "hmac",
+    "html", "http", "idlelib", "imaplib", "importlib", "inspect", "io", "ipaddress", "itertools",
+    "json", "keyword", "linecache", "locale", "logging", "lzma", "mailbox", "marshal", "math",
+    "mimetypes", "mmap", "modulefinder", "msvcrt", "multiprocessing", "netrc", "nt", "ntpath",
+    "nturl2path", "numbers", "opcode", "operator", "optparse", "os", "pathlib", "pdb", "pickle",
+    "pickletools", "pkgutil", "platform", "plistlib", "poplib", "posix", "posixpath", "pprint",
+    "profile", "pstats", "pty", "pwd", "py_compile", "pyclbr", "pydoc", "pydoc_data", "pyexpat",
+    "queue", "quopri", "random", "re", "readline", "reprlib", "resource", "rlcompleter", "runpy",
+    "sched", "secrets", "select", "selectors", "shelve", "shlex", "shutil", "signal", "site",
+    "smtplib", "socket", "socketserver", "sqlite3", "sre_compile", "sre_constants", "sre_parse",
+    "ssl", "stat", "statistics", "string", "stringprep", "struct", "subprocess", "symtable",
+    "sys", "sysconfig", "syslog", "tabnanny", "tarfile", "tempfile", "termios", "textwrap",
+    "this", "threading", "time", "timeit", "tkinter", "token", "tokenize", "tomllib", "trace",
+    "traceback", "tracemalloc", "tty", "turtle", "turtledemo", "types", "typing", "unicodedata",
+    "unittest", "urllib", "uuid", "venv", "warnings", "wave", "weakref", "webbrowser", "winreg",
+    "winsound", "wsgiref", "xml", "xmlrpc", "zipapp", "zipfile", "zipimport", "zlib", "zoneinfo",
+]
 module = "../../../target/wasm32-wasip2/release/pyproject.wasm"
 
 [query]
@@ -80,7 +107,8 @@ text = '''
 (call arguments: (_) @arguments) @call
 (return_statement) @return
 [(string) (integer) (float) (true) (false)] @literal
-(comment) @comment
+; Link adjacent comments. Before an indented block, target its first statement.
+((comment) @comment . [(comment) @of (block . (_) @of)]?)
 ; A docstring is what says what something is, and no value (PEP 257).
 (module . (expression_statement . (string) @not .))
 (module . (expression_statement . (string) @comment .))
@@ -94,9 +122,21 @@ text = '''
   (for_statement left: (identifier) @local)
   (as_pattern_target (identifier) @local)
   (named_expression name: (identifier) @local)
-  (lambda_parameters (identifier) @local)
   (for_in_clause left: (identifier) @local)
+  (for_in_clause left: (list_pattern (identifier) @local))
 ]
+; Defaults see the enclosing names. Only the body sees the parameters.
+(lambda parameters: (lambda_parameters [
+  (identifier) @local @locals
+  (default_parameter name: (identifier) @local @locals)
+  (list_splat_pattern (identifier) @local @locals)
+  (dictionary_splat_pattern (identifier) @local @locals)
+]) ":" @locals.since) @locals.until
+
+; A comprehension target binds in the result and in clauses following its iterable.
+(_ (for_in_clause left: (_) @locals) @locals.since) @locals.until
+(_ ["[" "{" "("] @locals.since body: (_) @locals.until (for_in_clause left: (_) @locals))
+
 (module (expression_statement (assignment left: (identifier) @not)))
 (class_definition body: (block (expression_statement (assignment left: (identifier) @not))))
 

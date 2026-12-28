@@ -1,0 +1,10 @@
+description: Review a directory for reusable operations and record extraction candidates on the source.
+steps:
+  - scope:
+      - describe/scope
+  - review:
+      - evaluate/generality
+      - design/extraction
+  - evidence:
+      - change/annotations
+      - evaluate/report

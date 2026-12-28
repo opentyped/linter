@@ -1,0 +1,17 @@
+body: |
+  # Who owns an operation?
+
+  Split mixed logic at the point where the decision changes. Classify each part in order.
+
+  1. **Domain.** A product rule determines the answer. Stopslop decides which files may
+     be tracked, what counts as stale and which error to show. Keep this with its owner.
+  2. **External.** A named provider determines the contract. Put its requests, credentials,
+     response decoding and retries in the adapter. Keep the decision to call it outside.
+  3. **Std.** The contract survives a change of product and provider. Reading a bounded
+     file beneath an open directory without following links belongs in `packages/io`.
+     Calling a library internally does not make this an external contract.
+
+  Check the standard library, maintained dependencies and existing packages first.
+  Extend a package when the operation fits its contract. Create one for independent
+  callers or a coherent set of operations. Keep isolated helpers local until then.
+  Name packages by subject. They must compile without product imports.

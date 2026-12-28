@@ -4,7 +4,7 @@ default-members = ["apps/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
 
@@ -119,7 +119,7 @@ meta_variable_misuse = "deny"
 missing_copy_implementations = "deny"
 non_ascii_idents = "deny"
 
-# Limits are in clippy.toml. File length, names and layers are in arch.spec.
+# Limits are in clippy.toml. File length, names and layers are in stopslop.spec.
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }

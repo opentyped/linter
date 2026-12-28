@@ -1,4 +1,4 @@
-//! The names a file's declarations give of their own.
+//! The local names and receivers of a file's declarations.
 
 use super::{Declarations, Match, Matches};
 use crate::{definition::Capture, text::Text, unit::LocalMap};
@@ -18,12 +18,30 @@ pub(crate) fn locals(text: Text, matches: &Matches, declarations: &Declarations)
     scopes.sort_by_key(|(names, _)| names.start);
     let mut locals = LocalMap::default();
     for (_, capture, name) in matches.captures() {
-        let Capture::Local(space) = capture else { continue };
+        let space = match capture {
+            Capture::Local(space) => space,
+            Capture::ReceiverForm(form) => {
+                locals.set_receiver(declarations.around(name), form);
+                continue;
+            }
+            Capture::ImplOwner => {
+                locals.set_impl_owner(declarations.around(name), text.flat(name));
+                continue;
+            }
+            _ => continue,
+        };
         let before = scopes.partition_point(|(names, _)| names.start <= name.start_byte());
-        let scope = before.checked_sub(1).map(|at| &scopes[at]);
-        let scope = scope.filter(|(names, _)| name.end_byte() <= names.end);
-        let known = scope.map_or(Span::ALL, |(_, known)| *known);
-        locals.add(declarations.around(name), space, text.flat(name), known);
+        let declaration = declarations.around(name);
+        let preceding = &scopes[..before];
+        let Some((names, _)) = preceding.last().filter(|(names, _)| name.end_byte() <= names.end)
+        else {
+            locals.add(declaration, space, text.flat(name), Span::ALL);
+            continue;
+        };
+        // One binding can be visible in disjoint ranges, as in a list comprehension.
+        for (_, known) in preceding.iter().rev().take_while(|(other, _)| other == names) {
+            locals.add(declaration, space, text.flat(name), *known);
+        }
     }
     locals
 }

@@ -26,7 +26,7 @@ pub struct File {
     pub path: Path,
     /// Whether the repository has it: one that Git ignores too.
     pub exists: bool,
-    /// Whether it is in a language the linter reads: of another there is nothing to ask but its text.
+    /// Whether it is in a language Stopslop reads: of another there is nothing to ask but its text.
     pub is_code: bool,
     /// The instances of the layers it is in, the outermost first.
     pub instances: Instances,
@@ -38,7 +38,7 @@ pub struct File {
 }
 
 impl File {
-    /// The one at `path`, as the linter tells it.
+    /// The one at `path`, as Stopslop tells it.
     pub(crate) fn told(path: &Path) -> Self {
         let text = path.text();
         Self {
@@ -91,7 +91,7 @@ impl File {
     ///
     /// When it cannot be read.
     pub fn text(&self) -> Result<Option<String>, Refusal> {
-        // The linter gives a rule the repository at `/`, to read and no more.
+        // Stopslop gives a rule the repository at `/`, to read and no more.
         match fs::read_to_string(std::path::Path::new("/").join(self.path.text())) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == ErrorKind::InvalidData => Ok(None),

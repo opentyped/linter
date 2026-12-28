@@ -21,7 +21,14 @@ impl Installation {
     /// is of it, and is not told again.
     #[must_use]
     pub fn find(root: &Root, paths: &[String], languages: &Languages) -> Vec<Self> {
-        let marks = languages.into_iter().flat_map(|language| &language.definition.installed);
+        Self::from_marks(&root.directory, paths, languages.marks())
+    }
+
+    pub(super) fn from_marks<'a>(
+        root: &Path,
+        paths: &[String],
+        marks: impl Iterator<Item = &'a String>,
+    ) -> Vec<Self> {
         let marks: Vec<Mark> = marks.map(|mark| Mark::parse(mark)).collect();
         let ends = |path: &'_ String| -> Vec<usize> {
             path.match_indices('/').map(|(at, _)| at).collect()
@@ -29,7 +36,7 @@ impl Installation {
         // Sorted, a directory comes before those inside it.
         let directories: BTreeSet<&str> =
             paths.iter().flat_map(|path| ends(path).into_iter().map(|end| &path[..end])).collect();
-        let is = |directory: &&str| marks.iter().any(|mark| mark.marks(&root.directory, directory));
+        let is = |directory: &&str| marks.iter().any(|mark| mark.marks(root, directory));
         let mut found: Vec<Self> = Vec::new();
         for directory in directories.into_iter().filter(is) {
             if !found.iter().any(|outer| outer.holds(directory)) {

@@ -39,42 +39,42 @@
             in
             rust.buildPackage (all // {
               cargoArtifacts = rust.buildDepsOnly (
-                removeAttrs all [ "installPhaseCommand" "LINTER_CATALOG" "LINTER_LANGUAGES" ]
+                removeAttrs all [ "installPhaseCommand" "STOPSLOP_CATALOG" "STOPSLOP_LANGUAGES" ]
                 // { preBuild = remap; }
               );
             });
         in
         rec {
-          default = linter;
+          default = stopslop;
 
           # It knows the rules and languages of its release. Not their SHA-256: the same code is other
           # bytes on another system, and the release has those of one.
-          linter = package {
-            pname = "linter";
-            cargoExtraArgs = "--locked -p linter -p mcp";
+          stopslop = package {
+            pname = "stopslop";
+            cargoExtraArgs = "--locked -p stopslop -p mcp";
             nativeBuildInputs = [ pkgs.cmake ];
             dontUseCmakeConfigure = true;
-            LINTER_CATALOG = pkgs.runCommand "catalog.json" { } ''
+            STOPSLOP_CATALOG = pkgs.runCommand "catalog.json" { } ''
               ${pkgs.jq}/bin/jq 'del(.entries[].sha256)' ${release}/catalog.json > $out
             '';
             # What a program reads code with that has no spec: the packs are these, and not a release's.
-            LINTER_LANGUAGES = pkgs.runCommand "languages" { } ''
+            STOPSLOP_LANGUAGES = pkgs.runCommand "languages" { } ''
               mkdir $out && cp ${self}/domain/parsing/languages/*.toml $out
               sed -i 's|^module = ".*/release/|module = "${modules}/|' $out/*.toml
             '';
             preBuild = ''
               ${remap}
-              cp -r ${ui} apps/linter/ui/dist
+              cp -r ${ui} apps/stopslop/ui/dist
             '';
-            meta.mainProgram = "linter";
+            meta.mainProgram = "stopslop";
           };
 
-          # What `linter ui` shows.
+          # What `stopslop ui` shows.
           ui = pkgs.buildNpmPackage {
             pname = "ui";
             inherit version;
-            src = ./apps/linter/ui;
-            npmDeps = pkgs.importNpmLock { npmRoot = ./apps/linter/ui; };
+            src = ./apps/stopslop/ui;
+            npmDeps = pkgs.importNpmLock { npmRoot = ./apps/stopslop/ui; };
             npmConfigHook = pkgs.importNpmLock.npmConfigHook;
             installPhase = "cp -r dist $out";
           };
@@ -92,20 +92,25 @@
           # both, made of what each says of itself.
           release = pkgs.runCommand "release-${version}" {
             nativeBuildInputs = [ pkgs.jq ];
-            url = "https://github.com/opentyped/linter/releases/download/v${version}";
+            url = "https://github.com/opentyped/stopslop/releases/download/v${version}";
           } ''
-            mkdir $out && cp ${modules}/*.wasm $out && cd ${self}/domain
+            mkdir "$out" && cd ${self}/domain
+            for dir in parsing/packs/*; do
+              name=$(basename "$dir")
+              cp "${modules}/$name.wasm" "$out/pack-$name.wasm"
+            done
             sha() { sha256sum "$1" | cut -d' ' -f1; }
             # The file called $1 in an example.
             file() { awk -v of="-- $1 --" '/^-- .* --$/ { on = $0 == of; next } on' "$2"; }
 
             rule() {
               name=$(basename "$2")
+              cp "${modules}/$name.wasm" "$out/rule-$name.wasm"
               jq -n --arg name "$name" --arg subject "$1" \
                 --arg about "$(sed -n '/^\/\/!/!q; s/^\/\/! \{0,1\}//p' "$2/lib.rs")" \
-                --arg spec "$(file arch/arch.spec "$2/example.txt" | sed '/^\(language\|rule\) /d' | sed '/./,$!d')" \
+                --arg spec "$(file stopslop/stopslop.spec "$2/example.txt" | sed '/^\(language\|rule\) /d' | sed '/./,$!d')" \
                 --arg findings "$(file findings "$2/example.txt")" \
-                --arg url "$url/$name.wasm" --arg sha256 "$(sha $out/$name.wasm)" \
+                --arg url "$url/rule-$name.wasm" --arg sha256 "$(sha $out/rule-$name.wasm)" \
                 '{ $name, $subject, $about, example: { $spec, $findings }, $url, $sha256 }'
             }
 
@@ -114,12 +119,12 @@
               name=$(basename "$1" .toml)
               pack=$(sed -n 's/^module = ".*\/release\/\(.*\)"$/\1/p' "$1")
               if [ -n "$pack" ]; then
-                sed "s|^module = \".*/release/$pack\"$|module = \"$url/$pack\"\nsha256 = \"$(sha $out/$pack)\"|" "$1"
+                sed "s|^module = \".*/release/$pack\"$|module = \"$url/pack-$pack\"\nsha256 = \"$(sha $out/pack-$pack)\"|" "$1"
               else
                 cat "$1"
-              fi > $out/$name.toml
-              jq -n --arg name "$name" --rawfile definition $out/$name.toml \
-                --arg url "$url/$name.toml" --arg sha256 "$(sha $out/$name.toml)" \
+              fi > $out/language-$name.toml
+              jq -n --arg name "$name" --rawfile definition $out/language-$name.toml \
+                --arg url "$url/language-$name.toml" --arg sha256 "$(sha $out/language-$name.toml)" \
                 '{ $name, subject: "language", $definition, $url, $sha256 }'
             }
 
@@ -137,7 +142,7 @@
             (toolchain pkgs)
             # tree-sitter's `wasm` feature builds wasmtime's C API with it.
             pkgs.cmake
-            # The page of apps/linter.
+            # The page of apps/stopslop.
             pkgs.nodejs
           ];
         };

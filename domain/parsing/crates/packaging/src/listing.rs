@@ -1,6 +1,6 @@
 //! The files of a project, as they are listed from its root.
 
-use std::{fs, path::Path};
+use std::path::Path;
 
 use anyhow::{Context as _, Result};
 use relative_path::RelativePath;
@@ -34,7 +34,7 @@ impl<'a> Listing<'a> {
 
     /// What is in the file at `path`, where bytes that are no text are replaced.
     pub(crate) fn text(&self, path: &str) -> Result<String> {
-        let bytes = fs::read(self.root.join(path)).with_context(|| path.to_owned())?;
+        let bytes = io::read_rooted(self.root, path, u64::MAX).with_context(|| path.to_owned())?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 }

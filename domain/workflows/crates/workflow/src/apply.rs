@@ -27,14 +27,14 @@ pub(crate) fn filesystem(error: std::io::Error) -> anyhow::Error {
 pub(crate) fn existing(root: &Path) -> Result<Option<String>> {
     let path = root.join(spec::Spec::FILE);
     ensure!(
-        !root.join("arch").is_symlink() && !path.is_symlink(),
+        !root.join("stopslop").is_symlink() && !path.is_symlink(),
         Error::permission_denied("refusing a symlinked spec")
     );
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
         Err(e) if e.kind() == ErrorKind::InvalidData => {
-            Err(e).context(Error::failed_precondition("arch.spec must contain UTF-8 text"))
+            Err(e).context(Error::failed_precondition("stopslop.spec must contain UTF-8 text"))
         }
         Err(e) => Err(filesystem(e)),
     }
@@ -42,7 +42,7 @@ pub(crate) fn existing(root: &Path) -> Result<Option<String>> {
 
 pub(crate) fn verify(root: &Path, run: &Run) -> Result<()> {
     let text = existing(root)?
-        .context(Error::failed_precondition("apply the approved arch.spec first"))?;
+        .context(Error::failed_precondition("apply the approved stopslop.spec first"))?;
     let arch = Arch::proposed(root, &Cache::locate()?, text)?;
     ensure!(
         arch.text() == run.approved()?,
@@ -57,23 +57,22 @@ pub(crate) fn install(root: &Path, run: &Run) -> Result<()> {
     let text = run.approved()?;
     let arch = Arch::proposed(root, &Cache::locate()?, text.into())?;
     let _guard = approval_lock(root)?;
-    let before = baseline(root, run, text)?;
+    let current = spec_is_current(root, run, text)?;
     let lock = pin(&arch)?;
-    if before.as_deref() == Some(text) {
+    if current {
         return arch.save(&lock);
     }
-    replace(root, before.as_deref(), text, run.id)?;
-    if let Err(error) = arch.save(&lock) {
-        restore(root, before.as_deref(), text, run.id)?;
-        return Err(error.context("could not save the approved lock"));
-    }
-    Ok(())
+    replace(root, run.baseline.as_deref(), text, run.id)?;
+    arch.save(&lock).or_else(|error| {
+        restore(root, run, text)?;
+        Err(error.context("could not save the approved lock"))
+    })
 }
 
 fn approval_lock(root: &Path) -> Result<fs::File> {
-    let path = root.join("arch").join(store::local::APPLY_LOCK);
+    let path = root.join("stopslop").join(store::local::APPLY_LOCK);
     ensure!(
-        !root.join("arch").is_symlink() && !path.is_symlink(),
+        !root.join("stopslop").is_symlink() && !path.is_symlink(),
         Error::permission_denied("refusing a symlinked approval lock")
     );
     let guard = fs::File::options()
@@ -87,18 +86,20 @@ fn approval_lock(root: &Path) -> Result<fs::File> {
     Ok(guard)
 }
 
-fn baseline(root: &Path, run: &Run, text: &str) -> Result<Option<String>> {
+/// A retry may already have the approved text. Otherwise only the frozen baseline is safe to replace.
+fn spec_is_current(root: &Path, run: &Run, text: &str) -> Result<bool> {
     let before = existing(root)?;
+    let current = before.as_deref() == Some(text);
     ensure!(
-        before == run.baseline || before.as_deref() == Some(text),
-        Error::aborted("arch.spec changed since the interview. Review a new proposal.")
+        current || before == run.baseline,
+        Error::aborted("stopslop.spec changed since the interview. Review a new proposal.")
     );
-    Ok(before)
+    Ok(current)
 }
 
-fn restore(root: &Path, before: Option<&str>, text: &str, id: i64) -> Result<()> {
-    match before {
-        Some(previous) => replace(root, Some(text), previous, id)?,
+fn restore(root: &Path, run: &Run, text: &str) -> Result<()> {
+    match run.baseline.as_deref() {
+        Some(previous) => replace(root, Some(text), previous, run.id)?,
         None if existing(root)?.as_deref() == Some(text) => {
             fs::remove_file(root.join(spec::Spec::FILE)).map_err(filesystem)?;
         }
@@ -134,15 +135,11 @@ fn replace(root: &Path, before: Option<&str>, text: &str, id: i64) -> Result<()>
     let result = write_draft(&mut out, text).and_then(|()| {
         ensure!(
             existing(root)?.as_deref() == before,
-            Error::aborted("arch.spec changed during approval")
+            Error::aborted("stopslop.spec changed during approval")
         );
-        fs::rename(&draft, &file).map_err(filesystem)?;
-        Ok(())
+        fs::rename(&draft, &file).map_err(filesystem)
     });
-    if result.is_err() {
-        drop(fs::remove_file(draft));
-    }
-    result
+    result.inspect_err(|_| drop(fs::remove_file(draft)))
 }
 
 fn write_draft(out: &mut fs::File, text: &str) -> Result<()> {
@@ -159,7 +156,7 @@ mod tests {
     fn conflicting_edit_and_existing_draft_preserve_files() -> Result<()> {
         let root = std::env::temp_dir().join(format!("workflow-apply-{}", std::process::id()));
         fs::create_dir(&root)?;
-        fs::create_dir(root.join("arch"))?;
+        fs::create_dir(root.join("stopslop"))?;
         let file = root.join(spec::Spec::FILE);
         let draft = file.with_extension("db.proposal.1.tmp");
         fs::write(&file, "new edit")?;

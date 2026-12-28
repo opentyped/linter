@@ -4,7 +4,7 @@ mod affected;
 mod defaults;
 mod explore;
 mod find;
-mod notes;
+mod show;
 mod subject;
 
 use anyhow::{Result, ensure};
@@ -60,9 +60,11 @@ pub enum Question {
         #[serde(default = "defaults::ranking")]
         max: u32,
     },
-    /// Show one thing: its code, what uses it, what it uses, and what was noted on it.
+    /// Show a declaration, its dependencies and callers, or an indexed text file.
+    /// Includes current annotations and the source revision.
     Show {
-        /// A path, a name, `Type.name`, `path:name` or `path:line`.
+        /// A path, a name, `Type.name`, `path:name` or `path:line`. If no declaration starts there,
+        /// `path:line` shows just that line.
         name: String,
     },
     /// List what a file declares, each in one line.
@@ -113,25 +115,6 @@ pub enum Question {
         #[serde(default = "defaults::within")]
         within: String,
     },
-    /// Note something on a file, or on what is in it: whoever asks for that is told, and it stays when
-    /// the code changes. Who notes the same thing again says it anew, in place of what they said before.
-    Note {
-        /// A path, a name, `Type.name`, `path:name` or `path:line`.
-        name: String,
-        /// What there is to know.
-        text: String,
-        /// Who says so.
-        #[arg(long, default_value = "me")]
-        #[serde(default = "defaults::author")]
-        by: String,
-    },
-    /// List all that was noted, and what of it is of something that is there no more.
-    Notes {
-        /// Of which directory or file, by its path; everywhere without one.
-        #[arg(default_value_t = defaults::within())]
-        #[serde(default = "defaults::within")]
-        within: String,
-    },
     /// Say what is indexed.
     Status {},
 }
@@ -155,7 +138,7 @@ impl Question {
             Self::About { question, max } => list(&about(index, question, *max)?),
             Self::Find { name, max } => Answer::Declarations(find::answer(index, name, *max)?),
             Self::Like { name, max } => list(&named(name)?.like(*max as usize)?),
-            Self::Show { name } => Answer::Detail(Box::new(named(name)?.detail()?)),
+            Self::Show { name } => Answer::Detail(Box::new(show::answer(index, name)?)),
             Self::Outline { file } => {
                 let found = declarations.find_outline(&index.root.existing(file)?)?;
                 ensure!(
@@ -173,12 +156,6 @@ impl Question {
             Self::Impact { name, depth } => Answer::Impact(named(name)?.impact(*depth)?),
             Self::Affected { files } => Answer::Tests(affected::answer(index, files)?),
             Self::Unused { within } => list(&declarations.find_unused(&directory(within)?)?),
-            Self::Notes { within } => Answer::Notes(notes::answer(index, within)?),
-            Self::Note { name, text, by } => {
-                let subject = named(name)?;
-                subject.note(text, by)?;
-                Answer::Noted { on: subject.declaration().place() }
-            }
             Self::Status {} => Answer::Status(index.status()?),
         })
     }

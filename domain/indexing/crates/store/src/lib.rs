@@ -1,21 +1,23 @@
 //! What is known of a codebase, kept in one file beside it: what is declared, what uses what, what each
-//! is about, and notes on it. Several programs may have it open at once.
+//! is about, and annotations on it. Several programs may have it open at once.
 //!
 //! The `Store` keeps a `Snapshot` of the code with the `Document` of each declaration, and gives what was read in
-//! `code` and the `Notes` on it; `search` finds what a question is about, by its words and by what `embedding`
+//! `code` and its source annotations; `search` finds what a question is about, by its words and by what `embedding`
 //! keeps of what each document means; and `database` is the file all of it is kept in.
 
+pub mod annotations;
 mod code;
 mod database;
 pub mod docs;
 mod document;
 mod embedding;
 pub mod local;
-mod note;
-mod notes;
+mod schema;
 mod search;
 mod snapshot;
 mod store;
+mod tracked;
+pub mod ui;
 
 pub use code::{
     Declaration, Declarations, Dependents, Directory, File, Files, Fingerprint, Mention, Mentions,
@@ -25,7 +27,6 @@ pub use database::{WORKFLOW_DEFINITION, check_database, database_error};
 pub use document::Document;
 pub use embedding::Encoder;
 pub use local::init;
-pub use note::Note;
-pub use notes::Notes;
+pub use schema::Schema;
 pub use snapshot::Snapshot;
 pub use store::Store;

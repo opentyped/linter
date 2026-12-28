@@ -1,5 +1,7 @@
 //! The program, asked as an agent does, of a repository of its own.
 
+#[path = "run/annotations.rs"]
+mod annotations;
 #[path = "run/dependencies.rs"]
 mod dependencies;
 #[path = "run/docs.rs"]
@@ -8,11 +10,15 @@ mod docs;
 mod marks;
 #[path = "run/navigation.rs"]
 mod navigation;
+#[path = "run/templates.rs"]
+mod templates;
+#[path = "run/ui.rs"]
+mod ui;
 use std::{
     fs::{create_dir_all, remove_dir_all, write},
     io::{BufRead as _, BufReader, Lines, Write as _},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    process::{Child, ChildStdout, Command, Stdio},
 };
 
 use anyhow::{Context as _, Result};
@@ -22,7 +28,6 @@ use serde_json::{Value, json};
 /// A conversation.
 struct Agent {
     program: Child,
-    input: ChildStdin,
     output: Lines<BufReader<ChildStdout>>,
     asked: u32,
 }
@@ -35,9 +40,8 @@ impl Agent {
     fn start(command: &mut Command) -> Result<Self> {
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut program = command.spawn()?;
-        let input = program.stdin.take().context("no input")?;
         let output = BufReader::new(program.stdout.take().context("no output")?).lines();
-        let mut agent = Self { program, input, output, asked: 0 };
+        let mut agent = Self { program, output, asked: 0 };
         let who = json!({ "name": "test", "version": "0" });
         let hello =
             json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": who });
@@ -45,7 +49,7 @@ impl Agent {
         let intro = about["instructions"].as_str().context("missing instructions")?;
         assert!(intro.contains("code_search") && intro.contains("code_expand"), "{intro}");
         let ready = json!({"jsonrpc":"2.0","method":"notifications/initialized"});
-        writeln!(agent.input, "{ready}")?;
+        writeln!(agent.program.stdin.as_mut().context("no input")?, "{ready}")?;
         Ok(agent)
     }
 
@@ -53,7 +57,7 @@ impl Agent {
         self.asked += 1;
         let asked =
             json!({ "jsonrpc": "2.0", "id": self.asked, "method": method, "params": params });
-        writeln!(self.input, "{asked}")?;
+        writeln!(self.program.stdin.as_mut().context("no input")?, "{asked}")?;
         let answer: Value = serde_json::from_str(&self.output.next().context("it ended")??)?;
         assert_eq!(answer["id"], self.asked, "{answer}");
         answer.get("result").cloned().with_context(|| format!("{method}: {answer}"))
@@ -95,7 +99,7 @@ fn empty_repository(name: &str) -> Result<PathBuf> {
     if place.exists() {
         remove_dir_all(&place)?;
     }
-    create_dir_all(place.join("arch"))?;
+    create_dir_all(place.join("stopslop"))?;
     Repository::init(&place)?;
     workflow::Project::init(&place)?;
     workflow::Project::seed(&place)?;
@@ -109,7 +113,7 @@ fn made(name: &str) -> Result<PathBuf> {
         "language \"{}/domain/parsing/languages/python.toml\"\nlayer \"low\" \"low\" {{ describe std \"it\" }}\n",
         root.display()
     );
-    write(place.join("arch/arch.spec"), spec)?;
+    write(place.join("stopslop/stopslop.spec"), spec)?;
     write(
         place.join("bank.py"),
         "def save(amount):\n    return amount\n\n\ndef pay():\n    return save(1)\n",
@@ -123,9 +127,10 @@ fn only_the_public_contract_is_offered() -> Result<()> {
     let list = agent.ask("tools/list", &json!({}))?;
     let tools = list["tools"].as_array().context("no tools")?;
     let contract = [
+        ("ui_start", ""),
         ("code_search", "limit offset query within"),
         ("code_outline", "depth kind offset targets"),
-        ("code_expand", "depth offset targets"),
+        ("code_expand", "context depth offset targets"),
         ("code_impact", "depth offset targets"),
         ("arch_overview", "path"),
         ("arch_dependencies", "path"),
@@ -138,8 +143,15 @@ fn only_the_public_contract_is_offered() -> Result<()> {
         ("catalog_read", "id kind"),
         ("catalog_save", "item"),
         ("docs_templates_read", "id"),
-        ("docs_read", "id package path stale"),
-        ("docs_save", "body files id package revision template"),
+        ("docs_templates_create", "description id max_chars sections starter"),
+        ("docs_read", "folder id path stale"),
+        ("docs_save", "body files folders id location revision template"),
+        (annotations::READ, "group id offset path stale workflow_id"),
+        (
+            annotations::SAVE,
+            "end_line group id note path revision source_revision start_line workflow_id",
+        ),
+        (annotations::DELETE, "id revision"),
     ];
     assert_eq!(tools.len(), contract.len(), "{list}");
     for (name, fields) in contract {
@@ -162,6 +174,9 @@ fn invalid_arguments_identify_only_the_public_field() -> Result<()> {
     let place = made("arguments")?;
     let mut agent = Agent::at(&place)?;
     for (tool, args, field) in [
+        (annotations::READ, json!({"stale": "private-value"}), "stale"),
+        (annotations::READ, json!({"workflow_id": "private-value"}), "workflow_id"),
+        (annotations::DELETE, json!({"id": 1}), "revision"),
         ("docs_read", json!({"stale": "private-value"}), "stale"),
         ("code_search", json!({"query": ["private-value"]}), "query"),
         ("code_search", json!({}), "query"),
@@ -194,16 +209,18 @@ fn hidden_tools_and_repository_overrides_are_refused() -> Result<()> {
     let mut agent = Agent::at(&place)?;
     let retired = "search outline expand impact architecture rules check catalog save
         explore find callers files status overview place architects plan init add
-        workflow_catalog workflow_save workflow_delete accept upgrade lock workflow_approve";
+        workflow_catalog workflow_save workflow_delete accept forget upgrade lock workflow_approve";
     for name in retired.split_whitespace() {
         agent.refused(name, &json!({}), &format!("unknown tool {name}"))?;
     }
     agent.refused("arch_check", &json!({"no_run":false}), "no_run")?;
+    let (help, failed) = agent.call("arch_rules", &json!({"names":["allow"]}))?;
+    assert!(!failed && help.contains("stopslop:allow-file"), "{help}");
     agent.refused("workflow_apply", &json!({"run":1,"spec":"unapproved"}), "spec")?;
     let (text, failed) = agent.call("arch_overview", &json!({"path":"low/a.py"}))?;
     assert!(!failed && text.contains("in low [std]"), "{text}");
     agent.refused("code_search", &json!({"query":"save","directory":place}), "directory")?;
-    assert!(!place.join("arch/arch.lock").try_exists()?);
+    assert!(!place.join("stopslop/stopslop.lock").try_exists()?);
     Ok(())
 }
 
@@ -232,6 +249,12 @@ fn one_search_then_one_expand() -> Result<()> {
     assert!(item(&page, "consumer")?.get("source").is_none());
     let source = selected["source"].as_str().context("no source")?;
     assert_eq!(source.trim_end(), "def save(amount):\n    return amount");
+    let excerpt = agent.reply("code_expand", &json!({"targets":["bank.py:2"],"context":0}))?;
+    let selected = item(&excerpt, "selected")?;
+    assert_eq!(selected["line"], 2);
+    assert_eq!(selected["target"], "bank.py:2");
+    assert_eq!(selected["source"], "    return amount");
+    assert_eq!(excerpt["files"].as_array().map(Vec::len), Some(1));
     Ok(())
 }
 
@@ -289,7 +312,7 @@ fn an_agent_cannot_approve_or_bypass_new_project_setup() -> Result<()> {
     let mut agent = Agent::at(&place)?;
     let brief = reach_approval(&mut agent)?;
     let (run, position) = (&brief["run"], &brief["current"]["position"]);
-    assert_eq!(brief["next"], format!("linter workflow approve {run} {position}"));
+    assert_eq!(brief["next"], format!("stopslop workflow approve {run} {position}"));
     assert_eq!(brief["marks"], json!(["blocked", "active"]));
     for status in ["done", "skipped"] {
         let mark = json!({"run":run, "position":position, "status":status, "note":"User approved"});
@@ -298,8 +321,8 @@ fn an_agent_cannot_approve_or_bypass_new_project_setup() -> Result<()> {
     let args = json!({"run":run});
     agent.refused("workflow_apply", &args, "change/specification")?;
     assert_eq!(agent.reply("workflow_status", &args)?, brief);
-    assert!(!place.join("arch/arch.spec").try_exists()?);
-    assert!(!place.join("arch/arch.lock").try_exists()?);
+    assert!(!place.join("stopslop/stopslop.spec").try_exists()?);
+    assert!(!place.join("stopslop/stopslop.lock").try_exists()?);
     Ok(())
 }
 
@@ -331,7 +354,7 @@ fn reach_approval(agent: &mut Agent) -> Result<Value> {
 fn plans_and_reviews_end_with_a_report_without_changes() -> Result<()> {
     let place = made("read-only")?;
     let mut agent = Agent::at(&place)?;
-    let spec = place.join("arch/arch.spec");
+    let spec = place.join("stopslop/stopslop.spec");
     let source = place.join("bank.py");
     let before = (std::fs::read(&spec)?, std::fs::read(&source)?);
     for (name, mode, stages) in [
@@ -361,6 +384,6 @@ fn plans_and_reviews_end_with_a_report_without_changes() -> Result<()> {
     let invalid = json!({"name":"design", "mode":"review", "request":"Review bank.py"});
     agent.refused("workflow_start", &invalid, "refactor")?;
     assert_eq!((std::fs::read(spec)?, std::fs::read(source)?), before);
-    assert!(!place.join("arch/arch.lock").try_exists()?);
+    assert!(!place.join("stopslop/stopslop.lock").try_exists()?);
     Ok(())
 }

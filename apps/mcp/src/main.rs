@@ -1,7 +1,8 @@
-//! Everything here for agents: what finds code, what holds it to its `arch.spec`, and who judges that, as
+//! Everything here for agents: what finds code, what holds it to its `stopslop.spec`, and who judges that, as
 //! tools of the Model Context Protocol.
 
 mod server;
+mod ui;
 
 use std::path::PathBuf;
 

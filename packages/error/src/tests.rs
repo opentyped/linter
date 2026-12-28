@@ -8,6 +8,18 @@ fn failure<T>(result: Result<T>) -> anyhow::Result<Error> {
 }
 
 #[test]
+fn at_preserves_the_reason_and_names_the_input() {
+    let error = Error::invalid_argument("expected a number")
+        .with_reason("invalid_count")
+        .with("minimum", "1")
+        .at("count");
+    assert_eq!(error.reason.as_deref(), Some("invalid_count"));
+    assert_eq!(error.details.metadata["minimum"], "1");
+    assert_eq!(error.details.fields[0].field, "count");
+    assert_eq!(error.details.fields[0].message, error.message);
+}
+
+#[test]
 fn optional_takes_only_not_found_as_none() -> anyhow::Result<()> {
     let found: Result<u8> = Ok(1);
     assert_eq!(found.optional()?, Some(1));
@@ -204,7 +216,7 @@ fn on_takes_the_first_arm_whose_type_pattern_and_guard_match() -> anyhow::Result
 #[test]
 fn wrapping_an_error_says_each_cause_once() -> anyhow::Result<()> {
     let inner = Error::not_found("no wallet");
-    let wrapped = Error::wrap(Kind::Internal, inner);
+    let wrapped = Kind::Internal.wrap(inner);
     assert_eq!(wrapped.message, "internal");
     assert_eq!(format!("{wrapped:#}"), "internal: no wallet");
     let parsed = "x".parse::<u8>();

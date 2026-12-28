@@ -5,9 +5,7 @@ use std::fmt;
 #[derive(Debug, strum::IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
 pub(super) enum Rejection {
-    MissingFile,
-    MissingPackage,
-    InternalFile,
+    MissingFolder,
     MissingRevision,
     StaleRevision,
     UnexpectedRevision,
@@ -17,9 +15,7 @@ pub(super) enum Rejection {
 impl fmt::Display for Rejection {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::MissingFile => "linked file not found",
-            Self::MissingPackage => "package manifest not found",
-            Self::InternalFile => "cannot track local linter state",
+            Self::MissingFolder => "folder is empty or missing",
             Self::MissingRevision => {
                 "revision required for existing document. Read it first or choose a different ID"
             }
@@ -35,8 +31,7 @@ impl std::error::Error for Rejection {}
 impl Classify for Rejection {
     fn kind(&self) -> Kind {
         match self {
-            Self::MissingFile | Self::MissingPackage => Kind::NotFound,
-            Self::InternalFile => Kind::InvalidArgument,
+            Self::MissingFolder => Kind::NotFound,
             Self::MissingRevision => Kind::AlreadyExists,
             Self::StaleRevision => Kind::Aborted,
             Self::UnexpectedRevision | Self::UncorrectedDocument => Kind::FailedPrecondition,

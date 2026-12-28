@@ -14,7 +14,7 @@ pub struct Area {
     pub instances: Vec<Path>,
     /// Every file in them, Git ignoring none.
     pub files: Vec<Path>,
-    /// Those of them in a language the linter reads, tests aside.
+    /// Those of them in a language Stopslop reads, tests aside.
     pub sources: Vec<Path>,
     /// Those of them Git does not track yet.
     pub untracked: Vec<Path>,

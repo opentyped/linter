@@ -129,6 +129,9 @@ text = '''
 (lambda_literal (property_declaration (multi_variable_declaration (variable_declaration (identifier) @local))))
 (lambda_parameters (variable_declaration (identifier) @local))
 (lambda_parameters (multi_variable_declaration (variable_declaration (identifier) @local)))
+(lambda_literal (lambda_parameters) @locals @locals.since) @locals.until
+(lambda_literal (property_declaration (variable_declaration (identifier) @locals)) @locals.since) @locals.until
+(lambda_literal (property_declaration (multi_variable_declaration) @locals) @locals.since) @locals.until
 (for_statement (variable_declaration (identifier) @local))
 (for_statement (multi_variable_declaration (variable_declaration (identifier) @local)))
 (when_subject (variable_declaration (identifier) @local))
@@ -140,8 +143,11 @@ text = '''
 
 (user_type) @reference.type
 (call_expression . (identifier) @reference.near)
-(call_expression . (navigation_expression . (identifier)) @reference.near)
 (navigation_expression . (identifier)) @reference.near
+; Keep the whole qualified name, but leave calls such as shop.load().first() to their receiver.
+((navigation_expression . (navigation_expression)) @reference.near
+  (#match? @reference.near "^([\\w`]+\\s*\\.\\s*)+[\\w`]+$")
+  (#not-match? @reference.near "^(this|super)\\s*\\."))
 (navigation_expression (this_expression) (identifier) @reference.member)
 (callable_reference . (user_type) @reference.type)
 (callable_reference . (identifier) @reference.type)

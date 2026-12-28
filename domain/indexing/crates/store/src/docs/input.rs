@@ -1,6 +1,7 @@
-use super::{files, template::Template};
+use super::{folders, template::Template};
+use crate::tracked;
 use anyhow::{Result, ensure};
-use error::Kind;
+use error::{Error, Kind};
 use serde::Deserialize;
 use std::collections::BTreeSet;
 
@@ -24,9 +25,17 @@ pub struct Input {
     /// Required when replacing a document.
     #[arg(long)]
     pub revision: Option<String>,
-    /// Manifest path of a package to track, including its current and future members.
+    /// Owning directory. Defaults to the repository root on creation, preserved on update.
     #[arg(long)]
-    pub package: Option<String>,
+    pub location: Option<String>,
+    /// Optional directories to track recursively. Use . for the repository root.
+    #[arg(long = "folder")]
+    #[serde(default)]
+    pub folders: Vec<String>,
+}
+
+pub(super) fn file_field(index: usize) -> String {
+    format!("files[{index}]")
 }
 
 pub(super) fn slug(id: &str) -> Result<&str> {
@@ -44,7 +53,7 @@ impl Input {
     pub(super) fn validate(&mut self, db: &rusqlite::Connection) -> Result<()> {
         self.normalize()?;
         let template = Template::named(super::seed::list(Some(db))?, &self.template)?;
-        self.validate_package(&template)?;
+        self.validate_folder(&template)?;
         template.validate(&self.id, self.distinct_files().len(), &self.body)
     }
 
@@ -59,7 +68,7 @@ impl Input {
             Kind::InvalidArgument.message("invalid revision")
         );
         for (index, path) in self.files.iter().enumerate() {
-            files::validate(path).map_err(|error| files::at(error, files::field(index)))?;
+            tracked::validate(path).map_err(|error| Error::from(error).at(file_field(index)))?;
         }
         Ok(())
     }
@@ -69,14 +78,20 @@ impl Input {
         self.files.iter().collect()
     }
 
-    fn validate_package(&self, template: &Template) -> Result<()> {
-        if let Some(manifest) = &self.package {
-            files::validate(manifest).map_err(|error| files::at(error, "package"))?;
+    fn validate_folder(&mut self, template: &Template) -> Result<()> {
+        if let Some(location) = &self.location {
+            folders::validate(location).map_err(|error| Error::from(error).at("location"))?;
+        }
+        ensure!(self.folders.len() <= 100, Kind::InvalidArgument.message("too many folders"));
+        self.folders.sort();
+        self.folders.dedup();
+        for folder in &self.folders {
+            folders::validate(folder).map_err(|error| Error::from(error).at("folders"))?;
             ensure!(
-                template.package_allowed,
+                template.folder_allowed,
                 Kind::InvalidArgument
-                    .message("a note cannot track a package")
-                    .field("package", "link a file instead")
+                    .message("a note cannot track a folder")
+                    .field("folders", "link a file instead")
             );
         }
         Ok(())

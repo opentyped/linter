@@ -40,7 +40,7 @@ fn project_root(path: &Path) -> Result<bool> {
 }
 
 fn existing(directory: &Path, flags: OpenFlags) -> Result<Option<Connection>> {
-    if store::local::inspect(&directory.join("arch"))?.is_none() {
+    if store::local::inspect(&directory.join("stopslop"))?.is_none() {
         return Ok(None);
     }
     let db = Connection::open_with_flags(directory.join(arch::DATABASE), flags).map_err(storage)?;
@@ -187,7 +187,9 @@ impl Project {
     /// # Errors
     /// When no matching run exists or a snapshot cannot be read.
     pub fn status(&self, id: Option<i64>) -> Result<Run> {
-        read_run(&self.db, id)
+        let mut run = read_run(&self.db, id)?;
+        history::suggest(&self.db, &mut run)?;
+        Ok(run)
     }
 
     /// Apply the frozen proposal after approval.
@@ -216,6 +218,7 @@ impl Project {
             verify_docs(&tx, &self.directory)?;
         }
         store(&tx, &run)?;
+        history::suggest(&tx, &mut run)?;
         tx.commit().map_err(storage)?;
         Ok(run)
     }
@@ -232,7 +235,7 @@ fn verify_setup(directory: &Path, run: &Run, note: &str) -> Result<()> {
 }
 
 fn verify_proposal(note: &str) -> Result<()> {
-    let invalid = |message: &str| Error::invalid_argument(message).field("note", message);
+    let invalid = |message: &str| Error::invalid_argument(message).at("note");
     note.parse::<spec::Spec>()
         .with_context(|| invalid("invalid spec proposal"))?
         .finished()

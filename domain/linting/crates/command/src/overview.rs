@@ -162,7 +162,7 @@ impl Display for Overview {
             writeln!(f, "  {directory} ({size})")?;
         }
         if self.ignored > 0 {
-            writeln!(f, "not looked at, as arch.spec says: {} files", self.ignored)?;
+            writeln!(f, "not looked at, as stopslop.spec says: {} files", self.ignored)?;
         }
         Ok(())
     }

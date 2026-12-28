@@ -26,7 +26,7 @@ layer "models" "models" {{ uses "db" }}
 layer "reports" "reports" {{ uses "rates" }}
 "#
     );
-    write(place.join("arch/arch.spec"), spec)?;
+    write(place.join("stopslop/stopslop.spec"), spec)?;
     lock(&place)?;
     for dir in ["db", "rates", "models", "reports"] {
         create_dir_all(place.join(dir))?;
@@ -63,12 +63,17 @@ fn directory_and_file_filters_exclude_unrelated_edges() -> Result<()> {
 #[test]
 fn a_forbidden_import_reports_its_line_until_fixed() -> Result<()> {
     let place = project("dependencies-uses")?;
+    write(place.join("stopslop/stopslop.accepted"), "malformed {")?;
     let mut agent = Agent::at(&place)?;
     let args = json!({"path":WALLET});
     let source = place.join(WALLET);
     write(&source, format!("{ALLOWED}from rates.tax import Tax\n"))?;
     let broken = graph(&mut agent, &args)?;
+    assert!(broken.starts_with("Dependency findings: 1 open, 0 excepted\n"), "{broken}");
     assert!(broken.contains("models -> rates"), "{broken}");
+    let (check, failed) = agent.call("arch_check", &json!({"paths":[WALLET]}))?;
+    assert!(!failed && check.contains("wallet.py:2:"), "{check}");
+    assert!(check.contains(" findings, 0 excepted"), "{check}");
     let violation = |line: &str| line.contains("uses") && line.contains("wallet.py:2");
     assert!(broken.lines().any(violation), "{broken}");
     let incoming = graph(&mut agent, &json!({"path":"rates/tax.py"}))?;
@@ -78,6 +83,7 @@ fn a_forbidden_import_reports_its_line_until_fixed() -> Result<()> {
 
     write(source, ALLOWED)?;
     let fixed = graph(&mut agent, &args)?;
+    assert!(fixed.starts_with("Dependency findings: 0 open, 0 excepted\n"), "{fixed}");
     assert!(fixed.contains("models -> db"), "{fixed}");
     assert!(!fixed.contains("models -> rates"), "{fixed}");
     assert!(!fixed.contains("wallet.py:2"), "{fixed}");
@@ -87,13 +93,13 @@ fn a_forbidden_import_reports_its_line_until_fixed() -> Result<()> {
 #[test]
 fn dependencies_require_an_architecture_spec() -> Result<()> {
     let mut agent = Agent::at(&empty_repository("dependencies-no-spec")?)?;
-    agent.refused(TOOL, &json!({}), "arch.spec")
+    agent.refused(TOOL, &json!({}), "stopslop.spec")
 }
 
 #[test]
 fn dependencies_require_a_locked_spec() -> Result<()> {
     let mut agent = Agent::at(&made("dependencies-unlocked")?)?;
-    agent.refused(TOOL, &json!({}), "linter lock")
+    agent.refused(TOOL, &json!({}), "stopslop lock")
 }
 
 fn lock(place: &Path) -> Result<()> {
@@ -106,14 +112,14 @@ fn lock(place: &Path) -> Result<()> {
 #[test]
 fn later_sibling_is_reported_at_the_uses_line() -> Result<()> {
     let place = project("dependencies-order")?;
-    let spec = place.join("arch/arch.spec");
+    let spec = place.join("stopslop/stopslop.spec");
     let text = std::fs::read_to_string(&spec)?;
     write(spec, text.replace(r#"uses "db""#, r#"uses "reports""#))?;
     lock(&place)?;
     let mut agent = Agent::at(&place)?;
     let (message, failed) = agent.call(TOOL, &json!({}))?;
     assert!(
-        failed && message.contains("arch.spec:5") && message.contains("written after"),
+        failed && message.contains("stopslop.spec:5") && message.contains("written after"),
         "{message}"
     );
     Ok(())

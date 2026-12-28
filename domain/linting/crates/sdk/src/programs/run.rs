@@ -16,10 +16,10 @@ pub struct Run {
 }
 
 impl Run {
-    /// The run of `command`, as the linter tells its `output`; what it prints is read against `root`.
+    /// The run of `command`, as Stopslop tells its `output`; what it prints is read against `root`.
     pub(crate) fn new(command: Command, output: Output, root: Root) -> Self {
         let Output { status, stdout: printed, stderr: complained } = output;
-        // The linter has no status for a run a signal ended, and says -1, which no program ends with.
+        // Stopslop has no status for a run a signal ended, and says -1, which no program ends with.
         let status = Some(status).filter(|status| *status != -1);
         Self { command, status, printed, complained, root }
     }

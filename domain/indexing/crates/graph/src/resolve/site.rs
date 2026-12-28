@@ -40,6 +40,21 @@ impl<'a> Site<'a> {
         Self::new(self.units, import.declaration, self.language)
     }
 
+    /// Body imports cannot bind a callable's signature. Only imports start at the
+    /// parent so the callable's own type parameters still hide names outside it.
+    pub(super) fn import_scope(self) -> DeclarationId {
+        let syntax = &self.units.declaration(self.from).syntax;
+        if !self.language.definition.modules.has_file_modules() || !syntax.kind.is_callable() {
+            return self.from;
+        }
+        let mut types = syntax.signature.params.iter().filter_map(|p| p.written.as_ref()?.span);
+        if self.at == 0 || self.outside || types.any(|span| span.holds(self.at)) {
+            syntax.parent.unwrap_or(self.from)
+        } else {
+            self.from
+        }
+    }
+
     /// The file it is in.
     pub(crate) fn file(self) -> &'a File {
         self.units.file(self.from)

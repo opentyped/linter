@@ -22,6 +22,9 @@ here = "module"
 # Files that are their directory.
 index = ["mod", "lib", "main"]
 
+[imports.scope]
+parameter_methods = true
+
 [imports.names]
 generics = "<"
 # `a::{b, c as d}` in one import.
@@ -54,7 +57,7 @@ text = '''
 (impl_item type: (_) @name) @impl
 ; What is for a reference to it is for it.
 (impl_item type: (reference_type type: (_) @name)) @impl
-(type_item name: (_) @name) @type-alias
+(type_item name: (_) @name type: (_) @type) @type-alias
 (const_item name: (_) @name type: (_) @type) @constant
 (static_item name: (_) @name type: (_) @type) @variable
 (field_declaration name: (_) @name type: (_) @type) @field
@@ -62,6 +65,10 @@ text = '''
 (macro_definition name: (_) @name) @macro
 (function_item name: (_) @name) @function
 (impl_item body: (declaration_list (function_item name: (_) @name) @method))
+; Keep the inherent method's receiver arguments without changing the impl's name.
+(impl_item !trait type: (generic_type) @owner body: (declaration_list (function_item) @of))
+; Treat an impl function as associated until its parameter list declares self.
+(impl_item body: (declaration_list (function_item parameters: (parameters) @method.static) @of))
 (trait_item body: (declaration_list (function_item name: (_) @name) @method @public))
 (trait_item body: (declaration_list (function_signature_item name: (_) @name) @method @public))
 ; What a trait asks for is as public as the trait.
@@ -86,7 +93,8 @@ text = '''
     (generic_type type: (_) @returns.of)
   ])))
   (#any-of? @_either "Option" "Result"))
-(impl_item trait: (_) @implements)
+; The impl can use every default method without defining any of its own.
+(impl_item trait: (_) @implements type: (_) @impl.owner)
 ; All the language itself can derive say how a value is handled, not what it is for.
 ((attribute_item (attribute (identifier) @_name arguments: (token_tree (identifier) @derives)))
   (#eq? @_name "derive")
@@ -98,6 +106,17 @@ text = '''
 (function_item parameters: (parameters (parameter type: (reference_type type: [(type_identifier) (scoped_type_identifier)] @param.of)) @param))
 (function_item parameters: (parameters (parameter type: (reference_type type: (generic_type type: (_) @param.of))) @param))
 (function_signature_item parameters: (parameters (parameter pattern: _ @name type: (_) @type) @param))
+; Both receiver forms cancel @method.static. Explicit self also cancels @param.
+(parameters [(self_parameter) @receiver.value (parameter pattern: (self)) @not]) @not
+; Later patterns refine a borrow. A mutable binding alone still takes self by value.
+(self_parameter "&") @receiver.shared
+(self_parameter "&" (mutable_specifier)) @receiver.mutable
+((parameter pattern: (self) type: (type_identifier) @_self) @receiver.value
+  (#eq? @_self "Self"))
+((parameter pattern: (self) type: (reference_type type: (type_identifier) @_self)) @receiver.shared
+  (#eq? @_self "Self"))
+((parameter pattern: (self) type: (reference_type (mutable_specifier) type: (type_identifier) @_self)) @receiver.mutable
+  (#eq? @_self "Self"))
 ; `cfg(test)`, and `cfg(all(…, test))`: what is only there in a test.
 ((attribute_item (attribute (identifier) @_name arguments: (token_tree . (identifier) @_test .))) @test
   (#eq? @_name "cfg") (#eq? @_test "test"))
@@ -123,11 +142,11 @@ text = '''
 
 [
   (let_declaration pattern: (identifier) @local)
-  (parameter pattern: (identifier) @local)
+  (closure_parameters (parameter pattern: (identifier) @local))
   (closure_parameters (identifier) @local)
   (for_expression pattern: (identifier) @local)
   (let_condition pattern: (identifier) @local)
-  (match_pattern (identifier) @local)
+  (match_pattern (_pattern/identifier) @local)
   (tuple_pattern (identifier) @local)
   (slice_pattern (identifier) @local)
   (tuple_struct_pattern (identifier) @local)
@@ -143,6 +162,23 @@ text = '''
 
 ; `let view = view();` calls what is declared outside.
 (block (let_declaration pattern: (_) @locals) @locals.since) @locals.until
+(closure_expression parameters: (closure_parameters) @locals @locals.since) @locals.until
+(for_expression pattern: (_) @locals value: (_) @locals.since) @locals.until
+; The arm's pattern binds before its guard, which can introduce bindings of its own.
+(match_arm pattern: (match_pattern (_pattern) @locals @locals.since)) @locals.until
+(match_arm pattern: (match_pattern condition: [
+  (let_condition pattern: (_) @locals) @locals.since
+  (let_chain (let_condition pattern: (_) @locals) @locals.since)
+])) @locals.until
+; Each let binds after its initializer, through the remaining conditions and body.
+(if_expression condition: [
+  (let_condition pattern: (_) @locals) @locals.since
+  (let_chain (let_condition pattern: (_) @locals) @locals.since)
+] consequence: (_) @locals.until)
+(while_expression condition: [
+  (let_condition pattern: (_) @locals) @locals.since
+  (let_chain (let_condition pattern: (_) @locals) @locals.since)
+] body: (_) @locals.until)
 
 ; `#[cfg(test)] mod tests;`, whose code is in a file of its own.
 (mod_item name: (_) @test.module !body)
@@ -167,6 +203,9 @@ text = '''
 (call_expression function: (identifier) @reference)
 (shorthand_field_initializer (identifier) @reference)
 (field_expression value: (self) field: (field_identifier) @reference.member)
+; A direct method call uses a dot even though paths use ::. Keep the receiver's own reference.
+(call_expression function: (field_expression value: (identifier) field: (field_identifier) @reference.selector) @name)
+(call_expression function: (generic_function function: (field_expression value: (identifier) field: (field_identifier) @reference.selector) @name))
 ; A macro's arguments are not parsed: the paths in them are read as tokens.
 (token_tree) @tokens
 '''

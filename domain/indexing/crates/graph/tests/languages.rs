@@ -488,8 +488,94 @@ fn anonymous_default_function_preserves_its_return_type() -> Result<()> {
     Ok(())
 }
 
+mod kotlin {
+    use super::*;
+
+    #[test]
+    fn lambda_bindings_do_not_hide_surrounding_calls() -> Result<()> {
+        let prices = "package shop.core\nfun quote(): String = \"tea\"\n";
+        let views = r"package shop.web
+import shop.core.quote as cost
+fun render(items: List<String>): String {
+    val before = cost()
+    val labels = items.map { cost -> cost.trim() }
+    val copies = items.map { val cost = it; cost.trim() }
+    return before + labels + copies + cost()
+}
+";
+        let project = graph("kotlin-lambda", &[("Prices.kt", prices), ("Views.kt", views)])?;
+        let quote = node(&project, "quote")?.id;
+        let render = node(&project, "render")?.id;
+        let calls = project.references.iter().filter(|reference| {
+            reference.from == render && reference.target.declaration() == Some(quote)
+        });
+        assert_eq!(calls.map(|call| u32::from(call.line)).collect::<Vec<_>>(), [4, 7]);
+        Ok(())
+    }
+
+    #[test]
+    fn qualified_calls_pick_the_declaration_in_a_multi_file_package() -> Result<()> {
+        let files = [
+            ("Prices.kt", "package shop.core\nfun quote() = shop.web.render().trim()\n"),
+            ("Views.kt", "package shop.web\nfun render() = \"tea\"\n"),
+            ("Help.kt", "package shop.web\nfun help() = \"?\"\n"),
+        ];
+        let project = graph("kotlin-qualified", &files)?;
+        let quote = node(&project, "quote")?.id;
+        let render = node(&project, "render")?.id;
+        let call =
+            project.references.iter().find(|r| r.from == quote && r.name.text == "shop.web.render");
+        assert_eq!(call.context("missing qualified call")?.target.declaration(), Some(render));
+        Ok(())
+    }
+}
+
 mod python {
     use super::*;
+
+    fn imported_calls(name: &str, client: &str) -> Result<Vec<u32>> {
+        let project =
+            graph(name, &[("prices.py", "def quote(): return []\n"), ("views.py", client)])?;
+        let quote = node(&project, "quote")?.id;
+        let render = node(&project, "render")?.id;
+        let calls = project.references.iter().filter(|reference| {
+            reference.from == render && reference.target.declaration() == Some(quote)
+        });
+        Ok(calls.map(|reference| u32::from(reference.line)).collect())
+    }
+
+    #[test]
+    fn comprehension_targets_hide_only_the_result_and_following_clauses() -> Result<()> {
+        let client = r"from prices import quote as cost
+def render(items):
+    before = cost()
+    values = [cost()
+              for cost in cost()
+              if cost()
+              for item in cost()]
+    keys = {cost() for cost, value in items}
+    pairs = {cost(): cost() for cost in items}
+    stream = (cost() for cost in items)
+    return cost(), [cost() for cost in items]
+";
+        assert_eq!(imported_calls("python-comprehensions", client)?, [3, 5, 11]);
+        Ok(())
+    }
+
+    #[test]
+    fn lambda_parameters_hide_only_the_body() -> Result<()> {
+        let client = r"from prices import quote as cost
+def render():
+    before = cost()
+    apply = lambda cost: cost()
+    default = lambda cost=cost(): cost()
+    args = lambda *cost: cost
+    kwargs = lambda **cost: cost
+    return cost(), (lambda cost: cost())
+";
+        assert_eq!(imported_calls("python-lambdas", client)?, [3, 5, 8]);
+        Ok(())
+    }
 
     #[test]
     fn overload_signatures_leave_one_implementation() -> Result<()> {
@@ -570,6 +656,162 @@ mod go {
     use super::*;
 
     #[test]
+    fn standard_packages_match_whole_roots_only() -> Result<()> {
+        let code = r#"package shop
+import (
+    _ "fmt"
+    _ "context"
+    _ "net/http"
+    _ "os/exec"
+    _ "archive/zip"
+    _ "netty/http"
+    _ "archive/private"
+    _ "private"
+    _ "local/tools"
+    _ "example.org/missing"
+)
+"#;
+        let graph = graph("go-library", &[("shop.go", code)])?;
+        let target = |name: &str| -> Result<&Target> {
+            let mut imports = graph.references.iter().filter(|one| one.imported);
+            let found = imports.find(|one| one.name.text == name);
+            Ok(&found.with_context(|| format!("missing import {name}"))?.target)
+        };
+        for (name, root) in [
+            ("fmt", "fmt"),
+            ("context", "context"),
+            ("net/http", "net"),
+            ("os/exec", "os"),
+            ("archive/zip", "archive/zip"),
+        ] {
+            assert_eq!(target(name)?, &Target::Library(root.to_owned()), "{name}");
+        }
+        for name in
+            ["netty/http", "archive/private", "private", "local/tools", "example.org/missing"]
+        {
+            assert_eq!(target(name)?, &Target::Unknown, "{name}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn locals_hide_a_parameter_only_in_their_own_scope() -> Result<()> {
+        let code = r"package shop
+type Wallet struct{}
+func (*Wallet) Save() {}
+func pay(p *Wallet, other []*Card, ch chan *Card, x any, wallets []*Wallet, incoming chan *Wallet) {
+    p.Save()
+    if p := other[0]; p != nil { p.Save() } else { p.Save() }
+    p.Save()
+    for _, p := range other { p.Save() }
+    p.Save()
+    for p := other[0]; p != nil; p = nil { p.Save() }
+    p.Save()
+    switch p := other[0]; p { default: p.Save() }
+    p.Save()
+    switch p := x.(type) { case *Card: p.Save() }
+    p.Save()
+    select { case p := <-ch: p.Save()
+             default: p.Save() }
+    p.Save()
+    func(p *Card) { p.Save() }(other[0])
+    p.Save()
+    for _, p = range wallets { p.Save() }
+    select { case p = <-incoming: p.Save() }
+}
+type Card struct{}
+func (*Card) Save() {}
+";
+        let graph = graph("go-local-scopes", &[("shop.go", code)])?;
+        let save = node(&graph, "Save")?.id;
+        let calls = graph.references.iter().filter(|one| one.target.declaration() == Some(save));
+        let lines: Vec<_> = calls.map(|one| one.line).collect();
+        assert_eq!(lines, [5u32, 7, 9, 11, 13, 15, 17, 18, 20, 21, 22].map(Line::from));
+        Ok(())
+    }
+
+    fn check_wallet_calls(name: &str, pay: &str, expected: &[(u32, &str)]) -> Result<()> {
+        let code = format!(
+            "package shop
+{pay}
+type Wallet struct{{}}
+func (Wallet) Save() int {{ return 1 }}
+func (Wallet) Card() Card {{ return Card{{}} }}
+type Card struct{{}}
+func (Card) Save() int {{ return 2 }}
+"
+        );
+        let graph = graph(name, &[("shop.go", &code)])?;
+        let wallet = node(&graph, "Wallet")?.id;
+        let mut calls = Vec::new();
+        for reference in graph.references.iter().filter(|r| r.name.text.starts_with("p.")) {
+            let id = reference.target.declaration().context("missing method")?;
+            let method = &graph.declarations[id.index()];
+            assert!(reference.called);
+            assert_eq!(method.types.owner, Some(wallet));
+            assert_eq!(reference.name.text, format!("p.{}", method.syntax.name));
+            calls.push((u32::from(reference.line), method.syntax.name.as_str()));
+        }
+        assert_eq!(calls, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn case_vars_and_short_declarations_hide_parameters_after_initialization() -> Result<()> {
+        let pay = r"func pay(p Wallet, n int, x any, ch chan int) {
+    p.Save()
+    switch n {
+    case 1:
+        var p = p.Card()
+        p.Save()
+    case 2:
+        p := p.Card()
+        p.Save()
+    case 3:
+        p.Save()
+    default:
+        var p Card
+        p.Save()
+    }
+    switch x.(type) { case int: var p Card; p.Save() }
+    select { case <-ch: var p Card; p.Save() }
+    p.Save()
+}";
+        check_wallet_calls(
+            "go-case-vars",
+            pay,
+            &[(3, "Save"), (6, "Card"), (9, "Card"), (12, "Save"), (19, "Save")],
+        )
+    }
+
+    #[test]
+    fn grouped_vars_hide_parameters_from_the_end_of_each_spec() -> Result<()> {
+        let pay = r"func pay(p Wallet) {
+    {
+        var (
+            _ = p.Save()
+            _, p = 0, p.Card()
+            _ = p.Save()
+        )
+        p.Save()
+    }
+    p.Save()
+}";
+        check_wallet_calls("go-grouped-vars", pay, &[(5, "Save"), (6, "Card"), (11, "Save")])
+    }
+
+    #[test]
+    fn named_results_hide_outer_names_only_in_the_function_literal() -> Result<()> {
+        let pay = r"func pay(p Wallet) {
+    func() (p Card) { p.Save(); return }()
+    func(p Card) { p.Save() }(p.Card())
+    func() (q Card) { p.Save(); return }()
+    p.Save()
+}";
+        check_wallet_calls("go-named-results", pay, &[(4, "Card"), (5, "Save"), (6, "Save")])
+    }
+
+    #[test]
     fn selectors_follow_the_parameter_type_across_files() -> Result<()> {
         let types = "package shop\ntype Wallet struct { Total int }\ntype Card struct{}\n";
         let methods = "package shop\nfunc (w *Wallet) Save() {}\nfunc (c Card) Save() {}\n";
@@ -610,6 +852,224 @@ func unknown(p Missing) { p.Save() }
         Ok(())
     }
 
+    fn call_targets<'a>(graph: &'a Graph, path: &str) -> Result<Vec<(&'a str, &'a str)>> {
+        let file = graph.file(path).context("missing caller")?;
+        let calls = graph.references_of(file).iter().filter(|r| r.called);
+        Ok(calls
+            .filter_map(|r| {
+                let target = &graph.declarations[r.target.declaration()?.index()];
+                Some((r.name.text.as_str(), graph.path(target)))
+            })
+            .collect())
+    }
+
+    fn imported_files(graph: &Graph) -> Vec<&str> {
+        graph
+            .references
+            .iter()
+            .filter(|r| r.imported)
+            .filter_map(|r| r.target.file())
+            .map(|file| graph.files[file.index()].path.as_str())
+            .collect()
+    }
+
+    const SHOP: (&str, &str) = ("go.mod", "module example.com/shop\n\ngo 1.24\n");
+    const WALLET: (&str, &str) =
+        ("db/wallet.go", "package store\ntype Wallet struct{}\nfunc (Wallet) Save() {}\n");
+    const IMPLICIT: (&str, &str) = (
+        "implicit.go",
+        r#"package shop
+import "example.com/shop/db"
+func pay(p store.Wallet) { p.Save() }
+"#,
+    );
+
+    #[test]
+    fn an_empty_external_test_file_cannot_name_a_package_import() -> Result<()> {
+        for test in ["db/a_test.go", "db/z_test.go"] {
+            let graph = graph(
+                "go-package-name",
+                &[SHOP, WALLET, (test, "package store_test\n"), IMPLICIT],
+            )?;
+            assert_eq!(imported_files(&graph), ["db/wallet.go"], "{test}");
+            assert_eq!(
+                call_targets(&graph, "implicit.go")?,
+                [("p.Save", "db/wallet.go")],
+                "{test}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn external_tests_never_supply_a_package_name_or_its_declarations() -> Result<()> {
+        let decoy = "package store_test\ntype Wallet struct{}\nfunc (Wallet) Save() {}\n";
+        let explicit = r#"package shop
+import account "example.com/shop/db"
+func charge(p account.Wallet) { p.Save() }
+"#;
+        let check = r#"package store_test
+import "example.com/shop/db"
+func check(p store.Wallet, q Wallet) { p.Save(); q.Save() }
+"#;
+        for test in ["db/a_test.go", "db/z_test.go"] {
+            let graph = graph(
+                "go-external-tests",
+                &[
+                    SHOP,
+                    WALLET,
+                    ("db/work.go", "package store\nfunc local(p Wallet) { p.Save() }\n"),
+                    (test, decoy),
+                    ("db/y_test.go", check),
+                    IMPLICIT,
+                    ("explicit.go", explicit),
+                ],
+            )?;
+            for path in ["implicit.go", "explicit.go", "db/work.go"] {
+                assert_eq!(
+                    call_targets(&graph, path)?,
+                    [("p.Save", "db/wallet.go")],
+                    "{test} {path}"
+                );
+            }
+            assert_eq!(imported_files(&graph), ["db/wallet.go"; 3], "{test}");
+            assert_eq!(
+                call_targets(&graph, "db/y_test.go")?,
+                [("p.Save", "db/wallet.go"), ("q.Save", test)],
+                "{test}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn internal_test_methods_cannot_supply_production_calls() -> Result<()> {
+        let wallet = r"package store
+type Base struct{}
+func (Base) Check() {}
+type Wallet struct{ Base }
+func (Wallet) Save() {}
+func (Wallet) hide() {}
+";
+        let test = r"package store
+func (Wallet) Check() {}
+func helper() {}
+";
+        let check = r"package store
+func check(p Wallet) { p.Save(); p.hide(); p.Check(); helper() }
+";
+        let pay = r#"package shop
+import "example.com/shop/db"
+func pay(p store.Wallet) { p.Save(); p.Check() }
+"#;
+        let charge = r#"package shop
+import account "example.com/shop/db"
+func charge(p account.Wallet) { p.Save(); p.Check() }
+"#;
+        for path in ["db/a_test.go", "db/z_test.go"] {
+            let graph = graph(
+                "go-internal-tests",
+                &[
+                    SHOP,
+                    ("db/wallet.go", wallet),
+                    ("db/work.go", "package store\nfunc local(p Wallet) { p.Save(); p.Check() }\n"),
+                    (path, test),
+                    ("db/y_test.go", check),
+                    ("pay.go", pay),
+                    ("charge.go", charge),
+                ],
+            )?;
+            assert_eq!(imported_files(&graph), ["db/wallet.go"; 2], "{path}");
+            for caller in ["pay.go", "charge.go", "db/work.go"] {
+                let calls = call_targets(&graph, caller)?;
+                assert!(calls.contains(&("p.Save", "db/wallet.go")), "{path} {caller}");
+                assert!(calls.iter().all(|(_, file)| *file == "db/wallet.go"), "{calls:?}");
+            }
+            assert_eq!(
+                call_targets(&graph, "db/y_test.go")?,
+                [
+                    ("p.Save", "db/wallet.go"),
+                    ("p.hide", "db/wallet.go"),
+                    ("p.Check", path),
+                    ("helper", path)
+                ],
+                "{path}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn external_tests_see_exported_test_methods_only_in_the_package_under_test() -> Result<()> {
+        let wallet = r"package store
+type Base struct{}
+func (Base) Check() {}
+type Wallet struct{ Base }
+func (Wallet) Save() {}
+";
+        let caller = |package: &str| {
+            format!(
+                r#"package {package}_test
+import "example.com/shop/db"
+func verify(p store.Wallet) {{ p.Save(); p.Check() }}
+"#
+            )
+        };
+        let graph = graph(
+            "go-test-imports",
+            &[
+                SHOP,
+                ("db/wallet.go", wallet),
+                ("db/export_test.go", "package store\nfunc (Wallet) Check() {}\n"),
+                ("db/external_test.go", &caller("store")),
+                ("shop.go", "package shop\n"),
+                ("shop_test.go", &caller("shop")),
+            ],
+        )?;
+        assert_eq!(
+            call_targets(&graph, "db/external_test.go")?,
+            [("p.Save", "db/wallet.go"), ("p.Check", "db/export_test.go")]
+        );
+        let calls = call_targets(&graph, "shop_test.go")?;
+        assert!(calls.contains(&("p.Save", "db/wallet.go")));
+        assert!(calls.iter().all(|(_, file)| *file == "db/wallet.go"), "{calls:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn duplicate_test_method_does_not_make_a_production_method_ambiguous() -> Result<()> {
+        let graph = graph(
+            "go-duplicate-test-method",
+            &[
+                ("wallet.go", "package store\ntype Wallet struct{}\nfunc (Wallet) Save() {}\n"),
+                ("wallet_test.go", "package store\nfunc (Wallet) Save() {}\n"),
+                ("pay.go", "package store\nfunc pay(p Wallet) { p.Save() }\n"),
+            ],
+        )?;
+        assert_eq!(call_targets(&graph, "pay.go")?, [("p.Save", "wallet.go")]);
+        Ok(())
+    }
+
+    #[test]
+    fn test_only_names_are_unavailable_to_production_even_in_the_same_package() -> Result<()> {
+        let graph = graph(
+            "go-test-only",
+            &[
+                SHOP,
+                ("db/test.go", "package store\nfunc Live() {}\n"),
+                ("db/a_test.go", "package store\nfunc Hidden() {}\n"),
+                ("db/local.go", "package store\nfunc local() { Live(); Hidden() }\n"),
+                (
+                    "pay.go",
+                    "package shop\nimport s \"example.com/shop/db\"\nfunc pay() { s.Live(); s.Hidden() }\n",
+                ),
+            ],
+        )?;
+        assert_eq!(call_targets(&graph, "db/local.go")?, [("Live", "db/test.go")]);
+        assert_eq!(call_targets(&graph, "pay.go")?, [("example.com/shop/db.Live", "db/test.go")]);
+        Ok(())
+    }
+
     #[test]
     fn imported_parameter_uses_the_defining_package() -> Result<()> {
         let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("go-imported-parameter");
@@ -631,6 +1091,13 @@ import "example.com/app/db"
 type Conn struct{}
 func (c Conn) Save() {}
 func run(conn *conn.Conn) { conn.Save(); conn.hide() }
+type Alias = conn.Conn
+type Chain = Alias
+type Defined conn.Conn
+type Loop = Loop
+func through(a *Chain) { a.Save(); a.hide() }
+func separate(d Defined) { d.Save() }
+func invalid(l Loop) { l.Save() }
 "#,
         )?;
         let graph = read(&place, &Cache::locate()?, &runtime::start()?)?;
@@ -639,11 +1106,198 @@ func run(conn *conn.Conn) { conn.Save(); conn.hide() }
             graph.references.iter().filter(|r| r.name.text == "conn.Save").collect();
         assert_eq!(calls.len(), 1);
         let id = calls[0].target.declaration().context("missing imported method")?;
+        let called = |name: &str| {
+            graph
+                .references
+                .iter()
+                .filter(|r| r.name.text == name)
+                .find_map(|r| r.target.declaration())
+        };
+        assert_eq!(called("a.Save"), Some(id));
+        for missing in ["a.hide", "d.Save", "l.Save"] {
+            assert_eq!(called(missing), None, "{missing}");
+        }
         let method = &graph.declarations[id.index()];
         assert_eq!(method.syntax.name, "Save");
         assert_eq!(graph.files[method.file.index()].path, "db/save.go");
         Ok(())
     }
+}
+
+#[test]
+fn rust_method_calls_follow_owned_and_borrowed_parameter_types() -> Result<()> {
+    let code = r"struct Wallet { save: bool }
+struct Card;
+impl Wallet { fn save(&self) {} }
+impl Card { fn save(&self) {} }
+fn pay(p: Wallet, other: &Card) {
+    p.save();
+    {
+        let p = other;
+        p.save();
+    }
+    p.save();
+    let _ = p.save;
+    p.missing();
+    other.save();
+}
+fn unknown(p: Missing) { p.save(); }
+";
+    let graph = graph("rust-parameter-methods", &[("lib.rs", code)])?;
+    let pay = node(&graph, "pay")?.id;
+    let wallet = Some(node(&graph, "Wallet")?.id);
+    let card = Some(node(&graph, "Card")?.id);
+    let mut calls = Vec::new();
+    for reference in &graph.references {
+        let name = reference.name.text.as_str();
+        if name.starts_with("p.") || name.starts_with("other.") {
+            assert_eq!(reference.from, pay);
+            assert!(reference.called);
+            let id = reference.target.declaration().context("missing method")?;
+            let method = &graph.declarations[id.index()];
+            assert_eq!(method.syntax.kind, Kind::Method);
+            assert_eq!(method.syntax.name, "save");
+            calls.push((reference.line, name, method.types.owner));
+        }
+    }
+    assert_eq!(
+        calls,
+        [
+            (Line::from(6u32), "p.save", wallet),
+            (Line::from(11u32), "p.save", wallet),
+            (Line::from(14u32), "other.save", card),
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn rust_receiver_calls_obey_lexical_bindings() -> Result<()> {
+    let code = r"
+struct Reader;
+struct Other;
+impl Reader { fn read(&self) -> Other { Other } }
+impl Other { fn read(&self) {} }
+fn run(input: &mut Reader, replacement: Other) {
+    input.read();
+    let f = |input: Other| input.read();
+    input.read();
+    { let input = input.read(); input.read(); }
+    input.read();
+    for input in [replacement] { input.read(); }
+    input.read();
+    match replacement { input => input.read() }
+    input.read();
+    if let Some(input) = Some(replacement) { input.read(); }
+    input.read();
+}
+";
+    let graph = graph("rust-binding-scopes", &[("lib.rs", code)])?;
+    let owner = node(&graph, "Reader")?.id;
+    let mut lines = Vec::new();
+    for call in graph.references.iter().filter(|r| r.name.text == "input.read") {
+        let target = call.target.declaration().context("unresolved reader")?;
+        assert_eq!(graph.declarations[target.index()].types.owner, Some(owner));
+        assert!(call.called);
+        lines.push(call.line);
+    }
+    assert_eq!(lines, [7u32, 9, 10, 11, 13, 15, 17].map(Line::from));
+    Ok(())
+}
+
+#[test]
+fn rust_receiver_calls_require_one_inherent_instance_method() -> Result<()> {
+    let code = r"
+struct Sink;
+trait Output { fn write(&self); fn flush(&self); }
+impl Output for Sink { fn write(&self) {} fn flush(&self) {} }
+impl Sink {
+    fn write(&self) {}
+    fn open() -> Self { Self }
+    fn copy(_from: Sink) {}
+    fn duplicate(&self) {}
+}
+impl Sink { fn duplicate(&self) {} }
+fn run(value: &Sink) {
+    value.write();
+    value.open();
+    value.copy(value);
+    value.flush();
+    value.duplicate();
+    value.nested.write();
+    let callback = value.write;
+    (value.write)();
+}
+";
+    let graph = graph("rust-instance-methods", &[("lib.rs", code)])?;
+    let mut calls = graph.references.iter().filter(|r| r.name.text.starts_with("value."));
+    let found = calls.next().context("missing inherent method")?;
+    assert_eq!(found.name.text, "value.write");
+    assert!(found.called);
+    let id = found.target.declaration().context("unresolved inherent method")?;
+    assert_eq!(graph.declarations[id.index()].syntax.lines.first, Line::from(6u32));
+    assert_eq!(calls.count(), 0);
+    Ok(())
+}
+
+#[test]
+fn rust_receivers_follow_aliases_without_guessing_at_wrappers_or_generics() -> Result<()> {
+    let code = r"
+struct Sink;
+impl Sink { fn send<T>(&self, _: T) {} }
+type Output = Sink;
+type Channel = Output;
+type Cycle = Cycle;
+type Many = Vec<Sink>;
+fn dispatch(to: &Channel) { to.send::<u8>(1); }
+fn opaque<Sink>(to: Sink) { to.send(1); }
+fn cycle(to: Cycle) { to.send(1); }
+fn wrapper(to: Many) { to.send(1); }
+";
+    let graph = graph("rust-receiver-aliases", &[("lib.rs", code)])?;
+    let send = node(&graph, "send")?.id;
+    let calls: Vec<_> = graph
+        .references
+        .iter()
+        .filter(|r| r.target.declaration() == Some(send))
+        .map(|r| (r.from, r.name.text.as_str(), r.called))
+        .collect();
+    assert_eq!(calls, [(node(&graph, "dispatch")?.id, "to.send", true)]);
+    Ok(())
+}
+
+#[test]
+fn rust_receiver_calls_use_declared_types_across_modules() -> Result<()> {
+    let source = r"
+mod left;
+mod right;
+use left::Writer as Left;
+fn use_both(a: Left, b: &right::Writer) {
+    a.write();
+    b.write();
+    b.private();
+}
+";
+    let left = "pub struct Writer;\nimpl Writer { pub fn write(&self) {} }\n";
+    let right = "pub struct Writer;\nimpl Writer { pub fn write(&self) {} fn private(&self) {} }\n";
+    let graph = graph(
+        "rust-receiver-owners",
+        &[("lib.rs", source), ("left.rs", left), ("right.rs", right)],
+    )?;
+    let calls = graph
+        .references
+        .iter()
+        .filter(|r| r.name.text.starts_with("a.") || r.name.text.starts_with("b."));
+    let mut actual = Vec::new();
+    for call in calls {
+        let id = call.target.declaration().context("missing method")?;
+        let method = &graph.declarations[id.index()];
+        assert_eq!(method.syntax.kind, Kind::Method);
+        assert!(call.called);
+        actual.push((call.name.text.as_str(), graph.path(method)));
+    }
+    assert_eq!(actual, [("a.write", "left.rs"), ("b.write", "right.rs")]);
+    Ok(())
 }
 
 #[test]
@@ -795,6 +1449,65 @@ pub fn looping() { cycle::leaf(); }
             assert_ne!(project.declarations[id.index()].syntax.name, "leaf", "{name}");
         }
     }
+    Ok(())
+}
+
+#[test]
+fn java_qualified_calls_and_method_references_reach_the_method() -> Result<()> {
+    let item = "package shop; public class Item { public static int load(){ return 1; } }";
+    let code = r"package client;
+import shop.Item;
+import java.util.function.IntSupplier;
+class Main {
+    int qualified() { return shop.Item.load(); }
+    int direct() { return Item.load(); }
+    IntSupplier deferred() { return Item::load; }
+    IntSupplier bound() { return this::direct; }
+}";
+    let project = graph("java-qualified", &[("Item.java", item), ("Main.java", code)])?;
+    for (caller, method) in
+        [("qualified", "load"), ("direct", "load"), ("deferred", "load"), ("bound", "direct")]
+    {
+        let from = node(&project, caller)?.id;
+        let to = node(&project, method)?.id;
+        let mut calls = project.references.iter().filter(|one| one.from == from);
+        assert!(calls.any(|one| one.target.declaration() == Some(to)), "{caller}");
+    }
+    Ok(())
+}
+
+#[test]
+fn java_local_names_only_hide_imports_inside_their_scope() -> Result<()> {
+    let item = "package shop; public class Item { public static void load() {} }";
+    let code = r"package client;
+import shop.Item;
+class Main {
+    void run(Other[] items) {
+        Item.load();
+        { Other Item = items[0]; Item.load(); }
+        Item.load();
+        for (Other Item : items) { Item.load(); }
+        Item.load();
+        for (Other Item = items[0]; Item != null; Item = null) { Item.load(); }
+        Item.load();
+        java.util.function.Consumer<Other> c = Item -> Item.load();
+        Item.load();
+        java.util.function.Consumer<Other> d = (Other Item) -> Item.load();
+        Item.load();
+    }
+}
+class Other { void load() {} }";
+    let project = graph("java-blocks", &[("Item.java", item), ("Main.java", code)])?;
+    let run = node(&project, "run")?.id;
+    let calls = project.references.iter().filter(|one| one.from == run);
+    let lines: Vec<_> = calls
+        .filter_map(|one| {
+            let target = &project.declarations[one.target.declaration()?.index()];
+            let file = &project.files[target.file.index()];
+            (file.path == "Item.java" && target.syntax.name == "load").then_some(one.line)
+        })
+        .collect();
+    assert_eq!(lines, [5u32, 7, 9, 11, 13, 15].map(Line::from));
     Ok(())
 }
 

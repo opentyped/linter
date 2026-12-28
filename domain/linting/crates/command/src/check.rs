@@ -18,19 +18,21 @@ pub(crate) fn check(arch: &Arch, paths: &[String], trust: Trust) -> Result<Repor
     Ok(report)
 }
 
-/// The text of `report` for a person, into `f`: each new finding with its hint below it, then how many there are of
-/// each kind, and the rules that were not asked. A function, as a type of another crate is given no `Display` here.
+/// Print each finding and hint, the totals, and any rules skipped because they run programs.
 pub(crate) fn text(f: &mut Formatter, report: &Report) -> fmt::Result {
-    for Finding { path, line, rule, message, hint, spec, .. } in &report.findings {
+    for Finding { path, line, rule, message, hint, spec, firm, .. } in &report.findings {
         let line = line.map(|line| format!(":{line}")).unwrap_or_default();
-        writeln!(f, "{path}{line}: {message} [{rule}, arch.spec:{}]", spec.map_or(0, u32::from))?;
+        let status = if *firm { ", cannot suppress" } else { "" };
+        writeln!(
+            f,
+            "{path}{line}: {message} [{rule}, stopslop.spec:{}{status}]",
+            spec.map_or(0, u32::from)
+        )?;
         if let Some(hint) = hint {
             writeln!(f, "    {hint}")?;
         }
     }
-    let (new, known, excepted) =
-        (report.findings.len(), report.accepted.len(), report.excepted.len());
-    writeln!(f, "{new} findings, {known} known, {excepted} excepted")?;
+    writeln!(f, "{} findings, {} excepted", report.findings.len(), report.excepted.len())?;
     if !report.unasked.is_empty() {
         writeln!(f, "not asked, as they run programs: {}", report.unasked.join(", "))?;
     }

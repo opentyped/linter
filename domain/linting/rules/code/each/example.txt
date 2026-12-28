@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 language "rust"
 language "typescript"
 rule "each"
@@ -64,7 +64,6 @@ impl State {
     fn two(&self) {}
 }
 -- findings --
-arch/arch.spec:16: no code is in `scr/**/*.rs`
 page.ts:1: `page` has 0 struct named `Page`, fewer than 1
 page.ts:2: `save` takes 2 parameters, more than 1
 page.ts:4: `load` takes 2 parameters, more than 1
@@ -72,6 +71,7 @@ page.ts:9: `default` does not return `Result<*`
 page.ts:9: `default` is a function not named `get_*|find_*`
 page.ts:9: `default` takes 2 parameters, more than 1
 page.ts:9: parameter 1 of `default` is not `conn`, a `&mut *Conn`
+stopslop/stopslop.spec:16: no code is in `scr/**/*.rs`
 wallet.rs:1: `Store` has 2 method, more than 1
 wallet.rs:1: `wallet` has 0 struct named `Wallet`, fewer than 1
 wallet.rs:10: `take` does not return `Result<*`

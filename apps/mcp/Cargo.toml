@@ -13,9 +13,10 @@ rmcp.workspace = true
 serde_json.workspace = true
 toolbox.workspace = true
 tokio.workspace = true
+error.workspace = true
+workflow.workspace = true
 
 [dev-dependencies]
-workflow.workspace = true
 arch.workspace = true
 git2.workspace = true
 

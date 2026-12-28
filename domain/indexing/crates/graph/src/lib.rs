@@ -1,8 +1,10 @@
-//! The code as a graph: what is declared (declarations) and what names what (references), whatever
-//! language it was read in.
+//! Declarations and references across the project's source files.
 //!
-//! What a name refers to is worked out from paths and imports, never from types: a method
-//! called on a value is not an edge. A name that cannot be placed is [`Target::Unknown`].
+//! Paths and imports resolve names. Languages that enable parameter methods can also
+//! resolve a call when the parameter's declared type identifies a unique method.
+//! Unresolved paths can have [`Target::Unknown`] or [`Target::Several`] targets.
+//! Selectors without a proven receiver may have no edge. [`Unresolved`] accounts
+//! for calls with no edge when a check needs to prove a use is unique.
 
 pub mod contents;
 mod declaration;
@@ -11,10 +13,12 @@ mod graph;
 mod linking;
 mod mention;
 mod module;
+mod receiver;
 mod reference;
 mod resolve;
 mod symbol;
 mod tie;
+mod uncertain;
 mod unit;
 
 pub use declaration::{Declaration, ParamType, Types};
@@ -30,4 +34,6 @@ pub use lang::{
 pub use mention::Mention;
 pub use packaging::{Package, Packages, Workspace, Workspaces};
 pub use reference::{Name, Origin, Outside, Reference, Target};
+pub use source::Revision;
 pub use tie::{Tie, Ties};
+pub use uncertain::Unresolved;

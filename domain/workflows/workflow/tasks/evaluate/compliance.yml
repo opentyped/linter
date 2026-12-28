@@ -6,16 +6,16 @@ goal: |
   Test new conventions with a passing and a failing fixture. Report any unenforced convention.
   Run the applicable build, tests, language tools and architecture checks. Check spec formatting
   without rewriting, lock validity, coverage, CI and exclusions where relevant.
-  Distinguish new violations, earlier findings, skipped checks and tool errors. Never accept
-  findings.
+  Distinguish new violations, earlier findings, skipped checks and tool errors.
+  Flag unjustified exceptions and unused suppression comments.
   Verify each applicable group from process/compliance against effective invocations and the check
   result. For decomposition verify whole, cycles and slim for the affected parts, including internal
   ones. Distinguish missing policy from a passing check. When edits are out of scope, return the
   proposed delta.
-  Check docs_read(stale=true) without path or package filters. Report each stale id and changed
+  Check docs_read(stale=true) without path or folder filters. Report each stale id and changed
   paths. Any stale document blocks full-run completion. Leave corrections to a change task.
   For setup verify docs_read(id="goal") returns the agreed goal with stale=false. Verify
-  arch/arch.spec, the lock in arch/arch.db, the working limit for untracked files,
+  stopslop/stopslop.spec, the lock in stopslop/stopslop.db, the working limit for untracked files,
   coverage of test and source paths, and CI where present. Report whether enforcement is active
   separately from whether the code is clean.
 done: >-

@@ -14,17 +14,35 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use rusqlite::{
-    Connection, TransactionBehavior,
+    Connection, OpenFlags, TransactionBehavior,
     auto_extension::{RawAutoExtension, register_auto_extension},
 };
 
 pub use failure::database_error;
-pub(crate) use ownership::{DOCUMENTS, TEMPLATES};
+pub(crate) use ownership::{ANNOTATION, DOCUMENTS, START_LINE, TEMPLATES, WORKFLOW_ID};
 pub use ownership::{WORKFLOW_DEFINITION, check_database};
 pub(crate) use statement::{clear, fill, line, row, rows, run};
 
 /// How long it is waited for another program that writes.
 const PATIENCE: Duration = Duration::from_mins(1);
+
+const FOREIGN_KEYS: &str = "foreign_keys";
+
+/// Open existing project state without creating or refreshing a code index.
+pub(crate) fn project(root: &Path, write: bool) -> Result<Option<Connection>> {
+    let directory = root.join("stopslop");
+    let path = directory.join(path::FILE);
+    if crate::local::inspect(&directory)?.is_none() {
+        return Ok(None);
+    }
+    let flags =
+        if write { OpenFlags::SQLITE_OPEN_READ_WRITE } else { OpenFlags::SQLITE_OPEN_READ_ONLY };
+    let db = Connection::open_with_flags(path, flags).map_err(database_error)?;
+    db.busy_timeout(PATIENCE).map_err(database_error)?;
+    check_database(&db)?;
+    db.pragma_update(None, FOREIGN_KEYS, true).map_err(database_error)?;
+    Ok(Some(db))
+}
 
 /// A file of tables, open: several read while one writes.
 pub(crate) struct Database {
@@ -59,7 +77,7 @@ impl Database {
         connection
             .pragma_update_and_check(None, "journal_mode", "wal", |_| Ok(()))
             .map_err(database_error)?;
-        connection.pragma_update(None, "foreign_keys", true).map_err(database_error)?;
+        connection.pragma_update(None, FOREIGN_KEYS, true).map_err(database_error)?;
         let database = Self { connection: Mutex::new(connection) };
         // Who only reads waits for nobody who writes.
         if !database.read(schema::is_current)? {

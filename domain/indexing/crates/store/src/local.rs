@@ -6,10 +6,20 @@ use anyhow::{Result, ensure};
 use error::Error;
 use std::path::{Path, PathBuf};
 
-/// Local workflow lock beside the database.
-pub const APPLY_LOCK: &str = "arch.db.apply";
+/// Project configuration file name inside the storage directory.
+pub const SPEC: &str = "stopslop.spec";
+/// Pre-Stopslop project paths, used only for upgrade detection.
+pub const LEGACY_SPEC: &str = "arch/arch.spec";
+/// Database from before the storage rename.
+pub const LEGACY_DATABASE: &str = "arch/arch.db";
+/// Git ignore rules beside project storage.
+pub const IGNORE: &str = ".gitignore";
 
-const DRAFT: &str = "arch.db.proposal.";
+/// Local workflow lock beside the database.
+pub const APPLY_LOCK: &str = "stopslop.db.apply";
+
+pub(crate) const UI: &str = "ui.json";
+const DRAFT: &str = "stopslop.db.proposal.";
 
 /// File name for a spec awaiting atomic replacement.
 #[must_use]
@@ -17,16 +27,25 @@ pub fn proposal(run: i64) -> String {
     format!("{DRAFT}{run}.tmp")
 }
 
-/// Whether a repository-relative file is owned by the linter.
+/// Whether a repository-relative file is owned by Stopslop.
 #[must_use]
 pub fn is_internal(path: &Path) -> bool {
-    let Some(directory) = path.parent().and_then(Path::to_str) else { return false };
-    if !directory.eq_ignore_ascii_case("arch") {
-        return false;
-    }
-    let Some(name) = path.file_name().and_then(|name| name.to_str()) else { return false };
+    let Some(name) = project_name(path) else { return false };
     let name = name.to_ascii_lowercase();
-    DATABASE_FILES.contains(&name.as_str()) || name == APPLY_LOCK || is_draft(&name)
+    DATABASE_FILES.contains(&name.as_str()) || name == APPLY_LOCK || name == UI || is_draft(&name)
+}
+
+/// Project UI state can exist before the index moves out of the cache.
+#[must_use]
+pub fn is_ui(path: &Path) -> bool {
+    project_name(path).is_some_and(|name| name.eq_ignore_ascii_case(UI))
+}
+
+fn project_name(path: &Path) -> Option<&str> {
+    if !path.parent()?.to_str()?.eq_ignore_ascii_case("stopslop") {
+        return None;
+    }
+    path.file_name()?.to_str()
 }
 
 fn is_draft(name: &str) -> bool {
@@ -58,8 +77,17 @@ pub fn prepare(directory: &Path) -> Result<()> {
 /// # Errors
 /// If project storage or ignore rules cannot be prepared.
 pub fn init(root: &Path, cache: Option<&Path>) -> Result<()> {
-    let directory = root.join("arch");
+    let directory = root.join("stopslop");
     let exists = inspect(&directory)?.is_some();
+    ensure!(
+        exists
+            || (!root.join(LEGACY_DATABASE).try_exists()?
+                && !root.join(LEGACY_SPEC).try_exists()?
+                && !root.join("arch.spec").try_exists()?),
+        Error::failed_precondition(
+            "Run `stopslop upgrade` before initializing an existing project."
+        )
+    );
     let previous = cache.map(|base| cached(root, base));
     if exists {
         check_existing(&directory.join(Store::FILE))?;
@@ -85,12 +113,12 @@ fn check_existing(path: &Path) -> Result<()> {
 }
 
 fn ignore_database(directory: &Path) -> Result<()> {
-    let ignore = directory.join(".gitignore");
+    let ignore = directory.join(IGNORE);
     match std::fs::File::create_new(ignore) {
         Ok(mut file) => {
             use std::io::Write as _;
             writeln!(file, "/.gitignore")?;
-            for name in DATABASE_FILES.into_iter().chain([APPLY_LOCK]) {
+            for name in DATABASE_FILES.into_iter().chain([APPLY_LOCK, UI]) {
                 writeln!(file, "/{name}")?;
             }
             writeln!(file, "/{DRAFT}[1-9]*.tmp")?;
@@ -106,7 +134,7 @@ fn ignore(root: &Path) -> Result<()> {
         fs,
         io::{ErrorKind, Write as _},
     };
-    let path = root.join(".gitignore");
+    let path = root.join(IGNORE);
     if let Ok(metadata) = path.symlink_metadata() {
         ensure!(!metadata.is_symlink(), Error::permission_denied("refusing symlinked .gitignore"));
         ensure!(
@@ -119,21 +147,21 @@ fn ignore(root: &Path) -> Result<()> {
         Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
         Err(error) => return Err(error.into()),
     };
-    let directory = root.join("arch");
+    let directory = root.join("stopslop");
     if already_ignored(root, &bytes)? {
         return Ok(());
     }
     ensure!(
         dedicated(&directory)?,
         Error::failed_precondition(
-            "Ignoring arch/ would hide unrelated files. Move them or explicitly ignore /arch/ before running linter init."
+            "Ignoring stopslop/ would hide unrelated files. Move them or explicitly ignore /stopslop/ before running stopslop init."
         )
     );
     let mut file = fs::OpenOptions::new().create(true).append(true).open(path)?;
     if !bytes.is_empty() && !bytes.ends_with(b"\n") {
         writeln!(file)?;
     }
-    writeln!(file, "/arch/")?;
+    writeln!(file, "/stopslop/")?;
     Ok(())
 }
 
@@ -142,7 +170,7 @@ fn already_ignored(root: &Path, rules: &[u8]) -> Result<bool> {
         .split(|byte| *byte == b'\n')
         .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
         .filter(|line| !line.is_empty() && !line.starts_with(b"#"));
-    let directory_rule = |line: &[u8]| matches!(line, b"/arch/" | b"arch/");
+    let directory_rule = |line: &[u8]| matches!(line, b"/stopslop/" | b"stopslop/");
     if lines.clone().next_back().is_some_and(directory_rule) {
         return Ok(true);
     }
@@ -150,7 +178,7 @@ fn already_ignored(root: &Path, rules: &[u8]) -> Result<bool> {
     if lines.any(directory_rule)
         && let Ok(repository) = source::Repository::open(root)
     {
-        return repository.ignores(&root.join("arch"));
+        return repository.ignores(&root.join("stopslop"));
     }
     Ok(false)
 }
@@ -164,10 +192,10 @@ fn dedicated(directory: &Path) -> Result<bool> {
         let name = entry.file_name();
         let configuration = matches!(
             name.to_str(),
-            Some("arch.spec" | "arch.lock" | "arch.accepted" | ".gitignore")
+            Some(SPEC | "stopslop.lock" | "stopslop.accepted" | ".gitignore")
         );
         if !entry.file_type()?.is_file()
-            || (!configuration && !is_internal(&Path::new("arch").join(name)))
+            || (!configuration && !is_internal(&Path::new("stopslop").join(name)))
         {
             return Ok(false);
         }

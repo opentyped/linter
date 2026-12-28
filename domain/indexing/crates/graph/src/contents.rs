@@ -1,8 +1,8 @@
 //! The contents of the files of a project, read all at once for the documents of its declarations and its mentions.
 
-use std::{fs, path::Path};
+use std::path::Path;
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
 use crate::{File, Graph};
@@ -23,7 +23,9 @@ pub fn read<T: Send>(
         if !wanted(file) {
             return Ok(Vec::new());
         }
-        let text = fs::read(root.join(&file.path)).with_context(|| file.path.clone())?;
+        let Some(text) = source::read_source(root, &file.path)? else {
+            return Ok(Vec::new());
+        };
         Ok(each(file, &String::from_utf8_lossy(&text)))
     };
     let read: Vec<_> = graph.files.par_iter().map(read).collect();

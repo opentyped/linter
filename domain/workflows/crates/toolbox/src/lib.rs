@@ -8,6 +8,9 @@ pub use tool::Tool;
 mod docs;
 pub use docs::Docs;
 
+mod annotations;
+pub use annotations::{AnnotationReply, Annotations};
+
 mod architecture;
 mod registry;
 pub use registry::Toolbox;

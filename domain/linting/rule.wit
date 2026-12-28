@@ -177,6 +177,20 @@ interface code {
         unknown,
     }
 
+    /// One resolved reference to a function or method. Repeated sites on a line stay distinct.
+    record usage {
+        /// The reference is the callee of an invocation.
+        called: bool,
+        /// An unresolved use could name the same declaration.
+        uncertain: bool,
+        declaration: u32,
+        caller: u32,
+        path: string,
+        line: u32,
+    }
+    /// Repository-wide use sites, excluding imports and test code.
+    function-uses: func() -> list<usage>;
+
     /// What a file declares, itself first, in source order. Test code is left out.
     declarations: func(path: string) -> list<declaration>;
     /// What is directly in a declaration, by its id, and, of a type, what is written for it elsewhere:
@@ -327,13 +341,13 @@ world rule {
     }
 
     record finding {
-        /// `arch.spec` when it is about what the spec says here: its line is filled in.
+        /// `stopslop.spec` when it is about what the spec says here: its line is filled in.
         path: string,
         line: option<u32>,
         message: string,
         /// How to fix it.
         hint: option<string>,
-        /// Whether nothing lets it off: neither a `linter:allow` comment nor an `except`.
+        /// Whether nothing lets it off: neither a `stopslop:allow` comment nor an `except`.
         firm: bool,
     }
 

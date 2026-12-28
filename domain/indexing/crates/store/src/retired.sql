@@ -92,3 +92,11 @@ CREATE TABLE used(
 CREATE VIRTUAL TABLE word using fts5(text, content='', tokenize='porter unicode61 tokenchars _');
 
 CREATE VIRTUAL TABLE word using fts5(text, content='', tokenize='unicode61 tokenchars _');
+
+CREATE TABLE note(
+    id integer primary key,
+    path text not null,
+    symbol text not null,
+    author text not null,
+    text text not null
+) strict;

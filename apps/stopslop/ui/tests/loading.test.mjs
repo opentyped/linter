@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement } from 'react';
+import { runnerImport } from 'vite';
+
+const window = new Window({ url: 'http://localhost/' });
+const { document } = window;
+Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
+for (const key of [
+  'HTMLElement',
+  'Node',
+  'FormData',
+  'getComputedStyle',
+  'ResizeObserver',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+])
+  globalThis[key] = window[key];
+globalThis.Request = class extends Request {
+  constructor(input, options) {
+    super(typeof input === 'string' ? new URL(input, window.location.href) : input, options);
+  }
+};
+after(() => window.happyDOM.close());
+
+const { createRoot } = await import('react-dom/client');
+const config = { resolve: { alias: { '@': process.cwd() + '/src' } } };
+
+function mount(t, Component) {
+  const root = createRoot(document.body);
+  t.after(() => act(async () => root.unmount()));
+  return (props) => act(async () => root.render(createElement(Component, props)));
+}
+
+function loading(label, container = document) {
+  const messages = [...container.querySelectorAll('[role="status"]')];
+  assert.deepEqual(
+    messages.map((node) => node.textContent),
+    label ? [label] : [],
+  );
+  if (!label) return;
+  const [status] = messages;
+  assert.equal(status.closest('[inert], [aria-hidden="true"], [aria-busy="true"]'), null);
+  assert.ok(status.querySelector('[aria-hidden="true"] svg'));
+  assert.equal(status.querySelector('[role="progressbar"]:not([aria-hidden="true"])'), null);
+}
+
+function requests(t) {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', (request) => {
+    const response = Promise.withResolvers();
+    calls.push({ ...response, request });
+    return response.promise;
+  });
+  return calls;
+}
+
+const click = (name) =>
+  act(async () =>
+    [...document.querySelectorAll('button')].find((button) => button.textContent === name).click(),
+  );
+
+test('an empty error is a failure with a retry action, never an endless spinner', async (t) => {
+  const { module } = await runnerImport('./src/_components/status.tsx', config);
+  const render = mount(t, module.Status);
+  const retry = t.mock.fn();
+  await render({ label: 'Loading data…', retry });
+  loading('Loading data…');
+  await render({ error: '', retry });
+  loading();
+  assert.match(document.querySelector('[role="alert"]').textContent, /Unable to load data/);
+  await click('Retry');
+  assert.equal(retry.mock.calls.length, 1);
+});
+
+test('Layers waits for its project map without announcing an empty error', async (t) => {
+  const { module } = await runnerImport('./src/pages/layers/page.tsx', config);
+  const render = mount(t, module.LayersPage);
+  const onReload = t.mock.fn();
+  const props = { address: '', skipped: [], problems: null, onReload };
+  await render({ ...props, map: {} });
+  loading('Loading layers…');
+  assert.ok(!document.querySelector('[role=alert]'));
+  await render({ ...props, map: { error: 'Map failed' }, problemError: 'Check failed' });
+  loading();
+  assert.match(document.querySelector('[role=alert]').textContent, /Map failed Check failed/);
+  await click('Retry');
+  assert.equal(onReload.mock.calls.length, 1);
+});
+
+test('overview distinguishes a pending, failed, empty and disabled map', async (t) => {
+  const { module } = await runnerImport('./src/pages/overview/page.tsx', config);
+  const render = mount(t, module.Overview);
+  const props = {
+    arch: { data: { spec: 'project', locked: true } },
+    tools: { data: [] },
+    problems: { data: [] },
+    skipped: [],
+    repo: {},
+  };
+  await render(props);
+  loading('Loading files…');
+  assert.doesNotMatch(document.body.textContent, /No source files/);
+  await render({ ...props, repo: { error: 'offline' } });
+  loading();
+  assert.match(document.querySelector('[role="alert"]').textContent, /offline/);
+  assert.doesNotMatch(document.body.textContent, /No source files/);
+  await render({ ...props, repo: { data: { files: [], layers: [] } } });
+  loading();
+  assert.match(document.body.textContent, /No source files/);
+  await render({ ...props, arch: { data: { spec: '', locked: false } }, problems: {} });
+  loading();
+  assert.match(document.body.textContent, /No stopslop.spec/);
+});
+
+test('a search takes over from the initial outline and ignores its late failure', async (t) => {
+  const calls = requests(t);
+  const { module } = await runnerImport('./src/pages/tools/_components/explorer/index.tsx', config);
+  const render = mount(t, module.Explorer);
+  await render({ mode: 'code_search' });
+  await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)));
+  assert.equal(calls.length, 1);
+  loading('Loading packages…');
+  const input = document.querySelector('[name="query"]');
+  input.value = 'main';
+  await act(async () => input.form.requestSubmit());
+  loading('Searching code…');
+  await act(async () => calls[0].reject(new Error('late')));
+  loading('Searching code…');
+  await act(async () => calls[1].resolve(Response.json({ files: [] })));
+  loading();
+  assert.match(document.body.textContent, /No results/);
+  await click('Browse packages');
+  loading('Loading packages…');
+  assert.doesNotMatch(document.body.textContent, /No results/);
+  await act(async () => calls[2].reject(new Error('offline')));
+  loading();
+  assert.match(document.querySelector('[role="alert"]').textContent, /offline/);
+  assert.doesNotMatch(document.body.textContent, /No results/);
+});
+
+test('tool submission announces one accessible status and clears it on failure', async (t) => {
+  const calls = requests(t);
+  const { module } = await runnerImport('./src/pages/tools/_components/actions/index.tsx', config);
+  const render = mount(t, module.Actions);
+  await render({ tool: { name: 'arch_check', description: 'Check' } });
+  await click('Check project');
+  loading('Checking project…');
+  assert.ok(document.querySelector('[inert]'));
+  await act(async () => calls[0].reject(new Error('unavailable')));
+  loading();
+  assert.equal(document.querySelector('[inert]'), null);
+  assert.match(document.querySelector('[role="alert"]').textContent, /unavailable/);
+  await click('Check project');
+  loading('Checking project…');
+  assert.equal(document.querySelector('[role="alert"]'), null);
+  await act(async () => calls[1].resolve(Response.json({ result: 'All clear' })));
+  loading();
+  assert.match(document.body.textContent, /All clear/);
+});
+
+test('Studio exposes saving outside inert controls and keeps a failed draft', async (t) => {
+  const calls = requests(t);
+  const { module } = await runnerImport('./src/_components/studio/index.tsx', {
+    ...config,
+    // The Node runner cannot process React Flow's stylesheet. Task editing has no graph.
+    plugins: [
+      {
+        name: 'omit-workflow-graph',
+        transform(_, id) {
+          if (id.endsWith('/studio/graph.tsx'))
+            return 'export function Graph() { throw new Error("Unexpected workflow graph"); }';
+        },
+      },
+    ],
+  });
+  const render = mount(t, module.Studio);
+  await render({ views: ['task'] });
+  loading('Loading catalog…');
+  await act(async () => calls[0].reject(new Error('unavailable')));
+  loading();
+  await click('Retry');
+  loading('Loading catalog…');
+  const task = { id: 'ui/check', description: 'old', goal: '', when: '', done: '', skills: [] };
+  await act(async () =>
+    calls[1].resolve(Response.json({ tasks: [task], skills: [], workflows: [] })),
+  );
+  const description = document.querySelector('textarea');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(
+      description,
+      'draft',
+    );
+    description.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  await click('Save task');
+  loading('Saving task…');
+  assert.ok(description.closest('[inert]'));
+  await act(async () => calls[2].reject(new Error('conflict')));
+  loading();
+  assert.equal(document.querySelector('textarea').value, 'draft');
+  assert.equal(description.closest('[inert]'), null);
+  assert.match(document.querySelector('[role="alert"]').textContent, /conflict/);
+});

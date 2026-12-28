@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Comment, File, Graph};
+use graph::{File, Graph};
 use position::Line;
 use spec::{
     Address, Globs, Layer, Path, Rule, Scope, Spec,
@@ -31,14 +31,6 @@ pub(crate) enum Fault<'a> {
     UnusedPermission { rule: &'a Rule, permission: &'a Permission },
     /// An `except` that names a code file, which can say so itself.
     ExceptNamesCodeFile { except: &'a Scope, file: &'a str },
-    /// A `linter:allow` comment that names no rule.
-    AllowWithoutRule(&'a File, &'a Comment),
-    /// A `linter:allow` comment that names a rule arch.spec has not.
-    AllowUnknownRule(&'a File, &'a Comment, &'a str),
-    /// A `linter:allow` comment that does not say why.
-    AllowWithoutReason(&'a File, &'a Comment),
-    /// A `linter:allow` comment that lets off a rule which finds nothing in its reach.
-    AllowLetsOffNothing(&'a File, &'a Comment, &'a str),
 }
 
 impl<'a> Fault<'a> {
@@ -148,14 +140,13 @@ impl<'a> Fault<'a> {
         named.collect()
     }
 
-    /// The finding that tells it: a file's of the rule `parse` or `allow`, else arch.spec's at
-    /// the line that says what is wrong.
+    /// Report a parse failure at its file or a configuration error at its spec line.
     pub(crate) fn finding(self) -> Finding {
         match self {
             Self::ParseStop { path, line } => {
                 let message = "does not parse from here: that part is not checked";
                 Finding::new("parse", path, line, message)
-                    .hint("fix it, or `ignore` it in arch.spec")
+                    .hint("fix it, or `ignore` it in stopslop.spec")
             }
             Self::Overlap { first, later, file, more } => {
                 let more = if more > 0 { format!(" and {more} more") } else { String::new() };
@@ -187,23 +178,8 @@ impl<'a> Fault<'a> {
             Self::ExceptNamesCodeFile { except, file } => {
                 let message = format!("excepts {file}, which can say so itself");
                 Finding::of_spec(except.line(), message)
-                    .hint("a comment there: linter:allow <rule> -- <why>")
-            }
-            Self::AllowWithoutRule(file, comment) => wrong(file, comment, "names no rule"),
-            Self::AllowUnknownRule(file, comment, rule) => {
-                wrong(file, comment, format!("names `{rule}`, which is no rule of arch.spec"))
-            }
-            Self::AllowWithoutReason(file, comment) => wrong(file, comment, "does not say why"),
-            Self::AllowLetsOffNothing(file, comment, rule) => {
-                wrong(file, comment, format!("lets `{rule}` off, which finds nothing here"))
+                    .hint("a comment there: stopslop:allow <rule> -- <why>")
             }
         }
     }
-}
-
-/// That `message` is wrong with `comment`, a `linter:allow` comment of `file`.
-fn wrong(file: &File, comment: &Comment, message: impl Into<String>) -> Finding {
-    let line = Some(comment.line);
-    Finding::new("allow", &file.path, line, message)
-        .hint("linter:allow <rule> -- <why>, or remove it")
 }

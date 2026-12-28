@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 language "rust"
 rule "vague"
 
@@ -27,7 +27,7 @@ fn utilise() {}
 
 mod core {}
 
-// linter:allow vague -- what the protocol calls it
+// stopslop:allow vague -- what the protocol calls it
 struct SharedSecret;
 -- findings --
 core: `core` is called `core`, which says nothing of it

@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 rule "eslint" { run "node_modules/.bin/eslint" }
 
 layer "silent" "silent" { eslint "src" }

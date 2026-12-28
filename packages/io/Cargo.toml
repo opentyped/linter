@@ -3,10 +3,16 @@ name = "io"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "What is written and read, beside the standard library's io: a line said to a reader that may go away"
+description = "Bounded reads beneath a directory and writes to a reader that may go away"
 
 [lib]
 doctest = false
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

@@ -98,7 +98,7 @@ impl Edges {
         if scope.is_empty() {
             return;
         }
-        for group in [&mut report.findings, &mut report.accepted, &mut report.excepted] {
+        for group in [&mut report.findings, &mut report.excepted] {
             group.retain(|f| {
                 f.path == Spec::FILE
                     || within(&f.path, scope)
@@ -178,16 +178,15 @@ fn boundary(places: &Places, from: &str, to: &str) -> Option<(Chain, Chain)> {
 fn findings(report: &Report, text: &mut String) -> Result<()> {
     writeln!(
         text,
-        "Dependency findings: {} open, {} accepted, {} excepted",
+        "Dependency findings: {} open, {} excepted",
         report.findings.len(),
-        report.accepted.len(),
         report.excepted.len()
     )?;
     for found in &report.findings {
         let line = found.line.map(|v| format!(":{v}")).unwrap_or_default();
         writeln!(
             text,
-            "{}{line} [{} arch.spec:{}] {}",
+            "{}{line} [{} stopslop.spec:{}] {}",
             found.path,
             found.rule,
             found.spec.map_or(0, u32::from),

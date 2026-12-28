@@ -4,12 +4,15 @@ use std::{ops::Range, sync::Arc};
 
 use lang::{Comment, Language, Piece};
 use position::Line;
+use source::Revision;
 
 /// A file of the project.
 #[derive(Clone, Debug, Default)]
 pub struct File {
     /// Its path from the root, with `/`.
     pub path: String,
+    /// Digest of the bytes this file was parsed from, if read.
+    pub revision: Option<Revision>,
     /// Its language; `None` when no language knows it.
     pub language: Option<Arc<Language>>,
     /// Whether all of it is test code.

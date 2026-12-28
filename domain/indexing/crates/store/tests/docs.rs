@@ -18,9 +18,9 @@ fn project(name: &str) -> Result<PathBuf> {
     }
     fs::create_dir_all(&root)?;
     assert!(stale(&root)?.is_empty());
-    assert!(!root.join("arch").exists());
-    fs::create_dir(root.join("arch"))?;
-    let mut db = Connection::open(root.join("arch/arch.db"))?;
+    assert!(!root.join("stopslop").exists());
+    fs::create_dir(root.join("stopslop"))?;
+    let mut db = Connection::open(root.join("stopslop/stopslop.db"))?;
     let tx = db.transaction()?;
     store::docs::seed_in(&tx)?;
     tx.commit()?;
@@ -38,7 +38,8 @@ fn note(file: &str, body: &str, review: &Value) -> Input {
         template: "note".into(),
         body: body.into(),
         files: vec![file.into()],
-        package: None,
+        location: None,
+        folders: vec![],
         revision: review["revision"].as_str().map(str::to_owned),
     }
 }
@@ -55,7 +56,7 @@ fn review_tracks_live_content_and_deleted_files() -> Result<()> {
     assert_eq!(first["id"], "api/auth");
     read(&root, Some("api/auth"), Some("a"), None, None).unwrap_err();
     read(&root, Some("api/auth"), None, Some(false), None).unwrap_err();
-    let db = root.join("arch/arch.db");
+    let db = root.join("stopslop/stopslop.db");
     drop(Store::open(&db)?);
     assert_eq!(read(&root, Some("api/auth"), None, None, None)?, first);
     fs::write(root.join("other"), "one")?;
@@ -100,7 +101,8 @@ fn a_goal_can_start_without_files_but_a_note_needs_one() -> Result<()> {
         template: "goal".into(),
         body: body.into(),
         files: vec![],
-        package: None,
+        location: None,
+        folders: vec![],
         revision: None,
     };
     save(&root, goal("# Goal\n## Principles\n## Not doing\nNone")).unwrap_err();
@@ -111,25 +113,27 @@ fn a_goal_can_start_without_files_but_a_note_needs_one() -> Result<()> {
 #[test]
 fn storage_names_are_reserved_only_in_the_project_directory() {
     for name in [
-        "arch.db",
-        "arch.db-wal",
-        "arch.db-shm",
-        "arch.db-journal",
-        "arch.db.apply",
-        "arch.db.proposal.42.tmp",
+        "stopslop.db",
+        "stopslop.db-wal",
+        "stopslop.db-shm",
+        "stopslop.db-journal",
+        "stopslop.db.apply",
+        "ui.json",
+        "stopslop.db.proposal.42.tmp",
     ] {
-        assert!(store::local::is_internal(&Path::new("arch").join(name)), "{name}");
+        assert!(store::local::is_internal(&Path::new("stopslop").join(name)), "{name}");
         assert!(!store::local::is_internal(&Path::new("src/arch").join(name)), "{name}");
     }
-    assert!(store::local::is_internal(Path::new("ARCH/ARCH.DB-WAL")));
+    assert!(store::local::is_internal(Path::new("STOPSLOP/STOPSLOP.DB-WAL")));
     for name in [
-        "arch/arch.db_helpers.py",
-        "arch/arch.db.models.ts",
-        "arch/arch.db/app.rs",
-        "arch/arch.db.proposal.test.tmp",
-        "arch/arch.db.proposal.053.tmp",
-        "arch/arch.db.proposal.+53.tmp",
-        "arch/arch.db.proposal.-0.tmp",
+        "stopslop/ui.json.bak",
+        "stopslop/stopslop.db_helpers.py",
+        "stopslop/stopslop.db.models.ts",
+        "stopslop/stopslop.db/app.rs",
+        "stopslop/stopslop.db.proposal.test.tmp",
+        "stopslop/stopslop.db.proposal.053.tmp",
+        "stopslop/stopslop.db.proposal.+53.tmp",
+        "stopslop/stopslop.db.proposal.-0.tmp",
     ] {
         assert!(!store::local::is_internal(Path::new(name)), "{name}");
     }
@@ -138,9 +142,9 @@ fn storage_names_are_reserved_only_in_the_project_directory() {
 #[test]
 fn unsafe_evidence_is_rejected() -> Result<()> {
     let root = project("docs-files")?;
-    fs::write(root.join("arch/arch.db.apply"), "")?;
-    fs::write(root.join("arch/arch.db.proposal.23.tmp"), "draft")?;
-    fs::write(root.join("arch/arch.db.bak"), b"SQLite format 3\0")?;
+    fs::write(root.join("stopslop/stopslop.db.apply"), "")?;
+    fs::write(root.join("stopslop/stopslop.db.proposal.23.tmp"), "draft")?;
+    fs::write(root.join("stopslop/stopslop.db.bak"), b"SQLite format 3\0")?;
     fs::create_dir(root.join("dir"))?;
     fs::write(root.join("dir/file"), "x")?;
     #[cfg(unix)]
@@ -150,10 +154,10 @@ fn unsafe_evidence_is_rejected() -> Result<()> {
         "../file",
         "dir/../dir/file",
         "/etc/passwd",
-        "arch/arch.db",
-        "arch/arch.db.apply",
-        "arch/arch.db.proposal.23.tmp",
-        "arch/arch.db.bak",
+        "stopslop/stopslop.db",
+        "stopslop/stopslop.db.apply",
+        "stopslop/stopslop.db.proposal.23.tmp",
+        "stopslop/stopslop.db.bak",
         "dir",
         "link/file",
         ".git/config",
@@ -163,50 +167,95 @@ fn unsafe_evidence_is_rejected() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn package_membership_is_reviewed_with_the_document() -> Result<()> {
-    let root = project("docs-package")?;
+fn folder_project(name: &str) -> Result<PathBuf> {
+    let root = project(name)?;
     // Empty Git repository with an unborn branch.
     fs::create_dir_all(root.join(".git/objects"))?;
     fs::create_dir_all(root.join(".git/refs/heads"))?;
     fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n")?;
     fs::create_dir_all(root.join("app/inner"))?;
-    let manifest = "app/Cargo.toml";
-    fs::write(root.join(manifest), "")?;
+    fs::write(root.join("app/Cargo.toml"), "")?;
     fs::write(root.join("app/inner/Cargo.toml"), "")?;
     fs::write(root.join(".gitignore"), "ignored\n")?;
-    let draft = || {
-        serde_json::from_value::<Input>(json!({
-            "id":"build","template":"process","package":manifest,
-            "body":"# Build\n## Steps\nCompile\n## Checks\nTest"
-        }))
-    };
-    let mut invalid = draft()?;
-    invalid.package = Some("app/unknown".into());
+    Ok(root)
+}
+
+fn process(folder: &str) -> Input {
+    Input {
+        id: "build".into(),
+        template: "process".into(),
+        body: "# Build\n## Steps\nCompile\n## Checks\nTest".into(),
+        files: vec![],
+        location: None,
+        folders: vec![folder.into()],
+        revision: None,
+    }
+}
+
+#[test]
+fn only_populated_visible_folders_can_be_linked() -> Result<()> {
+    let root = folder_project("docs-folders")?;
+    fs::create_dir(root.join("empty"))?;
+    fs::create_dir(root.join("hidden"))?;
+    fs::write(root.join("hidden/ignored"), "ignored")?;
+    fs::create_dir(root.join("guides"))?;
+    fs::write(root.join("guides/start.md"), "start")?;
+    let list = read(&root, None, None, None, None)?;
+    assert_eq!(list["folders"], json!([".", "app", "app/inner", "guides"]));
+    for folder in ["empty", "hidden", "stopslop", "missing"] {
+        let failure = error::Error::from(save(&root, process(folder)).unwrap_err());
+        assert_eq!(failure.reason.as_deref(), Some("missing_folder"), "{folder}");
+    }
+    assert_eq!(store::docs::templates(&root, Some("note"))?["folder_allowed"], false);
+    let mut invalid = note("app/Cargo.toml", "note", &Value::Null);
+    invalid.folders.push("app".into());
     save(&root, invalid).unwrap_err();
-    let mut invalid = note(manifest, "note", &Value::Null);
-    invalid.package = Some(manifest.into());
-    save(&root, invalid).unwrap_err();
-    let first = save(&root, draft()?)?;
-    read(&root, Some("build"), None, None, Some(manifest)).unwrap_err();
-    read(&root, None, Some(manifest), None, Some(manifest)).unwrap_err();
-    assert_eq!(first["files"], json!([]));
-    assert_eq!(first["package"], manifest);
-    fs::write(root.join("app/inner/source"), "nested")?;
+    let input = process("guides");
+    assert_eq!(save(&root, input)?["folders"], json!(["guides"]));
+    Ok(())
+}
+
+#[test]
+fn root_tracks_visible_files_but_excludes_internal_storage() -> Result<()> {
+    let root = folder_project("docs-root")?;
+    fs::write(root.join("stopslop/ui.json"), "{}")?;
+    assert_eq!(save(&root, process("."))?["folders"], json!(["."]));
+    fs::write(root.join("stopslop/ui.json"), "changed")?;
     fs::write(root.join("app/ignored"), "ignored")?;
     assert!(stale(&root)?.is_empty());
-    let member = "app/new";
+    fs::write(root.join("README.md"), "root")?;
+    fs::write(root.join("stopslop/guide.md"), "visible")?;
+    fs::write(root.join("app/inner/Cargo.toml"), "nested")?;
+    let list = read(&root, None, None, Some(true), Some("."))?;
+    assert_eq!(
+        list["documents"][0]["changed"],
+        json!(["README.md", "app/inner/Cargo.toml", "stopslop/guide.md"])
+    );
+    Ok(())
+}
+
+#[test]
+fn folder_membership_is_reviewed_with_the_document() -> Result<()> {
+    let root = folder_project("docs-folder-review")?;
+    let first = save(&root, process("app"))?;
+    read(&root, Some("build"), None, None, Some("app")).unwrap_err();
+    read(&root, None, Some("app/Cargo.toml"), None, Some("app")).unwrap_err();
+    assert_eq!(first["files"], json!([]));
+    assert_eq!(first["folders"], json!(["app"]));
+    fs::write(root.join("outside"), "outside")?;
+    fs::write(root.join("app/ignored"), "ignored")?;
+    assert!(stale(&root)?.is_empty());
+    let member = "app/inner/source";
     fs::write(root.join(member), "one")?;
     let list = read(&root, None, Some(member), Some(true), None)?;
-    assert_eq!(list["packages"], json!([manifest, "app/inner/Cargo.toml"]));
     assert_eq!(list["documents"][0]["changed"], json!([member]));
-    let mut edit = draft()?;
+    let mut edit = process("app");
     edit.revision = serde_json::from_value(list["documents"][0]["revision"].clone())?;
     edit.body.push_str(" again");
     fs::write(root.join(member), "two")?;
     assert!(save(&root, edit).unwrap_err().to_string().contains("revision"));
-    let mut edit = draft()?;
-    let list = read(&root, None, None, None, Some(manifest))?;
+    let mut edit = process("app");
+    let list = read(&root, None, None, None, Some("app"))?;
     edit.revision = serde_json::from_value(list["documents"][0]["revision"].clone())?;
     edit.body.push_str(" twice");
     edit.files.push(".gitignore".into());
@@ -217,11 +266,34 @@ fn package_membership_is_reviewed_with_the_document() -> Result<()> {
 }
 
 #[test]
+fn legacy_package_links_expand_to_the_manifest_parent_without_reviewing_new_files() -> Result<()> {
+    let root = folder_project("docs-legacy-package")?;
+    fs::write(root.join("app/inner/source"), "nested")?;
+    // Use the real reviewed hash for the outer package's only member.
+    let mut input = process("app");
+    input.folders.clear();
+    input.files.push("app/Cargo.toml".into());
+    save(&root, input)?;
+    Connection::open(root.join("stopslop/stopslop.db"))?.execute(
+        "UPDATE docs_documents SET hashes = json_object(
+            'files', json_array(), 'package', 'app/Cargo.toml', 'hashes', json_extract(hashes, '$.hashes')
+        ) WHERE id = 'build'",
+        [],
+    )?;
+    let doc = read(&root, Some("build"), None, None, None)?;
+    assert_eq!(doc["folders"], json!(["app"]));
+    assert_eq!(doc["files"], json!([]));
+    assert_eq!(doc["stale"], true);
+    assert_eq!(doc["changed"], json!(["app/inner/Cargo.toml", "app/inner/source"]));
+    Ok(())
+}
+
+#[test]
 fn project_templates_survive_reseeding_and_control_validation() -> Result<()> {
     let root = project("project-templates")?;
     fs::write(root.join("a"), "file")?;
     let original = save(&root, note("a", "original", &Value::Null))?;
-    let mut project_db = Connection::open(root.join("arch/arch.db"))?;
+    let mut project_db = Connection::open(root.join("stopslop/stopslop.db"))?;
     project_db.execute(
         "UPDATE docs_templates SET content=json_set(content,'$.max_chars',3) WHERE id='note'",
         [],
@@ -238,7 +310,7 @@ fn project_templates_survive_reseeding_and_control_validation() -> Result<()> {
 #[test]
 fn markdown_input_stops_after_one_byte_beyond_the_project_limit() -> Result<()> {
     let root = project("stream-limit")?;
-    Connection::open(root.join("arch/arch.db"))?.execute(
+    Connection::open(root.join("stopslop/stopslop.db"))?.execute(
         "UPDATE docs_templates SET content=json_set(content,'$.max_chars',4) WHERE id='note'",
         [],
     )?;
@@ -248,5 +320,26 @@ fn markdown_input_stops_after_one_byte_beyond_the_project_limit() -> Result<()> 
     assert_eq!(source.len(), 3);
     let decoded = store::docs::read_body(&root, "note", &body.as_bytes()[..16])?;
     assert_eq!(decoded, "😀".repeat(4));
+    Ok(())
+}
+
+#[test]
+fn location_is_independent_of_recursive_dependencies() -> Result<()> {
+    let root = folder_project("docs-location")?;
+    fs::create_dir_all(root.join("guides"))?;
+    fs::write(root.join("guides/home"), "home")?;
+    let mut input = process("app/inner");
+    input.location = Some("guides".into());
+    input.folders.push("app".into());
+    let saved = save(&root, input)?;
+    assert_eq!(saved["location"], "guides");
+    fs::write(root.join("guides/home"), "changed")?;
+    assert!(stale(&root)?.is_empty());
+    fs::write(root.join("app/inner/new"), "new")?;
+    assert_eq!(stale(&root)?[0].changed, ["app/inner/new"]);
+    let mut bad = process("app");
+    bad.id = "unknown".into();
+    bad.location = Some("unknown".into());
+    save(&root, bad).unwrap_err();
     Ok(())
 }

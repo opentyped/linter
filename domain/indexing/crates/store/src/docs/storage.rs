@@ -1,24 +1,8 @@
-use std::path::Path;
-
 use anyhow::Result;
-use rusqlite::{Connection, OpenFlags, params};
+use rusqlite::{Connection, params};
 
 use super::reviewed::ReviewedDoc;
-use crate::{Store, database_error};
-
-pub(super) fn connect(root: &Path, write: bool) -> Result<Option<Connection>> {
-    let directory = root.join("arch");
-    let path = directory.join(Store::FILE);
-    if crate::local::inspect(&directory)?.is_none() {
-        return Ok(None);
-    }
-    let flags =
-        if write { OpenFlags::SQLITE_OPEN_READ_WRITE } else { OpenFlags::SQLITE_OPEN_READ_ONLY };
-    let db = Connection::open_with_flags(path, flags).map_err(database_error)?;
-    db.busy_timeout(std::time::Duration::from_mins(1)).map_err(database_error)?;
-    crate::check_database(&db)?;
-    Ok(Some(db))
-}
+use crate::database_error;
 
 pub(super) fn load(db: &Connection, id: Option<&str>) -> Result<Vec<ReviewedDoc>> {
     if !db.table_exists(None, crate::database::DOCUMENTS).map_err(database_error)? {
@@ -43,14 +27,7 @@ fn collect_documents(mut rows: rusqlite::Rows<'_>) -> Result<Vec<ReviewedDoc>> {
 }
 
 pub(super) fn put(db: &Connection, doc: &ReviewedDoc) -> Result<()> {
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS docs_documents(
-        id TEXT PRIMARY KEY, template TEXT NOT NULL, body TEXT NOT NULL,
-        hashes TEXT NOT NULL, generation INTEGER NOT NULL
-    ) STRICT",
-        [],
-    )
-    .map_err(database_error)?;
+    db.execute_batch(crate::Schema::Documents.sql()?).map_err(database_error)?;
     upsert(db, doc)
 }
 

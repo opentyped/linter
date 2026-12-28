@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 rule "clippy" { run "cargo clippy" }
 
 clippy "--offline"

@@ -27,15 +27,28 @@ pub struct ModuleSystem {
     /// Whether what a file imports can be imported from it.
     #[serde(default)]
     pub(crate) passes_on: bool,
-    /// What a path may end in and still be the module without it: `./wallet.js`.
-    #[serde(default)]
-    pub endings: Vec<String>,
+    /// File extensions and their lookup order.
+    #[serde(flatten)]
+    pub extensions: Extensions,
     /// What a name may be besides what is imported by it.
     #[serde(default)]
     pub scope: Scope,
     /// How an import's text is spelled. The file's word is `names`.
     #[serde(default, rename = "names")]
     pub spelling: Spelling,
+}
+
+/// How import paths map to source file extensions.
+#[derive(Debug, Deserialize)]
+pub struct Extensions {
+    /// What a path may end in and still be the module without it: `./wallet.js`.
+    #[serde(default)]
+    pub endings: Vec<String>,
+    /// Extensions tried when the import omits one. Defaults to all endings.
+    pub implicit: Option<Vec<String>>,
+    /// Source extensions to try first when an import names a compiled output.
+    #[serde(default)]
+    pub sources: HashMap<String, Vec<String>>,
 }
 
 impl ModuleSystem {

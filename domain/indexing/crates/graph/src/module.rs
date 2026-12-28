@@ -30,15 +30,29 @@ impl Modules {
             names.push(file.language.as_ref().map(|language| {
                 let module = name::of(language, &file.path, spaces.last().map(String::as_str));
                 let family = by_family.entry(language.definition.family().to_owned());
-                family.or_default().insert(module.clone(), FileId::from(at as u32));
+                let tree = family.or_default();
+                let id = FileId::from(at as u32);
+                let directory = language.definition.modules.has_directory_modules();
+                if directory && let Some(package) = spaces.last() {
+                    tree.record_package(&module, package, id);
+                }
+                if directory && file.test {
+                    return module;
+                }
+                tree.insert(module.clone(), id);
+                if !language.definition.modules.extensions.endings.is_empty() {
+                    tree.record_path(&file.path, id);
+                }
                 module
             }));
         }
         // A file that only says what is in another is its module, where that is not there.
         for (at, file) in files.iter().enumerate() {
             let Some(language) = &file.language else { continue };
-            let Some(module) = name::described(language, &file.path) else { continue };
+            let Some(path) = name::described(language, &file.path) else { continue };
             let tree = by_family.entry(language.definition.family().to_owned()).or_default();
+            tree.record_path(&path, FileId::from(at as u32));
+            let module = name::of(language, &path, None);
             if tree.get(&module).is_empty() {
                 tree.insert(module, FileId::from(at as u32));
             }

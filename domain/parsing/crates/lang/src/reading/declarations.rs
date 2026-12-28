@@ -11,7 +11,7 @@ use crate::{
     definition::Capture,
     text::{Text, lines, point},
     unit::{
-        declaration::{Kind, Param, Test},
+        declaration::{Kind, Test},
         piece::Shape,
     },
 };
@@ -107,7 +107,24 @@ impl Declarations {
             if capture.annotates() {
                 declaration.lead = declaration.lead.min(point(node).line);
             }
-            say(declaration, capture, text.flat(node), || types.param(text, one, node));
+            let signature = &mut declaration.signature;
+            let flat = || text.flat(node);
+            match capture {
+                Capture::Attribute => declaration.attributes.push(flat()),
+                Capture::Returns => signature.returns = Some(flat()),
+                Capture::Implements | Capture::Derives => signature.implements.push(flat()),
+                Capture::Param => signature.params.extend(types.param(text, one, node)),
+                Capture::Owner => signature.owner = Some(flat()),
+                Capture::Public => declaration.public = true,
+                Capture::Private => {
+                    declaration.public = false;
+                    signature.private = true;
+                }
+                Capture::StaticMethod => signature.is_static = true,
+                Capture::Variadic => signature.variadic = true,
+                Capture::Test => declaration.test = Test::All,
+                _ => {}
+            }
         }
     }
 
@@ -246,32 +263,6 @@ fn name(definition: &Definition, text: Text, regions: &[Region<Kind>], at: usize
         None => String::new(),
     };
     definition.modules.plain(definition.query.unmarked(&name)).to_owned()
-}
-
-/// Says of `declaration` what `capture` says: `text`, or the parameter `param` gives.
-fn say(
-    declaration: &mut Declaration,
-    capture: Capture,
-    text: String,
-    param: impl FnOnce() -> Option<Param>,
-) {
-    let signature = &mut declaration.signature;
-    match capture {
-        Capture::Attribute => declaration.attributes.push(text),
-        Capture::Returns => signature.returns = Some(text),
-        Capture::Implements | Capture::Derives => signature.implements.push(text),
-        Capture::Param => signature.params.extend(param()),
-        Capture::Owner => signature.owner = Some(text),
-        Capture::Public => declaration.public = true,
-        Capture::Private => {
-            declaration.public = false;
-            signature.private = true;
-        }
-        Capture::StaticMethod => signature.is_static = true,
-        Capture::Variadic => signature.variadic = true,
-        Capture::Test => declaration.test = Test::All,
-        _ => {}
-    }
 }
 
 /// Whether `later` is a clause of the function `before` is.

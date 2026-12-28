@@ -37,7 +37,7 @@ fn resolve(env: &Environment, site: Site, place: &Place) -> Resolution {
     if let Some(node) = place.declared(env.units, &env.table.nested) {
         return declared(env, site.from, place, node);
     }
-    if namespace && place.files.len() > 1 {
+    if namespace {
         return Resolution::namespace(place);
     }
     passed_on(env, site.from, file, place)

@@ -6,15 +6,15 @@ use error::Kind;
 use rusqlite::{Connection, OpenFlags, OptionalExtension as _, TransactionBehavior};
 use spec::{Lock, Stored};
 
-/// Shared with the index and workflow. Only `architecture_state` belongs to the linter.
-pub const DATABASE: &str = "arch/arch.db";
+/// Shared with the index and workflow. Only `architecture_state` belongs to Stopslop.
+pub const DATABASE: &str = "stopslop/stopslop.db";
 
 const PATIENCE: Duration = Duration::from_mins(1);
 
 /// A check never creates a database or imports a legacy file.
-pub(crate) fn read(root: &Path, key: &str) -> Result<Option<String>> {
+fn read(root: &Path, key: &str) -> Result<Option<String>> {
     let path = root.join(DATABASE);
-    if store::local::inspect(&root.join("arch"))?.is_none() {
+    if store::local::inspect(&root.join("stopslop"))?.is_none() {
         return Ok(None);
     }
     let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -32,8 +32,9 @@ fn lookup(connection: &Connection, key: &str) -> Result<Option<String>> {
     if !present {
         return Ok(None);
     }
+    let legacy = key.replace("stopslop", "arch");
     Ok(connection
-        .query_row("SELECT content FROM architecture_state WHERE path = ?1", [key], |row| {
+        .query_row("SELECT content FROM architecture_state WHERE path IN (?1, ?2) ORDER BY path = ?1 DESC LIMIT 1", [key, &legacy], |row| {
             row.get(0)
         })
         .optional()?)
@@ -41,17 +42,12 @@ fn lookup(connection: &Connection, key: &str) -> Result<Option<String>> {
 
 /// Serialize writers before schema creation and replace only the authorized record.
 pub(crate) fn save(root: &Path, key: &str, content: &str) -> Result<()> {
-    store::local::prepare(&root.join("arch"))?;
+    store::local::prepare(&root.join("stopslop"))?;
     let mut connection = Connection::open(root.join(DATABASE))?;
     connection.busy_timeout(PATIENCE)?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     store::check_database(&transaction)?;
-    transaction.execute(
-        "CREATE TABLE IF NOT EXISTS architecture_state (
-            path TEXT PRIMARY KEY NOT NULL, content TEXT NOT NULL
-        ) STRICT",
-        [],
-    )?;
+    transaction.execute_batch(store::Schema::Architecture.sql()?)?;
     transaction.execute(
         "INSERT INTO architecture_state(path, content) VALUES (?1, ?2)
          ON CONFLICT(path) DO UPDATE SET content = excluded.content",
@@ -74,7 +70,7 @@ fn stored<T: Stored>(text: &str) -> Result<T> {
             classify(
                 error,
                 Kind::FailedPrecondition,
-                "invalid architecture lock: run `linter lock`",
+                "invalid architecture lock: run `stopslop lock`",
             )
         } else {
             error
@@ -82,17 +78,13 @@ fn stored<T: Stored>(text: &str) -> Result<T> {
     })
 }
 
-/// Read the record and the path to report when it no longer agrees with the code.
-pub(crate) fn read_with_path<T: Stored>(root: &Path) -> Result<Option<(T, &'static str)>> {
-    match read(root, T::FILE).map_err(storage_error).context(DATABASE)? {
-        Some(text) => Ok(Some((stored::<T>(&text).context(DATABASE)?, DATABASE))),
-        None => legacy::<T>(root),
+/// Only an absent database record permits falling back to the file.
+pub(crate) fn load<T: Stored>(root: &Path) -> Result<Option<T>> {
+    if let Some(text) = read(root, T::FILE).map_err(storage_error).context(DATABASE)? {
+        return stored(&text).context(DATABASE).map(Some);
     }
-}
-
-fn legacy<T: Stored>(root: &Path) -> Result<Option<(T, &'static str)>> {
     match fs::read_to_string(root.join(T::FILE)) {
-        Ok(text) => Ok(Some((stored::<T>(&text)?, T::FILE))),
+        Ok(text) => stored(&text).map(Some),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(classify(error.into(), Kind::FailedPrecondition, T::FILE)),
     }

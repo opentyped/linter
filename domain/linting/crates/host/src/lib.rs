@@ -1,4 +1,4 @@
-//! Lints a repository: runs each check of its arch.spec with its rule, a WASM module, and
+//! Lints a repository: runs each check of its stopslop.spec with its rule, a WASM module, and
 //! judges what they find into one report. A rule reads the repository, asks what it may of its
 //! code, runs the programs the spec lets it, and answers findings. It can do nothing else
 //! itself: no writing, no network, no environment. A program it runs is the system's, run as

@@ -1,5 +1,6 @@
 //! What a question is answered with: given as JSON, and as text.
 
+mod annotations;
 mod callee;
 mod caller;
 mod declaration;
@@ -7,7 +8,6 @@ mod declarations;
 mod detail;
 pub mod exploration;
 pub mod impact;
-mod note;
 mod status;
 mod suite;
 mod user;
@@ -22,7 +22,6 @@ pub use declarations::Declarations;
 pub use detail::Detail;
 pub use exploration::Exploration;
 pub use impact::Impact;
-pub use note::Note;
 use serde::Serialize;
 pub use status::Status;
 pub use suite::Suite;
@@ -53,14 +52,6 @@ pub enum Answer {
     Tests(Users<Suite>),
     /// The paths of files: of `files`.
     Paths(Vec<String>),
-    /// All that was noted: of `notes`.
-    Notes(Vec<Note>),
-    /// What a note was kept on: of `note`.
-    Noted {
-        /// Where that is.
-        #[serde(rename = "noted")]
-        on: String,
-    },
     /// What is indexed: of `status`.
     Status(Status),
 }
@@ -76,8 +67,6 @@ impl Display for Answer {
             Self::Impact(impact) => impact.fmt(f),
             Self::Tests(tests) => tests.fmt(f),
             Self::Paths(paths) => paths.iter().try_for_each(|path| writeln!(f, "{path}")),
-            Self::Notes(notes) => lines(f, notes),
-            Self::Noted { on } => writeln!(f, "noted on {on}"),
             Self::Status(status) => status.fmt(f),
         }
     }

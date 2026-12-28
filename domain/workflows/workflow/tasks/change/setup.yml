@@ -3,7 +3,7 @@ when: "Setup needs initialization, ignore rules or CI integration."
 skills: [process/compliance, process/scope]
 goal: |
   Leave spec creation to workflow_apply at change/specification. Keep installed dependencies and build output out of source control
-  using evidence from the project. Integrate linter check into existing CI using its tool setup.
+  using evidence from the project. Integrate stopslop check into existing CI using its tool setup.
   Report missing CI or missing prerequisites. Leave architecture policy to the specification change.
 done: >-
   Generated output is excluded appropriately and CI

@@ -1,5 +1,7 @@
 //! Something declared, what it is known by, and it with all it holds.
 
+use std::borrow::Cow;
+
 use graph::Kind;
 use position::Lines;
 use rusqlite::{
@@ -26,8 +28,7 @@ pub struct Declaration {
     pub kind: Kind,
     /// What it is called.
     pub name: String,
-    /// Its name after those of all that hold it, the file left out: `Wallet.save`; a file's is empty.
-    pub qualified: String,
+    selector: Selector,
     /// It in one line: what it takes and returns.
     pub signature: String,
     /// Its own lines, from where it starts to where it ends.
@@ -38,21 +39,66 @@ pub struct Declaration {
     pub test: bool,
 }
 
+/// How a selection is addressed and which declarations it covers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Selector {
+    qualified: String,
+    named: Option<String>,
+    subtree_end: Id,
+    owner: Option<Id>,
+}
+
+/// A colon separates the path from its selector, and a double colon can name
+/// a scope. Keep both literal in quoted names without changing the label.
+fn escape(name: &str) -> Cow<'_, str> {
+    if name.contains(['%', ':']) {
+        Cow::Owned(name.replace('%', "%25").replace(':', "%3A"))
+    } else {
+        Cow::Borrowed(name)
+    }
+}
+
+pub(super) fn unescape(name: &str) -> Cow<'_, str> {
+    if name.contains('%') {
+        Cow::Owned(name.replace("%3A", ":").replace("%25", "%"))
+    } else {
+        Cow::Borrowed(name)
+    }
+}
+
 impl Declaration {
     /// How many columns of a row it is read from.
-    pub(crate) const WIDTH: usize = 10;
+    pub(crate) const WIDTH: usize = 13;
 
-    /// Where it is: its path, and its first line.
+    /// Its name with its enclosing types, excluding the file.
     #[must_use]
-    pub fn place(&self) -> String {
-        format!("{}:{}", self.path, self.body.first)
+    pub fn qualified(&self) -> &str {
+        &self.selector.qualified
     }
 
-    /// Whether `other` is in it.
+    /// Use the first line unless multiple declarations start there.
+    #[must_use]
+    pub fn place(&self) -> String {
+        match &self.selector.named {
+            Some(name) => format!("{}:{}", self.path, escape(name)),
+            None => format!("{}:{}", self.path, self.body.first),
+        }
+    }
+
+    /// Whether `other` descends from it in the syntax tree.
     #[must_use]
     pub fn holds(&self, other: &Self) -> bool {
-        // Of two on the same lines, the one that comes later is in the other.
-        self.id < other.id && self.path == other.path && self.body.holds(other.body)
+        self.id < other.id && other.id <= self.selector.subtree_end
+    }
+
+    /// A method can belong to a type even when written outside its body.
+    #[must_use]
+    pub fn owns(&self, other: &Self) -> bool {
+        other.selector.owner == Some(self.id)
+    }
+
+    pub(super) fn selected_by(&self, name: &str) -> bool {
+        self.selector.named.as_deref() == Some(name)
     }
 
     /// The columns it is read from, of the tables that are called `declaration` and `file` in a query, as
@@ -74,6 +120,9 @@ impl Declaration {
             of(DeclarationColumn::Last),
             of(DeclarationColumn::Test),
             of(DeclarationColumn::Lead),
+            of(DeclarationColumn::Selector),
+            of(DeclarationColumn::SubtreeEnd),
+            of(DeclarationColumn::Owner),
         ]
     }
 
@@ -88,7 +137,12 @@ impl Declaration {
             path: row.get(at + 1)?,
             kind: kind.parse().map_err(wrong)?,
             name: row.get(at + 3)?,
-            qualified: row.get(at + 4)?,
+            selector: Selector {
+                qualified: row.get(at + 4)?,
+                named: row.get(at + 10)?,
+                subtree_end: row.get(at + 11)?,
+                owner: row.get(at + 12)?,
+            },
             signature: row.get(at + 5)?,
             body,
             test: row.get(at + 8)?,
@@ -143,6 +197,9 @@ pub(crate) enum DeclarationColumn {
     /// Whether it is there as what holds it implements something, and is asked for by that.
     Implementing,
     Entrypoint,
+    Selector,
+    SubtreeEnd,
+    Owner,
     /// What its text is known by.
     Digest,
 }

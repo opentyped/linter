@@ -47,8 +47,9 @@ impl Code {
         runtime: &Engine,
     ) -> Result<Self> {
         let Selection { read, left_out } = selection;
+        let listing = Listing { root: &root.directory, paths: &read };
         let project =
-            Project::read(Listing { root: &root.directory, paths: &read }, &languages.packs)?;
+            Project::read(listing, &languages.packs).map_err(crate::root::package_error)?;
         let suite = Suite::of(tests, languages, &read)?;
         // A grammar takes longer to load than most files to read: each thread loads it once.
         let parsers = ThreadLocal::new();

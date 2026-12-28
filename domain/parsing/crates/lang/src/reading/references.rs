@@ -1,7 +1,7 @@
 //! What a file's code names.
 
 use position::{Span, Spans};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
@@ -12,6 +12,7 @@ use crate::{
     text::{Text, point},
     unit::{
         Name,
+        piece::Shape,
         reference::{Role, Start},
     },
 };
@@ -43,18 +44,38 @@ fn used(
     let given = matches.captures().filter(|(_, capture, _)| matches!(capture, Capture::Local(_)));
     let given: HashSet<usize> = given.map(|(.., node)| node.id()).collect();
     let imports = matches.spans(Capture::Import);
-    let (extended, receivers) =
-        (matches.spans(Capture::Implements), matches.spans(Capture::Receiver));
+    let callees = callees(text, matches);
+    let receivers = matches.spans(Capture::Receiver);
+    // A return type can contain several names. None see imports in the function body.
+    let outside = matches
+        .captures()
+        .filter(|(_, capture, _)| {
+            *capture == Capture::Implements
+                || (*capture == Capture::Returns && modules.has_file_modules())
+        })
+        .map(|(.., node)| node.byte_range().into())
+        .collect();
     let reference = |(role, one, node): (Role, &Match, Node)| {
+        let node = match role {
+            Role::Selector => one.get(Capture::Name).unwrap_or(node),
+            _ => node,
+        };
         let (name, arity) = if role == Role::Method {
             let count = one.get(Capture::Arguments).map(argument_count);
             (Name { text: text.text(node).to_owned(), member: None, rooted: false }, count)
         } else {
             written(modules, text, one, node)
         };
-        let start = start(role, one.bytes(node), &extended, &receivers);
+        let bytes = one.bytes(node);
+        let start = start(role, bytes, &outside, &receivers);
+        // Some queries capture the entire invocation as the reference.
+        let name_span = one
+            .get(Capture::Arguments)
+            .and_then(|args| before_arguments(text, bytes, args.start_byte()))
+            .unwrap_or(bytes);
+        let called = is_callee(&callees, name_span, role);
         let (declaration, point) = (declarations.around(node), point(node));
-        Reference { declaration, point, name, role, start, arity }
+        Reference { declaration, point, name, called, role, start, arity }
     };
     let used = matches
         .references()
@@ -62,11 +83,46 @@ fn used(
     used.map(reference).collect()
 }
 
-/// Where looking up what stands as `role` on `bytes` starts: outside its declaration where it is
-/// in what that extends, one of `extended`; in the receiver where it is no type and is in code
-/// with one, one of `receivers`; else in its declaration.
-fn start(role: Role, bytes: Span, extended: &Spans, receivers: &Spans) -> Start {
-    if extended.hold(bytes) {
+/// Index callee ranges by their end so a member can match without its receiver.
+/// Calls without a captured name or argument boundary provide no evidence.
+fn callees(text: Text, matches: &Matches) -> HashMap<usize, usize> {
+    let calls = matches.captured(Capture::Shape(Shape::Call));
+    calls
+        .filter_map(|(one, node)| {
+            let span = match one.get(Capture::Name) {
+                Some(name) => name.byte_range().into(),
+                None => before_arguments(
+                    text,
+                    one.bytes(node),
+                    one.get(Capture::Arguments)?.start_byte(),
+                )?,
+            };
+            Some((span.end, span.start))
+        })
+        .collect()
+}
+
+/// The callee ends before the argument list, ignoring intervening whitespace.
+fn before_arguments(text: Text, bytes: Span, arguments: usize) -> Option<Span> {
+    if !bytes.holds(arguments) {
+        return None;
+    }
+    let start = bytes.start;
+    let end = start + text.text[start..arguments].trim_end().len();
+    (start < end).then_some(Span { start, end })
+}
+
+/// A member reference can capture only the final name of `self.method`.
+fn is_callee(callees: &HashMap<usize, usize>, bytes: Span, role: Role) -> bool {
+    callees
+        .get(&bytes.end)
+        .is_some_and(|&start| start == bytes.start || (role == Role::Member && start < bytes.start))
+}
+
+/// Names in `outside` start lookup around their declaration. A receiver takes
+/// precedence over the surrounding scope for values in its body.
+fn start(role: Role, bytes: Span, outside: &Spans, receivers: &Spans) -> Start {
+    if outside.hold(bytes) {
         Start::Outside
     } else if role != Role::Type && receivers.hold(bytes) {
         Start::Receiver
@@ -109,6 +165,7 @@ fn paths(
             role: Role::Type,
             start: Start::Inside,
             arity: None,
+            called: false,
         }
     };
     let runs = runs(text, tokens, joint).into_iter();
@@ -140,4 +197,65 @@ fn runs<'t>(text: Text, tokens: Node<'t>, joint: &str) -> Vec<Vec<Node<'t>>> {
 fn argument_count(arguments: Node) -> usize {
     let mut cursor = arguments.walk();
     arguments.named_children(&mut cursor).filter(|node| !node.is_extra()).count()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ops::Range;
+
+    use super::{HashMap, Role, Text, before_arguments, is_callee};
+
+    fn call_ranges(
+        text: Text,
+        calls: impl IntoIterator<Item = (Range<usize>, usize)>,
+    ) -> HashMap<usize, usize> {
+        calls
+            .into_iter()
+            .filter_map(|(range, args)| before_arguments(text, range.into(), args))
+            .map(|span| (span.end, span.start))
+            .collect()
+    }
+
+    #[test]
+    fn callback_and_nested_call_on_the_same_line() {
+        let text = Text { text: "send(work, work ())" };
+        let callees = call_ranges(text, [(0..19, 4), (11..18, 16)]);
+        assert!(is_callee(&callees, (0..4).into(), Role::Value));
+        assert!(!is_callee(&callees, (5..9).into(), Role::Value));
+        assert!(is_callee(&callees, (11..15).into(), Role::Value));
+    }
+
+    #[test]
+    fn typescript_qualified_value_and_this_member_have_different_ranges() {
+        let text = Text { text: "api.run(this.run, this.run())" };
+        let callees = call_ranges(text, [(0..29, 7), (18..28, 26)]);
+        // The whole api.run is a value. Only this.run captures run as a member.
+        assert!(is_callee(&callees, (0..7).into(), Role::Value));
+        assert!(!is_callee(&callees, (4..7).into(), Role::Value));
+        assert!(!is_callee(&callees, (13..16).into(), Role::Member));
+        assert!(is_callee(&callees, (23..26).into(), Role::Member));
+    }
+
+    #[test]
+    fn rust_scoped_paths_can_be_callees_even_with_the_type_role() {
+        let text = Text { text: "crate::run(crate::run, crate::run::<u8>())" };
+        let mut callees = call_ranges(text, [(0..42, 10), (23..41, 39)]);
+        // Rust also captures the generic function's @name without the turbofish.
+        callees.insert(33, 23);
+        assert!(is_callee(&callees, (0..10).into(), Role::Type));
+        assert!(!is_callee(&callees, (11..21).into(), Role::Type));
+        assert!(is_callee(&callees, (23..33).into(), Role::Type));
+        assert!(!is_callee(&callees, (36..38).into(), Role::Type));
+    }
+
+    #[test]
+    fn member_or_qualified_callee_excludes_the_receiver() {
+        let text = Text { text: "self.run()" };
+        let callees = HashMap::from([(8, 0)]);
+        assert!(is_callee(&callees, (5..8).into(), Role::Member));
+        assert!(!is_callee(&callees, (0..4).into(), Role::Value));
+        let whole = before_arguments(text, (0..10).into(), 8);
+        assert!(whole.is_some_and(|span| is_callee(&callees, span, Role::Value)));
+        assert!(!is_callee(&HashMap::new(), (0..8).into(), Role::Value));
+    }
 }

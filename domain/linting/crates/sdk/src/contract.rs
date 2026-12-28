@@ -1,4 +1,4 @@
-//! The contract between a rule and the linter, `rule.wit`, as wit-bindgen makes it, and what its enums are
+//! The contract between a rule and Stopslop, `rule.wit`, as wit-bindgen makes it, and what its enums are
 //! asked here: their words, as a spec writes them. A rule names its records `contract::code::Kind`.
 
 use std::{fmt, str::FromStr};
@@ -13,7 +13,7 @@ use self::{code::Kind, files::Level};
 pub mod wit {
     #![allow(missing_docs, clippy::all, clippy::pedantic, clippy::mem_forget, reason = "generated")]
 
-    // linter:allow once -- both ends of one contract name it, and neither may use the other
+    // stopslop:allow once -- both ends of one contract name it, and neither may use the other
     wit_bindgen::generate!({
         path: "../../rule.wit",
         world: "opentyped:linter/rule",

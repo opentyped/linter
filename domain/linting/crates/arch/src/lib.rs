@@ -1,8 +1,6 @@
-//! What is kept of a repository in `arch/`: its spec, what that is locked to and what was
-//! accepted; the linter that holds the repository to it; and the catalog of the release, by which
-//! a spec begins and grows.
+//! A repository's spec, its lock, the linter that checks it, and the release catalog
+//! used to create and extend the spec.
 
-mod accepted;
 mod arch;
 pub mod catalog;
 mod database;
@@ -10,8 +8,7 @@ mod errors;
 mod linter;
 mod upgrade;
 
-pub use accepted::{Accepted, Problem};
-pub use arch::{Arch, finished};
+pub use arch::{Arch, export_lock, finished};
 pub use database::DATABASE;
 pub use errors::{MISSING_SPEC, NoLock, invalid_spec};
 pub use linter::Linter;

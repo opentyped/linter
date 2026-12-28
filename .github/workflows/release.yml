@@ -25,7 +25,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: modules, path: dist }
 
-  # What `nix run github:opentyped/linter` is. A tag is of a commit for which that was done.
+  # What `nix run github:opentyped/stopslop` is. A tag is of a commit for which that was done.
   flake:
     if: github.ref_type != 'tag'
     runs-on: ubuntu-24.04
@@ -36,15 +36,15 @@ jobs:
       - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
         with:
           # What others wrote, once for what is asked of it: a commit changes nothing of that.
-          primary-key: nix-linter-${{ hashFiles('**/Cargo.toml', 'Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}
-          restore-prefixes-first-match: nix-linter-
-      - run: nix build .#linter -o linter
+          primary-key: nix-stopslop-${{ hashFiles('**/Cargo.toml', 'Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}
+          restore-prefixes-first-match: nix-stopslop-
+      - run: nix build .#stopslop -o stopslop-result
       - run: |
-          linter/bin/linter search --help
-          linter/bin/linter docs --help
-          linter/bin/linter workflow --help
-          linter/bin/mcp --version
-      - run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/linter/bin/linter" describe uses rust arch.spec
+          stopslop-result/bin/stopslop search --help
+          stopslop-result/bin/stopslop docs --help
+          stopslop-result/bin/stopslop workflow --help
+          stopslop-result/bin/mcp --version
+      - run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/stopslop-result/bin/stopslop" describe uses rust stopslop.spec
 
   binary:
     needs: modules
@@ -69,23 +69,23 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with: { key: "${{ matrix.target }}" }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: apps/linter/ui/package-lock.json }
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/stopslop/ui/package-lock.json }
       - run: npm ci && npm run build
-        working-directory: apps/linter/ui
+        working-directory: apps/stopslop/ui
       # They know the rules and languages they are released with, and their SHA-256.
-      - run: mkdir languages && cp dist/*.toml languages/
-      - run: cargo build --locked -p linter -p mcp --release --target ${{ matrix.target }}
+      - run: mkdir languages && cp dist/language-*.toml languages/
+      - run: cargo build --locked -p stopslop -p mcp --release --target ${{ matrix.target }}
         env:
-          LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json"
-          LINTER_LANGUAGES: "${{ github.workspace }}/languages"
+          STOPSLOP_CATALOG: "${{ github.workspace }}/dist/catalog.json"
+          STOPSLOP_LANGUAGES: "${{ github.workspace }}/languages"
       # Not here: this repository's own spec names modules that are not built.
       - if: ${{ !matrix.elsewhere }}
-        run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/${{ matrix.target }}/release/linter" describe uses rust arch.spec
-      - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" linter mcp
+        run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/${{ matrix.target }}/release/stopslop" describe uses rust stopslop.spec
+      - run: tar -czf "stopslop-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" stopslop mcp
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: linter-${{ matrix.target }}
-          path: linter-${{ matrix.target }}.tar.gz
+          name: stopslop-${{ matrix.target }}
+          path: stopslop-${{ matrix.target }}.tar.gz
 
   # The commit passed, or there is no release of it.
   passed:
@@ -128,12 +128,49 @@ jobs:
         shell: bash
         run: |
           cp apps/mcp/plugin/install.sh dist/
+          python3 apps/mcp/plugin/package.py "$GITHUB_REF_NAME" dist
           cd dist
-          jq -e --arg tag "$GITHUB_REF_NAME" '.version == $tag' catalog.json
+          python3 - <<'PY'
+          import hashlib, json, os, tomllib
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          base = f"https://github.com/opentyped/stopslop/releases/download/{tag}/"
+          catalog = json.loads(Path("catalog.json").read_bytes())
+          if catalog["version"] != tag or not catalog["entries"]:
+              raise SystemExit(f"Expected a nonempty catalog for {tag}")
+
+          def verify(entry, key, filename):
+              if Path(filename).name != filename or entry[key] != base + filename:
+                  raise SystemExit(f"Expected {base}{filename}, got {entry[key]}")
+              data = Path(filename).read_bytes()
+              if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                  raise SystemExit(f"SHA-256 mismatch for {filename}")
+              return data
+
+          languages = {p.name for p in Path(".").glob("*.toml")}
+          for entry in catalog["entries"]:
+              name = entry["name"]
+              if entry["subject"] != "language":
+                  verify(entry, "url", f"rule-{name}.wasm")
+                  continue
+              filename = f"language-{name}.toml"
+              languages.remove(filename)
+              definition = verify(entry, "url", filename).decode()
+              if entry["definition"] != definition:
+                  raise SystemExit(f"Catalog definition differs for {name}")
+              source = Path(f"../domain/parsing/languages/{name}.toml")
+              original = tomllib.loads(source.read_text()).get("package")
+              package = tomllib.loads(definition).get("package")
+              if original or package:
+                  module = original["module"]
+                  verify(package, "module", "pack-" + Path(module).name)
+          if languages:
+              raise SystemExit(f"Uncatalogued languages: {languages}")
+          PY
           for target in {x86_64,aarch64}-{unknown-linux-gnu,apple-darwin}; do
-            test -s "linter-$target.tar.gz"
+            test -s "stopslop-$target.tar.gz"
           done
-          jq -r '.entries[] | "\(.sha256)  \(.url | split("/") | last)"' catalog.json | sha256sum -c -
           sha256sum -- * > SHA256SUMS
       - run: gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --generate-notes dist/*
         env: { GH_TOKEN: "${{ github.token }}" }

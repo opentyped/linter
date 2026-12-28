@@ -15,11 +15,6 @@ pub(super) const fn depth() -> u32 {
     3
 }
 
-/// Who notes, by a tool: a command line says `me`.
-pub(super) fn author() -> String {
-    "an agent".to_owned()
-}
-
 /// Where: the directory who asks is in.
 pub(super) fn within() -> String {
     ".".to_owned()

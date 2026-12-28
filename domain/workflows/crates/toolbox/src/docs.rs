@@ -10,7 +10,7 @@ use store::docs::{self, Input};
 #[derive(Deserialize, JsonSchema, clap::Subcommand)]
 #[serde(deny_unknown_fields)]
 pub enum Docs {
-    /// List project documents and package manifests. Read one by id before editing. Check stale=true after changing code.
+    /// List project documents and available folders. Read one by id before editing. Check stale=true after changing code.
     #[serde(rename = "docs_read")]
     Read {
         /// Exact document id. Use goal for the project goal. Omit to list summaries.
@@ -18,17 +18,18 @@ pub enum Docs {
         /// Filter summaries by a linked repository-relative file.
         #[arg(long)]
         path: Option<String>,
-        /// Filter by a package manifest path from the listing.
+        /// Filter by the linked repository-relative folder (. for the root).
+        /// Folders include Git-visible files recursively across nested manifests.
         #[arg(long)]
-        package: Option<String>,
+        folder: Option<String>,
         /// Filter summaries by whether dependencies have changed or disappeared.
         #[arg(long, num_args=0..=1, default_missing_value="true")]
         stale: Option<bool>,
     },
-    /// Create or update Markdown in arch/arch.db. Read the template with `docs_templates_read` first. Review changed files before revising a stale document.
+    /// Create or update Markdown in stopslop/stopslop.db. Read the template with `docs_templates_read` first. Review changed files before revising a stale document.
     #[serde(rename = "docs_save")]
     #[command(
-        about = "Read UTF-8 Markdown from stdin. See linter docs templates <id> for required sections and limits."
+        about = "Read UTF-8 Markdown from stdin. See stopslop docs templates <id> for required sections and limits."
     )]
     Save(Input),
     /// List Markdown templates or read one by id for its starter, sections and link requirements.
@@ -38,6 +39,10 @@ pub enum Docs {
         /// Template id. Omit to list all templates.
         id: Option<String>,
     },
+    /// Create a project Markdown template with starter text, optional required sections and a character limit.
+    #[serde(rename = "docs_templates_create")]
+    #[command(name = "templates-create")]
+    TemplatesCreate(docs::CreateTemplate),
 }
 
 impl Docs {
@@ -47,11 +52,14 @@ impl Docs {
     /// Reject invalid templates, unsafe file paths, conflicting edits and storage errors.
     pub fn answer(self, root: &Path) -> Result<Value> {
         match self {
-            Self::Read { id, path, stale, package } => {
-                docs::read(root, id.as_deref(), path.as_deref(), stale, package.as_deref())
+            Self::Read { id, path, stale, folder } => {
+                docs::read(root, id.as_deref(), path.as_deref(), stale, folder.as_deref())
             }
             Self::Save(input) => Ok(serde_json::to_value(docs::save(root, input)?)?),
             Self::TemplatesRead { id } => docs::templates(root, id.as_deref()),
+            Self::TemplatesCreate(input) => {
+                Ok(serde_json::to_value(docs::create_template(root, input)?)?)
+            }
         }
     }
 }

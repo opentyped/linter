@@ -171,9 +171,11 @@ mod tests {
     fn a_file_sharing_the_database_prefix_still_wakes_the_watcher() {
         let root = Path::new("repo");
         let changed = |file| relevant(root, &Event::default().add_path(root.join(file)));
-        assert!(changed("arch/arch.db_helpers.py"));
-        assert!(!changed("arch/arch.db.apply"));
-        assert!(!changed("arch/arch.db.proposal.53.tmp"));
+        assert!(changed("stopslop/stopslop.db_helpers.py"));
+        assert!(changed("src/stopslop/ui.json"));
+        assert!(!changed("stopslop/ui.json"));
+        assert!(!changed("stopslop/stopslop.db.apply"));
+        assert!(!changed("stopslop/stopslop.db.proposal.53.tmp"));
     }
 
     #[test]
@@ -185,9 +187,9 @@ mod tests {
         let root = Path::new("repo");
         let renamed = Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::To)));
         let modified = Event::new(EventKind::Modify(ModifyKind::Any));
-        assert!(relevant(root, &renamed.clone().add_path(root.join("arch/arch.db"))));
-        assert!(!relevant(root, &renamed.add_path(root.join("arch/arch.db-wal"))));
-        assert!(!relevant(root, &modified.add_path(root.join("arch/arch.db"))));
+        assert!(relevant(root, &renamed.clone().add_path(root.join("stopslop/stopslop.db"))));
+        assert!(!relevant(root, &renamed.add_path(root.join("stopslop/stopslop.db-wal"))));
+        assert!(!relevant(root, &modified.add_path(root.join("stopslop/stopslop.db"))));
     }
 
     #[test]
@@ -197,7 +199,7 @@ mod tests {
         let report = notifications(root.to_owned(), sender);
         let ignored = Event::default()
             .add_path(root.join(".git/index"))
-            .add_path(root.join("arch/arch.db-wal"));
+            .add_path(root.join("stopslop/stopslop.db-wal"));
         report(Ok(ignored.clone()));
         assert_eq!(changes.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty));
         let rename = ignored.add_path(root.join("main.rs"));

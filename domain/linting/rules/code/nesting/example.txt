@@ -1,4 +1,4 @@
--- arch/arch.spec --
+-- stopslop/stopslop.spec --
 language "rust"
 rule "nesting"
 
@@ -12,7 +12,7 @@ fn flat(a: u8) {
     }
 }
 
-// linter:allow nesting -- it is as deep as what it reads
+// stopslop:allow nesting -- it is as deep as what it reads
 #[inline]
 fn excused(a: u8) {
     for b in 0..a {
@@ -22,13 +22,13 @@ fn excused(a: u8) {
     }
 }
 
-// linter:allow nesting -- nothing here is deep
+// stopslop:allow nesting -- nothing here is deep
 fn idle() {
-    let text = "linter:allow nesting";
+    let text = "stopslop:allow nesting";
 }
 
-// linter:allow nothing -- no such rule
-// linter:allow nesting
+// stopslop:allow nothing -- no such rule
+// stopslop:allow nesting
 fn deep(a: u8) {
     for b in 0..a {
         if b > 1 {
@@ -41,6 +41,6 @@ fn deep(a: u8) {
 }
 -- findings --
 lib.rs:19: lets `nesting` off, which finds nothing here
-lib.rs:24: names `nothing`, which is no rule of arch.spec
+lib.rs:24: names `nothing`, which is no rule of stopslop.spec
 lib.rs:25: does not say why
 lib.rs:29: nests deeper than 2

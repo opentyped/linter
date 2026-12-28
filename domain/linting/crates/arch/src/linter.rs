@@ -5,7 +5,7 @@ use error::Kind;
 use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
-use source::{Code, Entries, Entry, Installation, Languages, Selection};
+use source::{Code, Entries, Entry, Installation, Languages, Revision, Selection};
 use spec::{Lock, Name, Path, Rule, Scope, Spec, layer::File};
 use wasm::{
     module::{Location, PinMap},
@@ -13,9 +13,8 @@ use wasm::{
 };
 
 use crate::{
-    Accepted, Arch, NoLock,
+    Arch, NoLock,
     arch::{definition, entries, module, pins},
-    database::read_with_path,
     errors::classify,
     finished, invalid_spec,
 };
@@ -23,7 +22,7 @@ use crate::{
 /// How many installed directories are listed: a vendored dependency may be one each.
 const LISTED: usize = 10;
 
-/// The linter of one repository: its spec read strictly, with the modules it names as a lock pins them. It checks
+/// Stopslop of one repository: its spec read strictly, with the modules it names as a lock pins them. It checks
 /// the repository, says what a rule or language of the spec is, and how its languages see a file.
 pub struct Linter<'a> {
     /// What is kept of the repository it lints.
@@ -77,10 +76,11 @@ impl<'a> Linter<'a> {
         let graph = self.graph(all)?;
         let untracked = untracked.iter().map(ToString::to_string).collect();
         let root = root.clone();
-        Ok(Repository { root, spec: self.spec.clone(), graph, untracked })
+        let spec_revision = Revision::of(self.arch.text().as_bytes());
+        Ok(Repository { root, spec: self.spec.clone(), spec_revision, graph, untracked })
     }
 
-    /// What every check finds, as far as `trust` lets. Nothing is known yet: see [`Self::check`].
+    /// Run the rules permitted by `trust` and report stale documents.
     ///
     /// # Errors
     ///
@@ -93,14 +93,12 @@ impl<'a> Linter<'a> {
         for doc in store::docs::stale(&repository.root)? {
             for path in doc.changed {
                 let message = format!(
-                    "document '{}' is stale after this file changed or disappeared",
+                    "Document '{}' needs review because this file changed or was deleted.",
                     doc.id
                 );
-                let hint = format!(
-                    "Review the source, then update {} in Docs or use docs_read and docs_save.",
-                    doc.id
-                );
-                let mut finding = Finding::new("docs", &path, None, message).hint(hint);
+                let mut finding = Finding::new("docs", &path, None, message)
+                    .hint("Review the changes and save the document in Docs.");
+                finding.document = Some(doc.id.clone());
                 finding.firm = true;
                 report.findings.push(finding);
             }
@@ -119,31 +117,21 @@ impl<'a> Linter<'a> {
         let load = |rule: &Rule| module(self.arch, &self.pins, rule.address().as_str());
         let modules = ModuleMap::load(&self.runtime, &rules, load)?;
         let mut report = host::lint_rules(&repository, &modules, Trust::Nothing, &rules)?;
-        self.settle(&mut report)?;
         report.findings.retain(|f| names.contains(&f.rule.as_str()));
         Ok((repository, report))
     }
 
-    fn settle(&self, report: &mut Report) -> Result<()> {
-        if let Some((accepted, source)) = read_with_path::<Accepted>(&self.arch.root.directory)? {
-            accepted.settle(report, source);
-        }
-        Ok(())
-    }
-
-    /// What every check finds, settled with what was accepted, and the spec itself held to its one form: what
-    /// `linter check` tells.
+    /// Report current findings, including whether the spec needs formatting.
     ///
     /// # Errors
     ///
-    /// When a check does not work, or `arch.accepted` does not read.
+    /// When a check fails to run or the spec cannot be formatted.
     pub fn check(&self, trust: Trust) -> Result<Report> {
         let mut report = self.lint(trust)?;
-        self.settle(&mut report)?;
         let text = self.arch.text();
         if spec::format(text).map_err(invalid_spec)? != text {
-            let message = "is not written as `linter fmt` writes it".to_owned();
-            let finding = Finding::new("spec", Spec::FILE, None, message).hint("linter fmt");
+            let message = "is not written as `stopslop fmt` writes it".to_owned();
+            let finding = Finding::new("spec", Spec::FILE, None, message).hint("stopslop fmt");
             report.findings.push(finding);
         }
         Ok(report)
@@ -210,7 +198,7 @@ impl<'a> Linter<'a> {
         if let Some(inner) = all.iter().find(inner) {
             bail!(Kind::FailedPrecondition.message(format!(
                 "{inner} is a Git repository of its own, so nothing was checked: have .gitignore \
-                 leave it out, make it a submodule, or ignore it in arch.spec with a reason"
+                 leave it out, make it a submodule, or ignore it in stopslop.spec with a reason"
             )));
         }
         let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
@@ -220,7 +208,7 @@ impl<'a> Linter<'a> {
             classify(
                 e,
                 Kind::FailedPrecondition,
-                "check the language definitions and modules named in arch.spec",
+                "check the language definitions and modules named in stopslop.spec",
             )
         })?;
         // Installed code stops it once the languages are read: they say what marks it.
@@ -244,7 +232,7 @@ fn refuse(found: &[Installation]) -> Result<()> {
         found.is_empty(),
         Kind::FailedPrecondition.message(format!(
             "this is installed or built, not written here, so nothing was checked:\n{}{more}\n\
-         have .gitignore leave it out, or where it is committed, arch.spec: \
+         have .gitignore leave it out, or where it is committed, stopslop.spec: \
          ignore \"<directory>/**\" reason=\"<why>\"",
             found.iter().take(LISTED).map(tell).collect::<Vec<_>>().join("\n")
         ))

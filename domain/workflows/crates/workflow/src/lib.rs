@@ -1,4 +1,4 @@
-//! Project-local workflow definitions and ordered, resumable assignments in arch/arch.db.
+//! Project-local workflow definitions and ordered, resumable assignments in stopslop/stopslop.db.
 mod apply;
 mod bootstrap;
 mod catalog;

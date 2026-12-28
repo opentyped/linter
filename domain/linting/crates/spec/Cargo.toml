@@ -3,7 +3,7 @@ name = "spec"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "arch.spec and arch.lock: modules, layers, checks, exceptions"
+description = "stopslop.spec and stopslop.lock: modules, layers, checks, exceptions"
 
 [lib]
 doctest = false

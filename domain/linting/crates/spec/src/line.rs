@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-/// Where in the text of a spec a line is; shown as `arch.spec:2`.
+/// Where in the text of a spec a line is; shown as `stopslop.spec:2`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Line(position::Line);
 
@@ -21,6 +21,6 @@ impl Line {
 
 impl Display for Line {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        write!(f, "arch.spec:{}", self.0)
+        write!(f, "stopslop.spec:{}", self.0)
     }
 }

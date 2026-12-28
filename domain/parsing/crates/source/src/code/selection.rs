@@ -1,5 +1,7 @@
 //! Which of the files of the code are read.
 
+use std::path::Path;
+
 use super::Installation;
 use crate::{Entry, Languages, Root};
 
@@ -33,9 +35,17 @@ impl Selection {
     /// is of the code.
     #[must_use]
     pub fn written(entries: &[Entry], root: &Root, languages: &Languages) -> Self {
+        Self::from_marks(entries, &root.directory, languages.marks())
+    }
+
+    pub(crate) fn from_marks<'a>(
+        entries: &[Entry],
+        root: &Path,
+        marks: impl Iterator<Item = &'a String>,
+    ) -> Self {
         let files: Vec<String> =
             entries.iter().filter_map(Entry::file).map(str::to_owned).collect();
-        let installed = Installation::find(root, &files, languages);
+        let installed = Installation::from_marks(root, &files, marks);
         let (left_out, read): (Vec<String>, _) =
             files.into_iter().partition(|path| installed.iter().any(|one| one.holds(path)));
         Self { read, left_out: left_out.into_iter().map(Entry::File).collect() }

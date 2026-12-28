@@ -2,7 +2,7 @@ description: "Find repeated knowledge and its rightful owner."
 when: "The review concerns duplication or similar implementations."
 skills: [structure/concepts, structure/packages, process/review]
 goal: |
-  For every substantive function and type use search(query) to find equivalents across packages. Read
+  For every substantive function and type use code_search(query=...) to find equivalents across packages. Read
   both implementations. Compare callers, impact, differences in boundary cases and reasons to change.
   Choose an accessible owner using dependency direction, test evidence and clarity. Explain each
   difference before suggesting consolidation and show who migrates.

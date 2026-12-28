@@ -24,7 +24,7 @@ pub(crate) const PACKAGER: [&str; 3] = ["manifest", "workspace", "fits"];
 pub(crate) mod packager {
     #![allow(missing_docs, clippy::all, clippy::pedantic, reason = "generated")]
 
-    // linter:allow once -- both ends of one contract name it, and neither may use the other
+    // stopslop:allow once -- both ends of one contract name it, and neither may use the other
     wasmtime::component::bindgen!({
         path: "../../package.wit",
         world: "packager",

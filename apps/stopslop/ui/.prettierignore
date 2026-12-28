@@ -1,0 +1,4 @@
+dist/
+openapi.json
+package-lock.json
+src/api/generated.ts

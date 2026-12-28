@@ -1,5 +1,5 @@
-name: linter
-description: Holds a repository to its arch.spec
+name: Stopslop
+description: Holds a repository to its stopslop.spec
 
 inputs:
   version:
@@ -14,5 +14,5 @@ runs:
         VERSION: ${{ inputs.version }}
       run: |
         own=v$(jq -r .version "$GITHUB_ACTION_PATH/apps/mcp/plugin/plugin.json")
-        LINTER_BIN="$RUNNER_TEMP/linter" LINTER_VERSION="${VERSION:-$own}" sh "$GITHUB_ACTION_PATH/apps/mcp/plugin/install.sh"
-        "$RUNNER_TEMP/linter/linter" check
+        STOPSLOP_BIN="$RUNNER_TEMP/stopslop" STOPSLOP_VERSION="${VERSION:-$own}" sh "$GITHUB_ACTION_PATH/apps/mcp/plugin/install.sh"
+        "$RUNNER_TEMP/stopslop/stopslop" check

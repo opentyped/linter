@@ -20,6 +20,8 @@ pub struct Reference {
     pub line: Line,
     /// What is named, an imported alias replaced by its import.
     pub name: Name,
+    /// Whether this occurrence is the callee of a direct call.
+    pub called: bool,
     /// Where that leads.
     pub target: Target,
     /// Whether it is test code.

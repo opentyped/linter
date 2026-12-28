@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, fs, io::Write as _, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
@@ -11,13 +11,12 @@ use wasm::module::{Location, PinMap};
 
 use crate::{
     catalog::{Catalog, Entry, Kind as EntryKind},
-    database::{self, DATABASE, read_with_path},
+    database::{self, DATABASE},
     errors::{NoLock, classify, directory_error, invalid_spec},
-    upgrade::OLD_SPEC,
+    upgrade::{OLD_SPEC, regular},
 };
 
-/// What is kept of a repository in `arch/`: the text of its spec, and beside it the files of what that is locked to
-/// and what was accepted; with where the repository is.
+/// A repository's location and spec, with access to its lock and module cache.
 pub struct Arch {
     /// Where it is.
     pub root: Root,
@@ -40,7 +39,7 @@ impl Arch {
         Ok(Self { root, text, cache: cache.clone() })
     }
 
-    /// That of the repository `directory` is in: the nearest above it, or itself, that has an `arch/arch.spec`.
+    /// That of the repository `directory` is in: the nearest above it, or itself, that has a `stopslop/stopslop.spec`.
     /// What its spec names is fetched into `cache`.
     ///
     /// # Errors
@@ -65,13 +64,14 @@ impl Arch {
             check_legacy(directory)?;
             return Ok(None);
         };
+        store::local::inspect(&root.directory.join("stopslop"))?;
         let text = root.text(Spec::FILE)?;
         Ok(Some(Self { root, text, cache: cache.clone() }))
     }
 
     /// Writes a spec to begin with in `directory`, in the languages of its files, from `catalog`, and locks it: the
     /// modules of the release as it was built with them, the others as they answer. Nothing is written when one of
-    /// them does not, not even `arch/`.
+    /// them does not, not even `stopslop/`.
     ///
     /// # Errors
     ///
@@ -102,7 +102,7 @@ impl Arch {
     ///
     /// When it is there, but cannot be read, or does not read as a `T`.
     pub fn read<T: Stored>(&self) -> Result<Option<T>> {
-        Ok(read_with_path(&self.root.directory)?.map(|(value, _)| value))
+        database::load(&self.root.directory)
     }
 
     /// Replaces only the database record for `T`.
@@ -151,7 +151,7 @@ impl Arch {
     ///
     /// # Errors
     ///
-    /// When `arch.spec` cannot be written.
+    /// When `stopslop.spec` cannot be written.
     pub fn rewrite(&mut self, text: String) -> Result<bool> {
         if text == self.text {
             return Ok(false);
@@ -176,7 +176,9 @@ impl Arch {
                 added.push(*entry);
             }
         }
-        validate_languages(self, &pins, &text.parse().map_err(invalid_spec)?, entries)?;
+        let spec = text.parse::<Spec>().map_err(invalid_spec)?;
+        let load = |url: &str| definition(module(self, &pins, url)?, url);
+        validate_languages(spec.languages(), entries, load)?;
         self.rewrite(text)?;
         Ok(added)
     }
@@ -197,27 +199,57 @@ impl Arch {
     }
 }
 
+/// Publish only the approved module pins and spec digest for a checkout without the database.
+///
+/// # Errors
+/// If the spec changed or the lock file cannot be safely replaced.
+pub fn export_lock(root: &Path, lock: &Lock) -> Result<()> {
+    store::local::inspect(&root.join("stopslop"))?;
+    regular(root, Lock::FILE)?;
+    let path = root.join(Lock::FILE);
+    let draft = path.with_added_extension("tmp");
+    let failure = |e: std::io::Error| {
+        classify(e.into(), Kind::Internal, "cannot export stopslop/stopslop.lock")
+    };
+    let mut file = fs::File::create_new(&draft).map_err(failure)?;
+    let result = file
+        .write_all(lock.to_string().as_bytes())
+        .and_then(|()| file.sync_all())
+        .map_err(failure)
+        .and_then(|()| {
+            let text = source::read_source(root, Spec::FILE)?;
+            ensure!(text.is_some_and(|s| Sha256::of(&s) == lock.spec()), NoLock::Changed.failure());
+            fs::rename(&draft, path).map_err(failure)
+        });
+    result.inspect_err(|_| drop(fs::remove_file(draft)))
+}
+
 /// Read a spec with every rule declared.
 ///
 /// # Errors
-/// Reports the first mistake at its line in arch.spec.
+/// Reports the first mistake at its line in stopslop.spec.
 pub fn finished(text: &str) -> Result<Spec> {
     text.parse::<Spec>().and_then(Spec::finished).map_err(invalid_spec)
 }
 
 fn fetch(cache: &Cache, address: &download::Address) -> Result<Sha256> {
     let bytes = address.fetch().map_err(|e| {
-        classify(e, Kind::Unavailable, "downloading a module named in arch.spec failed")
+        classify(e, Kind::Unavailable, "downloading a module named in stopslop.spec failed")
     })?;
     cache.keep(&bytes).map_err(|e| classify(e, Kind::Internal, "cannot write the module cache"))
 }
 
 fn check_legacy(directory: &Path) -> Result<()> {
-    let old = Root::nearest(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
+    let old = Root::nearest(directory, |above| {
+        above.join(OLD_SPEC).is_file()
+            || above.join(store::local::LEGACY_SPEC).is_file()
+            || above.join(store::local::LEGACY_DATABASE).is_file()
+    })?
+    .is_some();
     ensure!(
         !old,
         Kind::FailedPrecondition
-            .message(format!("{OLD_SPEC} is in arch/ since 0.1.4: `linter upgrade` moves it"))
+            .message("Legacy project found. Run `stopslop upgrade` to move it to stopslop/")
     );
     Ok(())
 }
@@ -245,14 +277,17 @@ pub(crate) fn entries(directory: &Path) -> Result<Entries> {
         .map_err(directory_error)
 }
 
-fn validate_languages(arch: &Arch, pins: &PinMap, spec: &Spec, entries: &[&Entry]) -> Result<()> {
+/// Check each requested language against the other definitions in the proposed spec.
+fn validate_languages(
+    languages: &[Address],
+    entries: &[&Entry],
+    load: impl Fn(&str) -> Result<Definition>,
+) -> Result<()> {
     for entry in entries.iter().filter(|entry| matches!(entry.kind, EntryKind::Language(_))) {
-        let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
-        for other in others.map(Address::as_str) {
-            let language = definition(module(arch, pins, other)?, other)?;
+        for other in languages.iter().map(Address::as_str).filter(|&url| url != entry.url) {
             ensure!(
-                language.name != entry.name,
-                Kind::AlreadyExists.message(format!("arch.spec has `{}` already", entry.name))
+                load(other)?.name != entry.name,
+                Kind::AlreadyExists.message(format!("stopslop.spec has `{}` already", entry.name))
             );
         }
     }
@@ -267,10 +302,10 @@ fn validate_languages(arch: &Arch, pins: &PinMap, spec: &Spec, entries: &[&Entry
 /// When it is not pinned, cannot be had, or is not what it must be.
 pub(crate) fn module(arch: &Arch, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
     let pin = pins.pin(Location::from(location)).map_err(|e| {
-        classify(e, Kind::FailedPrecondition, "module is not locked: run `linter lock`")
+        classify(e, Kind::FailedPrecondition, "module is not locked: run `stopslop lock`")
     })?;
     pin.load(&arch.root.directory, &arch.cache)
-        .map_err(|e| classify(e, Kind::Unavailable, "cannot load a module named in arch.spec"))
+        .map_err(|e| classify(e, Kind::Unavailable, "cannot load a module named in stopslop.spec"))
 }
 
 /// What the modules a spec names at an address must be, as `digests` of its lock say.
@@ -285,7 +320,7 @@ pub(crate) fn pins<'a>(
         Ok((
             url.parse().context(
                 Kind::FailedPrecondition
-                    .message("invalid module address in arch.lock: run `linter lock`"),
+                    .message("invalid module address in stopslop.lock: run `stopslop lock`"),
             )?,
             *digest,
         ))
@@ -299,7 +334,7 @@ pub(crate) fn pins<'a>(
 ///
 /// When they are no definition.
 pub(crate) fn definition(bytes: Vec<u8>, location: &str) -> Result<Definition> {
-    let invalid = "invalid language definition named in arch.spec";
+    let invalid = "invalid language definition named in stopslop.spec";
     let text = String::from_utf8(bytes).context(Kind::InvalidArgument.message(invalid))?;
     text.parse()
         .with_context(|| location.to_owned())
@@ -312,7 +347,7 @@ fn write(root: &Path, name: &str, text: &str) -> Result<()> {
     path.parent()
         .map_or(Ok(()), fs::create_dir_all)
         .and_then(|()| fs::write(path, text))
-        .map_err(|e| classify(e.into(), Kind::Internal, "cannot write arch.spec"))
+        .map_err(|e| classify(e.into(), Kind::Internal, "cannot write stopslop.spec"))
 }
 
 /// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
@@ -320,15 +355,15 @@ const RULES: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "
 
 /// What a person does next, as comments below what holds already.
 const STEPS: &str = "\
-// Layers come next, after `linter add uses`: the most generic first, and each says what it may use.
+// Layers come next, after `stopslop add uses`: the most generic first, and each says what it may use.
 //
 //     layer \"packages\" \"packages/*\" { uses }
 //     layer \"apps\" \"apps/*\" { uses \"packages\" }
 //
-// `linter catalog` lists what else can be held, and `linter add <name>` takes it in. `linter lock` after a change.
+// `stopslop catalog` lists what else can be held, and `stopslop add <name>` takes it in. `stopslop lock` after a change.
 //
-// What is wrong today need not be mended first: once the layers are there, `linter accept` keeps it as known, and
-// checks tell what is new from then on. That is for a person to decide.
+// Run `stopslop check` to see current findings. For a justified exception, name the rule and reason in
+// a `stopslop:allow <rule> -- <why>` comment or use `except` in the check. Firm findings must be fixed.
 ";
 
 /// The text of a spec to begin with, where Git lists `files`: the languages of `catalog` they are in, the rules that

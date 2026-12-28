@@ -15,11 +15,10 @@ pub(crate) fn of(language: &Language, path: &str, namespace: Option<&str>) -> St
     if index { path::directory(stem).to_owned() } else { stem.to_owned() }
 }
 
-/// The module the file at `path`, in `language`, is where it has none of its own but describes
-/// another, as `wallet.d.ts`.
+/// The path described by a file like `wallet.d.ts`, before collapsing index names.
 pub(crate) fn described(language: &Language, path: &str) -> Option<String> {
     let (stem, extension) = path.rsplit_once('.')?;
     let aside = language.definition.aside.iter();
     let stem = aside.clone().find_map(|aside| stem.strip_suffix(aside.as_str()))?;
-    Some(of(language, &format!("{stem}.{extension}"), None))
+    Some(format!("{stem}.{extension}"))
 }

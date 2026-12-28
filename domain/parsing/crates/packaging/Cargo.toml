@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
+io.workspace = true
 itertools.workspace = true
 lang.workspace = true
 path.workspace = true

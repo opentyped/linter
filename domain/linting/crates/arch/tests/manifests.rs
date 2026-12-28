@@ -17,6 +17,37 @@ use spec::DigestMap;
 type Case<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
 
 const CASES: &[Case] = &[
+    (
+        "python",
+        "resolved",
+        &[
+            (
+                "pyproject.toml",
+                r#"[project]
+name = "store"
+dependencies = ["httpx>=0.25", "my-lib", "PyYAML"]
+"#,
+            ),
+            (
+                "orders.py",
+                "import httpx\nfrom httpx import Client\nimport my_lib.tools\nimport pathlib\nimport httpx_extra\nimport yaml\n",
+            ),
+        ],
+        &["orders.py:5", "orders.py:6"],
+    ),
+    // Adding a sibling to a namespace must not change whether a missing import resolves.
+    (
+        "java kotlin",
+        "resolved",
+        &[
+            ("single/Item.java", "package single; public class Item {}"),
+            ("many/First.kt", "package many\nclass First"),
+            ("many/Second.kt", "package many\nclass Second"),
+            ("Client.java", "import single.Item;\nimport single.Missing;\nimport many.Missing;\nclass Client {}"),
+            ("View.kt", "import many.First\nimport single.Missing\nimport many.Missing\nclass View"),
+        ],
+        &["Client.java:2", "Client.java:3", "View.kt:2", "View.kt:3"],
+    ),
     // What npm and pnpm take is taken: a mark at the start, escapes in halves, a key twice, of
     // which the last counts, and a workspace file that says nothing.
     (
@@ -174,12 +205,12 @@ const CASES: &[Case] = &[
         &[
             (
                 "apps/web/a.ts",
-                r#"import {b} from "@arch/ui/button"; export const a=b;
+                r#"import {b} from "@stopslop/ui/button"; export const a=b;
 "#,
             ),
             (
                 "apps/web/package.json",
-                r#"{"name":"web","dependencies":{"@arch/ui":"workspace:*"}}
+                r#"{"name":"web","dependencies":{"@stopslop/ui":"workspace:*"}}
 "#,
             ),
             (
@@ -194,7 +225,7 @@ const CASES: &[Case] = &[
             ),
             (
                 "packages/ui/package.json",
-                r#"{"name":"@arch/ui","version":"1.0.0","exports":{"./*":"./src/internal/*.ts"}}
+                r#"{"name":"@stopslop/ui","version":"1.0.0","exports":{"./*":"./src/internal/*.ts"}}
 "#,
             ),
             ("packages/ui/src/internal/button.ts", "export const b=1;\n"),
@@ -209,12 +240,12 @@ const CASES: &[Case] = &[
         &[
             (
                 "apps/web/a.ts",
-                r#"import {b} from "@arch/ui/button"; export const a=b;
+                r#"import {b} from "@stopslop/ui/button"; export const a=b;
 "#,
             ),
             (
                 "apps/web/package.json",
-                r#"{"name":"web","dependencies":{"@arch/ui":"workspace:*"}}
+                r#"{"name":"web","dependencies":{"@stopslop/ui":"workspace:*"}}
 "#,
             ),
             (
@@ -230,7 +261,7 @@ const CASES: &[Case] = &[
             ("packages/ui/button.ts", "export const b=2;\n"),
             (
                 "packages/ui/package.json",
-                r#"{"name":"@arch/ui","version":"1.0.0","exports":{"./*":"./src/internal/*.ts"}}
+                r#"{"name":"@stopslop/ui","version":"1.0.0","exports":{"./*":"./src/internal/*.ts"}}
 "#,
             ),
             ("packages/ui/src/internal/button.ts", "export const b=1;\n"),
@@ -246,12 +277,12 @@ const CASES: &[Case] = &[
         &[
             (
                 "apps/web/a.ts",
-                r#"import {b} from "@arch/ui"; export const a=b;
+                r#"import {b} from "@stopslop/ui"; export const a=b;
 "#,
             ),
             (
                 "apps/web/package.json",
-                r#"{"name":"web","dependencies":{"@arch/ui":"workspace:*"}}
+                r#"{"name":"web","dependencies":{"@stopslop/ui":"workspace:*"}}
 "#,
             ),
             (
@@ -269,7 +300,7 @@ const CASES: &[Case] = &[
             ("packages/ui/lib/types.ts", "export const b=1;\n"),
             (
                 "packages/ui/package.json",
-                r#"{"name":"@arch/ui","version":"1.0.0","exports":{".":{"types":"./lib/types.ts","default":"./lib/main.ts"}}}
+                r#"{"name":"@stopslop/ui","version":"1.0.0","exports":{".":{"types":"./lib/types.ts","default":"./lib/main.ts"}}}
 "#,
             ),
             ("packages/ui/src/internal/button.ts", "export const b=1;\n"),
@@ -390,12 +421,12 @@ const CASES: &[Case] = &[
             ("apps/web/db/q.ts", "export const q=1;\n"),
             (
                 "apps/web/package.json",
-                r#"{"name":"web","devDependencies":{"@arch/tsconfig":"workspace:*"}}
+                r#"{"name":"web","devDependencies":{"@stopslop/tsconfig":"workspace:*"}}
 "#,
             ),
             (
                 "apps/web/tsconfig.json",
-                r#"{"extends":"@arch/tsconfig/base.json"}
+                r#"{"extends":"@stopslop/tsconfig/base.json"}
 "#,
             ),
             (
@@ -415,7 +446,7 @@ const CASES: &[Case] = &[
             ),
             (
                 "packages/tsconfig/package.json",
-                r#"{"name":"@arch/tsconfig","version":"1.0.0"}
+                r#"{"name":"@stopslop/tsconfig","version":"1.0.0"}
 "#,
             ),
         ],
@@ -1224,7 +1255,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
         }
         for rule in [
             "uses", "origins", "versions", "deny", "unused", "external", "each", "carries",
-            "cycles",
+            "cycles", "resolved",
         ] {
             let used = lines.lines().any(|line| line.split_whitespace().any(|word| word == rule));
             if used {
@@ -1234,8 +1265,8 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
                 )?;
             }
         }
-        create_dir_all(place.join("arch"))?;
-        fs::write(place.join("arch/arch.spec"), spec + lines)?;
+        create_dir_all(place.join("stopslop"))?;
+        fs::write(place.join("stopslop/stopslop.spec"), spec + lines)?;
         for (path, text) in *files {
             let path = place.join(path);
             create_dir_all(path.parent().context("it has no directory")?)?;
@@ -1244,7 +1275,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
         let arch = Arch::open(&place, &cache)?;
         arch.save(&arch.pin(&DigestMap::default())?)?;
         let report = Linter::locked(&arch)?.lint(Trust::Programs)?;
-        let about = report.findings.iter().filter(|one| one.path != "arch/arch.spec");
+        let about = report.findings.iter().filter(|one| one.path != "stopslop/stopslop.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, one.line.map_or(0, u32::from));
         if about.clone().map(at).ne(expected.iter().copied()) {
             let all = about.map(|one| format!("  {}: {}\n", at(one), one.message));

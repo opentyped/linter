@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use anyhow::{Result, bail};
 use error::Kind as FailureKind;
 use graph::{Graph, Kind};
@@ -40,13 +42,15 @@ fn is_in(path: &str) -> Expr {
 
 /// Its name after those of all that hold `node` in `graph`, the file left out.
 fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
+    let chain = std::iter::once(node).chain(graph.around(node));
+    let mut chain = chain.take_while(|one| one.syntax.kind != Kind::File).peekable();
     let mut names = Vec::new();
-    let mut next = Some(node);
-    while let Some(one) = next {
-        if one.syntax.kind != Kind::File {
-            names.push(one.syntax.name.as_str());
+    while let Some(one) = chain.next() {
+        names.push(one.syntax.name.as_str());
+        // A receiver declared outside its type has no enclosing type in the syntax tree.
+        if chain.peek().is_none() {
+            names.extend(one.syntax.signature.owner.as_deref());
         }
-        next = one.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
     }
     names.reverse();
     names.join(".")
@@ -55,7 +59,7 @@ fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
 /// What `own` may name, as declared, in the file at `path` where that is not empty: what begins on that line,
 /// where it is a number, and else what is called so, or by its last part after a `.`; then its qualified name is
 /// `own`, or ends in it after a `.`. Never files or impls.
-fn named(path: &str, own: &str) -> SelectStatement {
+fn named(path: &str, own: &str, selector: &str) -> SelectStatement {
     let column = |column: DeclarationColumn| Expr::col((DeclarationColumn::Table, column));
     let is_called = own.parse::<u32>().map_or_else(
         |_| {
@@ -70,15 +74,63 @@ fn named(path: &str, own: &str) -> SelectStatement {
     let from_end = Expr::val(0).sub(Func::char_length(tail.as_str()));
     let end = Func::cust("substr").arg(column(DeclarationColumn::Qualified)).arg(from_end);
     let is_own = column(DeclarationColumn::Qualified).eq(own).or(Expr::expr(end).eq(tail));
+    let mut matches = if own.contains('.') { is_called.and(is_own) } else { is_called };
+    // A quoted member can contain dots. Its complete selector is authoritative.
+    if !path.is_empty() {
+        matches = matches.or(column(DeclarationColumn::Selector).eq(selector));
+    }
     let is_container = |kind| Declarations::CONTAINERS.contains(&kind);
     let mut query = query();
     query
-        .and_where(is_called)
-        .and_where_option(own.contains('.').then_some(is_own))
+        .and_where(matches)
         .and_where(declaration::is_kind(DeclarationColumn::Table, is_container).not())
         .and_where_option((!path.is_empty()).then(|| is_in(path)))
         .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
     query
+}
+
+/// Only names that identify more than one declaration in the file need an ordinal.
+/// Count in source order, independent of the order of search results.
+fn selectors(nodes: &[graph::Declaration], names: &[String]) -> Vec<Option<String>> {
+    let mut lines = HashMap::new();
+    let mut labels = HashMap::new();
+    let visible = |node: &graph::Declaration| !Declarations::CONTAINERS.contains(&node.syntax.kind);
+    for (node, name) in nodes.iter().zip(names).filter(|(node, _)| visible(node)) {
+        *lines.entry(node.syntax.lines.first).or_insert(0_u32) += 1;
+        labels.entry(name).or_insert((0_u32, 0_u32)).0 += 1;
+    }
+    let select = |(node, name): (&graph::Declaration, &String)| {
+        if !visible(node) {
+            return None;
+        }
+        let (count, ordinal) = labels.get_mut(name)?;
+        *ordinal += 1;
+        (lines[&node.syntax.lines.first] > 1)
+            .then(|| if *count == 1 { name.clone() } else { format!("{name}#{ordinal}") })
+    };
+    nodes.iter().zip(names).map(select).collect()
+}
+
+/// Count names within one file, even when only some of its lines need named targets.
+fn addresses<'a>(
+    graph: &'a Graph,
+    file: &graph::File,
+) -> impl Iterator<Item = (&'a graph::Declaration, String, Option<String>)> + use<'a> {
+    let nodes = graph.declarations_of(file);
+    let names: Vec<_> = nodes.iter().map(|node| qualified(graph, node)).collect();
+    let targets = selectors(nodes, &names);
+    nodes.iter().zip(names).zip(targets).map(|((node, name), target)| (node, name, target))
+}
+
+/// Declarations are in syntax order. Propagate each subtree's last id to its parent.
+fn subtree_ends(graph: &Graph) -> Vec<u32> {
+    let mut ends: Vec<_> = graph.declarations.iter().map(|node| u32::from(node.id)).collect();
+    for node in graph.declarations.iter().rev() {
+        if let Some(parent) = node.syntax.parent {
+            ends[parent.index()] = std::cmp::max(ends[parent.index()], ends[node.id.index()]);
+        }
+    }
+    ends
 }
 
 impl Declarations<'_> {
@@ -141,17 +193,7 @@ impl Declarations<'_> {
     ///
     /// When there is none, or several.
     pub fn get_named(&self, name: &str) -> Result<Declaration> {
-        let mut file = query();
-        file.and_where(is_in(name))
-            .and_where(declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::File));
-        let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
-        let read = |row: &Row| Declaration::read(row, 0);
-        let (file, mut found) = self
-            .database
-            .read(|on| Ok((rows(on, &file, read)?.pop(), rows(on, &named(path, own), read)?)))?;
-        if let Some(file) = file {
-            return Ok(file);
-        }
+        let mut found = self.find_named(name, &Directory::default())?;
         match found.len() {
             0 => bail!(
                 FailureKind::NotFound.message(format!("`{name}` is nothing that is declared here"))
@@ -161,11 +203,38 @@ impl Declarations<'_> {
                 let places = found.iter().map(|one| format!("{}  {}", one.place(), one.signature));
                 let places = places.collect::<Vec<_>>().join("\n");
                 bail!(
-                    FailureKind::InvalidArgument
-                        .message(format!("`{name}` is several: ask for one by its line\n{places}"))
+                    FailureKind::InvalidArgument.message(format!(
+                        "`{name}` is several: select one of these targets\n{places}"
+                    ))
                 )
             }
         }
+    }
+
+    /// All declarations matching a selector inside one file or directory.
+    ///
+    /// # Errors
+    /// When the index cannot be read.
+    pub fn find_named(&self, name: &str, within: &Directory) -> Result<Vec<Declaration>> {
+        let scope = || within.has((FileColumn::Table, FileColumn::Path));
+        let mut file = query();
+        file.and_where(is_in(name))
+            .and_where(scope())
+            .and_where(declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::File));
+        let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
+        let selector = declaration::unescape(own);
+        let read = |row: &Row| Declaration::read(row, 0);
+        self.database.read(|on| {
+            let files = rows(on, &file, read)?;
+            if !files.is_empty() {
+                return Ok(files);
+            }
+            let mut found = rows(on, named(path, own, &selector).and_where(scope()), read)?;
+            if !path.is_empty() && found.iter().any(|one| one.selected_by(&selector)) {
+                found.retain(|one| one.selected_by(&selector));
+            }
+            Ok(found)
+        })
     }
 
     /// What the file at `path` declares, as declared, to be shown of it: what is a part of something is
@@ -277,7 +346,9 @@ impl Declarations<'_> {
             let around = node.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
             around.is_some_and(|around| !around.syntax.signature.implements.is_empty())
         };
-        let row = |node: &graph::Declaration| {
+        let ends = subtree_ends(graph);
+        let declarations = graph.files.iter().flat_map(|file| addresses(graph, file));
+        let rows = declarations.map(|(node, name, selector)| {
             [
                 u32::from(node.id).into(),
                 u32::from(node.file).into(),
@@ -285,7 +356,7 @@ impl Declarations<'_> {
                 <&str>::from(node.syntax.kind).into(),
                 node.syntax.name.as_str().into(),
                 node.syntax.name.to_lowercase().into(),
-                qualified(graph, node).into(),
+                name.into(),
                 graph.signature(node).into(),
                 u32::from(node.syntax.lines.first).into(),
                 u32::from(node.syntax.lines.last).into(),
@@ -293,24 +364,31 @@ impl Declarations<'_> {
                 node.test.into(),
                 is_implementing(node).into(),
                 crate::document::entry(graph, node).into(),
+                selector.into(),
+                ends[node.id.index()].into(),
+                node.types.owner.map(u32::from).into(),
             ]
-        };
-        let columns = [
-            DeclarationColumn::Id,
-            DeclarationColumn::File,
-            DeclarationColumn::Parent,
-            DeclarationColumn::Kind,
-            DeclarationColumn::Name,
-            DeclarationColumn::Lowercase,
-            DeclarationColumn::Qualified,
-            DeclarationColumn::Signature,
-            DeclarationColumn::First,
-            DeclarationColumn::Last,
-            DeclarationColumn::Lead,
-            DeclarationColumn::Test,
-            DeclarationColumn::Implementing,
-            DeclarationColumn::Entrypoint,
-        ];
-        fill(on, DeclarationColumn::Table, columns, graph.declarations.iter().map(row))
+        });
+        fill(on, DeclarationColumn::Table, Self::COLUMNS, rows)
     }
+
+    const COLUMNS: [DeclarationColumn; 17] = [
+        DeclarationColumn::Id,
+        DeclarationColumn::File,
+        DeclarationColumn::Parent,
+        DeclarationColumn::Kind,
+        DeclarationColumn::Name,
+        DeclarationColumn::Lowercase,
+        DeclarationColumn::Qualified,
+        DeclarationColumn::Signature,
+        DeclarationColumn::First,
+        DeclarationColumn::Last,
+        DeclarationColumn::Lead,
+        DeclarationColumn::Test,
+        DeclarationColumn::Implementing,
+        DeclarationColumn::Entrypoint,
+        DeclarationColumn::Selector,
+        DeclarationColumn::SubtreeEnd,
+        DeclarationColumn::Owner,
+    ];
 }

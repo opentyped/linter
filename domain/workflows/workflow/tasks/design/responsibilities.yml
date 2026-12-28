@@ -1,7 +1,8 @@
 description: "Assign each invariant to an owner."
 when: >-
-  Setup models entities, a responsibility changes or a review questions ownership.
+  A type is added or changed, setup models entities or a review questions ownership.
 skills:
+  - structure/responsibility
   - structure/removal
   - structure/concepts
   - structure/isolation
@@ -23,6 +24,6 @@ goal: |
   Check that a lookup can distinguish a miss, an unknown answer, ambiguous candidates and outside
   resolution wherever these outcomes matter.
 done: >-
-  Each invariant has one accountable owner and a clear way for consumers to use it. Each public
-  question traces to a caller or external requirement. Every mismatched type has a destination and a
-  preservation check. Proposed constraints apply to future entities.
+  Each changed type has a definition, a guarantee, a call with its result and a nearby operation
+  assigned to another owner. Each public question traces to a caller or external requirement.
+  Every mismatched type has a destination and a preservation check. Proposed constraints apply to future entities.

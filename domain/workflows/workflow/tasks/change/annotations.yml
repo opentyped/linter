@@ -1,0 +1,16 @@
+description: "Record reviewed candidates on their source lines."
+when: "A source review should leave durable evidence for a later change."
+skills: [structure/packages, process/review]
+goal: |
+  Limit writes to annotations and the checklist. For each candidate, read its file with
+  annotations_read(path=...) and inspect existing notes on the same range.
+  Expand the method with code_expand. For a smaller selection use exact line numbers.
+  Pass the file path, start_line, inclusive end_line and the file revision as source_revision
+  to annotations_save. Set workflow_id to this run and group by layer and subject, e.g. std/io.
+  State the portable contract, the policy left behind, callers and why to extract or defer.
+  Reuse matching evidence. For a stale note inspect the code again before updating with
+  its latest revision. Preserve the original workflow link when renewing earlier evidence.
+  Check results with annotations_read(workflow_id=...). Record reused IDs separately.
+done: >-
+  Each supported candidate points to one current annotation. The checklist accounts for
+  existing notes, rejected candidates and uncertain cases. Zero candidates is a valid result.

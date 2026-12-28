@@ -102,6 +102,10 @@ pub struct Languages {
 }
 
 impl Languages {
+    pub(super) fn marks(&self) -> impl Iterator<Item = &String> {
+        self.iter().flat_map(|language| &language.definition.installed)
+    }
+
     /// Those of `definitions`, each with where its file is, loaded in `runtime`: what they name is
     /// had from under `root`, or from `cache`.
     ///

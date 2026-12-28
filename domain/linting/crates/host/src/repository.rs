@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
-use graph::{File, Graph};
+use graph::{File, Graph, Revision};
 use spec::{
     Path, Spec,
     layer::{self, Places},
@@ -10,8 +10,10 @@ use spec::{
 pub struct Repository {
     /// Its root: the directory every path is relative to.
     pub root: PathBuf,
-    /// Its arch.spec.
+    /// Its stopslop.spec.
     pub spec: Spec,
+    /// Digest of the exact text parsed as the spec.
+    pub spec_revision: Revision,
     /// Its files and their code, as they were read.
     pub graph: Graph,
     /// The files Git does not track yet.
@@ -19,6 +21,14 @@ pub struct Repository {
 }
 
 impl Repository {
+    /// Only bytes used for this check can identify a line in a later preview.
+    pub(crate) fn revision(&self, path: &str) -> Option<Revision> {
+        if path == Spec::FILE {
+            return Some(self.spec_revision);
+        }
+        self.graph.file(path)?.revision
+    }
+
     /// Where each of its files is in the layers of its spec.
     #[must_use]
     pub fn places(&self) -> Places {

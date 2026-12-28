@@ -1,12 +1,13 @@
 //! The directory the paths of who asks are said from.
 
 use std::{
-    fs,
+    io::ErrorKind,
     path::{Component, Path, PathBuf},
 };
 
 use anyhow::{Context as _, Result, ensure};
 use error::Kind;
+use io::RootedError;
 use position::Lines;
 
 use crate::{Excerpt, Repository};
@@ -29,7 +30,7 @@ impl Root {
     pub fn resolve(path: &Path) -> Result<PathBuf> {
         let here = path.canonicalize().map_err(directory_error)?;
         let metadata = here.metadata().map_err(directory_error)?;
-        ensure!(metadata.is_dir(), directory_error(std::io::ErrorKind::NotADirectory.into()));
+        ensure!(metadata.is_dir(), directory_error(ErrorKind::NotADirectory.into()));
         Ok(here)
     }
 
@@ -103,13 +104,16 @@ impl Root {
         Ok(inside)
     }
 
-    /// The bytes of the file at `path`, from it.
+    /// The bytes of a regular file at `path` beneath this root, without following links.
     ///
     /// # Errors
     ///
     /// When that cannot be read.
     pub fn read(&self, path: &str) -> Result<Vec<u8>> {
-        fs::read(self.directory.join(path)).map_err(|e| read_error(e, path))
+        read_source(&self.directory, path)?.with_context(|| {
+            Kind::FailedPrecondition
+                .message(format!("expected a regular file without links at `{path}`"))
+        })
     }
 
     /// The text of the file at `path`, from it.
@@ -130,6 +134,42 @@ impl Root {
     pub fn lines(&self, path: &str, lines: Lines) -> Result<Excerpt> {
         Ok(Excerpt::of(&String::from_utf8_lossy(&self.read(path)?), lines))
     }
+}
+
+/// Read parser input without following links. A refused path has no source to index.
+/// Full parsing has no excerpt size limit and accepts non-UTF-8 input.
+///
+/// # Errors
+///
+/// Missing or inaccessible files retain the underlying filesystem error.
+pub fn read_source(root: &Path, path: &str) -> Result<Option<Vec<u8>>> {
+    match io::read_rooted(root, path, u64::MAX) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(RootedError::Io(error)) if !refused(error.kind()) => Err(read_error(error, path)),
+        Err(_) => Ok(None),
+    }
+}
+
+// Unix can report a link in a parent component as ENOTDIR.
+fn refused(kind: ErrorKind) -> bool {
+    matches!(kind, ErrorKind::NotADirectory | ErrorKind::InvalidInput)
+}
+
+/// A required package input cannot be skipped. Listing attaches only its relative path.
+pub(super) fn package_error(cause: anyhow::Error) -> anyhow::Error {
+    let kind = match cause.downcast_ref::<RootedError>() {
+        Some(RootedError::Io(error)) if !refused(error.kind()) => read_kind(error.kind()),
+        Some(_) => Kind::FailedPrecondition,
+        None => return cause,
+    };
+    let message = match kind {
+        Kind::Internal => return cause,
+        Kind::FailedPrecondition => {
+            format!("expected a regular package file without links at `{cause}`")
+        }
+        _ => format!("cannot read package file `{cause}`"),
+    };
+    cause.context(kind.message(message))
 }
 
 fn directory_error(error: std::io::Error) -> anyhow::Error {
@@ -156,8 +196,7 @@ pub fn read_error(error: std::io::Error, path: &str) -> anyhow::Error {
     anyhow::Error::new(error).context(kind.message(format!("cannot read `{path}`")))
 }
 
-pub(super) fn read_kind(kind: std::io::ErrorKind) -> Kind {
-    use std::io::ErrorKind;
+pub(super) fn read_kind(kind: ErrorKind) -> Kind {
     match kind {
         ErrorKind::NotFound => Kind::NotFound,
         ErrorKind::PermissionDenied => Kind::PermissionDenied,
@@ -174,7 +213,7 @@ pub(super) fn read_kind(kind: std::io::ErrorKind) -> Kind {
 mod tests {
     use super::*;
     use error::Error as Failure;
-    use std::io::{Error, ErrorKind};
+    use std::io::Error;
 
     #[test]
     fn directory_failures_keep_private_causes() {

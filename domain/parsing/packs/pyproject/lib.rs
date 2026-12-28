@@ -10,7 +10,7 @@ use pack::{
 };
 
 /// Lists of requirements. Who takes the package may ask for what is optional.
-// linter:allow once -- each manager has tables of its own, and some share a name
+// stopslop:allow once -- each manager has tables of its own, and some share a name
 const LISTS: [(&[&str], Purpose); 3] = [
     (&["build-system", "requires"], Purpose::Build),
     (&["project", "dependencies"], Purpose::Use),

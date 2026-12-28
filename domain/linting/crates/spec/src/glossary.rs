@@ -1,4 +1,4 @@
-//! `arch.spec`: what a repository is held to, in [KDL](https://kdl.dev), at its root.
+//! `stopslop.spec`: what a repository is held to, in [KDL](https://kdl.dev), at its root.
 //!
 //! ```kdl
 //! language "https://…/rust.toml"
@@ -23,23 +23,27 @@
 //! answers
 //! ```
 //!
-//! - `language` and `rule` name modules, by a URL or a path from the root. `linter add <name>`
+//! - `language` and `rule` name modules, by a URL or a path from the root. `stopslop add <name>`
 //!   writes these lines. A rule runs programs only when `run` says which.
 //! - `architect "<path>"` is preserved for older specs. Workflows use the project catalog.
 //! - `layer "<name>" "<path>"…` is a set of directories or files; `*` is one name and `**` any
 //!   number of them. Each directory a path matches is an instance of it: with `"apps/*"`, every
 //!   app is one. Layers nest, and those inside have paths from the instance around them. Those
 //!   beside each other are written the most generic first: each may use only those before it.
-//!   `describe` says how general it is and what it is for, which `linter overview` shows to who is
+//!   `describe` says how general it is and what it is for, which `stopslop overview` shows to who is
 //!   new here. The most general first: `std` would mean the same in any project, `external`
 //!   in another of a like domain, `domain` is what this one is about, `entrypoint` is where it
 //!   starts. With the rule `flow`, none may use what is more specific. Inside a layer that says it,
 //!   what it is for is enough.
 //! - Any other line is a check: a rule's name, and what that takes. A `path=` it takes is written as a
 //!   layer's path: `**/*.rs` is in every directory. At the top it holds
-//!   everywhere, in a layer for what is in it. `linter describe <rule>` says what it takes.
-//! - `except "<path>"… reason="…"` in a check leaves files out of it. For one place, a comment above
-//!   it does, and has to say why: `linter:allow <rule> -- <why>`, or `linter:allow-file` for a file.
+//!   everywhere, in a layer for what is in it. `stopslop describe <rule>` says what it takes.
+//! - `except "<path>"… reason="…"` in a check leaves files out of it.
+//! - `allow` checks source comments. Start the first line of a regular comment with
+//!   `stopslop:allow <rule> -- <reason>`. Put it after code for that line, or directly above a
+//!   statement or declaration for its full span. Use `stopslop:allow-file <rule> -- <reason>`
+//!   for the whole file. Use the rule name from the spec. Missing reasons, unknown rules and
+//!   unused allowances are reported. Firm findings cannot be suppressed.
 //! - `ignore` leaves files out of everything, beside what Git ignores. `tests` says what more is
 //!   test code as a whole: what a language has its tests in, or marks as one, is known already.
 //!
@@ -50,12 +54,12 @@
 //! Whatever is written and means nothing is an error or a finding: a misspelled property, a path
 //! that matches no file, an allowance nothing needs.
 //!
-//! A spec has one form, which `linter fmt` writes and `check` asks for: languages, rules, what is left out,
+//! A spec has one form, which `stopslop fmt` writes and `check` asks for: languages, rules, what is left out,
 //! the checks of everything, then the layers, each with the comments above it.
 //!
-//! `linter lock` accepts the spec as it is, and pins every module by its SHA-256 in `arch.lock`;
-//! `check` refuses a spec that changed since. `arch.accepted`, when there is one, has what was wrong when
-//! `linter accept` was last run: later checks tell only what is new.
+//! `stopslop lock` records the current spec and pins each remote module by its SHA-256.
+//! `stopslop check` refuses a changed spec until it is locked again. It reports all current
+//! findings and counts justified exceptions separately. Firm findings cannot be exempted.
 
 use std::iter::successors;
 
@@ -75,8 +79,7 @@ impl Glossary {
         &self.0
     }
 
-    /// What of it speaks of `word`, a word of a spec itself as `tests`, under a line that says it is one; nothing when
-    /// no point does.
+    /// The glossary entries that mention this keyword or source directive.
     #[must_use]
     pub fn about(&self, word: &str) -> Option<String> {
         // A point speaks of it with it in backticks, alone or as it starts a line, as `` `except "<path>"` ``.
@@ -84,7 +87,11 @@ impl Glossary {
         let speaks = |point: &String| spans.iter().any(|span| point.contains(span));
         let points: Vec<String> = self.points().into_iter().filter(speaks).collect();
         (!points.is_empty()).then(|| {
-            let head = format!("`{word}` is a word of arch.spec itself; `linter describe arch.spec` has all of them.\n");
+            let head = if word == "allow" || word.starts_with("stopslop:") {
+                "Source comments\n".to_owned()
+            } else {
+                format!("`{word}` is a spec keyword. `stopslop describe stopslop.spec` has all of them.\n")
+            };
             let points = points.iter().map(|point| format!("- {point}"));
             [head].into_iter().chain(points).collect::<Vec<_>>().join("\n") + "\n"
         })

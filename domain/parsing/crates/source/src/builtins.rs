@@ -1,6 +1,7 @@
 //! Reuse verified grammars across reads of a project.
 use std::{
     collections::BTreeMap,
+    path::Path,
     sync::{Arc, LazyLock},
 };
 
@@ -20,6 +21,10 @@ use crate::{
 static DEFINITIONS: LazyLock<Result<Vec<(Location, Definition)>>> =
     LazyLock::new(languages::definitions);
 
+fn definitions() -> Result<&'static [(Location, Definition)]> {
+    DEFINITIONS.as_deref().map_err(|error| anyhow::anyhow!("{error:#}"))
+}
+
 fn readers(entries: &[Entry], definitions: &[(Location, Definition)]) -> Result<Sha256> {
     let mut modules = Vec::new();
     for (location, definition) in definitions {
@@ -34,7 +39,9 @@ fn readers(entries: &[Entry], definitions: &[(Location, Definition)]) -> Result<
             modules.push(bytes);
         }
     }
-    Ok(Sha256::of_parts(modules.iter().map(Vec::as_slice)))
+    // Discard snapshots that could contain declarations or text from linked files.
+    let policy = std::iter::once(b"rooted-v1".as_slice());
+    Ok(Sha256::of_parts(policy.chain(modules.iter().map(Vec::as_slice))))
 }
 
 /// One engine and the active grammars from the last successful read.
@@ -51,8 +58,19 @@ impl Builtins {
     /// # Errors
     /// When a definition is invalid or an active local reader cannot be read.
     pub fn reader_fingerprint(entries: &[Entry]) -> Result<Sha256> {
-        let definitions = DEFINITIONS.as_ref().map_err(|error| anyhow::anyhow!("{error:#}"))?;
-        readers(entries, definitions)
+        readers(entries, definitions()?)
+    }
+
+    /// Select the same first-party files as a full read, without loading grammars or packs.
+    ///
+    /// # Errors
+    /// A built-in language definition could not be read.
+    pub fn selection(entries: &[Entry], root: &Path) -> Result<Selection> {
+        let marks = definitions()?
+            .iter()
+            .filter(|(_, definition)| languages::applies(entries, definition))
+            .flat_map(|(_, definition)| &definition.installed);
+        Ok(Selection::from_marks(entries, root, marks))
     }
 
     /// Read first-party files with the currently applicable built-in languages.
@@ -92,7 +110,7 @@ mod tests {
 
     #[test]
     fn active_reader_changes() -> Result<()> {
-        let folder = std::env::temp_dir().join(format!("linter-readers-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("stopslop-readers-{}", std::process::id()));
         fs::create_dir_all(&folder)?;
         let module = folder.join("local.wasm");
         let mut python: Definition = include_str!("../../../languages/python.toml").parse()?;

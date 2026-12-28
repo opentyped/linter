@@ -12,7 +12,7 @@ use crate::{
     contract::code::{self, Kind},
 };
 
-/// One file as the linter reads its language, test code left out. A file in no language has nothing of it.
+/// One file as Stopslop reads its language, test code left out. A file in no language has nothing of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Code {
     path: Path,

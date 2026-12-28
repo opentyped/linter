@@ -10,8 +10,18 @@ use crate::Index;
 
 pub(super) fn answer(index: &Index, targets: &[String], depth: u32) -> Result<Vec<Item>> {
     let expand::Selection { items: selected, mut roots } = expand::resolve(index, targets)?;
-    // A line outside a symbol can still affect users of the enclosing file.
-    for item in &selected {
+    include_files(index, &selected, &mut roots)?;
+    let mut items = consumers(index, &roots, depth)?;
+    affected(index, &selected, &mut items)?;
+    expand::possible(index, &roots, &mut items)?;
+    let selected: BTreeSet<_> = selected.into_iter().map(|item| item.target).collect();
+    items.retain(|item| !selected.contains(&item.target));
+    Ok(expand::unique(items))
+}
+
+/// A line outside a symbol can still affect users of the enclosing file.
+fn include_files(index: &Index, selected: &[Item], roots: &mut Vec<Declaration>) -> Result<()> {
+    for item in selected {
         if item.line.is_some()
             && !roots
                 .iter()
@@ -21,7 +31,10 @@ pub(super) fn answer(index: &Index, targets: &[String], depth: u32) -> Result<Ve
             roots.extend(file.into_iter().find(|d| d.kind == Kind::File));
         }
     }
-    let mut items = consumers(index, &roots, depth)?;
+    Ok(())
+}
+
+fn affected(index: &Index, selected: &[Item], items: &mut Vec<Item>) -> Result<()> {
     let paths: BTreeSet<_> = selected.iter().map(|item| item.path.clone()).collect();
     let paths = paths.into_iter().collect::<Vec<_>>();
     let mut tests: BTreeSet<_> =
@@ -31,10 +44,7 @@ pub(super) fn answer(index: &Index, targets: &[String], depth: u32) -> Result<Ve
             items.push(Item::file(&path, "test"));
         }
     }
-    expand::possible(index, &roots, &mut items)?;
-    let selected: BTreeSet<_> = selected.into_iter().map(|item| item.target).collect();
-    items.retain(|item| !selected.contains(&item.target));
-    Ok(expand::unique(items))
+    Ok(())
 }
 
 /// A consumer reached from multiple selections belongs at its shortest distance.

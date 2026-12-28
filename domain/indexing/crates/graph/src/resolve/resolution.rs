@@ -44,7 +44,7 @@ impl Resolution {
 
     /// The namespace spans all of its files. An unknown member cannot be assigned to any of them.
     pub(super) fn namespace(place: &Place) -> Self {
-        if place.rest.is_empty() { Self::Several(place.files.to_vec()) } else { Self::UNKNOWN }
+        if place.rest.is_empty() { Self::files(place.files.to_vec()) } else { Self::UNKNOWN }
     }
 
     /// Somewhere in `files`: none, one, or all of them.

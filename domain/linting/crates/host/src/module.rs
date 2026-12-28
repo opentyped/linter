@@ -18,7 +18,7 @@ use crate::{
 /// A rule's module, as the lock has it, made ready to run.
 pub(crate) struct Module {
     ready: RulePre<Guest>,
-    /// What the rule's line of arch.spec lets it run.
+    /// What the rule's line of stopslop.spec lets it run.
     permissions: Vec<Permission>,
 }
 
@@ -92,7 +92,7 @@ pub(crate) enum Rejection {
     NotARule,
     /// The module of the rule is no component.
     NotAComponent(String),
-    /// The module of the rule was built for another version of the linter.
+    /// The module of the rule was built for another version of Stopslop.
     OtherVersion(String),
 }
 
@@ -103,7 +103,7 @@ impl Display for Rejection {
             Self::NotAComponent(rule) => write!(f, "loading rule `{rule}`"),
             Self::OtherVersion(rule) => write!(
                 f,
-                "rule `{rule}` was built for another version of the linter: `linter upgrade` \
+                "rule `{rule}` was built for another version of Stopslop: `stopslop upgrade` \
                  takes this one's, and one of your own has to be built again"
             ),
         }
@@ -160,7 +160,7 @@ mod tests {
         assert_ne!(this, before);
         let old = format!("{before}\n{rest}");
         let error = format!("{:#}", load(&old).err().unwrap());
-        let said = "rule `nothing` was built for another version of the linter";
+        let said = "rule `nothing` was built for another version of Stopslop";
         assert!(error.starts_with(said), "{error}");
     }
 }

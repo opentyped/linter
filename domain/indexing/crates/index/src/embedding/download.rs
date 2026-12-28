@@ -29,7 +29,7 @@ impl Download {
     /// Ordinary queries must never fetch model data on a cache miss.
     pub(super) fn cached(&self, cache: &Cache) -> Result<Vec<u8>> {
         cache.get(self.sha256).context(error::Error::unavailable(
-            "Cannot read the cached search model. Run `linter search init` to restore it.",
+            "Cannot read the cached search model. Run `stopslop search init` to restore it.",
         ))
     }
 
@@ -54,7 +54,7 @@ mod tests {
         let part = Download::new("not a download address", &digest)?;
         let failure = error::Error::from(part.cached(&Cache::locate()?).unwrap_err());
         assert_eq!(failure.kind, error::Kind::Unavailable);
-        assert!(failure.to_string().contains("linter search init"));
+        assert!(failure.to_string().contains("stopslop search init"));
         Ok(())
     }
 }

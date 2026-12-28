@@ -18,11 +18,17 @@ pub struct Excerpt {
 
 impl Excerpt {
     /// The `lines` of `text`: those it has, where they go past its end.
-    pub(crate) fn of(text: &str, lines: Lines) -> Self {
+    #[must_use]
+    pub fn of(text: &str, lines: Lines) -> Self {
         let first = lines.first.max(Line::from(1));
-        let count = u32::from(lines.last).saturating_sub(first.index() as u32) as usize;
-        let taken = text.lines().skip(first.index()).take(count);
-        Self { first, lines: taken.map(str::to_owned).collect() }
+        Self { first, lines: lines.select(text).map(str::to_owned).collect() }
+    }
+
+    /// The inclusive range actually shown, clipped to the end of the file.
+    #[must_use]
+    pub fn range(&self) -> Option<Lines> {
+        let offset = self.lines.len().checked_sub(1)? as u32;
+        Some(Lines { first: self.first, last: (u32::from(self.first) + offset).into() })
     }
 
     /// What is written on them, without their numbers.

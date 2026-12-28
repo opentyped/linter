@@ -1,0 +1,13 @@
+body: |
+  # Single responsibility: define the boundary before coding
+
+  - Before adding or changing a type, finish this sentence in domain terms.
+    “A ___ represents ___, guarantees ___ and leaves ___ to ___.”
+  - Write a real call and its expected result. Read it without the caller’s code.
+    The receiver names the owner, the verb names the operation and the arguments name its inputs.
+  - Test the boundary with a close counterexample. If an unrelated rule could change the
+    operation, give it to the owner of that rule.
+
+  A `Vector2D` represents a displacement in a plane. Addition combines corresponding components.
+  `offset.plus(delta)` adds `(2, 3)` and `(4, -1)` to produce `(6, 2)`.
+  `canvas.draw(offset)` belongs to the canvas. Changing how arrows look cannot change vector addition.
