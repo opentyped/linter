@@ -16,10 +16,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        on: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-26]
+        include:
+          - { on: ubuntu-22.04, arch: x86_64 }
+          - { on: ubuntu-22.04-arm, arch: aarch64 }
+          - { on: macos-15-intel, arch: x86_64 }
+          - { on: macos-26, arch: arm64 }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 6
     steps:
+      - name: Confirm the installer runs on ${{ matrix.arch }}
+        run: test "$(uname -m)" = "${{ matrix.arch }}"
       - name: Use an empty home and cache without a checkout
         run: |
           home=$(mktemp -d)
