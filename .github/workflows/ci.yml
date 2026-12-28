@@ -22,6 +22,16 @@ jobs:
       - run: npm ci && npm test && npm run build
         working-directory: apps/stopslop/ui
       - run: cargo modules --locked
-      - run: cargo test --workspace --locked
+      - name: Test the Rust workspace
+        shell: bash
+        env: { CARGO_TERM_COLOR: never }
+        run: |
+          log="$RUNNER_TEMP/rust-tests.log"
+          cargo test --workspace --locked 2>&1 | tee "$log" || {
+            code=$?
+            # Show test names on the public check without copying failure output.
+            awk '/^test [[:alnum:]_:]+ \.\.\. FAILED$/ { print "::error title=Rust test failed::" $2 }' "$log"
+            exit "$code"
+          }
       # Integration tests compare the UI contract and build the CLI used here.
       - run: target/debug/stopslop check
