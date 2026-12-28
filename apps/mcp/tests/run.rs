@@ -143,7 +143,7 @@ fn only_the_public_contract_is_offered() -> Result<()> {
         ("catalog_read", "id kind"),
         ("catalog_save", "item"),
         ("docs_templates_read", "id"),
-        ("docs_templates_create", "description id max_chars sections starter"),
+        ("docs_templates_create", "description id max_chars rules sections starter"),
         ("docs_read", "folder id path stale"),
         ("docs_save", "body files folders id location revision template"),
         (annotations::READ, "group id offset path stale workflow_id"),

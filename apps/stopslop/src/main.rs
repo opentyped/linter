@@ -41,7 +41,7 @@ enum Task {
     Command(Command),
     /// Create stopslop/stopslop.db and ignore /stopslop/ in Git. Run seed next.
     Init,
-    /// Overwrite bundled skills and tasks by ID. Install missing workflows and templates.
+    /// Refresh bundled skills, tasks and unchanged default templates. Add missing workflows.
     Seed,
     /// Find code and follow dependencies.
     #[command(subcommand, version)]

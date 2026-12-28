@@ -1,7 +1,58 @@
-//! Project templates created through MCP.
+//! Published and project templates through MCP.
 use super::{Agent, empty_repository};
 use anyhow::{Context as _, Result};
 use serde_json::json;
+
+#[test]
+fn published_example_saves_and_invalid_replacement_preserves_it() -> Result<()> {
+    let place = empty_repository("templates-example")?;
+    let mut agent = Agent::at(&place)?;
+    let template = agent.reply("docs_templates_read", &json!({"id":"concepts"}))?;
+    let example = template["example"].as_str().context("missing example")?;
+    let mut lines: Vec<_> = example.split('\n').collect();
+    let row = |cell: &str| lines.iter().position(|line| line.starts_with(cell));
+    let file = row("| `File` |").context("File row")?;
+    let files = row("| `Files` |").context("Files row")?;
+    assert!(file < files);
+
+    let key = json!({"id":"storage"});
+    let prose = example.replace(lines[files], "Files are a collection of files.");
+    let mut doc = json!({"id":"storage","template":"concepts","body":prose});
+    let (error, failed) = agent.call("docs_save", &doc)?;
+    assert!(failed, "{error}");
+
+    doc["body"] = json!(example);
+    agent.reply("docs_save", &doc)?;
+    let saved = agent.reply("docs_read", &key)?;
+    assert_eq!(saved["body"], example);
+
+    lines.swap(file, files);
+    doc["body"] = json!(lines.join("\n"));
+    doc["revision"] = json!(saved["revision"].as_str().context("missing revision")?);
+    agent.refused("docs_save", &doc, "earlier row")?;
+    assert_eq!(agent.reply("docs_read", &key)?, saved);
+    Ok(())
+}
+
+#[test]
+fn project_template_accepts_starter_and_rules() -> Result<()> {
+    let place = empty_repository("templates-rules")?;
+    let mut agent = Agent::at(&place)?;
+    let template = agent.reply("docs_templates_read", &json!({"id":"concepts"}))?;
+    let starter = template["starter"].as_str().context("missing starter")?;
+    assert!(starter.starts_with("# "));
+    let rules = &template["rules"];
+    assert!(!rules.is_null() && rules != &json!([]) && rules != &json!({}));
+    let input = json!({
+        "id": "storage", "description": "Describe storage.",
+        "starter": starter, "sections": template["sections"], "rules": rules
+    });
+    let created = agent.reply("docs_templates_create", &input)?;
+    assert_eq!(created["starter"], starter);
+    assert_eq!(&created["rules"], rules);
+    assert_eq!(agent.reply("docs_templates_read", &json!({"id":"storage"}))?, created);
+    Ok(())
+}
 
 #[test]
 fn created_template_is_listed_and_used_for_documents() -> Result<()> {

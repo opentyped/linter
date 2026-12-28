@@ -3,9 +3,10 @@ when: Reviewing existing documents or verifying a rewrite.
 skills: [representation/documentation]
 goal: |
   Start with `docs_read()`. Cover every document unless the request narrows the scope.
-  Include fresh documents. Read templates with `docs_templates_read()`.
+  Include fresh documents. Read each template's rules and examples with `docs_templates_read()`.
   Work one id at a time. Read the body with `docs_read(id=...)`. Check claims against
-  linked sources, tests and recorded decisions. Flag conflicts instead of guessing.
+  linked sources, tests and recorded decisions. For concepts, locate every named entity and
+  verify its parts in fields, members or variants. Flag missing evidence and template violations.
   During review, record the id, words, decisions and edge cases to preserve. Identify
   specific cuts or mark the text worth keeping. Do not edit. In plan mode, call
   `docs_read()` again. Report added, removed or changed ids by comparing revisions.

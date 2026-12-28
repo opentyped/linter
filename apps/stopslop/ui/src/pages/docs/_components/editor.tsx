@@ -8,6 +8,7 @@ import { documentLink } from '@/api/routes';
 import { type Catalog, dirty, type Draft, problem, type Session } from '@/pages/docs/model';
 
 import { Dependencies, Overview } from './dependencies';
+import { TemplateRules } from './template-rules';
 
 type Props = {
   readOnly: boolean;
@@ -25,7 +26,12 @@ function Review({ session, change, catalog }: Pick<Props, 'session' | 'change' |
   if (!current) return null;
   return (
     <>
-      {current.stale && (
+      {current.template_violation && (
+        <div className="docs-warning" role="status">
+          <b>Saved version</b> · {current.template_violation}
+        </div>
+      )}
+      {current.stale && current.changed.length > 0 && (
         <div className="docs-warning" role="status">
           <b>Added, changed or deleted</b> · Review these paths and remove missing file links.
           {current.changed.map((path) => (
@@ -107,17 +113,31 @@ function DocumentStatus({
   );
 }
 
-function DocumentSize({ text, limit }: { text: string; limit: number }) {
+function DocumentFooter({
+  session,
+  limit,
+  issue,
+}: {
+  session: Session;
+  limit: number;
+  issue?: string;
+}) {
+  const text = session.draft.body;
+  const feedback =
+    issue === (session.incoming ?? session.base)?.template_violation ? undefined : issue;
   const words = text.match(/\P{White_Space}+/gu)?.length ?? 0;
   return (
-    <>
+    <LibraryFooter>
+      <span className="docs-grow" role={feedback ? 'status' : undefined}>
+        {feedback}
+      </span>
       <span>
         {words.toLocaleString()} {words === 1 ? 'word' : 'words'}
       </span>
       <span>
         {Array.from(text).length.toLocaleString()} / {limit.toLocaleString()} characters
       </span>
-    </>
+    </LibraryFooter>
   );
 }
 
@@ -153,6 +173,7 @@ function Editable({ session, catalog, busy, operation, change, submit }: Props) 
           changed={(incoming ?? base)?.changed ?? []}
           edit={edit}
         />
+        <TemplateRules template={template} />
       </fieldset>
       <div className="docs-markdown">
         <Markdown
@@ -164,12 +185,7 @@ function Editable({ session, catalog, busy, operation, change, submit }: Props) 
           }}
         />
       </div>
-      <LibraryFooter>
-        <span className="docs-grow" role={issue ? 'status' : undefined}>
-          {issue}
-        </span>
-        <DocumentSize text={draft.body} limit={template.max_chars} />
-      </LibraryFooter>
+      <DocumentFooter session={session} limit={template.max_chars} issue={issue} />
     </div>
   );
 }

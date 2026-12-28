@@ -5,6 +5,7 @@ import { type SubmitEvent, useRef, useState } from 'react';
 
 import { Loading } from '@/_components/loading';
 import { Markdown } from '@/_components/markdown';
+import { trimWhitespace } from '@/_components/markdown/whitespace';
 import { createTemplate } from '@/api/http';
 import { draftGuard } from '@/route';
 
@@ -68,7 +69,21 @@ type FormProps = Props & { cancel: () => void; saving: boolean; setState: (state
 
 function metadataChanged(form: HTMLFormElement) {
   const data = new FormData(form);
-  return !!data.get('id') || !!data.get('purpose') || data.get('limit') !== String(maxChars);
+  return (
+    !!data.get('id') ||
+    !!data.get('purpose') ||
+    !!data.get('rules') ||
+    data.get('limit') !== String(maxChars)
+  );
+}
+
+function writingRules(data: FormData) {
+  const rules = (data.get('rules') as string).split(/\r?\n/).map(trimWhitespace).filter(Boolean);
+  if (rules.length > 100) return 'Use at most 100 writing rules.';
+  if (new Set(rules).size !== rules.length) return 'Remove duplicate writing rules.';
+  if (rules.some((rule) => Array.from(rule).length > 1000))
+    return 'Limit each writing rule to 1,000 characters.';
+  return rules;
 }
 
 function TemplateForm({ onCreated, cancel, saving, setState }: FormProps) {
@@ -78,6 +93,7 @@ function TemplateForm({ onCreated, cancel, saving, setState }: FormProps) {
 
   function changed(text: string) {
     if (!form.current || saving) return;
+    report('');
     setState(text || metadataChanged(form.current) ? 'dirty' : 'open');
   }
 
@@ -85,6 +101,11 @@ function TemplateForm({ onCreated, cancel, saving, setState }: FormProps) {
     event.preventDefault();
     if (saving) return;
     const data = new FormData(event.currentTarget);
+    const rules = writingRules(data);
+    if (typeof rules === 'string') {
+      report(rules);
+      return;
+    }
     setState('saving');
     report('');
     try {
@@ -94,6 +115,7 @@ function TemplateForm({ onCreated, cancel, saving, setState }: FormProps) {
         max_chars: Number(data.get('limit')),
         starter,
         sections: data.getAll('section').map(String),
+        ...(rules.length ? { rules } : {}),
       });
       onCreated(template);
     } catch (cause) {
@@ -152,6 +174,13 @@ function Metadata({ disabled }: { disabled: boolean }) {
       <label>
         Maximum characters
         <input type="number" name="limit" required min={1} max={maxChars} defaultValue={maxChars} />
+      </label>
+      <label>
+        <span>
+          Writing rules{' '}
+          <small>Optional · One per line, up to 100 rules of 1,000 characters each</small>
+        </span>
+        <textarea name="rules" rows={2} />
       </label>
     </Fields>
   );
@@ -265,7 +294,14 @@ const Fields = styled.fieldset`
   label:nth-child(2) {
     flex: 3 1 240px;
   }
-  input {
+  label:last-child {
+    flex-basis: 100%;
+  }
+  textarea {
+    resize: vertical;
+  }
+  input,
+  textarea {
     padding: 8px 10px;
     background: transparent;
     color: inherit;
@@ -275,7 +311,8 @@ const Fields = styled.fieldset`
     border-radius: 6px;
     min-width: 0;
   }
-  input:focus {
+  input:focus,
+  textarea:focus {
     outline: 2px solid var(--template-blue);
   }
 `;

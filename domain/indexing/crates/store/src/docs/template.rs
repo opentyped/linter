@@ -4,13 +4,32 @@ use error::{Error, Kind};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 
-/// Editor prompts and validation limits from the project's template catalog.
+/// The Markdown structure checked when a document is saved or reviewed.
+#[derive(Debug, Default, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "lowercase")]
+enum TemplateShape {
+    #[default]
+    Sections,
+    Entities,
+}
+
+/// Writing rules and validation constraints from the project's template catalog.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 #[schema(as = DocumentTemplate)]
 pub struct Template {
     pub(super) id: String,
     #[serde(flatten)]
     content: Outline,
+    #[serde(default)]
+    #[schema(required)]
+    shape: TemplateShape,
+    /// Instructions for authors and reviewers. The shape and limits are enforced on save.
+    #[serde(default)]
+    #[schema(required)]
+    rules: Vec<String>,
+    /// A complete example, separate from the empty starter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    example: Option<String>,
     max_chars: usize,
     min_files: usize,
     max_files: usize,
@@ -31,24 +50,12 @@ fn body_error(message: &str) -> Error {
 }
 
 impl Template {
-    fn outline(
-        id: &'static str,
-        description: &'static str,
-        starter: &'static str,
-        sections: &'static [&'static str],
-    ) -> Self {
-        Self::from_input(CreateTemplate {
-            id: id.into(),
-            description: description.into(),
-            starter: starter.into(),
-            sections: sections.iter().map(|s| String::from(*s)).collect(),
-            max_chars: None,
-        })
-    }
-
     pub(super) fn from_input(input: CreateTemplate) -> Self {
         Self {
             id: input.id,
+            shape: TemplateShape::Sections,
+            rules: input.rules,
+            example: None,
             content: Outline {
                 description: input.description,
                 starter: input.starter,
@@ -67,18 +74,36 @@ impl Template {
             .find(|t| t.id == id)
             .context(Kind::NotFound.message("unknown document template"))
     }
+}
+
+impl Template {
     fn note() -> Self {
         Self {
-            id: "note".into(),
-            content: Outline {
-                description: "A short note about one file.".into(),
-                starter: String::new(),
-                sections: Vec::new(),
-            },
             max_chars: 2000,
             min_files: 1,
             max_files: 1,
             folder_allowed: false,
+            ..Self::from_input(CreateTemplate::outline(
+                "note",
+                "A short note about one file.",
+                "",
+                &[],
+                &["Record one constraint or exception a reader could miss in the linked file."],
+            ))
+        }
+    }
+
+    fn concepts() -> Self {
+        Self {
+            shape: TemplateShape::Entities,
+            example: Some(super::entities::EXAMPLE.into()),
+            ..Self::from_input(CreateTemplate::outline(
+                "concepts",
+                "The code entities a package owns and how they fit together.",
+                super::entities::STARTER,
+                &["Entities"],
+                super::entities::RULES,
+            ))
         }
     }
 }
@@ -86,45 +111,14 @@ impl Template {
 pub(super) fn defaults() -> [Template; 6] {
     [
         Template::note(),
-        Template::outline(
-            "goal",
-            "The project's purpose and boundaries.",
-            "# Goal\n\n## Principles\n\n## Not doing\n",
-            &["Principles", "Not doing"],
-        ),
-        Template::outline(
-            "objective",
-            "A verifiable outcome.",
-            "# Title\n\n## Outcome\n\n## Acceptance\n",
-            &["Outcome", "Acceptance"],
-        ),
-        Template::outline(
-            "requirements",
-            "Inputs, outputs, constraints and exclusions.",
-            "# Requirements\n\n## What it is given\n\n## What it gives back\n\n## Rules\n\n## No requirements\n",
-            &["What it is given", "What it gives back", "Rules", "No requirements"],
-        ),
-        Template::outline(
-            "concepts",
-            "Responsibilities, composition, dependency order and design decisions.",
-            "# Concepts\n\n## 1. The concepts\n\n## 2. How the smaller make the larger\n\n## 3. The order\n\n## 4. Main flows\n\n## 5. Where cases differ\n\n## Decided\n",
-            &[
-                "1. The concepts",
-                "2. How the smaller make the larger",
-                "3. The order",
-                "4. Main flows",
-                "5. Where cases differ",
-                "Decided",
-            ],
-        ),
-        Template::outline(
-            "process",
-            "A repeatable procedure.",
-            "# Title\n\n## Steps\n\n## Checks\n",
-            &["Steps", "Checks"],
-        ),
+        Template::from_input(CreateTemplate::goal()),
+        Template::from_input(CreateTemplate::objective()),
+        Template::from_input(CreateTemplate::requirements()),
+        Template::concepts(),
+        Template::from_input(CreateTemplate::process()),
     ]
 }
+
 impl Template {
     pub(super) fn validate(&self, id: &str, count: usize, body: &str) -> Result<()> {
         self.validate_target(id, count)?;
@@ -137,10 +131,11 @@ impl Template {
 
     fn validate_markdown(&self, body: &str, require_content: bool) -> Result<()> {
         self.text(body)?;
-        if !self.content.sections.is_empty() {
-            self.content.headings(body, require_content, &self.id)?;
+        match self.shape {
+            TemplateShape::Entities => super::entities::validate(body),
+            TemplateShape::Sections if self.content.sections.is_empty() => Ok(()),
+            TemplateShape::Sections => self.content.headings(body, require_content, &self.id),
         }
-        Ok(())
     }
 
     fn validate_target(&self, id: &str, count: usize) -> Result<()> {

@@ -8,6 +8,7 @@ import { useReplace } from '@/route';
 
 import type { Template } from '../model';
 import { NewTemplate } from './new-template';
+import { TemplateRules } from './template-rules';
 
 export function Templates({
   templates,
@@ -61,6 +62,7 @@ export function Templates({
           <Details>
             <p>{current.description}</p>
             <Limits template={current} />
+            <TemplateRules template={current} preview />
             <Sample>
               <Markdown
                 label={current.starter ? 'Starter Markdown' : 'Starter Markdown · Blank document'}
@@ -80,6 +82,10 @@ function Limits({ template }: { template: Template }) {
   const { sections } = template;
   return (
     <Facts>
+      <div>
+        <dt>Structure</dt>
+        <dd>{template.shape === 'entities' ? 'Entities table' : 'Markdown sections'}</dd>
+      </div>
       <div>
         <dt>Character limit</dt>
         <dd>{template.max_chars.toLocaleString()}</dd>
@@ -128,6 +134,7 @@ const Facts = styled.dl`
 `;
 
 const Sample = styled.div`
+  margin-top: 16px;
   > div {
     --md-height: max(290px, calc(100dvh - 300px));
   }

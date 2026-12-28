@@ -1,5 +1,6 @@
 //! Reviewed project documents and the file contents they describe.
 mod create;
+mod entities;
 mod evidence;
 mod folders;
 mod input;
@@ -57,13 +58,16 @@ impl Markdown {
     }
 }
 
-/// A document whose evidence changed.
+/// A document requiring review of its sources or template.
 #[derive(Debug, Serialize)]
 pub struct Stale {
     /// Canonical slug.
     pub id: String,
     /// Changed or missing paths.
     pub changed: Vec<String>,
+    /// The saved Markdown fails its current template.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub template_violation: Option<String>,
 }
 
 /// List built-in document templates or return one template by id.
@@ -179,10 +183,11 @@ impl Filters<'_> {
             return Ok(None);
         }
         let live = sources.observe(&doc.evidence);
-        if doc.evidence.matches(&live, self.path, self.stale) {
-            return doc.summary(&live).map(Some);
+        if self.path.is_some_and(|path| !doc.evidence.covers(&live, path)) {
+            return Ok(None);
         }
-        Ok(None)
+        let summary = doc.summary(&live)?;
+        Ok(self.stale.is_none_or(|wanted| wanted == summary.stale).then_some(summary))
     }
 }
 
@@ -234,8 +239,8 @@ pub fn stale_in(db: &Connection, root: &Path) -> Result<Vec<Stale>> {
         Sources::new(root, docs.iter().any(|doc| !doc.evidence.links.folders.is_empty()))?;
     for doc in docs {
         let changed = doc.evidence.changed(&sources.observe(&doc.evidence));
-        if !changed.is_empty() {
-            result.push(Stale { id: doc.id, changed });
+        if !changed.is_empty() || doc.template_violation.is_some() {
+            result.push(Stale { id: doc.id, changed, template_violation: doc.template_violation });
         }
     }
     Ok(result)

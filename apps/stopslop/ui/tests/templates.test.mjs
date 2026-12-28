@@ -40,23 +40,7 @@ async function until(find) {
   assert.ok(find(), document.body.textContent.slice(-250));
 }
 
-test('create from an empty catalog, preview and reuse ordered starter headings', async (t) => {
-  let posted;
-  const create = Promise.withResolvers();
-  const save = Promise.withResolvers();
-  const files = Promise.withResolvers();
-  t.mock.method(globalThis, 'fetch', async (request) => {
-    const path = new URL(request.url).pathname;
-    if (path === '/api/selections') return files.promise;
-    if (path === '/api/docs/release-plan') return save.promise;
-    if (path === '/api/docs') return Response.json({ documents: [], folders: [] });
-    assert.equal(path, '/api/templates');
-    if (request.method === 'GET') return Response.json([]);
-    assert.equal(request.method, 'POST');
-    posted = await request.json();
-    await create.promise;
-    return Response.json({ ...posted, min_files: 0, max_files: 10, folder_allowed: true });
-  });
+async function mount(t, mode) {
   const {
     module: { Docs },
   } = await runnerImport('./src/pages/docs/page.tsx', {
@@ -75,7 +59,29 @@ test('create from an empty catalog, preview and reuse ordered starter headings',
   t.after(async () => {
     await act(() => root.unmount());
   });
-  await act(async () => root.render(createElement(MemoryRouter, null, createElement(Docs))));
+  await act(async () =>
+    root.render(createElement(MemoryRouter, null, createElement(Docs, { mode }))),
+  );
+}
+
+test('create from an empty catalog, preview and reuse ordered starter headings', async (t) => {
+  let posted;
+  const create = Promise.withResolvers();
+  const save = Promise.withResolvers();
+  const files = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', async (request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/selections') return files.promise;
+    if (path === '/api/docs/release-plan') return save.promise;
+    if (path === '/api/docs') return Response.json({ documents: [], folders: [] });
+    assert.equal(path, '/api/templates');
+    if (request.method === 'GET') return Response.json([]);
+    assert.equal(request.method, 'POST');
+    posted = await request.json();
+    await create.promise;
+    return Response.json({ ...posted, min_files: 0, max_files: 10, folder_allowed: true });
+  });
+  await mount(t);
   await until(() => button('Templates'));
   await click('Templates');
   await click('New template');
@@ -110,6 +116,8 @@ test('create from an empty catalog, preview and reuse ordered starter headings',
   });
   assert.equal(button('release').getAttribute('aria-pressed'), 'true');
   assert.match(document.body.textContent, /Optional files and directories/);
+  assert.equal(document.querySelector('dd').textContent, 'Markdown sections');
+  assert.equal(document.querySelector('.docs-work details'), null);
   await click('Documents');
   await until(() => button('+ New document')?.disabled === false);
   await click('+ New document');
@@ -148,4 +156,182 @@ test('create from an empty catalog, preview and reuse ordered starter headings',
   assert.equal(document.querySelector('.docs-meta input').value, 'release-plan');
   assert.ok(!button('Save document').disabled);
   assert.doesNotMatch(document.body.textContent, /Saving document/);
+});
+
+test('custom rules are optional, distinct, counted by code point and previewed in order', async (t) => {
+  const posts = [];
+  t.mock.method(globalThis, 'fetch', async (request) => {
+    if (request.method === 'GET') return Response.json([]);
+    const body = await request.json();
+    posts.push(body);
+    return Response.json({ ...body, shape: 'sections' });
+  });
+  await mount(t, 'templates');
+  await until(() => button('New template'));
+  await click('New template');
+  const form = document.querySelector('form');
+  form.elements.namedItem('id').value = 'handoff';
+  form.elements.namedItem('purpose').value = 'Plan a handoff';
+  const field = form.elements.namedItem('rules');
+  const rules = Array.from({ length: 99 }, (_, i) => 'Rule ' + i);
+  rules.push('📄'.repeat(1000));
+  for (const [value, message] of [
+    ['Name the owner.\n Name the owner. ', /duplicate/],
+    [rules.join('\n') + '\nExtra', /100 writing rules/],
+    ['📄'.repeat(1001), /1,000 characters/],
+  ]) {
+    field.value = value;
+    await click('Create template');
+    assert.match(form.querySelector('[role=alert]').textContent, message);
+    assert.equal(posts.length, 0);
+  }
+  field.value = '  ' + rules.join(' \r\n') + '\n\t \n\u0085\n';
+  await click('Create template');
+  assert.deepEqual(posts, [
+    {
+      id: 'handoff',
+      description: 'Plan a handoff',
+      max_chars: 100000,
+      starter: '',
+      sections: [],
+      rules,
+    },
+  ]);
+  const guide = document.querySelector('.docs-work details');
+  assert.ok(guide.open);
+  assert.deepEqual(
+    [...guide.querySelectorAll('li')].map((item) => item.textContent),
+    rules,
+  );
+});
+
+const entities = {
+  id: 'types',
+  description: 'Describe the source model',
+  shape: 'entities',
+  rules: ['Use code names.', 'Define leaves first.'],
+  sections: ['Entities'],
+  starter:
+    '# Source model\n\n## Entities\n\n| Entity | Definition | Parts |\n| --- | --- | --- |\n| | | |',
+  example: [
+    '# Project files',
+    '## Entities',
+    '| Entity | Definition | Parts |',
+    '| --- | --- | --- |',
+    '| `File` | One source file. | — |',
+    '| `Files` | The project’s source files. | `File` |',
+  ].join('\n'),
+  folder_allowed: true,
+  min_files: 0,
+  max_files: 10,
+  max_chars: 10000,
+};
+const legacy = {
+  id: 'source/files',
+  title: 'Source files',
+  template: entities.id,
+  revision: '7',
+  body: '# Source files\n\nSee [the source](src/line.rs#L1).',
+  location: 'src',
+  files: ['src/line.rs'],
+  folders: ['src'],
+  stale: true,
+  changed: [],
+  template_violation: 'Rewrite this essay as an Entities table.',
+};
+
+function serveDocument(t, doc) {
+  const writes = [];
+  t.mock.method(globalThis, 'fetch', async (request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/templates') return Response.json([entities]);
+    if (path === '/api/docs') return Response.json({ documents: [doc], folders: ['src'] });
+    assert.equal(path, '/api/docs/source%2Ffiles');
+    if (request.method === 'GET') return Response.json(doc);
+    const body = await request.json();
+    writes.push(body);
+    return Response.json({
+      ...doc,
+      ...body,
+      revision: '8',
+      stale: false,
+      changed: [],
+      template_violation: null,
+    });
+  });
+  return writes;
+}
+
+test('template details show only the example supplied by the template', async (t) => {
+  const withoutExample = { ...entities, id: 'plain', example: undefined };
+  const exampleOnly = {
+    ...entities,
+    id: 'guide',
+    shape: 'sections',
+    rules: [],
+    example: '# Guide',
+  };
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json([entities, withoutExample, exampleOnly]),
+  );
+  await mount(t, 'templates');
+  await until(() => button('types'));
+  const example = () => document.querySelector('.docs-work details pre');
+  assert.equal(document.querySelector('.docs-work dd').textContent, 'Entities table');
+  assert.equal(example().textContent, entities.example);
+  await click('plain');
+  assert.equal(example(), null);
+  assert.doesNotMatch(document.querySelector('.docs-work summary').textContent, /Example/);
+  await click('guide');
+  assert.equal(document.querySelector('.docs-work dd').textContent, 'Markdown sections');
+  assert.equal(example().textContent, exampleOnly.example);
+});
+
+test('a saved essay stays readable with its template violation and no fictitious changed paths', async (t) => {
+  serveDocument(t, legacy);
+  await mount(t, 'read');
+  await until(() => document.querySelector('.docs-work a[href="src/line.rs#L1"]'));
+  assert.ok(document.querySelector('.docs-list').textContent.includes(legacy.template_violation));
+  assert.ok(
+    document.querySelector('.docs-warning').textContent.includes(legacy.template_violation),
+  );
+  assert.doesNotMatch(document.body.textContent, /Added, changed or deleted/);
+  assert.ok(document.querySelector('a[href="#/docs/documents/source/files"]'));
+});
+
+test('the editor guides an entities rewrite and preserves the Markdown and source links', async (t) => {
+  const writes = serveDocument(t, { ...legacy, changed: legacy.files });
+  await mount(t);
+  await until(() => button('Save document') && document.querySelector('.docs-work .cm-content'));
+  const work = document.querySelector('.docs-work');
+  assert.equal(work.textContent.split(legacy.template_violation).length, 2);
+  assert.deepEqual(
+    [...work.querySelectorAll('.docs-warning code')].map((el) => el.textContent),
+    legacy.files,
+  );
+  assert.doesNotMatch(work.textContent, /reflect the file changes/);
+  assert.ok(button('Save document').disabled);
+  const guide = work.querySelector('details');
+  assert.equal(guide.open, false);
+  assert.equal(guide.querySelector('pre').textContent, entities.example);
+  assert.deepEqual(
+    [...guide.querySelectorAll('li')].map((el) => el.textContent),
+    entities.rules,
+  );
+  const editor = EditorView.findFromDOM(work.querySelector('.cm-content'));
+  const replace = (insert) =>
+    act(async () => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert } }));
+  assert.equal(editor.state.doc.toString(), legacy.body);
+  await replace(entities.starter);
+  assert.match(work.querySelector('.docs-footer').textContent, /Line 7.*name/);
+  assert.ok(button('Save document').disabled);
+  const body = entities.example.replace('One source file.', '[One file](src/line.rs#L1).');
+  await replace(body);
+  assert.ok(work.querySelector('table a[href="src/line.rs#L1"]'));
+  assert.ok(!button('Save document').disabled);
+  await click('Save document');
+  const { id, template, files, folders, location, revision } = legacy;
+  assert.deepEqual(writes, [{ id, template, files, folders, location, revision, body }]);
+  assert.equal(work.querySelector('.docs-warning'), null);
+  assert.ok(!document.body.textContent.includes(legacy.template_violation));
 });

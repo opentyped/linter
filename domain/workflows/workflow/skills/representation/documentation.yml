@@ -3,8 +3,11 @@ body: |
 
   - Ask what a reader would get wrong if a sentence vanished. Keep the decision, reason,
     constraint or exception that prevents that mistake.
-  - State each rule once. Describe the public promise in requirements and the reason for
-    the design in concepts. Link to the owner instead of repeating its rules.
+  - Read the template's rules and example before editing. Put caller guarantees in
+    requirements, code entities and their parts in concepts, and procedures in process.
+  - Check each concept against its declaration. Distinguish an item from a collection.
+    `Files` contains `File` only if it holds those files. Returning files from a query
+    proves no such relationship.
   - Cut introductions, recaps, praise and instructions to be careful. Replace a warning with
     the action, failure and recovery. Comment on why an order or exception matters.
   - Remove file inventories, current totals, version lists and code walkthroughs that a tool

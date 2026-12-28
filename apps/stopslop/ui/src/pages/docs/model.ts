@@ -1,3 +1,4 @@
+import { trimWhitespace, trimWhitespaceEnd } from '@/_components/markdown/whitespace';
 import { ApiError, getDoc, listDocs, listTemplates, putDoc, type Schema } from '@/api/http';
 
 export type Document = Schema['Document'];
@@ -107,6 +108,7 @@ export function validPath(path: string) {
 
 function structure(body: string, template: Template) {
   if (!body.trim() || body.includes('\0')) return 'Enter nonempty text without null characters.';
+  if (template.shape === 'entities') return entitiesProblem(body);
   if (!template.sections.length) return;
   const lines = body.split(/\r?\n/);
   const first = lines.findIndex((line) => line.trim() !== '');
@@ -170,8 +172,12 @@ function associationsChanged(base: Document, draft: Draft) {
 }
 
 function needsCorrection(base: Document, draft: Draft) {
-  const words = (text: string) => text.trim().replace(/\s+/g, ' ');
-  return (base.stale || associationsChanged(base, draft)) && words(base.body) === words(draft.body);
+  const content = (text: string) => text.replace(/\p{White_Space}/gu, '');
+  const changedSources = base.stale && (!base.template_violation || base.changed.length > 0);
+  return (
+    (changedSources || associationsChanged(base, draft)) &&
+    content(base.body) === content(draft.body)
+  );
 }
 
 export function problem({ draft, base }: Session, template: Template, catalog: Catalog) {
@@ -185,7 +191,8 @@ export function problem({ draft, base }: Session, template: Template, catalog: C
   if (issue) return issue;
   if (Array.from(draft.body).length > template.max_chars)
     return 'Shorten the document to fit the character limit.';
-  if (base && needsCorrection(base, draft)) return 'Update the text to reflect the file changes.';
+  if (base && needsCorrection(base, draft))
+    return base.template_violation ?? 'Update the text to reflect the file changes.';
   return structure(draft.body, template);
 }
 
@@ -205,4 +212,68 @@ export function sectionNames(starter: string) {
     if (heading.level === 2 && heading.name) names.add(heading.name);
   }
   return [...names];
+}
+
+function isName(value: string) {
+  return /^`[^`,|\\\p{White_Space}]+`$/u.test(value) && /[\p{Alphabetic}\p{Number}_$]/u.test(value);
+}
+
+function cells(line = '') {
+  if (!/^ {0,3}\|/.test(line) || line.includes('\\|')) return [];
+  const fields = line.replace(/[ \t]+$/u, '').split('|');
+  if (fields.length !== 5 || fields[4] !== '') return [];
+  return fields.slice(1, 4).map(trimWhitespace);
+}
+
+function partsProblem(parts: string, entity: string, earlier: Set<string>) {
+  if (parts === '—') return;
+  const seen = new Set<string>();
+  for (const item of parts.split(',')) {
+    const part = trimWhitespace(item);
+    if (!isName(part)) return 'Use — for a leaf or separate backticked parts with commas.';
+    if (part === entity) return 'An entity cannot be its own part.';
+    if (!earlier.has(part)) return 'Define each part in an earlier row.';
+    if (seen.has(part)) return 'List each part only once.';
+    seen.add(part);
+  }
+}
+
+function rowProblem(line: string, earlier: Set<string>) {
+  if (!line.trim()) return 'Remove the blank line inside the Entities table.';
+  const [entity, definition, parts] = cells(line);
+  if (entity === undefined) return 'Use only table rows with three cells between outer pipes.';
+  if (!isName(entity))
+    return 'Use a backticked name with a letter, number, _ or $ and no spaces, commas or backslashes.';
+  if (earlier.has(entity)) return 'Use a unique entity name.';
+  if (!definition) return 'Add a definition for this entity.';
+  const issue = partsProblem(parts ?? '', entity, earlier);
+  if (issue) return issue;
+  earlier.add(entity);
+}
+
+function entitiesProblem(body: string) {
+  const lines = trimWhitespaceEnd(body).split(/\r?\n/);
+  let index = 0;
+
+  function next() {
+    while (index < lines.length && !trimWhitespace(lines[index] ?? '')) index++;
+    return lines[index++];
+  }
+
+  const title = next() ?? '';
+  if (!/^ {0,3}#[ \t]/.test(title) || !/[^#\p{White_Space}]/u.test(title))
+    return 'Start with # followed by a meaningful title.';
+  if (!/^ {0,3}## Entities[ \t]*$/.test(next() ?? ''))
+    return 'Put ## Entities directly after the title with at most three leading spaces.';
+  if (cells(next()).join(' | ') !== 'Entity | Definition | Parts')
+    return 'Start the table with | Entity | Definition | Parts |.';
+  if (cells(lines[index++]).join(' | ') !== '--- | --- | ---')
+    return 'Put | --- | --- | --- | directly below the table header.';
+  if (index === lines.length) return 'Add at least one entity row.';
+  const earlier = new Set<string>();
+  for (const line of lines.slice(index)) {
+    const issue = rowProblem(line, earlier);
+    if (issue) return `Line ${index + 1} · ${issue}`;
+    index++;
+  }
 }

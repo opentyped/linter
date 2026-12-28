@@ -235,6 +235,93 @@ test('the editor follows the shared process document examples', async () => {
   assert.deepEqual(failures, []);
 });
 
+test('only the entities shape requires one contiguous table with earlier parts', async (t) => {
+  const { problem, start } = await editor(t);
+  const header =
+    '# Source files\n## Entities\n| Entity | Definition | Parts |\n| --- | --- | --- |';
+  const leaf = '| `File` | One source file. | — |';
+  const collection = '| `Files` | A [collection](src/files.rs). | `File` |';
+  const table = [header, leaf, collection, '| `Pair` | Both. | `File`, `Files` |'].join('\n');
+  const template = {
+    id: 'types',
+    sections: [],
+    starter: header + '\n| | | |',
+    min_files: 0,
+    max_files: 5,
+    max_chars: 10000,
+  };
+  const { draft } = start(template);
+  const check = (body, type = { ...template, shape: 'entities' }) =>
+    problem({ draft: { ...draft, id: 'files', body } }, type, { documents: [] });
+  assert.equal(check(table), undefined);
+  const padded = '\n' + table.replace('## Entities', '\n## Entities\n') + '\n \n';
+  assert.equal(check(padded.replaceAll('\n', '\r\n')), undefined);
+  assert.equal(check(table.replace('## Entities', '   ## Entities')), undefined);
+  for (const name of ['module::File', '行', '7', '_', '$']) {
+    assert.equal(check(table.replaceAll('Files', name)), undefined);
+  }
+  for (const name of ['a,b', 'a|b', 'a\\b', 'a\u0085b', 'a`b', '::', '—', '📄']) {
+    assert.match(check(table.replaceAll('Files', name)), /Line 6/, name);
+  }
+  assert.equal(check('An essay.', { ...template, shape: 'sections' }), undefined);
+  assert.equal(check('An essay.', template), undefined);
+  for (const [body, message] of [
+    [draft.body, /Line 5.*name/],
+    [table.replace('# Source files', '# '), /title/],
+    [table.replace('## Entities', '# More\n## Entities'), /## Entities/],
+    [table.replace('## Entities', 'Notes\n## Entities'), /## Entities/],
+    [table.replace('## Entities', '## Types'), /## Entities/],
+    [table.replace('## Entities', '    ## Entities'), /## Entities/],
+    [table.replace('## Entities', '\t## Entities'), /## Entities/],
+    [table.replace('Entity | Definition', 'Name | Details'), /Entity.*Definition.*Parts/],
+    [table.replace('| ---', '\n| ---'), /header/],
+    [table.replace('| ---', '| :---'), /header/],
+    [header, /at least one/],
+    [table.replace(collection, '\n' + collection), /Line 6.*blank/],
+    [table + '\n## Notes', /table rows/],
+    [table + '\nMore text', /table rows/],
+  ]) {
+    assert.match(check(body), message, body);
+  }
+  for (const [row, message] of [
+    [leaf.slice(1), /outer pipes/],
+    [leaf.slice(0, -1), /outer pipes/],
+    ['| `File` | File. |', /three cells/],
+    ['| `File` | File. | — | Extra |', /three cells/],
+    ['| `File` | A \\| B | — |', /three cells/],
+    ['| `File` | A \\| — |', /three cells/],
+    ['| File | File. | — |', /backticked/],
+    ['| `Two\u2003words` | File. | — |', /spaces/],
+    ['| `File` suffix | File. | — |', /backticked/],
+    [leaf, /unique/],
+    ['| `Files` | \t\u0085 | — |', /definition/],
+    [collection.replace('`File`', ''), /leaf/],
+    [collection.replace('`File`', 'File'), /backticked/],
+    [collection.replace('`File`', '`Files`'), /own part/],
+    [collection.replace('`File`', '`Missing`'), /earlier/],
+    [collection.replace('`File`', '`File`, `File`'), /only once/],
+  ]) {
+    assert.match(check([header, leaf, row].join('\n')), message, row);
+  }
+  assert.match(check([header, collection, leaf].join('\n')), /Line 5.*earlier/);
+});
+
+test('review requires a text change beyond Unicode whitespace, even before punctuation', async (t) => {
+  const { problem } = await editor(t);
+  const template = { id: 'note', sections: [], min_files: 1, max_files: 2, max_chars: 100 };
+  const saved = { ...base, body: 'Two words.', stale: true, changed: ['a.rs'] };
+  const check = (original, body, files = original.files) =>
+    problem({ base: original, draft: { ...original, body, files } }, template, { documents: [] });
+  for (const text of ['Two words .', 'Twowords.', 'Two\u0085words\u3000.\u202f', 'T w o\twords.']) {
+    assert.match(check(saved, text), /file changes/);
+    assert.match(check({ ...saved, stale: false }, text, ['b.rs']), /file changes/);
+  }
+  assert.equal(check(saved, 'Two words!'), undefined);
+  const legacy = { ...saved, changed: [], template_violation: 'Remove the extra indent.' };
+  assert.equal(check(legacy, 'Two words .'), undefined);
+  assert.equal(check({ ...legacy, changed: ['a.rs'] }, 'Two words .'), legacy.template_violation);
+});
+
 test('each document category has an independent disclosure, including a single matching title', async () => {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');

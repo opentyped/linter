@@ -77,16 +77,20 @@ fn old_rows_neither_hide_nor_add_findings() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn stale_document_findings() -> Result<()> {
-    let (place, _) = apart("docs", "domain/linting/rules/code/slim")?;
+fn docs_fixture(under: &str) -> Result<(PathBuf, Arch, Connection)> {
+    let (place, _) = apart(under, "domain/linting/rules/code/slim")?;
     let arch = Arch::open(&place, &Cache::locate()?)?;
     arch.save(&arch.pin(&DigestMap::default())?)?;
     let mut db = Connection::open(place.join(DATABASE))?;
     let tx = db.transaction()?;
     docs::seed_in(&tx)?;
     tx.commit()?;
+    Ok((place, arch, db))
+}
 
+#[test]
+fn stale_document_findings() -> Result<()> {
+    let (place, arch, _) = docs_fixture("docs")?;
     let linter = Linter::locked(&arch)?;
     let lint = || linter.lint(Trust::Nothing);
     let ordinary = serde_json::to_value(lint()?)?;
@@ -121,6 +125,41 @@ fn stale_document_findings() -> Result<()> {
     doc["body"] = json!("# Graph\n## Steps\nRead nodes.\n## Checks\nVerify node B.");
     docs::save(&place, serde_json::from_value(doc)?)?;
     assert_eq!(serde_json::to_value(lint()?)?, ordinary);
+    Ok(())
+}
+
+#[test]
+fn stale_template_alone_reports_the_document() -> Result<()> {
+    let (place, arch, db) = docs_fixture("docs-template")?;
+    fs::write(place.join("src/lib.rs"), "pub struct Byte(pub u8);\n")?;
+    let linter = Linter::locked(&arch)?;
+    let lint = || linter.lint(Trust::Nothing);
+    let ordinary = lint()?.findings;
+    let id = "app/concepts";
+    let mut doc = json!({
+        "id": id, "template": "concepts", "files": ["src/lib.rs"],
+        "body": "# App\n## Entities\n| Entity | Definition | Parts |\n\
+                 | --- | --- | --- |\n| `Byte` | One unsigned octet. | — |"
+    });
+    docs::save(&place, serde_json::from_value(doc.clone())?)?;
+    db.execute(
+        "UPDATE docs_documents SET body = replace(body, 'One unsigned octet.', '') WHERE id = ?1",
+        [id],
+    )?;
+
+    let mut findings = lint()?.findings;
+    let finding = findings.pop().context("missing template finding")?;
+    assert_eq!(findings, ordinary);
+    assert_eq!(finding.rule, "docs");
+    assert_eq!(finding.document.as_deref(), Some(id));
+    assert!(finding.firm);
+    assert_eq!(finding.path, DATABASE);
+    assert_eq!(finding.line, None);
+    assert!(finding.message.contains("definition"));
+
+    doc["revision"] = docs::read(&place, Some(id), None, None, None)?["revision"].clone();
+    docs::save(&place, serde_json::from_value(doc)?)?;
+    assert_eq!(lint()?.findings, ordinary);
     Ok(())
 }
 

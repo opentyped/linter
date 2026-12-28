@@ -10,7 +10,7 @@ use store::docs::{self, Input};
 #[derive(Deserialize, JsonSchema, clap::Subcommand)]
 #[serde(deny_unknown_fields)]
 pub enum Docs {
-    /// List all documents with word counts and source links. Supply id for the body, revision and changed paths. Check stale=true after changing code.
+    /// List documents with word counts and source links. Supply id for the body and revision. Use stale=true to review changed paths and template violations.
     #[serde(rename = "docs_read")]
     Read {
         /// Exact document id. Use goal for the project goal. Omit to list summaries.
@@ -22,24 +22,24 @@ pub enum Docs {
         /// Folders include Git-visible files recursively across nested manifests.
         #[arg(long)]
         folder: Option<String>,
-        /// Filter summaries by whether dependencies have changed or disappeared.
+        /// Filter summaries by whether sources or template constraints require review.
         #[arg(long, num_args=0..=1, default_missing_value="true")]
         stale: Option<bool>,
     },
     /// Save complete Markdown and links. Omitted files or folders clear those links. Read `docs_templates_read` first. For updates, review changed paths and send the revision from `docs_read`. Changed sources require a substantive correction.
     #[serde(rename = "docs_save")]
     #[command(
-        about = "Read UTF-8 Markdown from stdin. See stopslop docs templates <id> for required sections and limits."
+        about = "Read UTF-8 Markdown from stdin. See stopslop docs templates <id> for writing rules, structure and limits."
     )]
     Save(Input),
-    /// List Markdown templates or read one by id for its starter, sections and link requirements.
+    /// List templates or read one by id for its writing rules, starter, example, required structure and limits. Follow the rules and check claims against the source.
     #[serde(rename = "docs_templates_read")]
     #[command(name = "templates")]
     TemplatesRead {
         /// Template id. Omit to list all templates.
         id: Option<String>,
     },
-    /// Create a project Markdown template with starter text, optional required sections and a character limit.
+    /// Create a Markdown template with author guidelines, required sections and a character limit.
     #[serde(rename = "docs_templates_create")]
     #[command(name = "templates-create")]
     TemplatesCreate(docs::CreateTemplate),

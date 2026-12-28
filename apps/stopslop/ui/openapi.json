@@ -4305,6 +4305,13 @@
             "description": "Maximum document length in characters (1 to 100000, default 100000).",
             "minimum": 0
           },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Writing rules for authors and reviewers, one per line. Sections and limits are checked on save."
+          },
           "sections": {
             "type": "array",
             "items": {
@@ -4521,10 +4528,17 @@
               },
               "stale": {
                 "type": "boolean",
-                "description": "Whether any associated file changed or disappeared."
+                "description": "True for changed sources or a violation of the current template."
               },
               "template": {
                 "type": "string"
+              },
+              "template_violation": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "First unsatisfied template constraint, independent of changed paths."
               },
               "title": {
                 "type": "string"
@@ -4548,12 +4562,21 @@
             "type": "object",
             "required": [
               "id",
+              "shape",
+              "rules",
               "max_chars",
               "min_files",
               "max_files",
               "folder_allowed"
             ],
             "properties": {
+              "example": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "A complete example, separate from the empty starter."
+              },
               "folder_allowed": {
                 "type": "boolean"
               },
@@ -4571,11 +4594,21 @@
               "min_files": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Instructions for authors and reviewers. The shape and limits are enforced on save."
+              },
+              "shape": {
+                "$ref": "#/components/schemas/TemplateShape"
               }
             }
           }
         ],
-        "description": "Editor prompts and validation limits from the project's template catalog."
+        "description": "Writing rules and validation constraints from the project's template catalog."
       },
       "Error": {
         "type": "object",
@@ -5478,6 +5511,14 @@
             "type": "string"
           }
         }
+      },
+      "TemplateShape": {
+        "type": "string",
+        "description": "The Markdown structure checked when a document is saved or reviewed.",
+        "enum": [
+          "sections",
+          "entities"
+        ]
       },
       "TemplatesCreateRequest": {
         "$ref": "#/components/schemas/CreateTemplate"

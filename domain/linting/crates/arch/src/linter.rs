@@ -91,6 +91,14 @@ impl<'a> Linter<'a> {
         let rules = ModuleMap::load(&self.runtime, repository.spec.rules(), load)?;
         let mut report = host::lint(&repository, &rules, trust)?;
         for doc in store::docs::stale(&repository.root)? {
+            if let Some(violation) = doc.template_violation {
+                let message = format!("Document '{}' fails its template. {violation}", doc.id);
+                let mut finding = Finding::new("docs", crate::DATABASE, None, message)
+                    .hint("Read the template in Docs and correct the saved Markdown.");
+                finding.document = Some(doc.id.clone());
+                finding.firm = true;
+                report.findings.push(finding);
+            }
             for path in doc.changed {
                 let message = format!(
                     "Document '{}' needs review because this file changed or was deleted.",

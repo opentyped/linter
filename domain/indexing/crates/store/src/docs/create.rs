@@ -1,7 +1,7 @@
 //! Add project-specific outlines to the seeded document catalog.
 
 use anyhow::{Result, ensure};
-use error::Kind;
+use error::{Error, Kind};
 use std::collections::BTreeSet;
 
 pub(super) const MAX_CHARS: usize = 100_000;
@@ -23,12 +23,104 @@ pub struct CreateTemplate {
     #[arg(long = "section")]
     #[serde(default)]
     pub sections: Vec<String>,
+    /// Writing rules for authors and reviewers, one per line. Sections and limits are checked on save.
+    #[arg(long = "rule")]
+    #[serde(default)]
+    pub rules: Vec<String>,
     /// Maximum document length in characters (1 to 100000, default 100000).
     #[arg(long)]
     pub max_chars: Option<usize>,
 }
 
 impl CreateTemplate {
+    pub(super) fn outline(
+        id: &str,
+        description: &str,
+        starter: &str,
+        sections: &[&str],
+        rules: &[&str],
+    ) -> Self {
+        Self {
+            id: id.into(),
+            description: description.into(),
+            starter: starter.into(),
+            sections: sections.iter().map(|s| (*s).into()).collect(),
+            rules: rules.iter().map(|s| (*s).into()).collect(),
+            max_chars: None,
+        }
+    }
+
+    pub(super) fn goal() -> Self {
+        Self::outline(
+            "goal",
+            "The project's purpose and boundaries.",
+            "# Goal\n\n## Principles\n\n## Not doing\n",
+            &["Principles", "Not doing"],
+            &[
+                "Name the user and the problem the project solves.",
+                "Keep principles that settle tradeoffs and state which requests are out of scope.",
+            ],
+        )
+    }
+
+    pub(super) fn objective() -> Self {
+        Self::outline(
+            "objective",
+            "A verifiable outcome.",
+            "# Title\n\n## Outcome\n\n## Acceptance\n",
+            &["Outcome", "Acceptance"],
+            &[
+                "Describe one observable outcome.",
+                "Give a check and the result that counts as success.",
+            ],
+        )
+    }
+
+    pub(super) fn requirements() -> Self {
+        Self::outline(
+            "requirements",
+            "Inputs, outputs, constraints and exclusions.",
+            "# Requirements\n\n## What it is given\n\n## What it gives back\n\n## Rules\n\n## No requirements\n",
+            &["What it is given", "What it gives back", "Rules", "No requirements"],
+            &[
+                "Describe what callers supply, receive and can rely on, including failures.",
+                "Give a boundary case when two interpretations would produce different results.",
+                "State which responsibilities belong to callers or other packages.",
+            ],
+        )
+    }
+
+    pub(super) fn process() -> Self {
+        Self::outline(
+            "process",
+            "A repeatable procedure.",
+            "# Title\n\n## Steps\n\n## Checks\n",
+            &["Steps", "Checks"],
+            &[
+                "State when to start and which inputs are needed.",
+                "Put actions in execution order. Include observable checks and recovery for likely failures.",
+            ],
+        )
+    }
+
+    pub(super) fn legacy_concepts() -> Self {
+        let sections = [
+            "1. The concepts",
+            "2. How the smaller make the larger",
+            "3. The order",
+            "4. Main flows",
+            "5. Where cases differ",
+            "Decided",
+        ];
+        Self::outline(
+            "concepts",
+            "Responsibilities, composition, dependency order and design decisions.",
+            &format!("# Concepts\n\n## {}\n", sections.join("\n\n## ")),
+            &sections,
+            &[],
+        )
+    }
+
     pub(super) fn validate(&self) -> Result<()> {
         ensure!(
             self.id.len() <= 64
@@ -47,17 +139,39 @@ impl CreateTemplate {
             self.max_chars.is_none_or(|n| (1..=MAX_CHARS).contains(&n)),
             Kind::InvalidArgument.message("max_chars must be between 1 and 100000")
         );
-        let mut seen = BTreeSet::new();
+        self.validate_rules()?;
+        self.validate_sections()
+    }
+
+    fn validate_rules(&self) -> Result<()> {
         ensure!(
-            self.sections.len() <= 100
-                && self.sections.iter().all(|name| !name.is_empty()
-                    && name.trim() == name
-                    && name.chars().count() <= 256
-                    && !name.contains(['\r', '\n', '\0'])
-                    && seen.insert(name)),
+            distinct_lines(&self.rules, 1000),
+            Error::invalid_argument(
+                "use up to 100 distinct single-line rules of 1 to 1000 characters each"
+            )
+            .at("rules")
+        );
+        Ok(())
+    }
+
+    fn validate_sections(&self) -> Result<()> {
+        ensure!(
+            distinct_lines(&self.sections, 256),
             Kind::InvalidArgument
                 .message("expected at most 100 distinct section names of 1 to 256 characters")
         );
         Ok(())
     }
+}
+
+fn distinct_lines(lines: &[String], limit: usize) -> bool {
+    let mut seen = BTreeSet::new();
+    lines.len() <= 100
+        && lines.iter().all(|line| {
+            !line.is_empty()
+                && line.trim() == line
+                && line.chars().count() <= limit
+                && !line.contains(['\n', '\r', '\0'])
+                && seen.insert(line)
+        })
 }

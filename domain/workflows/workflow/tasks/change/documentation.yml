@@ -5,8 +5,10 @@ goal: |
   During a documentation review, work through the agreed ids, including fresh documents.
   For a code change, find affected ids with `docs_read(path=...)` and `docs_read(folder=...)`.
   Check `docs_read(stale=true)` without filters. Report out-of-scope corrections as blockers.
-  Read one id at a time. Check its template with `docs_templates_read` and inspect changed
-  sources, including additions and deletions. Keep decisions, reasons and exceptions.
+  Read one id at a time. Follow the rules and example from `docs_templates_read`.
+  Inspect changed sources, including additions and deletions. Fix template violations.
+  For concepts, define the entities this package owns and verify each part against source.
+  Move guarantees or procedures to their own documents when needed.
   Cut filler, restated code and volatile detail. Leave concise, correct documents unchanged.
   Fix obsolete examples and links. Cover changed guarantees, failures and migration steps.
   Run executable examples and applicable format or generation checks.

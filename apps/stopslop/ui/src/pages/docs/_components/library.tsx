@@ -89,6 +89,9 @@ function Group({ name, docs, selected, busy, open }: GroupProps) {
             {doc.stale && <ReviewBadge />}
           </span>
           {doc.title && doc.title.toLowerCase() !== doc.id.toLowerCase() && <small>{doc.id}</small>}
+          {doc.template_violation && (
+            <small title={doc.template_violation}>{doc.template_violation}</small>
+          )}
         </button>
       ))}
     </details>

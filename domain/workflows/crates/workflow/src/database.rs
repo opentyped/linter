@@ -269,10 +269,13 @@ fn goal_error(error: anyhow::Error) -> anyhow::Error {
 
 fn verify_docs(db: &Connection, directory: &Path) -> Result<()> {
     if let Some(doc) = docs::stale_in(db, directory)?.into_iter().next() {
+        let why = doc.template_violation.map_or_else(
+            || format!("is stale after changes to {}.", doc.changed.join(", ")),
+            |violation| format!("fails its template. {violation}"),
+        );
         let message = format!(
-            "Document '{}' is stale after changes to {}. Review docs_read(stale=true) and update stale documents with docs_save before completing this run.",
-            doc.id,
-            doc.changed.join(", ")
+            "Document '{}' {why} Review docs_read(stale=true) and update stale documents with docs_save before completing this run.",
+            doc.id
         );
         bail!(Error::failed_precondition(message).with_reason("stale_document").with("id", doc.id));
     }

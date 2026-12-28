@@ -1,11 +1,15 @@
 //! Install portable defaults without importing any project's documents.
-use super::template::{Template, defaults};
+use super::{
+    create::CreateTemplate,
+    template::{Template, defaults},
+};
 use crate::database_error;
 use anyhow::{Context as _, Result, ensure};
 use error::Kind;
 use rusqlite::{Connection, Transaction, params};
+use serde_json::Value;
 
-/// Install missing document templates in the caller's transaction.
+/// Install missing templates and refresh unchanged bundled outlines in the caller's transaction.
 ///
 /// # Errors
 /// If storage or serialization fails.
@@ -25,9 +29,46 @@ fn install_defaults(tx: &Transaction<'_>) -> Result<Vec<String>> {
         let content = serde_json::to_string(&template)?;
         if stmt.execute(params![template.id, content]).map_err(database_error)? > 0 {
             added.push(template.id);
+        } else if replaces_original(tx, &template)? {
+            tx.execute(
+                "UPDATE docs_templates SET content = ?2 WHERE id = ?1",
+                params![template.id, content],
+            )
+            .map_err(database_error)?;
         }
     }
     Ok(added)
+}
+
+// Old catalogs have no origin flag. Preserve even a one-field project customization.
+fn replaces_original(db: &Connection, template: &Template) -> Result<bool> {
+    let text: String = db
+        .query_row("SELECT content FROM docs_templates WHERE id = ?1", [&template.id], |row| {
+            row.get(0)
+        })
+        .map_err(database_error)?;
+    let mut stored: Value = serde_json::from_str(&text)?;
+    normalize_folder(&mut stored);
+    let mut previous = match template.id.as_str() {
+        "concepts" => {
+            serde_json::to_value(Template::from_input(CreateTemplate::legacy_concepts()))?
+        }
+        _ => serde_json::to_value(template)?,
+    };
+    let fields = previous.as_object_mut().context("expected a document template")?;
+    for key in ["shape", "rules", "example"] {
+        fields.remove(key);
+    }
+    Ok(stored == previous)
+}
+
+fn normalize_folder(value: &mut Value) {
+    if let Some(fields) = value.as_object_mut()
+        && !fields.contains_key("folder_allowed")
+        && let Some(old) = fields.remove("package_allowed")
+    {
+        fields.insert("folder_allowed".into(), old);
+    }
 }
 
 fn catalog(db: Option<&Connection>) -> Result<&Connection> {

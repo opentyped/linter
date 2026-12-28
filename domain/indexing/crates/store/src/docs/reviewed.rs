@@ -2,6 +2,7 @@ use super::{
     evidence::{Evidence, Hashes, Links, Sources},
     input::Input,
     rejection::Rejection,
+    template::Template,
 };
 use anyhow::{Context as _, Result, ensure};
 use hash::Sha256;
@@ -18,9 +19,12 @@ pub struct Summary {
     words: usize,
     #[serde(flatten)]
     links: Links,
-    /// Whether any associated file changed or disappeared.
+    /// True for changed sources or a violation of the current template.
     pub stale: bool,
     changed: Vec<String>,
+    /// First unsatisfied template constraint, independent of changed paths.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    template_violation: Option<String>,
     revision: String,
 }
 
@@ -31,6 +35,9 @@ pub(super) struct ReviewedDoc {
     pub(super) body: String,
     pub(super) evidence: Evidence,
     pub(super) generation: i64,
+    // The revision covers authored text and its sources. A diagnostic can change without either.
+    #[serde(skip)]
+    pub(super) template_violation: Option<String>,
 }
 
 impl ReviewedDoc {
@@ -47,7 +54,8 @@ impl ReviewedDoc {
             title: first.strip_prefix("# ").unwrap_or(first).trim().to_owned(),
             words: self.body.split_whitespace().count(),
             links: self.evidence.links.clone(),
-            stale: !changed.is_empty(),
+            stale: !changed.is_empty() || self.template_violation.is_some(),
+            template_violation: self.template_violation.clone(),
             changed,
             revision: self.revision(live)?,
         })
@@ -60,7 +68,22 @@ impl ReviewedDoc {
             body: row.get(2)?,
             evidence: Evidence::decode(row.get_ref(3)?.as_str()?)?,
             generation: row.get(4)?,
+            template_violation: None,
         })
+    }
+
+    pub(super) fn check_template(&mut self, template: Option<&Template>) {
+        let links = &self.evidence.links;
+        self.template_violation = match template {
+            None => Some("Document template is missing.".into()),
+            Some(t) if !t.folder_allowed && !links.folders.is_empty() => {
+                Some("This template cannot track a folder.".into())
+            }
+            Some(t) => t
+                .validate(&self.id, links.files.len(), &self.body)
+                .err()
+                .map(|error| error.to_string()),
+        };
     }
 
     pub(super) fn replace(
@@ -73,7 +96,14 @@ impl ReviewedDoc {
             previous.map_or_else(|| ".".to_owned(), |doc| doc.evidence.links.location.clone())
         });
         let evidence = sources.capture(input.files, location, input.folders)?;
-        Ok(Self { id: input.id, template: input.template, body: input.body, evidence, generation })
+        Ok(Self {
+            id: input.id,
+            template: input.template,
+            body: input.body,
+            evidence,
+            generation,
+            template_violation: None,
+        })
     }
 
     fn next_generation(

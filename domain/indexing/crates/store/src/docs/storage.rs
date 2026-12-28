@@ -1,7 +1,7 @@
 use anyhow::Result;
 use rusqlite::{Connection, params};
 
-use super::reviewed::ReviewedDoc;
+use super::{reviewed::ReviewedDoc, seed};
 use crate::database_error;
 
 pub(super) fn load(db: &Connection, id: Option<&str>) -> Result<Vec<ReviewedDoc>> {
@@ -15,7 +15,14 @@ pub(super) fn load(db: &Connection, id: Option<&str>) -> Result<Vec<ReviewedDoc>
         )
         .map_err(database_error)?;
     let rows = query.query([id]).map_err(database_error)?;
-    collect_documents(rows)
+    let mut docs = collect_documents(rows)?;
+    if !docs.is_empty() && seed::seeded(db)? {
+        let templates = seed::list(Some(db))?;
+        for doc in &mut docs {
+            doc.check_template(templates.iter().find(|t| t.id == doc.template));
+        }
+    }
+    Ok(docs)
 }
 
 fn collect_documents(mut rows: rusqlite::Rows<'_>) -> Result<Vec<ReviewedDoc>> {

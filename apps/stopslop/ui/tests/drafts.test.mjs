@@ -286,6 +286,10 @@ test('template Escape, Cancel and navigation respect metadata, starter text and 
   assert.equal(find('input[name=limit]').value, '500');
   await change(find('input[name=limit]'), '100000');
   assert.equal(unload(), false);
+  await change(find('textarea[name=rules]'), 'Name the owner.');
+  assert.equal(unload(), true);
+  await change(find('textarea[name=rules]'), '');
+  assert.equal(unload(), false);
   await markdown('starter');
   await click('Cancel');
   await state.leave();

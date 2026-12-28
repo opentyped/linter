@@ -63,9 +63,8 @@ impl Evidence {
         })
     }
 
-    pub(super) fn matches(&self, live: &Hashes, path: Option<&str>, stale: Option<bool>) -> bool {
-        path.is_none_or(|p| self.hashes.contains_key(p) || live.contains_key(p))
-            && stale.is_none_or(|wanted| wanted == (*live != self.hashes))
+    pub(super) fn covers(&self, live: &Hashes, path: &str) -> bool {
+        self.hashes.contains_key(path) || live.contains_key(path)
     }
 
     pub(super) fn changed(&self, live: &Hashes) -> Vec<String> {
