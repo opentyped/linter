@@ -26,10 +26,12 @@ fn whole_schema_matches_independent_installers() -> Result<()> {
         Schema::Runs,
         Schema::Workflows,
         Schema::Annotations,
+        Schema::Logs,
     ] {
         db.execute_batch(section.sql()?)?;
     }
     assert_eq!(objects(&db)?, objects(&whole)?);
+    assert!(db.table_exists(None, "activity_log")?);
     assert!(db.table_exists(None, "annotation")?);
     assert!(db.table_exists(None, "posting")?);
     assert!(db.table_exists(None, "workflow_progress")?);
@@ -41,9 +43,14 @@ fn whole_schema_matches_independent_installers() -> Result<()> {
 fn index_installation_leaves_project_state_alone() -> Result<()> {
     let db = Connection::open_in_memory()?;
     db.execute_batch(Schema::Index.sql()?)?;
-    for table in
-        ["workflow_run", "docs_documents", "docs_templates", "architecture_state", "annotation"]
-    {
+    for table in [
+        "workflow_run",
+        "docs_documents",
+        "docs_templates",
+        "architecture_state",
+        "annotation",
+        "activity_log",
+    ] {
         assert!(!db.table_exists(None, table)?, "{table}");
     }
     Ok(())
