@@ -13,7 +13,7 @@
 //! or `public`. Only the outermost `each` accepts `path`. The check skips tests.
 //!
 //! - `name` checks patterns, `case` and a maximum word count set by `words`. Use `*` for any text,
-//!   `|` for alternatives and `{file.pascal}` for the file stem in PascalCase.
+//!   `|` for alternatives and `{file.pascal}` for the file stem in `PascalCase`.
 //! - `param 1` checks the first explicit parameter. `params max=3` allows up to three, excluding
 //!   the receiver. `returns` matches a return type. `avoids` forbids matching parameter or return
 //!   types.

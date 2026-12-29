@@ -52,14 +52,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: aarch64-apple-darwin, on: macos-26 }
+          # Cross-compile with the macOS SDK. The published installer still runs on ARM in try.yml.
+          - { target: aarch64-apple-darwin, on: macos-15-intel }
           - { target: x86_64-apple-darwin, on: macos-15-intel }
           # An old one: what is built here runs where glibc is as old.
           - { target: x86_64-unknown-linux-gnu, on: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, on: ubuntu-22.04-arm }
     runs-on: ${{ matrix.on }}
     # Cold Intel macOS builds exceeded 30 minutes before Cargo could populate its cache.
-    timeout-minutes: ${{ matrix.target == 'x86_64-apple-darwin' && 75 || 40 }}
+    timeout-minutes: ${{ matrix.on == 'macos-15-intel' && 75 || 40 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -77,15 +78,21 @@ jobs:
         env:
           STOPSLOP_CATALOG: "${{ github.workspace }}/dist/catalog.json"
           STOPSLOP_LANGUAGES: "${{ github.workspace }}/languages"
-      - name: Verify native programs outside the checkout
+      - name: Verify release programs outside the checkout
         env: { TARGET: "${{ matrix.target }}" }
         run: |
           bin="$GITHUB_WORKSPACE/target/$TARGET/release"
           cd "$RUNNER_TEMP"
           if [[ "$RUNNER_OS" == macOS ]]; then
+            arch=${TARGET%%-*}
+            if [[ "$arch" == aarch64 ]]; then arch=arm64; fi
             for program in stopslop mcp; do
-              test "$(lipo -archs "$bin/$program")" = "$(uname -m)"
+              test "$(lipo -archs "$bin/$program")" = "$arch"
             done
+            if [[ "$arch" != "$(uname -m)" ]]; then
+              echo "Verified $arch binaries. Native execution runs in the installer job."
+              exit 0
+            fi
           fi
           "$bin/stopslop" describe uses rust stopslop.spec
           "$bin/mcp" --version

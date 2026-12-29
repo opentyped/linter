@@ -20,7 +20,7 @@ jobs:
           - { on: ubuntu-22.04, arch: x86_64 }
           - { on: ubuntu-22.04-arm, arch: aarch64 }
           - { on: macos-15-intel, arch: x86_64 }
-          - { on: macos-26, arch: arm64 }
+          - { on: macos-15, arch: arm64 }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 6
     steps:
