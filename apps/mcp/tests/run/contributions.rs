@@ -158,3 +158,30 @@ fn a_submission_cannot_grant_approval() -> Result<()> {
     assert_eq!(agent.reply("docs_read", &read)?, before);
     Ok(())
 }
+
+#[test]
+fn authored_documents_leave_later_runs_available() -> Result<()> {
+    let place = made("occupied-run-ids")?;
+    let mut author = Agent::at(&place)?;
+    let mut saved = Vec::new();
+    for id in ["workflows/1", "workflows/2", "workflows/4"] {
+        let note = json!({"id":id,"template":"note","files":["bank.py"],"body":"Keep this note."});
+        saved.push(author.reply("docs_save", &note)?);
+    }
+    let mut coordinator = Agent::at(&place)?;
+    for expected in [3, 5] {
+        let request = json!({"name":"design","request":"Review payment boundaries."});
+        let run = coordinator.reply("workflow_start", &request)?;
+        assert_eq!(run["run"], expected);
+        let id = format!("workflows/{expected}");
+        assert_eq!(run["document_id"], id);
+        let doc = author.reply("docs_read", &json!({"id":id}))?;
+        assert_eq!(doc["workflow_id"], expected);
+    }
+    for note in saved {
+        let read = author.reply("docs_read", &json!({"id":note["id"]}))?;
+        assert_eq!(read["body"], note["body"]);
+        assert_eq!(read["revision"], note["revision"]);
+    }
+    Ok(())
+}

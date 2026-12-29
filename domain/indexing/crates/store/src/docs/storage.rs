@@ -135,6 +135,22 @@ pub fn workflow_document(workflow_id: i64) -> String {
     format!("workflows/{workflow_id}")
 }
 
+/// First free run document after the latest run. Authored documents can use the same path.
+///
+/// # Errors
+/// If storage fails or all remaining run IDs are occupied.
+pub fn next_workflow_document(tx: &Transaction<'_>, mut id: i64) -> Result<(i64, String)> {
+    let mut occupied =
+        tx.prepare("SELECT 1 FROM docs_documents WHERE id=?1").map_err(database_error)?;
+    loop {
+        id = id.checked_add(1).ok_or_else(|| Error::failed_precondition("no workflow IDs left"))?;
+        let path = workflow_document(id);
+        if !occupied.exists([&path]).map_err(database_error)? {
+            return Ok((id, path));
+        }
+    }
+}
+
 /// Replace the Markdown for an existing run in the runner's transaction.
 ///
 /// # Errors

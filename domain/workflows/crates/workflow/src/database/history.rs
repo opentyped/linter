@@ -104,11 +104,21 @@ fn decode_run(key: i64, text: &str) -> Result<Run> {
     Ok(run)
 }
 
+// The immediate transaction holds the writer lock while both names are reserved.
+fn reserve(db: &Transaction<'_>) -> Result<(i64, String)> {
+    let latest = db
+        .query_row("SELECT coalesce(max(id), 0) FROM workflow_run", [], |row| row.get(0))
+        .map_err(storage)?;
+    let (id, path) = store::docs::next_workflow_document(db, latest)?;
+    db.execute("INSERT INTO workflow_run(id,content) VALUES(?1,'')", [id]).map_err(storage)?;
+    Ok((id, path))
+}
+
 /// Reserve a run ID and link its evidence and predecessor atomically.
 pub(super) fn insert(db: &Transaction<'_>, run: &mut Run, prior: Option<Run>) -> Result<()> {
-    db.execute("INSERT INTO workflow_run(content) VALUES('')", []).map_err(storage)?;
-    run.id = db.last_insert_rowid();
-    run.links.document_id = Some(store::docs::workflow_document(run.id));
+    let (id, path) = reserve(db)?;
+    run.id = id;
+    run.links.document_id = Some(path);
     if let Some(mut earlier) = prior {
         run.links.previous_run = Some(earlier.id);
         if earlier.current().is_some() {

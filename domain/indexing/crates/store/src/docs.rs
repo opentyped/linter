@@ -27,7 +27,7 @@ use reviewed::{Candidate, ReviewedDoc};
 pub use reviewed::{STALE_DOCUMENT, Summary};
 pub use seed::{seed_in, seeded};
 use storage::Selection;
-pub use storage::{record_workflow, workflow_document};
+pub use storage::{next_workflow_document, record_workflow, workflow_document};
 pub use template::Template;
 
 /// A successful document edit returns the complete Markdown and its new revision.
