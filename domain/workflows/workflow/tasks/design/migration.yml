@@ -1,16 +1,18 @@
-description: Plan how old and new versions can coexist and recover safely.
-when: Callers, stored data or deployed versions must cross a compatibility boundary.
-skills: [process/migrations, process/refactoring]
-goal: |
-  Identify old and new consumers, their formats and how long they must coexist. For database
-  changes record what data must survive and whether the team needs coordinated upgrades.
-  Order compatibility work, data movement and retirement. Define rollback or recovery before
-  any irreversible step. For retained data include backup, conversion and verification.
-  This plan does not authorize a reset or any data changes.
-done: >-
-  For each intermediate state list supported readers and writers, a verification check and
-  a recovery path. State when compatibility can end.
+description: "Plan compatibility and recovery while old and new consumers coexist."
+when: "A deployed caller, stored format or retained dataset must cross a version boundary."
+skills:
+  - structure/services
+  - process/migrations
+  - process/refactoring
+goal: |-
+  Identify which formats every reader and writer supports, what data must survive and how
+  long versions overlap. Decide whether a schema update alone suffices.
+  Order compatibility changes, backup, conversion, verification and retirement. Identify the
+  last safe rollback point and recovery after it. This plan authorizes no reset or data edit.
+done: |-
+  - **Deliverable** A transition table listing supported readers, writers, retained data, checks and recovery at each step.
+  - **Check** Every intermediate state preserves the required records. State the exact condition for retiring the old format.
 example: |-
-  - **Input** Old desks send only `A7`. All bookings are for the matinee. New desks also send a show.
-  - **Action** Trace an evening booking through the old reader. It would incorrectly block A7 for the matinee.
-  - **Result** Plan — back up bookings, assign existing rows to the matinee and compare every ID. Until old desks retire, matinee-only sales keep rollback possible.
+  - **Input** `db/schema.sql` stores a seat per booking. Every existing sale is for the matinee. Old desks cannot distinguish shows.
+  - **Action** Trace an evening booking through an old desk. Plan a backup, assignment of the matinee to existing rows and verification by booking ID.
+  - **Result** Every previous ID remains a matinee sale. Keep evening sales disabled until all desks read show IDs. After the first evening sale, an old reader is unsafe.

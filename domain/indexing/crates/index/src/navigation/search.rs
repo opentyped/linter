@@ -224,6 +224,7 @@ fn lines(file: &File, text: &str, query: &str, limit: usize) -> Vec<Item> {
             role: "match".into(),
             source: None,
             revision: None,
+            annotations: Vec::new(),
             end_line: None,
             line: Some(line),
         })

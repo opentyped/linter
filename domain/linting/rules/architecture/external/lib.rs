@@ -1,10 +1,13 @@
-//! `external`: the packages from outside that may be used here, and no others.
+//! `external`: limit which external packages code and manifests can reference.
 //!
 //! ```kdl
 //! external "serde" "toml"
 //! ```
 //!
-//! What no manifest names is not known to be a package: `resolved` finds what is imported so.
+//! List allowed package names or globs. Aliases and re-exports count under the original package
+//! name. The check reports each disallowed package once per file. It skips test code and
+//! development entries in manifests. Each non-test source file needs a manifest. Use `resolved` to
+//! find undeclared imports.
 
 use std::collections::BTreeMap;
 

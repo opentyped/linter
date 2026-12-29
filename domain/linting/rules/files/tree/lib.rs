@@ -1,4 +1,4 @@
-//! `tree`: what is in a directory and all below it, and how that is called.
+//! `tree`: check the layout and naming of files and subdirectories throughout a directory tree.
 //!
 //! ```kdl
 //! tree "app" {
@@ -9,14 +9,19 @@
 //! }
 //! ```
 //!
-//! What is not said does not belong there. `again` is all that the directory around says, so a
-//! tree may be as deep as it likes; what stands beside `again` comes first. `any` is whatever
-//! there is. `case` and `words` are about what `*` stands for, of a file that `*` is all of without its extension, and the most exact name counts:
-//! `_components` is not a `*`, and `[...slug]` no `[*]`. What may be there need not be, but with
-//! `required=#true`. `directory "*" least=2` holds two at the least, files and directories alike:
-//! a directory is for the parts of one thing, and earns its place by holding them.
+//! The path is relative to the repository root or each layer directory. Omit it to start there.
+//! List allowed `file` and `directory` names at each level. `any` permits unlisted entries. `again`
+//! reuses the parent’s rules recursively, with local entries taking precedence.
 //!
-//! The path is from the layer's directory; without one, it is that.
+//! Each pattern allows one `*` matching nonempty text. The pattern with the most fixed text wins.
+//! Ties go to the first entry. For example, `_components` beats `*` and `[...*]` beats `[*]` for
+//! `[...slug]`.
+//!
+//! - `case` sets the naming style and `words` limits the word count for the text matched by `*`.
+//!   For `file "*"`, these checks ignore the final extension.
+//! - Entries are optional unless marked `required=#true`. One match satisfies the entire entry. To
+//!   require several names, put each on a separate required line.
+//! - `least` sets the minimum number of immediate files and subdirectories combined.
 
 mod contents;
 

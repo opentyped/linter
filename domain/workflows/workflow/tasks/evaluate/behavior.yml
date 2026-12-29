@@ -1,16 +1,19 @@
-description: "Compare observed results with the baseline and the agreed changes."
-when: "A planned increment or the full change can be exercised."
-skills: [process/refactoring, process/testing, structure/removal]
-goal: |
-  Replay the baseline under equivalent conditions. Exercise new success and refusal cases. Check
-  both intended changes and guarantees that must hold. For a refactor, explain every difference
-  and flag any unrequested behavior change. Leave fixes to a separate change.
-  For a removal, verify that the old entrypoint and its published contract are gone. Exercise a
-  surviving consumer and verify that independently owned data remains intact.
-done: >-
-  Give expected and observed results and a verdict per case, or the specific reason it could not
-  run. Block a removal if evidence of either absence or preservation is missing.
+description: Verify changed behavior and preserved guarantees.
+when: Part or all of a change is ready to test.
+skills: [representation/examples, behavior/lifecycle, structure/auditability, process/refactoring, process/testing, structure/removal]
+goal: |-
+  1. Replay baseline inputs under equivalent conditions. Exercise new successes and refusals. Break one prerequisite and check for unrequested recovery. Compare
+     returned values, side effects and stored state with the agreed outcomes.
+  2. Confirm isolated fixtures and cleanup. Trace the real call through to storage or its external effects. Report gaps and any temporary diagnostics left behind.
+  3. Run each affected shared package’s example as an outside caller. Compare the output with its promise.
+  4. Explain every difference. Flag unrequested changes, including any behavior change in a refactor.
+     Leave fixes to a separate change.
+  5. For a removal, verify that the entrypoint and published contract are gone. Exercise a surviving
+     consumer and compare independently owned data with its baseline.
+done: |-
+  - **Deliverable** Give each case’s input, expected and observed outcomes and verdict, or the specific reason the case could not run.
+  - **Check** Explain every difference. Block removal until the retired entrypoint and contract are gone and surviving callers and data match the baseline.
 example: |-
-  - **Input** Retire `POST /login` and preserve profiles. User 7 was Jo before removal.
-  - **Action** Check route registration and exported OpenAPI for `POST /login`. Replay login and compare user 7’s stored name and `GET /users/7` with the baseline.
-  - **Result** The route is unregistered and returns 404. Both profile checks still show Jo. Removal is blocked because OpenAPI still advertises `POST /login` to client generators.
+  - **Input** `api/routes/login.rs` is being retired with `POST /login`. User 7 has the stored name `Jo` and a public profile.
+  - **Action** Inspect route registration and the published API schema. Retry login and compare the stored name and `GET /users/7` with the baseline.
+  - **Result** Login is unregistered and returns 404. The stored name and profile still say `Jo`. Removal is blocked because the published schema still lists `POST /login`.

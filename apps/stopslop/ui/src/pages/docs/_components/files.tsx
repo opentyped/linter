@@ -1,190 +1,95 @@
-import { useEffect, useState } from 'react';
+import styled from '@emotion/styled';
+import Add from '@mui/icons-material/Add';
+import Close from '@mui/icons-material/Close';
+import Button from '@mui/material/Button';
+import { useState } from 'react';
 
-import { Loading, progress } from '@/_components/loading';
-import { code, type Group, read } from '@/api/code';
-import { validPath } from '@/pages/docs/model';
+import { PathInput } from '@/_components/path';
+import { directoryIssue, directoryName, trackedIssue } from '@/_components/path/model';
 
 import { Chips } from '../styles';
 
-type Props = { files: string[]; changed: string[]; max: number; update: (files: string[]) => void };
+export function useLinks(initial: string[], max: number, folders?: string[]) {
+  const [paths, setPaths] = useState(initial);
+  const [value, edit] = useState('');
 
-export function Files({ files, changed, max, update }: Props) {
-  const [browse, setBrowse] = useState(false);
-  const [path, setPath] = useState('');
-  const full = files.length >= max;
-
-  function add(file: string) {
-    if (full || !validPath(file) || files.includes(file)) return;
-    update([...files, file]);
-    setPath('');
-    setBrowse(false);
+  function validate(path: string) {
+    if (paths.includes(path)) return 'Already linked.';
+    return folders ? directoryIssue(path, folders) : trackedIssue(path, 'file');
   }
 
+  function add(path: string) {
+    if (paths.length >= max || validate(path)) return;
+    setPaths([...paths, path]);
+    edit('');
+  }
+
+  function remove(path: string) {
+    setPaths(paths.filter((item) => item !== path));
+  }
+
+  return { paths, value, edit, validate, add, remove, folders, max };
+}
+
+type Links = ReturnType<typeof useLinks>;
+
+export function LinkedPaths({ links, changed }: { links: Links; changed: string[] }) {
+  const { paths, value, edit, validate, add, remove, folders, max } = links;
+  if (!paths.length && (!max || folders?.length === 0)) return null;
   return (
     <div className="docs-files">
-      {!full && (
-        <form
-          className="docs-row"
+      {paths.length < max && (
+        <Entry
           onSubmit={(event) => {
             event.preventDefault();
-            add(path);
+            add(value);
           }}
         >
-          <input
-            aria-label="File path"
-            placeholder="Enter a file path"
-            value={path}
-            onChange={(event) => {
-              setPath(event.target.value);
+          <PathInput
+            {...{ value, validate, folders }}
+            kind={folders ? 'directory' : 'file'}
+            onChange={edit}
+            onPick={({ path }) => {
+              add(path);
             }}
           />
-          <button className="docs-btn" disabled={!validPath(path) || files.includes(path)}>
+          <Button type="submit" disabled={!value || !!validate(value)} startIcon={<Add />}>
             Add
-          </button>
-          <button
-            type="button"
-            className="docs-btn"
-            aria-expanded={browse}
-            onClick={() => {
-              setBrowse(!browse);
-            }}
-          >
-            {browse ? 'Close' : 'Browse'}
-          </button>
-        </form>
+          </Button>
+        </Entry>
       )}
-      {path && !validPath(path) && (
-        <small>Enter a relative file path without . or .. segments.</small>
-      )}
-      {files.includes(path) && <small>Already linked.</small>}
-      {browse && !full && <Browser files={files} add={add} />}
       <Chips>
-        {files.map((file) => (
-          <button
-            key={file}
-            className="docs-btn"
-            aria-label={`Remove ${file}`}
-            title={`Remove ${file}`}
-            onClick={() => {
-              update(files.filter((item) => item !== file));
-            }}
-          >
-            <span data-changed={changed.includes(file)}>{file}</span> ×
-          </button>
-        ))}
+        {paths.map((path) => {
+          const missing = !!folders && !folders.includes(path);
+          return (
+            <button
+              type="button"
+              key={path}
+              className="docs-btn"
+              aria-label={'Remove ' + path}
+              title={'Remove ' + path}
+              onClick={() => {
+                remove(path);
+              }}
+            >
+              <span data-changed={missing || changed.includes(path)}>
+                {folders ? directoryName(path, missing) : path}
+              </span>
+              <Close fontSize="inherit" />
+            </button>
+          );
+        })}
       </Chips>
     </div>
   );
 }
 
-type FolderPage = { files: Group[]; next?: number; notice?: string; error?: string };
-
-function FolderStatus({ page, retry }: { page?: FolderPage; retry: () => void }) {
-  if (!page) return <Loading label={progress.files} inline />;
-  if (page.error)
-    return (
-      <div role="alert">
-        {page.error}
-        <button type="button" className="docs-btn" onClick={retry}>
-          Retry
-        </button>
-      </div>
-    );
-  if (page.notice) return page.notice;
-  return page.files.length ? null : <p>No files in this folder.</p>;
-}
-
-function Browser({ files, add }: { files: string[]; add: (path: string) => void }) {
-  const { folder, offset, page, go, retry } = useFolder();
-  return (
-    <div className="docs-browser">
-      <div className="docs-row">
-        <button
-          className="docs-btn"
-          disabled={folder === '.' && !offset}
-          onClick={() => {
-            go(folder.split('/').slice(0, -1).join('/') || '.');
-          }}
-        >
-          ↑ Up
-        </button>
-        <code>{folder}</code>
-        {offset > 0 && (
-          <button
-            className="docs-btn"
-            onClick={() => {
-              go(folder);
-            }}
-          >
-            First
-          </button>
-        )}
-        {page?.next != null && (
-          <button
-            className="docs-btn"
-            onClick={() => {
-              go(folder, page.next);
-            }}
-          >
-            Next
-          </button>
-        )}
-      </div>
-      <FolderStatus page={page} retry={retry} />
-      {page?.files
-        .flatMap((group) => group.items)
-        .map((item) => {
-          const directory = item.role === 'directory';
-          const target = item.target.replace(/^\.\//, '').replace(/\/$/, '');
-          return (
-            <button
-              className="docs-item"
-              key={target}
-              disabled={files.includes(target) || (!directory && !validPath(target))}
-              onClick={() => {
-                if (directory) go(target);
-                else add(target);
-              }}
-            >
-              {directory ? '▸ ' : '+ '}
-              {item.label || target}
-            </button>
-          );
-        })}
-    </div>
-  );
-}
-
-function useFolder() {
-  const [folder, setFolder] = useState('.');
-  const [offset, setOffset] = useState(0);
-  const [page, setPage] = useState<FolderPage>();
-  const [attempt, setAttempt] = useState(0);
-
-  function retry() {
-    setPage(undefined);
-    setAttempt((n) => n + 1);
+const Entry = styled.form`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  > button {
+    min-height: 38px;
   }
-
-  function go(target: string, start = 0) {
-    setPage(undefined);
-    setFolder(target);
-    setOffset(start);
-  }
-
-  useEffect(() => {
-    let live = true;
-    void read({ mode: code.outline, targets: [folder], offset }).then(
-      ({ result }) => {
-        if (live) setPage(result);
-      },
-      (error: unknown) => {
-        if (live) setPage({ files: [], error: String(error) });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [folder, offset, attempt]);
-  return { folder, offset, page, go, retry };
-}
+`;

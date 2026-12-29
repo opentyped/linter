@@ -11,16 +11,28 @@ import { useRead } from '@/_components/studio/history';
 import {
   current,
   proposalFor,
-  readCatalog,
   type Run,
   runLink,
+  type RunSummary,
   taskInstructions,
   workflowsLink,
 } from '@/_components/studio/model';
-import { EarlierNotes, useProgressNote, useRunRequest } from '@/_components/studio/recovery';
+import { EarlierNotes, useProgressNote } from '@/_components/studio/recovery';
+import { ReplacementLink } from '@/_components/studio/revise';
+import { marksFor, RunDocument, useAssignment } from '@/_components/studio/runs';
+import { canMark } from '@/_components/studio/task';
 import { getRun, listRuns } from '@/api/http';
 
-import type { Controls, StepProps, WorkflowProps } from './model';
+import {
+  type Controls,
+  evidenceFields,
+  evidenceIssue,
+  reviewRunLabel,
+  setupWorkflow,
+  type StepProps,
+  type WorkflowProps,
+} from './model';
+import { RunSelect, Start } from './start';
 import * as S from './styles';
 
 type WorkflowControls = WorkflowProps & Controls;
@@ -30,7 +42,7 @@ export function Workflow({ name, submit, revision, clear }: WorkflowControls) {
   return (
     <>
       {name === 'start' ? (
-        <Start {...{ submit, clear }} revision={attempt} />
+        <Start {...{ submit, clear }} revision={revision + attempt} />
       ) : (
         <Picker {...{ name, submit, clear }} revision={revision + attempt} />
       )}
@@ -49,49 +61,46 @@ export function Workflow({ name, submit, revision, clear }: WorkflowControls) {
   );
 }
 
-function Picker({ name, submit, revision, clear }: WorkflowControls) {
+function setupRun({ name, status }: RunSummary) {
+  return setupWorkflow(name) && ['pending', 'active', 'blocked'].includes(status);
+}
+
+function Picker(controls: WorkflowControls) {
+  const { name, revision, clear } = controls;
   const list = useRead(listRuns, revision);
-  const [selected, choose] = useState('');
-  const runs = list.data ?? [];
-  const run = runs.find((r) => String(r.id) === selected);
-  const missing = selected !== '' && !run;
-  if (!list.data) return <Status error={list.error} label={progress.runs} />;
+  const [id, select] = useState<number>();
+  const applying = name === 'apply';
+  const runs = list.data?.filter((row) => !applying || setupRun(row));
+  const run = runs?.find((row) => row.id === id);
+  const action = useRunAction(controls, run?.id);
+  if (!runs) return <Status error={list.error} label={progress.runs} />;
+  if (!runs.length && !id)
+    return (
+      <Alert severity="info">
+        {applying ? 'No unfinished setup runs.' : 'No workflow runs yet.'}{' '}
+        <a href="#/tools/workflow_start">Start a run</a>
+      </Alert>
+    );
   return (
     <>
-      <TextField
-        select
-        label={name === 'status' && !selected ? 'Latest run' : 'Run'}
-        value={selected}
-        onChange={(e) => {
+      <RunSelect
+        runs={runs}
+        label={applying ? 'Setup run' : 'Run'}
+        id={id}
+        empty={name === 'status' ? 'Latest run' : undefined}
+        select={(next) => {
           clear();
-          choose(e.target.value);
+          select(next);
         }}
-      >
-        <MenuItem value="">{name === 'status' ? 'Latest run' : 'Choose a run'}</MenuItem>
-        {missing && (
-          <MenuItem disabled value={selected}>
-            #{selected} · unavailable
-          </MenuItem>
-        )}
-        {runs.map((r) => (
-          <MenuItem key={r.id} value={String(r.id)}>
-            #{r.id} · {r.name} · {r.status}
-          </MenuItem>
-        ))}
-      </TextField>
-      {missing ? (
-        <Alert severity="warning">
-          Run #{selected} is unavailable. Choose another run or refresh the list.
-        </Alert>
-      ) : (
-        <RunAction {...{ name, submit }} id={run?.id} />
-      )}
+      />
+      {(!id || run) && action}
     </>
   );
 }
 
-function RunAction({ name, submit, id }: WorkflowProps & { id?: number }) {
+function useRunAction({ name, submit, clear }: WorkflowControls, id?: number) {
   const detail = useRead(getRun, name === 'status' ? undefined : id);
+  const assignment = useAssignment(detail.data, clear);
   if (name === 'status')
     return (
       <Button
@@ -107,91 +116,35 @@ function RunAction({ name, submit, id }: WorkflowProps & { id?: number }) {
   if (!detail.data) return <Status error={detail.error} label={progress.run} />;
   return (
     <>
+      <RunDocument run={detail.data} />
       <EarlierNotes run={detail.data} />
-      <Update key={id} run={detail.data} {...{ name, submit }} />
+      <Update key={id} run={detail.data} {...{ name, submit }} {...assignment} />
     </>
   );
 }
 
-function Start({ revision, submit, clear }: Controls) {
-  const catalog = useRead(readCatalog, revision);
-  const [name, select] = useState('');
-  const { request, mode, setRequest } = useRunRequest(name);
-  if (!catalog.data) return <Status error={catalog.error} label="Loading workflows…" />;
-  const { workflows } = catalog.data;
-  const workflow = workflows.find((item) => item.id === name);
+type UpdateProps = WorkflowProps & { run: Run } & ReturnType<typeof useAssignment>;
+
+export function Archived({ id }: { id: number }) {
   return (
-    <>
-      <TextField
-        label="Workflow"
-        select
-        value={name}
-        helperText={workflow?.description}
-        onChange={(e) => {
-          clear();
-          if (!name) {
-            setRequest?.(e.target.value, request, mode);
-            setRequest?.('');
-          }
-          select(e.target.value);
-        }}
-      >
-        {!!name && !workflow && (
-          <MenuItem disabled value={name}>
-            {name} · unavailable
-          </MenuItem>
-        )}
-        {workflows.map((w) => (
-          <MenuItem key={w.id} value={w.id}>
-            {w.id}
-          </MenuItem>
-        ))}
-      </TextField>
-      <TextField
-        label="Mode"
-        select
-        value={mode}
-        onChange={(e) => {
-          setRequest?.(name, request, e.target.value);
-        }}
-      >
-        <MenuItem value="full">Full</MenuItem>
-        <MenuItem value="plan">Plan · read only</MenuItem>
-        {name === 'refactor' && <MenuItem value="review">Review · assessment only</MenuItem>}
-      </TextField>
-      <TextField
-        label="Request and constraints"
-        multiline
-        minRows={3}
-        value={request}
-        onChange={(e) => {
-          setRequest?.(name, e.target.value, mode);
-        }}
-      />
-      <Button
-        variant="contained"
-        disabled={!workflow || !request.trim()}
-        onClick={() => {
-          submit({ name, request, mode }, () => {
-            setRequest?.(name);
-          });
-        }}
-      >
-        Start run
-      </Button>
-    </>
+    <Alert severity="info">
+      Archived · Read-only <ReplacementLink id={id} />
+    </Alert>
   );
 }
 
-function Update({ run, name, submit }: WorkflowProps & { run: Run }) {
-  const item = current(run);
-  if (!item) return <Alert severity="info">Run complete</Alert>;
+function Update({ run, name, submit, selected: item, picker }: UpdateProps) {
+  if (run.superseded_by !== undefined) return <Archived id={run.superseded_by} />;
+  if (!item)
+    return <Alert severity="info">{current(run) ? 'No tasks ready' : 'Run complete'}</Alert>;
   return (
     <>
       <p>{run.request}</p>
+      {picker}
       <strong>
-        {item.position} · {item.stage} / {item.task.id}
+        {item.position} · {item.stage} / {item.task.id} · {item.status}
       </strong>
+      {item.note && <p>{item.note}</p>}
       <MarkdownPreview value={taskInstructions(item.task)} />
       {name === 'apply' ? (
         <Apply {...{ run, item, submit }} />
@@ -235,23 +188,26 @@ function Mark({ run, item, submit }: StepProps) {
   const [status, set] = useState('');
   const [note, write] = useProgressNote(run, item);
   const approval = item.operation === 'approval';
+  const marks = marksFor(run, item);
+  const issue = evidenceIssue(item, note, status);
   return (
     <>
       {approval && (
         <Alert severity="info">
           Only a person can approve this task.{' '}
-          <Button href={runLink(run.id)}>Review run #{run.id}</Button>
+          <Button href={runLink(run.id)}>{reviewRunLabel(run.id)}</Button>
         </Alert>
       )}
       <TextField
         select
+        required
         label="Status"
         value={status}
         onChange={(e) => {
           set(e.target.value);
         }}
       >
-        {run.marks.map((value) => (
+        {marks.map((value) => (
           <MenuItem key={value} value={value}>
             {labels[value]}
           </MenuItem>
@@ -260,20 +216,18 @@ function Mark({ run, item, submit }: StepProps) {
       <TextField
         multiline
         minRows={3}
-        label={
-          item.operation === 'proposal' && status === 'done'
-            ? 'Exact proposed stopslop.spec'
-            : 'Evidence or reason'
-        }
+        label="Evidence or reason"
         required={status !== 'active'}
         value={note}
         onChange={(e) => {
           write(e.target.value);
         }}
+        {...(status === 'done' && evidenceFields(run, item))}
+        {...(issue && { error: true, helperText: issue })}
       />
       <Button
         variant="contained"
-        disabled={!status || (status !== 'active' && !note.trim())}
+        disabled={!!issue || !canMark(item, status, note)}
         onClick={() => {
           submit({ run: run.id, position: item.position, status, note });
         }}

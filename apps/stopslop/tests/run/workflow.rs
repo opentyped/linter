@@ -49,6 +49,8 @@ fn put_catalog(api: &Api<'_>) -> Result<()> {
     let bad =
         json!({"id":"bad","description":"bad","steps":[{"name":"test","tasks":["missing/task"]}]});
     let before = api.ask("GET", "catalog", &Value::Null, 200)?;
+    let required = api.ask("DELETE", "catalog/task/evaluate/consolidation", &Value::Null, 422)?;
+    assert_eq!(required["kind"], "failed_precondition");
     let error = api.ask("PUT", "catalog/workflow/bad", &bad, 422)?;
     assert_eq!(error["kind"], "failed_precondition");
     assert_eq!(api.ask("GET", "catalog", &Value::Null, 200)?, before);
@@ -179,6 +181,8 @@ fn openapi(api: &Api<'_>) -> Result<()> {
         ("get", "/map.json", "getMap"),
         ("get", "/problems.json", "getProblems"),
         ("get", "/api/architecture", "getArchitecture"),
+        ("get", "/api/logs", "listLogs"),
+        ("get", "/api/logs/before/{id}", "listOlderLogs"),
         ("get", "/api/catalog", "getCatalog"),
         ("put", "/api/catalog/{kind}/{id}", "putCatalogItem"),
         ("delete", "/api/catalog/{kind}/{id}", "deleteCatalogItem"),
@@ -186,6 +190,7 @@ fn openapi(api: &Api<'_>) -> Result<()> {
         ("get", "/api/docs/{id}", "getDoc"),
         ("put", "/api/docs/{id}", "putDoc"),
         ("get", "/api/annotations", "listAnnotations"),
+        ("post", "/api/annotation-targets", "createAnnotationTarget"),
         ("post", "/api/annotations", "createAnnotation"),
         ("get", "/api/annotations/{id}", "getAnnotation"),
         ("put", "/api/annotations/{id}", "putAnnotation"),
@@ -280,7 +285,7 @@ fn contracts(api: &Api<'_>) -> Result<()> {
     let definitions = empty_history(api)?;
     let run = api.ask("POST", "run/start", &start, 200)?;
     assert_eq!(run["mode"], "full");
-    assert_eq!(run["marks"], json!(["done", "blocked", "skipped", "active"]));
+    assert_eq!(run["marks"], json!(["done", "blocked", "active"]));
     stale_position(api, &run)?;
     let active = json!({"run":run["id"],"position":1,"status":"active"});
     let missing = api.ask("POST", "run/mark", &active, 400)?;
@@ -306,7 +311,7 @@ fn claim(api: &Api<'_>, run: &Value, active: &Value) -> Result<()> {
     assert_eq!(api.ask("GET", "runs", &Value::Null, 200)?[0]["status"], "active");
     let saved = api.ask("GET", &format!("runs/{}", run["id"]), &Value::Null, 200)?;
     assert_eq!(saved["marks"], brief["next"]["statuses"]);
-    assert_eq!(saved["marks"], json!(["done", "blocked", "skipped"]));
+    assert_eq!(saved["marks"], json!(["done", "blocked"]));
     let retried = json!({"run":run["id"],"position":1,"status":"active","note":"late note"});
     rejected_mark(api, &retried, 409, "already_active")?;
     Ok(())
@@ -403,6 +408,9 @@ fn completed_run(api: &Api<'_>) -> Result<()> {
     let run = api.ask("POST", "run/start", &start, 200)?;
     let mark = json!({"run":run["id"],"position":1,"status":"done","note":"reviewed"});
     api.ask("POST", "run/mark", &mark, 200)?;
+    let close = json!({"run":run["id"], "position":2, "status":"done",
+        "note":"Decision: Keep the current history.\nAction: Checked the audit.\nNext: No further edits."});
+    api.ask("POST", "run/mark", &close, 200)?;
     rejected_mark(api, &mark, 422, "run_complete")?;
     let history = api.ask("GET", "runs", &Value::Null, 200)?;
     assert_eq!(history[0], json!({"id":run["id"],"name":"audit","status":"complete"}));
@@ -473,7 +481,11 @@ fn custom_approval_never_looks_like_an_ordinary_task() -> Result<()> {
     assert_eq!(api.ask("GET", "runs/1", &Value::Null, 200)?, run);
     let mark = json!({"run":run["id"],"position":1,"status":"done","note":"Reviewed"});
     api.ask("POST", "tools/workflow_mark", &mark, 403)?;
-    let completed = api.ask("POST", "run/mark", &mark, 200)?;
+    let approved = api.ask("POST", "run/mark", &mark, 200)?;
+    assert_eq!(approved["ready"], json!([2]));
+    let close = json!({"run":run["id"], "position":2, "status":"done",
+        "note":"Decision: Deliver.\nAction: Recorded approval.\nNext: Ship the approved version."});
+    let completed = api.ask("POST", "run/mark", &close, 200)?;
     assert_eq!(completed["marks"], json!([]));
     Ok(())
 }

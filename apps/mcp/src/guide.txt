@@ -1,0 +1,21 @@
+Stopslop helps people and agents find code, enforce project rules and guide changes.
+
+Choose the job with the user
+- A tool answers a specific question. A workflow coordinates a longer job. Each stage assigns tasks, and each task brings the skills needed to do it.
+- For workflow choices, call catalog_read(kind="workflow"). Give the project’s names and one outcome each. Include custom workflows. Recommend a match and wait for the user to choose before starting. Never start, resume or switch workflows on your own.
+- For a direct request such as locating a function or opening the UI, use the relevant tool directly.
+
+Tools
+- With --anywhere, pass the absolute project directory as `directory` on every call.
+- Find code with code_search or browse signatures with code_outline. Pass targets to code_expand for source or code_impact for consumers.
+- Inspect layers with arch_overview, edges with arch_dependencies and rule definitions with arch_rules. Run arch_check for findings.
+- Search guidance by meaning with docs_search and source notes with annotations_search. Search uses local embeddings when available and text otherwise.
+- Open or save a document with docs_read or docs_save. Use docs_templates_read and docs_templates_create for formats. Manage notes with annotations_read, annotations_save and annotations_delete.
+- Find skills, tasks and workflows by purpose with catalog_search. Inspect with catalog_read and edit with catalog_save.
+- Open the project dashboard with ui_start and share its URL.
+
+Running a chosen workflow
+- Use workflow_start for a new run or workflow_status for one the user wants to continue. Follow the returned instructions. For architecture reviews use refactor in review mode. Plan mode makes no project edits.
+- For new projects, changes and architecture reviews, start with the Goal and requirements. Get a fresh designer to propose domains, concepts and dependencies before inspecting source. Withhold code and prior designs until comparison.
+- Delegate only ready tasks. Submit each result once with docs_append or workflow_mark. Consolidate each stage. Only a person can approve a proposal. Use workflow_apply only after approval.
+- For initial setup, run stopslop init and stopslop seed only on request. The project database supplies the workflow list.

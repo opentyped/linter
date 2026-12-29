@@ -1,22 +1,25 @@
-description: Identify cuts that preserve what a reader needs to decide, then check the revised text.
-when: Reviewing existing documents or verifying a rewrite.
-skills: [representation/documentation]
-goal: |
-  Start with `docs_read()`. Cover every document unless the request narrows the scope.
-  Include fresh documents. Read each template's rules and examples with `docs_templates_read()`.
-  Work one id at a time. Read the body with `docs_read(id=...)`. Check claims against
-  linked sources, tests and recorded decisions. For concepts, locate every named entity and
-  verify its parts in fields, members or variants. Flag missing evidence and template violations.
-  During review, record the id, words, decisions and edge cases to preserve. Identify
-  specific cuts or mark the text worth keeping. Do not edit. In plan mode, call
-  `docs_read()` again. Report added, removed or changed ids by comparing revisions.
-  During verification, reread each id and compare with the review. Check the same cases
-  against the shorter text. Verify headings, links and freshness. Flag lost meaning,
-  new claims, unfinished reviews and changed sources. Leave repairs to a change task.
-done: >-
-  Account for every scoped id, including unchanged and blocked documents. Give the word
-  counts, proposed cuts or verified savings, retained guarantees and unresolved risks.
+description: Find safe cuts and verify that revised documents preserve meaning.
+when: Project documents need review or a rewrite needs verification.
+skills: [representation/requirements, representation/examples, structure/simplicity, representation/documentation]
+goal: |-
+  1. Inventory all documents and revisions, including fresh ones, unless the request narrows scope.
+     Read one document at a time with its template rules and examples.
+  2. Check claims against linked sources, tests and recorded decisions. For each named entity, verify
+     its parts in fields, members or variants. Flag missing evidence and template violations.
+     For each use case, read the title and What alone. Identify the outcome, then check
+     that How explains the decision and Why names the promise in the Goal.
+  3. Record each document’s ID, word count, decisions, exceptions and failure cases. Propose specific
+     cuts or justify keeping the text. In plan mode, repeat the inventory and report added, removed
+     and changed IDs by revision.
+  4. During verification, reread each document and test the same decisions against the revision.
+     Check headings, links and freshness. Flag lost meaning, new claims, changed sources and
+     unfinished reviews. Leave edits to a change task.
+  Compare document and comment edits with the Goal. Record which decisions or constraints
+  they preserve. Flag churn, repeated implementation details and conflicting sources of truth.
+done: |-
+  - **Deliverable** Account for every scoped ID, including unchanged and blocked documents. Give word counts, proposed cuts or verified savings, retained guarantees and open risks.
+  - **Check** Confirm each decision and edge case still has support. Identify any revision, template or source change that prevents verification.
 example: |-
-  - **Input** The retry guide lists every handler but mentions the duplicate charge risk only once.
-  - **Action** Check the retry test. Ask which key a caller must send after a timeout.
-  - **Result** Keep “Retry with the same key to avoid a second charge.” Drop the handler list. A draft that says only “retry safely” fails review.
+  - **Input** `docs/retries.md` lists six payment handlers. Only one sentence tells callers to reuse the payment key after a timeout.
+  - **Action** Trace a $12 payment with key `k7` through the retry test. From the same initial charge, compare retries with `k7` and `k8`. Test the shorter instructions against both outcomes.
+  - **Result** Reusing `k7` leaves one $12 charge. Using `k8` produces two. Cut the handler list and keep “Retry with the same key to avoid a second charge.” The draft “Retry safely” loses that decision.

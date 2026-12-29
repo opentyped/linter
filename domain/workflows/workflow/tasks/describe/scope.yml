@@ -1,21 +1,16 @@
-description: "Identify the work, its callers and what must stay untouched."
-when: "Setup, review or development needs a clear ownership boundary."
+description: Identify affected files, callers and exclusions.
+when: Setup, review or development needs a clear boundary for the work.
 skills: [structure/responsibility, process/conventions, process/scope, process/review, process/compliance]
-goal: |
-  Start with the request. Check repository history, ignore rules and build metadata before
-  reading source. Name the concept in scope and one adjacent responsibility outside it.
-  Trace affected entrypoints, files, tests and direct consumers. Flag uncertain references.
-  Use build and history evidence to separate owned, generated, installed and copied files.
-  Name what must remain untouched. Suggest a location for any new part. Do not edit files.
-  For setup, cover the repository. With no source, record the empty scope and planned location.
-  With existing source, use `stopslop gaps` and `arch_overview()` where available. Inventory
-  directories by origin, largest first. Include unknown languages, mark test-only areas and
-  justify exclusions. If initialization rejects an installed directory, recheck its origin
-  before continuing.
-done: >-
-  Return the affected set, exclusions, uncertainties and any proposed location. For setup,
-  account for every directory and cite evidence for every exclusion.
+goal: |-
+  1. Confirm the contract review is complete. For review notes, match the saved path, scope and revision against the current target. If moved or stale, locate the current owner. Block on ambiguity.
+  2. Start with the request. Check repository history, ignore rules and build metadata before reading source. Name the responsibility in scope and one neighboring responsibility to preserve.
+  3. Trace entrypoints, files, tests and direct consumers. Flag uncertain references. Use build and history evidence to distinguish owned, generated, installed and copied files. Propose locations for new parts without editing.
+  4. For setup, inventory every directory by origin, largest first. Check coverage and unmapped paths where available. Include unknown languages, mark test-only areas and justify exclusions. If initialization rejects an installed directory, recheck its origin.
+  5. With no source, record the empty scope and planned location. Keep paths and evidence separate from the sanitized blind brief.
+done: |-
+  - **Deliverable** The affected files and consumers, justified exclusions, uncertainties and any proposed locations.
+  - **Check** Every exclusion has evidence. Setup accounts for the whole repository, including test-only areas and directories of unknown origin.
 example: |-
-  - **Input** Review how Docs and Search map a UTF-8 byte offset to a line.
-  - **Action** Trace byte 3 of `é\nx` through a Docs link, a search hit and their tests.
-  - **Result** Both `docs/links.rs` and `search/hits.rs` map byte 3 to line 2. Review line lookup and its tests. Leave anchors and ranking alone.
+  - **Input** `docs/links.rs` and `search/hits.rs` both turn a UTF-8 byte offset into a line number.
+  - **Action** Trace offset 3 in `é\nx` through a document link, a search hit and their tests. Identify where each caller uses the line number.
+  - **Result** Both report line 2. The two lookups and their tests are in scope. Document anchors and search ranking stay unchanged.

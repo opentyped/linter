@@ -1,25 +1,23 @@
-description: Split a tangled operation into parts a caller can use independently.
-when: An operation hides responsibilities or its control flow needs redesign.
+description: "Split a mixed operation while preserving the order and effects of every exit."
+when: "A function combines decisions that need independent owners or tests."
 skills:
   - structure/isolation
+  - structure/models
   - process/independence
   - representation/documentation
   - structure/interfaces
   - representation/naming
   - process/testing
-goal: |
-  Group the findings. Describe each effect with one verb and one subject. Give a fresh reader
-  only the current composition's code and public contracts, without tools or prior context.
-  Record their explanation of the sequence and every exit. Add unexplained cases to the test plan.
-  Name each proposed part in field terms. Define its responsibility, types, invariants, refusals
-  and smallest public contract. Give a realistic caller example that runs as a test for each
-  part. For a public Rust API, use a doc test.
-  Write the proposed flow as a short sequence of calls. Explain required ordering. Leave
-  implementation to the change tasks.
-done: >-
-  Map each hidden responsibility to a part and each original exit to an outcome. Include the
-  independent reading and examples that make sense without knowing the original caller.
+goal: |-
+  Give a fresh reader only the current composition and its public contracts. Without tools or
+  history, have them trace all exits and effects in order. Record guesses for targeted tests.
+  Assign each decision to an owner. Give every part its inputs, invariants, refusals and a
+  runnable public example. Run small examples as temporary checks. Keep lasting coverage at the public entry point.
+  Write the proposed flow as calls. Explain why any step must precede another.
+done: |-
+  - **Deliverable** A map from old decisions and exits to new parts, a public example for each part and an ordered flow.
+  - **Check** The reader's trace and the proposed flow agree on every effect. Every unexplained exit has a planned test.
 example: |-
-  - **Input** A handler parses seat labels, reserves seats and prints tickets for a group.
-  - **Action** A fresh reader gets only its code and public contracts. Trace `A7` followed by a malformed label.
-  - **Result** `parse(["A7", "?"])` returns `InvalidSeat(2)` before `reserve` or `print` runs. The whole group fails, A7 stays free and no ticket prints.
+  - **Input** `src/api/tickets.rs` parses seat labels, reserves the group and prints tickets.
+  - **Action** Trace the group `[A7, ?]` with a fresh reader. Split label parsing from reserving and printing.
+  - **Result** The second label returns `InvalidSeat(2)` before any reservation. A7 remains free and zero tickets print.

@@ -1,18 +1,17 @@
-description: "Find rules implemented twice and decide which owner should keep them."
-when: "The review covers duplication or similar implementations."
+description: Find repeated rules and choose an owner for each.
+when: A review covers duplicate logic or similar implementations.
 skills: [structure/concepts, structure/packages, process/review]
-goal: |
-  For every substantive function and type, search across packages with `code_search(query=...)`.
-  Use terms for the rule it implements. Read both implementations. Compare callers, impact,
-  boundary cases and reasons to change.
-  Explain the differences before recommending a merge. Use dependency direction, tests and clarity
-  to choose an owner all callers can reach. Show which consumers would migrate. Leave the code in
-  place.
-done: >-
-  Report search coverage. Lead with up to three consolidations offering the most benefit. For
-  each, give both locations, meaningful differences, the surviving implementation and affected
-  consumers.
+goal: |-
+  1. For each substantive function and type, look across packages for the rule it implements,
+     including differently named versions. Record the search scope and gaps.
+  2. Read each pair. Trace both sets of callers and tests with the same boundary inputs. Explain
+     differences in outcomes, impact and reasons to change before suggesting a merge.
+  3. Choose an owner all consumers may depend on. Weigh clarity and test coverage. List the callers
+     to migrate and separate any behavior fix from consolidation. Leave the code in place.
+done: |-
+  - **Deliverable** Report coverage and lead with up to three high-value consolidations. Give both locations, meaningful differences, the proposed owner and affected callers.
+  - **Check** Show which cases must keep their results after each move and which differences need a separate decision or fix.
 example: |-
-  - **Input** Checkout and refunds must round ties to even when converting fractional cents.
-  - **Action** Run `code_search(query="round cents")`. Trace both callers and compare how the implementations and tests handle 2.5 cents.
-  - **Result** `refunds.ts:18` returns 3. Checkout uses `money.roundCents` at `money.ts:42`, whose tests expect 2. Review the one-cent fix separately before migrating refunds to it.
+  - **Input** `src/refunds.ts` and checkout both convert fractional cents to whole cents. The contract rounds ties to the nearest even integer.
+  - **Action** Trace 2.5 and 3.5 cents through refunds and the checkout function `roundCents` in `src/money.ts`. Compare the assertions for both ties.
+  - **Result** The refund code returns 3 and 4. Checkout returns the expected 2 and 4. Review the one-cent fix separately. After migrating refunds to `roundCents`, both callers must return 2 and 4.

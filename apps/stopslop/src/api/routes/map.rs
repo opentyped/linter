@@ -26,7 +26,7 @@ pub(super) fn routes() -> Resources {
     responses((status = 200, body = ReadResponse), Error)
 )]
 async fn read(State(state): State<Arc<AppState>>) -> Reply<ReadResponse> {
-    json(state, Work::Serial, |state| {
+    json(state, Work::Read, |state| {
         let arch = Arch::open(&state.directory, &state.cache)?;
         ReadResponse::of(&arch)
     })
@@ -59,10 +59,27 @@ struct ReadResponse {
     /// As the spec has them, the most generic first.
     layers: Vec<String>,
     files: Vec<File>,
+    /// Grouped files and their dependency depth within each declared level.
+    levels: Vec<LayerUnit>,
     /// Which file names which, by their numbers in `files`; how often; and whether it is that very
     /// file, and not only something in its package. Without field names, for there are many.
     #[schema(schema_with=ties_schema)]
     ties: Vec<(usize, usize, u32, bool)>,
+}
+
+/// A named layer or one concrete match of a wildcard layer.
+#[derive(Serialize, ToSchema)]
+struct LayerUnit {
+    name: String,
+    layer: String,
+    description: String,
+    level: String,
+    /// Row from the bottom. Members of a dependency cycle share a row.
+    rank: usize,
+    /// Indexes into the map's files, excluding tests.
+    files: Vec<usize>,
+    /// Direct dependencies by index in the map's levels.
+    uses: Vec<usize>,
 }
 
 /// A file with code.
@@ -91,18 +108,16 @@ impl ReadResponse {
     fn of(arch: &Arch) -> Result<Self> {
         let repository = Linter::locked(arch)?.repository()?;
         let places = repository.places();
+        let ties = Ties::of(&repository.graph);
+        let units = arch::levels::units(&repository, &places, &ties)?;
         let Repository { root, spec, graph, .. } = repository;
-        let ties = Ties::of(&graph);
         let clusters = ties.clusters(&graph)?;
         let mut cluster_of = HashMap::new();
         for (at, cluster) in clusters.iter().enumerate() {
             cluster_of.extend(cluster.iter().map(|path| (*path, at)));
         }
         // The page counts files from 0: only those with code.
-        let code = |at: &FileId| {
-            let file = &graph.files[at.index()];
-            file.language.is_some() && !file.declarations.is_empty()
-        };
+        let code = |at: &FileId| graph.files[at.index()].has_code();
         let all = (0..graph.files.len() as u32).map(FileId::from);
         let shown: Vec<FileId> = all.filter(code).collect();
         let number: HashMap<FileId, usize> =
@@ -130,6 +145,7 @@ impl ReadResponse {
             name: name.unwrap_or_default(),
             layers: names(spec.layers()),
             files: shown.iter().map(file).collect(),
+            levels: units.into_iter().map(|unit| LayerUnit::from_unit(unit, &number)).collect(),
             ties: ties.iter().filter_map(tie).collect(),
         })
     }
@@ -143,4 +159,18 @@ fn names(layers: Layers) -> Vec<String> {
 /// The name the page has for a layer: its own, after those of the layers around it.
 fn title<'a>(chain: impl IntoIterator<Item = &'a Name>) -> String {
     chain.into_iter().map(Name::as_str).join(" / ")
+}
+
+impl LayerUnit {
+    fn from_unit(unit: arch::levels::Unit, number: &HashMap<FileId, usize>) -> Self {
+        Self {
+            name: unit.name,
+            layer: title(unit.chain.names()),
+            description: unit.description,
+            level: unit.level.map_or_else(|| "unknown".to_owned(), |level| level.to_string()),
+            rank: unit.rank,
+            files: unit.files.iter().map(|file| number[file]).collect(),
+            uses: unit.uses.into_iter().collect(),
+        }
+    }
 }

@@ -1,22 +1,28 @@
 //! Project-local workflow definitions and ordered, resumable assignments in stopslop/stopslop.db.
+pub mod annotations;
 mod apply;
 mod bootstrap;
 mod catalog;
 mod command;
 mod database;
 mod definition;
+mod design;
+mod discovery;
+mod document;
 mod guidance;
 mod instruction;
 mod progress;
 mod question;
 mod refusals;
+mod revision;
 mod run;
 mod schema;
 mod setup;
+mod stage;
 
 pub use catalog::Catalog;
 pub use command::{Apply, Start};
-pub use database::{Project, RunSummary, next_setup, root};
+pub use database::{Project, RunSummary, goal, next_setup, root};
 pub use definition::{Definition, Skill, Step, Task, Workflow};
 pub use guidance::guide_setup;
 pub use instruction::{Instruction, Item, StagePreview};

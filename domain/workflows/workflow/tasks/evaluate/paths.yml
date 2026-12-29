@@ -1,17 +1,18 @@
-description: "Check whether readers can predict each file’s purpose from its path."
-when: "The review covers layout or file placement."
-skills: [representation/naming, process/independence, process/review, process/compliance]
-goal: |
-  Give a fresh reader only the path inventory, without tools, history or hints. Before opening
-  files, record a prediction for every path and classify how each segment relates to its parent.
-  Then compare predictions with declarations and consumers.
-  Classify every directory containing one file. For vague or misleading paths, propose a precise
-  replacement and say what moves. If a spec exists, call `arch_overview` with each
-  proposed file’s repository-relative path. Leave files in place.
-done: >-
-  Pair every file’s prediction with its actual purpose. Give a decision and placement evidence for
-  every mismatch and every single-file directory.
+description: Check whether each path predicts its file’s purpose.
+when: A review covers file placement or directory layout.
+skills: [representation/naming, process/independence, process/review, process/compliance, structure/modules]
+goal: |-
+  1. Give a fresh reader only the path inventory. Withhold tools, history and hints. Block if an
+     isolated reading is unavailable.
+  2. Before opening files, record the reader’s prediction for every path and how each segment relates
+     to its parent. Compare with declarations and actual consumers.
+  3. Examine every single-file directory. For each misleading path, propose a precise replacement and
+     list what moves. Check each proposed repository-relative path against language conventions and
+     any project rules. Leave files in place.
+done: |-
+  - **Deliverable** Pair each path’s prediction with its actual purpose. Give a keep, move, split or remove decision for every mismatch and single-file directory.
+  - **Check** Cite the declarations and callers behind each decision. Show placement evidence for every proposed file and flag blocked moves.
 example: |-
-  - **Input** `src/checkout/helpers/date.ts` is the only file in `helpers/`.
-  - **Action** Record a fresh reader’s prediction from the path alone. Trace the file’s callers, then check `arch_overview(path="src/checkout/refund_deadline.ts")`.
-  - **Result** The reader expected date formatting. Only checkout uses `deadlineFor` and its cutoff table. The spec assigns `refund_deadline.ts` to checkout. Moving both there would empty `helpers/`.
+  - **Input** `src/checkout/helpers/date.ts` is the only file in `helpers/`. It holds a refund cutoff table and `deadlineFor`.
+  - **Action** Show a fresh reader only the path. Record the prediction before checking imports, the cutoff table and the proposed path `src/checkout/refund_deadline.ts`.
+  - **Result** The reader predicts date formatting. Only checkout uses the table and `deadlineFor`. Project rules place the proposed file in checkout. Moving both items there empties `helpers/`.

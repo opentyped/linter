@@ -1,15 +1,9 @@
-import HideList from '@mui/icons-material/MenuOpen';
-import ShowList from '@mui/icons-material/ViewSidebarOutlined';
-import IconButton from '@mui/material/IconButton';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
-import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useState } from 'react';
 
-import { DraftNotice, libraryId } from '@/_components/library';
-import { Loading } from '@/_components/loading';
+import { DraftNotice } from '@/_components/library';
+import { Loading, progress } from '@/_components/loading';
 import { Status } from '@/_components/status';
-import { annotationsPath, docsAddress, documentsPath, templatesPath } from '@/api/routes';
+import { annotationsPath, docsAddress, templatesPath } from '@/api/routes';
 import Annotations from '@/pages/annotations/page';
 import { draftGuard, useRoute } from '@/route';
 import { useResource } from '@/store/app';
@@ -17,84 +11,18 @@ import { useResource } from '@/store/app';
 import { Editor } from './_components/editor';
 import { Library } from './_components/library';
 import { Templates } from './_components/templates';
-import { type Template, templates } from './model';
+import { managedRun, type Template, templates } from './model';
 import { useDocuments } from './session';
-import { DocsPage, Workspace } from './styles';
+import { DocsPage } from './styles';
 
 type Mode = 'read' | 'save' | 'templates' | 'workspace';
 
-const tabs = [
-  { path: documentsPath, label: 'Documents' },
-  { path: annotationsPath, label: 'Annotations' },
-  { path: templatesPath, label: 'Templates' },
-];
-
-function useTabNavigation(tab: string) {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const paths = useRef(new Map<string, string>());
-  useEffect(() => {
-    if (tab === annotationsPath && pathname.endsWith('/new')) return;
-    if (pathname.startsWith(tab + '/') || pathname === tab) paths.current.set(tab, pathname);
-  }, [tab, pathname]);
-  return (path: string) => {
-    void navigate(paths.current.get(path) ?? path);
-  };
-}
-
 export function Docs({ mode = 'workspace' }: { mode?: Mode } = {}) {
   const { section, detail, session } = useRoute();
-  const { tab, key } = docsAddress(section, detail);
-  const openTab = useTabNavigation(tab);
-  const [collapsed, hideList] = useState<string>();
-  const expanded = collapsed !== session;
-  const toggle = expanded ? 'Hide list' : 'Show list';
-  const active = tabs.find(({ path }) => path === tab)?.label ?? 'Documents';
   if (mode !== 'workspace') return <DocumentsPane mode={mode} />;
-  return (
-    <Workspace data-list={expanded ? 'visible' : 'hidden'}>
-      <header>
-        <Tabs
-          value={tab}
-          aria-label="Docs"
-          variant="scrollable"
-          allowScrollButtonsMobile
-          onChange={(_, path: string) => {
-            openTab(path);
-          }}
-        >
-          {tabs.map(({ path, label }) => (
-            <Tab
-              key={path}
-              label={label}
-              value={path}
-              id={'tab-' + label}
-              aria-controls={tab === path ? 'panel-' + label : undefined}
-            />
-          ))}
-        </Tabs>
-        <IconButton
-          aria-label={toggle}
-          title={toggle}
-          size="small"
-          aria-expanded={expanded}
-          aria-controls={libraryId}
-          onClick={() => {
-            hideList(expanded ? session : undefined);
-          }}
-        >
-          {expanded ? <HideList fontSize="small" /> : <ShowList fontSize="small" />}
-        </IconButton>
-      </header>
-      <div role="tabpanel" id={'panel-' + active} aria-labelledby={'tab-' + active}>
-        {tab === annotationsPath ? (
-          <Annotations key={session} />
-        ) : (
-          <DocumentsPane mode={tab === templatesPath ? 'templates' : 'workspace'} template={key} />
-        )}
-      </div>
-    </Workspace>
-  );
+  const { tab, key } = docsAddress(section, detail);
+  if (tab === annotationsPath) return <Annotations key={session} />;
+  return <DocumentsPane mode={tab === templatesPath ? 'templates' : 'workspace'} template={key} />;
 }
 
 function DocumentsPane({ mode, template }: { mode: Mode; template?: string }) {
@@ -187,20 +115,24 @@ function Documents({
   loadingTemplates,
   reloadTemplates,
 }: DocumentProps) {
-  const { catalog, message, retry } = state;
+  const { catalog, message, retry, session } = state;
   const missing =
     !readOnly &&
-    state.session &&
+    session &&
+    !managedRun(session.draft) &&
     !loadingTemplates &&
-    !catalog.templates.some((item) => item.id === state.session?.draft.template);
+    !catalog.templates.some((item) => item.id === session.draft.template);
   const [stale, setStale] = useState(false);
+  const [run, setRun] = useState<number>();
   return (
     <DocsPage>
       <Library
         {...{ stale, setStale }}
         {...catalog}
         {...state}
-        readOnly={readOnly || !catalog.templates.length}
+        run={run}
+        setRun={setRun}
+        readOnly={readOnly}
       />
       <div className="docs-work">
         {(templateError ?? missing) && (
@@ -224,7 +156,7 @@ function Documents({
         {loadingTemplates && state.awaitingGoal ? (
           <Loading label="Loading templates…" />
         ) : (
-          <DocumentDetail {...{ state, readOnly, stale }} />
+          <DocumentDetail {...{ state, readOnly, stale, run }} />
         )}
       </div>
     </DocsPage>
@@ -235,16 +167,19 @@ function DocumentDetail({
   state,
   readOnly,
   stale,
+  run,
 }: {
   state: DocumentState;
   readOnly: boolean;
   stale: boolean;
+  run?: number;
 }) {
   const { session, selected, modified, saving } = state;
   if (!session) return <EmptyDocument state={state} />;
-  const outside = stale && session.base && !session.base.stale;
+  const outside =
+    session.base && ((stale && !session.base.stale) || (run && session.base.workflow_id !== run));
   if (outside && !(modified || saving || session.incoming))
-    return <p>Select a document that needs review or clear the filter.</p>;
+    return <p>Select a matching document or clear the filter.</p>;
   return (
     <>
       {outside && <DraftNotice />}
@@ -259,7 +194,7 @@ function DocumentDetail({
 }
 
 function EmptyDocument({ state }: { state: DocumentState }) {
-  if (state.busy) return <Loading label="Loading documents…" />;
+  if (state.busy) return <Loading label={progress.documents} />;
   if (state.awaitingGoal) return <p>Creating the goal requires the goal template.</p>;
   return state.message ? null : <p>Select a document to view it.</p>;
 }

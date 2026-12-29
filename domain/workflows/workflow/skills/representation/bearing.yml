@@ -1,0 +1,15 @@
+body: |
+  # Mental bearing
+
+  Help a reader who knows the project goal but has never opened the code.
+
+  - Start with what the user can do, what prevents it or which choice changes the outcome.
+  - Use the reader’s terms. Explain a package by the job it does. Ask what the reader already
+    knows when the answer changes the explanation.
+  - Put evidence beside the claim it supports. Move implementation details behind a link
+    unless they change the decision.
+  - Read each sentence on its own. Give it a subject and an effect. Let it rely on the previous
+    sentence only when the connection is clear. Cut details that leave the decision unchanged.
+
+  “Two clerks can sell the same seat. Reservations must hold the seat until checkout finishes.”
+  Show the transaction trace when the reader wants to verify the cause.

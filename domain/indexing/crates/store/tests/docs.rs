@@ -1,5 +1,5 @@
 //! Project documents retain the evidence actually reviewed.
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::{
@@ -8,7 +8,7 @@ use std::{
 };
 use store::{
     Store,
-    docs::{Input, read, stale, stale_in},
+    docs::{Input, append, check_goal, for_workflow, read, stale, stale_in},
 };
 
 fn project(name: &str) -> Result<PathBuf> {
@@ -40,6 +40,7 @@ fn note(file: &str, body: &str, review: &Value) -> Input {
         files: vec![file.into()],
         location: None,
         folders: vec![],
+        workflow_id: None,
         revision: review["revision"].as_str().map(str::to_owned),
     }
 }
@@ -99,17 +100,32 @@ fn a_goal_can_start_without_files_but_a_note_needs_one() -> Result<()> {
     let mut input = note("a", "note", &Value::Null);
     input.files.clear();
     save(&root, input).unwrap_err();
-    let goal = |body: &str| Input {
-        id: "goal.md".into(),
-        template: "goal".into(),
-        body: body.into(),
-        files: vec![],
-        location: None,
-        folders: vec![],
-        revision: None,
+    let goal = |body: &str| {
+        let input = json!({"id":"goal.md","template":"goal","body":body});
+        save(&root, serde_json::from_value(input)?)
     };
-    save(&root, goal("# Goal\n## Principles\n## Not doing\nNone")).unwrap_err();
-    save(&root, goal("# Goal\n## Principles\nOne\n## More\nTwo\n## Not doing\nThree"))?;
+    let sections =
+        ["Business case", "Essential now", "Exclusions", "Economics", "Growth", "Vision"];
+    let template = store::docs::templates(&root, Some("goal"))?;
+    assert_eq!(template["sections"], json!(sections));
+    assert_eq!(template["starter"], format!("# Goal\n\n## {}\n", sections.join("\n\n## ")));
+    assert_eq!(template["rules"].as_array().map(Vec::len), Some(sections.len()));
+    assert_eq!(template["max_chars"], 100_000);
+    check_goal(&root, template["example"].as_str().context("missing goal example")?)?;
+    let reject = |body: &str| {
+        check_goal(&root, body).unwrap_err();
+        goal(body).unwrap_err();
+    };
+    reject(template["starter"].as_str().context("missing goal starter")?);
+    let body = format!("# Goal\n## {}\nText", sections.join("\nText\n## "));
+    reject(&body.replace("# Goal", "# Plan"));
+    for name in sections {
+        let part = format!("## {name}\nText");
+        reject(&body.replace(&part, ""));
+        reject(&body.replace(&part, &format!("## {name}\n  ")));
+    }
+    reject(&body.replace("## Growth\nText\n## Vision", "## Vision\nText\n## Growth"));
+    goal(&body.replace("## Growth", "## More\nTwo\n## Growth"))?;
     Ok(())
 }
 
@@ -191,6 +207,7 @@ fn process(folder: &str) -> Input {
         files: vec![],
         location: None,
         folders: vec![folder.into()],
+        workflow_id: None,
         revision: None,
     }
 }
@@ -344,5 +361,52 @@ fn location_is_independent_of_recursive_dependencies() -> Result<()> {
     bad.id = "unknown".into();
     bad.location = Some("unknown".into());
     save(&root, bad).unwrap_err();
+    Ok(())
+}
+
+#[test]
+fn append_preserves_reviewed_links_and_refuses_stale_sources() -> Result<()> {
+    let root = folder_project("docs-append")?;
+    let db = Connection::open(root.join("stopslop/stopslop.db"))?;
+    db.execute("INSERT INTO workflow_run VALUES (7, '{}'), (8, '{}')", [])?;
+    let linked = |run| {
+        let mut input = process("app/inner");
+        input.files.push(".gitignore".into());
+        input.location = Some("app".into());
+        input.workflow_id = Some(run);
+        input
+    };
+    for run in [-1, 0, 9] {
+        save(&root, linked(run)).unwrap_err();
+    }
+    append(&root, "build", "missing").unwrap_err();
+    let first = save(&root, linked(7))?;
+    let mut update = linked(7);
+    update.workflow_id = None;
+    update.revision = serde_json::from_value(first["revision"].clone())?;
+    let saved = save(&root, update)?;
+    let page = for_workflow(&root, 7)?;
+    assert_eq!(page["documents"][0]["id"], "build");
+    assert!(page["documents"][0].get("body").is_none());
+    assert_eq!(for_workflow(&root, 8)?["documents"], json!([]));
+    for text in ["  \n", "\0", "# Duplicate title", &"x".repeat(100_000)] {
+        append(&root, "build", text).unwrap_err();
+    }
+    assert_eq!(read(&root, Some("build"), None, None, None)?, saved);
+    let added = serde_json::to_value(append(&root, "build.md", "Test again")?)?;
+    assert_ne!(added["revision"], saved["revision"]);
+    assert_eq!(added["body"], format!("{}\nTest again", linked(7).body));
+    for field in ["workflow_id", "files", "location", "folders", "template"] {
+        assert_eq!(added[field], first[field]);
+    }
+    fs::write(root.join("app/inner/source"), "changed")?;
+    let error = error::Error::from(append(&root, "build", "bypass").unwrap_err());
+    assert_eq!(error.reason.as_deref(), Some("stale_document"));
+    assert_eq!(stale(&root)?[0].changed, ["app/inner/source"]);
+    let stale = read(&root, Some("build"), None, None, None)?;
+    assert_eq!(stale["body"], added["body"]);
+    db.pragma_update(None, "foreign_keys", true)?;
+    db.execute("DELETE FROM workflow_run WHERE id=7", [])?;
+    assert!(read(&root, Some("build"), None, None, None)?["workflow_id"].is_null());
     Ok(())
 }

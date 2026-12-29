@@ -5,36 +5,40 @@ export const ToolPage = styled.div`
   grid-template-columns: minmax(0, 1fr);
   &.document-tool {
     height: 100%;
-    grid-template-rows: auto minmax(0, 1fr);
-    > :nth-child(2) {
-      border: 1px solid var(--line);
-      border-radius: 9px;
-    }
+    grid-template-rows: minmax(0, 1fr);
   }
-  margin: auto;
-  max-width: none;
-  padding: 14px 20px;
-  gap: 14px;
-  @media (max-width: 810px) {
-    padding: 10px;
-    gap: 10px;
+  &.sheet {
+    padding: 14px 20px;
+    @media (max-width: 810px) {
+      padding: 10px;
+    }
   }
 `;
 
-export const ToolStrip = styled.div`
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  .MuiTabs-root {
-    border-bottom: 1px solid var(--line);
+export const ToolGroup = styled.div`
+  button[aria-expanded='true'] svg {
+    transform: rotate(90deg);
   }
-  .MuiTab-root {
-    min-width: 72px;
-    padding: 8px 13px;
+  button[data-active='true'] {
+    color: var(--accent);
   }
-  @media (max-width: 810px) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+  > div {
+    border-left: 1px solid var(--line);
+    margin: 0 0 4px 18px;
+    padding-left: 12px;
+  }
+  && a.MuiButton-root {
+    font-size: 12.5px;
+    min-height: 29px;
+    padding-block: 4px;
+    overflow-wrap: anywhere;
+    &:not([aria-current], :hover) {
+      color: var(--soft);
+    }
+  }
+  @media (pointer: coarse) {
+    && a.MuiButton-root {
+      min-height: 40px;
+    }
   }
 `;

@@ -1,7 +1,7 @@
 use crate::api::{
     error::Error,
     extract::Payload,
-    reply::{Reply, json},
+    reply::{Reply, change, json},
     state::{AppState, Resources, Work},
 };
 use ::error::Error as Failure;
@@ -94,6 +94,7 @@ impl PutRequest {
             return Err(Failure::invalid_argument("definition id does not match path")
                 .field("id", "must match definition"));
         }
+        toolbox::validate_task_prose(&self.0)?;
         Ok(self.0)
     }
 }
@@ -112,7 +113,7 @@ struct PutResponse(Definition);
     responses((status = 200, body = PutResponse), Error)
 )]
 async fn put(State(state): State<Arc<AppState>>, uri: Uri, body: Payload) -> Reply<PutResponse> {
-    json(state, Work::Serial, move |state| {
+    change(state, "catalog_save", move |state, _| {
         let mut project = Project::open(&state.directory)?;
         let item = body.decode::<PutRequest>()?.validate(&uri)?;
         project.save(&item)?;
@@ -131,7 +132,7 @@ async fn put(State(state): State<Arc<AppState>>, uri: Uri, body: Payload) -> Rep
     responses((status = 200, body = inline(DeleteResponse)), Error)
 )]
 async fn delete(State(state): State<Arc<AppState>>, uri: Uri, _: Payload) -> Reply<DeleteResponse> {
-    json(state, Work::Serial, move |state| {
+    change(state, "catalog_delete", move |state, _| {
         let mut project = Project::open(&state.directory)?;
         let (kind, id) = key(&uri)?;
         project.delete(kind, &id)?;

@@ -62,14 +62,23 @@ test('Layers shows firm findings in scope and keeps check errors visible during 
     });
   const text = (selector) => document.querySelector(selector).textContent;
   await show();
-  assert.equal(text('.fill h2'), '2 problems (partial)');
+  const openIssues = () => act(async () => document.querySelector('header button.issues').click());
+  assert.equal(document.querySelector('aside'), null);
+  await openIssues();
+  assert.equal(text('.fill h2'), '2 issues (partial)');
   const rows = document.querySelectorAll('.problem');
   assert.equal(rows.length, 2);
   assert.match(rows[0].textContent, /Cannot suppress Wrong layer/);
   assert.doesNotMatch(rows[1].textContent, /Cannot suppress/);
+  await act(async () => {
+    document
+      .querySelector('aside h2')
+      .dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  assert.equal(document.querySelector('aside'), null);
   await show({ address: 'a.rs' });
-  assert.equal(text('.fill h2'), '1 problem here (partial)');
-  assert.equal(text('header dd'), '2');
+  assert.equal(text('.scoped h2'), '1 issue here (partial)');
+  assert.equal(text('header button.issues'), '2 issues (partial)');
 
   const reviews = problems.map((p) => ({
     ...p,
@@ -81,12 +90,13 @@ test('Layers shows firm findings in scope and keeps check errors visible during 
   assert.equal(text('.problem button'), 'b.rs');
   assert.match(text('.problem'), /Review required/);
   assert.doesNotMatch(text('.problem'), /Cannot suppress/);
-  assert.equal(document.querySelectorAll('.problem a').length, 1);
+  assert.ok(document.querySelector('.problem a[href="#/rules/source/4"]'));
   assert.equal(text('.problem a[href="#/docs/documents/graph/concepts"]'), 'graph/concepts');
 
   await show({ problems: [problems[0]] });
-  assert.equal(text('header dt'), 'problem (partial)');
-  assert.equal(text('.fill h2'), '1 problem (partial)');
+  assert.equal(text('header button.issues'), '1 issue (partial)');
+  await openIssues();
+  assert.equal(text('.fill h2'), '1 issue (partial)');
 
   const input = document.querySelector('input[type="search"]');
   await act(async () => {
@@ -103,7 +113,7 @@ test('Layers shows firm findings in scope and keeps check errors visible during 
   await act(async () => document.querySelector('.fill button').click());
   await show({ address: 'b.rs', problems: [{ ...problems[1], line: 1, revision: 'checked' }] });
   assert.equal(input.value, '');
-  assert.equal(text('.fill h2'), '1 problem here (partial)');
+  assert.equal(text('.scoped h2'), '1 issue here (partial)');
   assert.match(
     document.querySelector('.problem [aria-haspopup="dialog"]').getAttribute('aria-label'),
     /b.rs:1/,

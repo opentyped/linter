@@ -1,11 +1,17 @@
-//! `empty`: require a field in every struct, including tuple structs and trait implementors.
-//! Other selected types may also define variants or implement an interface.
+//! `empty`: flag fieldless structs and other empty types of the selected kinds.
 //!
 //! ```kdl
 //! empty "struct|enum" path="**/*.rs"
 //! ```
 //!
-//! `own=#true` also reports types whose only field borrows another project type.
+//! Every selected struct needs a field, including tuple structs, local structs and structs that
+//! implement traits. Other selected types can also define a variant, extend a base class or
+//! implement an interface or trait. The check skips those other types directly inside functions or
+//! methods.
+//!
+//! Use `path` to select files where the language identifies all fields. `own=#true` also flags
+//! types whose only field borrows another project type. Move stateless functions into the module or
+//! onto the borrowed type.
 
 use sdk::{
     Context, Declaration, Filter, Finding, Reference, Repository, Verdict,

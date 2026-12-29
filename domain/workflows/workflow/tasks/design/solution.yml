@@ -1,14 +1,23 @@
-description: Choose one design and explain which cases decided it.
-when: Competing designs have been compared.
-skills: [structure/simplicity, process/asking]
-goal: |
-  Use concrete cases to settle disagreements. Reject any design or combination that breaks
-  dependency order or misses a requirement. If none fit, return the unmet cases for redesign.
-  Settle material choices with the user before planning tests or migration. Leave code alone.
-done: >-
-  Return one coherent design that covers the examples. Record the reason for each revision
-  or rejected alternative.
+description: "Choose a structure that survives an addition and its removal."
+when: "After the primary design and independent proposal have been compared."
+skills:
+  - purpose/perspective
+  - structure/extension
+  - structure/simplicity
+  - process/conventions
+  - process/asking
+  - process/independence
+goal: |-
+  Answer “Can we add and remove a sibling without modifying existing implementations?”
+  Compare all saved proposals against the current cases. Choose one set of owners, paths and
+  allowed dependencies. Record each existing file that would change and why. Separate
+  registration and generated output from edits to business behavior.
+  If a sibling needs a policy exception or edits to another implementation, revise and retry.
+  Resolve material disagreements with the user. Freeze the passing version before outlining signatures.
+done: |-
+  - **Deliverable** The selected rules, reasons for rejecting alternatives, and the exact add/remove file list.
+  - **Check** Both directions pass the same examples. Existing implementations and the rules remain unchanged. Block unresolved tradeoffs. Recording the decision grants no permission to edit policy.
 example: |-
-  - **Input** Two proposals protect A7 with a lock per desk or a unique key in shared storage.
-  - **Action** Trace simultaneous claims from two desks. Each can hold its own lock at the same time.
-  - **Result** “I recommend a unique key on `(show, seat)`. Only one evening claim can succeed. A matinee claim still fits.”
+  - **Input** `src/export/json.rs` exports invoices. The next format is CSV.
+  - **Action** Compare adding CSV branches inside the JSON writer with registering a separate writer. Delete CSV on paper.
+  - **Result** Select `src/export/csv.rs` and a registration in `src/export.rs`. Removing both additions restores the original file set. The JSON writer and its tests stay unchanged.

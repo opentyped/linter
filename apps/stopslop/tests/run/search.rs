@@ -11,7 +11,7 @@ use super::{background::Background, repository};
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use git2::Repository;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const BANK: &str = "def save(amount):
@@ -186,6 +186,7 @@ fn callers_preserve_the_use_line_and_select_the_right_accessor() -> Result<()> {
         assert_eq!(shown["used_by"], callers);
         assert_eq!(callers["sure"][0]["at"], "fees.js:2");
         assert_eq!(callers["sure"][0]["target"], target);
+        assert!(callers.get("maybe").is_none());
         let caller: Value = serde_json::from_str(&ask(root, &["show", target, "--json"])?)?;
         assert_eq!(caller["uses"][0]["at"], format!("fees.js:{name}"));
         assert_eq!(
@@ -266,6 +267,14 @@ fn says_what_a_change_goes_to() -> Result<()> {
     // What a value is nobody says: that is told apart from what is known.
     let callers = "maybe, by the name alone:\nshop.py:6  function sell  target=shop.py:4\n";
     assert_eq!(ask(place, &["callers", "pay"])?, callers);
+    let possible: Value = serde_json::from_str(&ask(place, &["callers", "pay", "--json"])?)?;
+    assert_eq!(
+        possible,
+        json!({
+            "sure": [],
+            "maybe": [{"at": "shop.py:6", "target": "shop.py:4", "what": "function sell"}]
+        })
+    );
     assert_eq!(ask(place, &["callees", "pay"])?, "bank.py:1  function save\n");
     let impact = ask(place, &["impact", "Bank"])?;
     assert!(impact.starts_with("a change goes to "), "{impact}");
@@ -273,6 +282,8 @@ fn says_what_a_change_goes_to() -> Result<()> {
         impact.lines().map(|line| line.split("  pub").next().unwrap_or(line)).collect();
     assert!(steps.contains(&"1  shop.py:4") && steps.contains(&"2  test_shop.py:4"), "{impact}");
     assert_eq!(ask(place, &["affected", "shop.py"])?, "test_shop.py\n");
+    let affected: Value = serde_json::from_str(&ask(place, &["affected", "shop.py", "--json"])?)?;
+    assert_eq!(affected, json!({"sure": ["test_shop.py"], "maybe": []}));
     // A name that is written in a text may be meant; one that is in a comment is not.
     assert_eq!(ask(place, &["unused"])?, "nothing\n");
     let more = "\n\ndef lost():  # like kept\n    return 1\n\n\ndef kept():\n    return 1\n\n\nALL = \"lost\"\n";
@@ -504,6 +515,15 @@ fn says_all_there_is_or_that_there_is_more() -> Result<()> {
     assert!(ask(place, &["find", "über"])?.starts_with("two.py:16"));
     assert!(ask(place, &["find", "run", "--max", "1"])?.ends_with("there are more\n"));
     assert!(!ask(place, &["find", "run", "--max", "2"])?.contains("there are more"));
+    let first: Value =
+        serde_json::from_str(&ask(place, &["find", "run", "--max", "1", "--json"])?)?;
+    assert_eq!(
+        first,
+        json!({
+            "places": [{"at": "two.py:2", "is": "pub method run()"}],
+            "more": "these are the first 1: there are more"
+        })
+    );
     // A file that is not there has no tests that are known, and no answer.
     assert!(ask(place, &["affected", "tow.py"]).is_err_and(|it| it.to_string().contains("tow.py")));
     Ok(())

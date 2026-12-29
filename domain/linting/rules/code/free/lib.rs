@@ -1,12 +1,13 @@
-//! `free`: a function that takes one thing of its own package, and nothing else, is that
-//! thing's: a method of it, not a function beside it.
+//! `free`: flag standalone functions that take a single value or reference of a local type.
 //!
 //! ```kdl
 //! free "struct|enum" path="**/*.rs"
 //! ```
 //!
-//! Its argument is the kinds of types that can have methods. One that takes several things, a
-//! list of them, or a type from elsewhere, belongs to none of them.
+//! List the kinds of types to check. Use `path` to select files containing the functions. The
+//! function and parameter type must share a package and innermost layer instance when present. The
+//! check skips tests, collections, optional or defaulted parameters and functions with additional
+//! parameters. Make the function a method on the parameter’s type.
 
 use sdk::{
     Context, Declaration, Filter, Finding, Path, Repository, Symbol, Verdict,

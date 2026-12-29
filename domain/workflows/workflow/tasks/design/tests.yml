@@ -1,15 +1,26 @@
-description: Choose an observable check for each guarantee.
-when: An implementation or migration needs verification.
-skills: [purpose/requirements, process/testing, process/refactoring]
-goal: |
-  Map each changed or preserved guarantee to the least costly check that reliably distinguishes
-  the outcomes. Reuse an entrypoint test when it can expose the failure. For each missing case,
-  specify the input, controlled dependencies, expected result and observable effects.
-  Plan the tests here. Leave writing and running them to the change tasks.
-done: >-
-  Return the checks by guarantee. Name the concrete failure that would escape without each
-  proposed test.
+description: "Plan the deepest public scenario that proves each changed outcome."
+when: "A feature, correction, migration or refactor needs verification."
+skills:
+  - representation/examples
+  - structure/auditability
+  - purpose/requirements
+  - process/testing
+  - process/refactoring
+  - structure/extension
+  - structure/transactions
+goal: |-
+  Trace a real request through the entry point, use case, models, packages and external
+  effects. Find existing scenarios covering these paths. Extend the fewest that distinguish
+  the changed outcomes. Include a refusal and a retry or failed write where relevant.
+
+  Specify isolated storage per test, fixture queries, external services, response, persisted
+  effects and teardown on failure. Check whether every connection shares the rollback.
+  For a structural change include a sibling addition and removal. Plan temporary probes
+  separately. Keep a unit test only with explicit user agreement. Plan only.
+done: |-
+  - **Deliverable** A scenario per uncovered guarantee, with fixture, entry point, expected effects, failure caught, cleanup and reason to keep it.
+  - **Check** Each retained case crosses real boundaries and adds coverage. Reordering tests cannot change their inputs. Focused diagnostics are temporary unless the user approves keeping them.
 example: |-
-  - **Input** The existing router test reserves A7 once. It cannot catch a replay that creates a second booking.
-  - **Action** Plan two identical requests with key `K9` against the same isolated test database.
-  - **Result** Expect 201 then 200, the same reservation ID twice and exactly one stored row. Checking status alone would miss a duplicate write.
+  - **Input** `tests/reservations.rs` checks only the first reservation of A7. Replaying a request could write a second booking.
+  - **Action** Plan two requests with key K9 through the router. Seed show 4 and A7 on a dedicated test database. Read back the bookings, then discard the database.
+  - **Result** Expect 201 then 200, the same booking ID twice and exactly one row. A duplicate write fails even if the status codes match.

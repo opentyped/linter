@@ -1,21 +1,34 @@
-description: "Compare finished proposals and identify decisions still open."
-when: "Competing proposals exist or an independent design was requested."
+description: Compare the blind and primary designs on the same feature.
+when: Before selecting a design for a plan or implementation.
 skills:
+  - purpose/perspective
+  - process/independence
   - process/review
   - process/selection
   - purpose/requirements
   - process/asking
+  - structure/extension
   - structure/simplicity
-goal: |
-  Keep the independent and primary designs separate until both are complete. Compare all proposals
-  on the same examples, constraints, callers, migration costs and failure cases. Show which
-  criteria each meets and which disagreements reveal missing requirements.
-  If none fits, return the unmet requirements for redesign. Resolve material choices with the
-  user. Leave unanswered choices open. Send the comparison to the planning agent for the decision.
-done: >-
-  Show enough evidence to repeat the comparison. Identify viable proposals and pending decisions.
-  Support each material disagreement with evidence or a specific open question.
+  - structure/flow
+goal: |-
+  1. Require two independent designs. Keep the blind design private until the primary design is
+     complete. Block if either design is missing or one influenced the other.
+  2. Record both proposals in the run now. If the requirements changed, retrieve all earlier
+     proposals only now. Compare the blind and primary designs and any other proposals against the same requirements,
+     constraints, callers, inputs and failures. Trace ownership, dependency order, outcomes and
+     migration assumptions.
+  3. Have a separate reviewer choose a previously undisclosed sibling. Add and remove it on paper in every frozen design. Keep rules, existing
+     implementations and inputs unchanged. Outside the feature, allow changes only to explicit
+     registration and generated files.
+  4. Remove one original capability too. List every exclusive route, flag, test, type, client,
+     setting and instruction that leaves with it. Verify shared behavior and data still have owners.
+     A changed design invalidates the verdict. Freeze its revision and test another case.
+  5. Replay the original cases at each step. Return unmet requirements for redesign. Ask the user to
+     settle material disputes. Block if no design fits or a choice remains unresolved.
+done: |-
+  - **Deliverable** Record the designs and a side-by-side comparison with each verdict, its evidence and every file added, changed or removed.
+  - **Check** A viable design passes both directions under the same rules. Existing callers keep their results and no material decision remains open.
 example: |-
-  - **Input** Two designs page through orders by offset or cursor. Mobile clients use offsets.
-  - **Action** Read two orders from `[A,B,C]`. Insert `X` first. Fetch the next page at offset 2 and after cursor `B`.
-  - **Result** Offset 2 repeats `B`. The cursor returns `C` but requires a mobile update. Must offsets work during rollout?
+  - **Input** `orders/page.ts` serves pages of two orders by offset. To add cursors, the primary design edits that handler. The blind design registers `orders/cursor.ts`.
+  - **Action** Read `[A, B]` from `[A, B, C]`, insert `X` first and compare offset 2 with the page after `B`. Remove cursor paging on paper and repeat the offset request.
+  - **Result** Both return `[B, C]` at offset 2 and `[C]` after `B`. Reject the primary design because it edits the handler both ways. Removing the new file and registration in the blind design leaves offset 2 returning `[B, C]`.

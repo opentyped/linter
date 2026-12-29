@@ -1,10 +1,12 @@
-//! `pair`: for each file that is the first, there is the second, with the same in place of `*`.
+//! `pair`: require a companion file for every file matching the first path pattern.
 //!
 //! ```kdl
 //! pair "migrations/*.up.sql" "migrations/*.down.sql" hint="say how to undo it"
 //! ```
 //!
-//! `*` is one name, or part of one. The other may be a file that is ignored.
+//! Use repository-relative paths. The first pattern must match at least one file. Its single `*`
+//! captures a nonempty name or part of one, without crossing `/`. The second pattern must contain
+//! at least one `*`. Each one reuses the captured text. Ignored files can serve as companions.
 
 use sdk::{Context, Finding, Path, Verdict};
 

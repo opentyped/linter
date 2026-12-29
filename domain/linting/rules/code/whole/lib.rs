@@ -1,20 +1,20 @@
-//! `whole`: a type is written whole in the file that declares it: who reads the type reads all it can do there.
-//! An `impl` stands in the file that declares the type it is for, or, of a trait, in the file that declares the
-//! trait; a method written outside its type, as Go's with a receiver, stands in the file that declares the type of
-//! its receiver. An implementation in a file below the directory of its type's declaration is a firm
-//! finding. Neither a `stopslop:allow` comment nor an `except` can exempt it.
+//! `whole`: keep implementations and receiver methods in the file that declares their type.
 //!
 //! ```kdl
 //! whole path="**/*.rs"
 //! ```
 //!
-//! A type a macro makes is declared nowhere: its `impl` stands in the file the macro is called in, and names the
-//! type as it is made there. Where its name leads to another file, which passes it on or makes it, the `impl` is
-//! told apart, and never below: which file makes it, this cannot follow. Of a type whose name leads outside the
-//! project, or nowhere known, as a type parameter's does, nothing is said; nor of a method whose receiver's type the
-//! project does not declare. In Go a directory is a package, whose files are one module, and a method is written in
-//! its type's package: it is never below. A file that grows long by it is no fault: a type too large is several,
-//! each in a file of its own.
+//! A Rust trait `impl` may also live in the trait’s file. Otherwise, an implementation in a
+//! subdirectory of the type’s directory is a firm finding. Neither `stopslop:allow` nor `except`
+//! can waive it. Go methods belong in the receiver type’s file. A different file in the same
+//! package triggers a regular finding.
+//!
+//! For a macro-generated type, put the `impl` beside the macro invocation and use the generated
+//! name. If the name resolves only to another file, possibly through a re-export, the finding is
+//! never firm. The check skips external or unresolved types and methods without a known project
+//! receiver. `path` selects implementation files.
+//!
+//! If the file grows too large, split the type into smaller types and keep each with its methods.
 
 use sdk::{
     Context, Declaration, Filter, Finding, Path, Verdict,

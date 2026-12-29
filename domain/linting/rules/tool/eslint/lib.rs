@@ -1,9 +1,12 @@
-//! `eslint`: what the one installed here says of these files or directories.
+//! `eslint`: report ESLint errors and warnings for the specified files and directories.
 //!
 //! ```kdl
 //! rule "eslint" "…/eslint.wasm" { run "node_modules/.bin/eslint" }
 //! layer "page" "ui" { eslint "src" }
 //! ```
+//!
+//! Give at least one path relative to the repository root or each matched layer directory. The rule
+//! runs the local ESLint installation and includes the line and rule ID when available.
 
 use sdk::{Context, Finding, Line, Path, Verdict, programs::Command};
 use serde::Deserialize;

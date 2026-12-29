@@ -1,10 +1,15 @@
-//! `single`: private helpers taking at least four explicit arguments for one direct call.
-//! Test code and imports do not count. A callback, recursive use, or unresolved same-name
-//! reference disqualifies the helper. `path` limits declarations, never the use count.
+//! `single`: flag private functions and methods with long parameter lists and just one direct call.
 //!
 //! ```kdl
 //! single arguments=4
 //! ```
+//!
+//! The call must be in the same file. `arguments` sets the minimum number of explicit parameters,
+//! excluding the receiver. It defaults to 4 and must be positive.
+//!
+//! `path` limits declarations only. Uses count across the repository, excluding tests and imports.
+//! The check skips callbacks, direct or mutual recursion and helpers that an unresolved reference
+//! might also name. Inline the helper or move it to the type that owns its inputs.
 use pathfinding::prelude::strongly_connected_components;
 use sdk::{Context, Filter, Finding, Verdict, declaration::Kind};
 use std::collections::BTreeMap;

@@ -12,7 +12,7 @@ pub(super) enum Inquiry {
     /// Show layers and coverage gaps. With a path, explain the layers and rules for that existing or proposed file.
     #[serde(rename = "arch_overview")]
     Overview { path: Option<String> },
-    /// Show dependency arrows, declared permissions and uses, flow and cycle findings. Pass a file or directory to inspect incoming and outgoing references.
+    /// Show dependency rows from callers to packages, resolved edges, permissions and violations. Pass a file or directory to inspect incoming and outgoing references.
     #[serde(rename = "arch_dependencies")]
     Dependencies { path: Option<String> },
     /// List rules and languages or describe selected names. Use `["stopslop.spec"]` for spec syntax and `["allow"]` for source comments.

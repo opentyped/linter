@@ -10,6 +10,7 @@ import {
   dirty,
   type Document,
   list,
+  managedRun,
   read,
   reconcile,
   save,
@@ -82,7 +83,7 @@ function destination(data: Catalog, requested: string | undefined, readOnly: boo
   const goal = data.documents.find((doc) => doc.id === 'goal');
   if (requested === 'goal' && !goal && !readOnly) return null;
   if (requested) return requested;
-  return (goal ?? data.documents[0])?.id;
+  return (goal ?? data.documents.find((doc) => !managedRun(doc)) ?? data.documents[0])?.id;
 }
 
 function goalDraft(templates: Template[]) {

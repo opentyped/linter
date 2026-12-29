@@ -1,0 +1,19 @@
+body: |
+  # Model, collection, storage or use case?
+
+  In `models/endpoint_route.rs` the model, its collection and their queries live together.
+
+  - **One route.** `Route.validate()` checks a nonempty method, at least one endpoint and
+    distinct endpoint IDs. It needs no connection.
+  - **Several routes.** `Routes.validate()` checks each route and rejects a repeated method.
+    `routes.within(endpoints)` checks membership against a supplied set. Keep a plain list
+    when iteration suffices.
+  - **Storage.** `endpoint_route::db::update(conn, ids, routes)` replaces the affected
+    rows in a batch. Keep queries, row conversions and database-generated IDs here.
+    Expose a serialized model directly only when the shape is safe for that caller.
+  - **Use case.** The handler validates `Routes`. `networks::replace_routes` loads the
+    organization's endpoints for this network, checks membership and replaces the routes
+    in one transaction. Reload the live transport after commit.
+
+  Test duplicate IDs on one route, duplicate methods across two routes and a foreign
+  endpoint separately. The first two need no database. The third must leave stored routes unchanged.

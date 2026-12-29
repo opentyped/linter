@@ -1,17 +1,20 @@
 //! Selected source and nearby signatures. Only outgoing, resolved edges expand into source.
-use std::collections::{BTreeSet, VecDeque};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    path::Path,
+};
 
 use anyhow::{Result, ensure};
 use error::Kind as FailureKind;
 use graph::Kind;
-use position::Line;
+use position::{Line, Lines};
 use store::{Declaration, Directory, reference::Target};
 
 use super::{
-    Item,
+    Item, page,
     text::{INVALID_LINE, Reader},
 };
-use crate::Index;
+use crate::{Index, annotations::Annotations};
 
 /// Limits on work before pagination, shared across all selected roots.
 const VISITS: usize = 128;
@@ -19,6 +22,7 @@ const VISITS: usize = 128;
 pub(super) fn answer(index: &Index, targets: &[String], depth: u32) -> Result<(Vec<Item>, bool)> {
     let mut reader = Reader::new(index.root());
     let Selection { roots, mut items } = selections(index, targets, &mut reader, true)?;
+    annotate(index.root(), &mut items)?;
     let limited = dependencies(index, &roots, depth, &mut items, &mut reader)?;
     for one in &roots {
         for usage in index.store.references().find_of(one)? {
@@ -28,6 +32,18 @@ pub(super) fn answer(index: &Index, targets: &[String], depth: u32) -> Result<(V
     siblings(index, &roots, &mut items)?;
     possible(index, &roots, &mut items)?;
     Ok((unique(items), limited))
+}
+
+/// Attach notes to resolved roots before adding dependencies and surrounding signatures.
+pub(super) fn annotate(root: &Path, items: &mut [Item]) -> Result<()> {
+    let notes = Annotations::load(root, items.iter().map(|item| item.path.as_str()))?;
+    for item in items {
+        if let (Some(first), Some(last)) = (item.line, item.end_line) {
+            let lines = Lines { first: first.into(), last: last.into() };
+            item.annotations = page::annotations(notes.matching(&item.path, Some(lines)));
+        }
+    }
+    Ok(())
 }
 
 /// Literal text can have a location without a declaration in the graph.

@@ -1,11 +1,13 @@
-//! `inherit`: what a workspace has for its packages, as `[workspace.dependencies]` and pnpm's
-//! catalogs, one of them takes; and none says for itself what it could take from there.
+//! `inherit`: require packages to inherit shared dependencies and flag unused workspace entries.
 //!
 //! ```kdl
 //! inherit
 //! ```
 //!
-//! What Maven manages is for whatever others need too: nothing is said of it.
+//! When a registry dependency is available through Cargo’s `[workspace.dependencies]` or a pnpm
+//! catalog, reference that entry instead of repeating the version. Remove entries no checked
+//! package inherits. Peer dependencies may specify their own ranges. Maven dependency management is
+//! exempt.
 
 use std::collections::{BTreeMap, BTreeSet};
 

@@ -1,10 +1,28 @@
-description: Review a directory for reusable operations and record extraction candidates on the source.
+description: Find reusable code across all domains and packages. Annotate candidates before proposing shared owners.
 steps:
-  - scope:
-      - describe/scope
+  - blind:
+      - describe/requirements
+      - design/independent
+      - design/domains
+      - design/concepts
+  - structure:
+      - design/responsibilities
+      - design/architecture
+      - evaluate/alternatives
+      - design/solution
+  - contracts:
+      - design/interfaces
+      - evaluate/outline
+  - inventory:
+      - describe/inventory
   - review:
-      - evaluate/generality
-      - design/extraction
+      parallel:
+        - evaluate/architecture
+        - evaluate/concepts
+        - evaluate/generality
   - evidence:
       - change/annotations
+  - proposal:
+      - design/extraction
+  - verification:
       - evaluate/report

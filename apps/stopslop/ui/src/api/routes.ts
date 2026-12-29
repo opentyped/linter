@@ -25,6 +25,10 @@ export const templatesPath = '/docs/templates';
 
 export const sourceRevisionParam = 'source_revision';
 
+export function validDocumentId(id: string) {
+  return id.length <= 256 && /^[\w-]+(?:\/[\w-]+)*$/.test(id);
+}
+
 export function documentLink(id: string) {
   return '#' + documentsPath + '/' + id.split('/').map(encodeURIComponent).join('/');
 }

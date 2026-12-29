@@ -3,8 +3,9 @@ body: |
 
   - Ask what a reader would get wrong if a sentence vanished. Keep the decision, reason,
     constraint or exception that prevents that mistake.
-  - Read the template's rules and example before editing. Put caller guarantees in
-    requirements, code entities and their parts in concepts, and procedures in process.
+  - Read the template's rules and example before editing. Put one business outcome in
+    `use-case`, package guarantees in `requirements`, entities and their parts in
+    `concepts`, and procedures in `process`.
   - Check each concept against its declaration. Distinguish an item from a collection.
     `Files` contains `File` only if it holds those files. Returning files from a query
     proves no such relationship.

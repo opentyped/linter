@@ -1,11 +1,14 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import type { Ref } from 'react';
 
 import { chooseWorkflow, Studio } from '@/_components/studio';
+import type { View } from '@/_components/studio/library';
 import { runLink, validId, workflowsLink } from '@/_components/studio/model';
-import { draftGuard, useReplace } from '@/route';
+import { draftGuard, useReplace, useRoute, workflowView } from '@/route';
 
 function entry(target: string) {
+  if (target === 'tasks/' || target === 'runs/') return { view: workflowView(target) };
   const run = /^(?:runs\/|run:)([1-9]\d*)$/.exec(target);
   if (run && Number.isSafeInteger(Number(run[1])))
     return { view: 'run' as const, id: Number(run[1]) };
@@ -17,23 +20,19 @@ function entry(target: string) {
 }
 
 function selectionPath({ view, id }: { view: string; id?: string | number }) {
-  if (view === 'task' && typeof id === 'string') return '/workflows/tasks/' + id;
-  const hash =
-    view === 'run' && typeof id === 'number'
-      ? runLink(id)
-      : view === 'workflow' && id
-        ? `${workflowsLink}/${id}`
-        : workflowsLink;
-  return hash.slice(1);
+  if (view === 'task') return typeof id === 'string' ? '/workflows/tasks/' + id : '/tasks';
+  if (view === 'run') return typeof id === 'number' ? runLink(id).slice(1) : '/runs';
+  return workflowsLink.slice(1) + (id ? `/${id}` : '');
 }
 
 export default function Workflows({
-  target,
   onProjectChange,
+  switchView,
 }: {
-  target: string;
   onProjectChange: () => void;
+  switchView: Ref<(view: View) => void>;
 }) {
+  const { detail: target } = useRoute();
   const replace = useReplace();
   const selection = entry(target);
   if (target && !selection)
@@ -46,6 +45,7 @@ export default function Workflows({
     <Studio
       guard={draftGuard}
       entry={selection}
+      switchView={switchView}
       onSelection={(next) => {
         replace(selectionPath(next));
       }}

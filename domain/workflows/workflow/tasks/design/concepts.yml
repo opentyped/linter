@@ -1,30 +1,27 @@
-description: Name and define the concepts that callers need.
-when: Setup establishes vocabulary, a model changes or the request concerns entities.
+description: "Derive the primary model from requirements and confirmed ownership."
+when: "After agreeing on domain responsibilities, before comparing proposals or reading implementation."
 skills:
+  - process/blind
   - structure/responsibility
   - structure/concepts
   - representation/naming
-  - representation/code
   - process/independence
-  - structure/architecture
-  - process/review
-goal: |
-  Start at the most general layer. Write each caller's or intended user's questions in their
-  own terms. List candidate nouns before inspecting existing types. For new projects use only
-  established requirements.
-  Classify values, identities, collections, indexes, relations and processes. Compare them with
-  the type inventory. Identify omissions, unsupported types and misplaced operations. Check
-  external obligations before proposing removal. Avoid speculative implementation types.
-  For entity setup or a new or replacement model, give only the candidate names to two fresh
-  readers separately, without tools. Record each reader's predicted operations and confidence
-  before revealing contracts or comparing answers. Resolve disagreements, revise misleading
-  names and repeat with fresh readers. Block if either reading is unavailable.
-  Show how concepts fit together, which states are impossible and which unknowns differ.
-done: >-
-  For each candidate give a definition, a required example and its place or reason for
-  rejection. Account for every existing type. Include both required readings and how each
-  disagreement was settled.
+goal: |-
+  Give a separate fresh designer the brief and the user's domain decisions. Keep the
+  blind proposal and current code closed. Trace one request in the user's terms. Classify values,
+  entities, collections, indexes, relations and processes. Reject names with no required behavior.
+  Give two fresh readers only the candidate names, separately and without tools. Record their
+  predicted operations and confidence. Rename unclear concepts and repeat with new readers.
+  Block if either reading is unavailable.
+  Define each concept in one sentence. Give its unique responsibility, state, direct parts,
+  allowed questions, impossible states and distinct failure cases. Order dependencies from
+  simplest to most dependent. Show how collections, keys and relations compose into the whole.
+  Trace main flows, stopping conditions, distinct outcomes and variants. Freeze this model
+  before opening the other design or the source.
+done: |-
+  - **Deliverable** A concept table, composition tree, dependency order and two independent name readings.
+  - **Check** Each accepted name predicts a real operation. Trace every requirement to its owner and explain rejections, disagreements, cycles and their resolution.
 example: |-
-  - **Input** Two readers of `Seat` predict “find a row” with high confidence and “reserve” with low confidence.
-  - **Action** Split the permanent location from occupancy per show. Give `SeatNumber` and `ShowReservations` to two new readers without definitions.
-  - **Result** Both confidently place lookup on the number and booking on the show. Reserving A7 for the matinee leaves it free tonight.
+  - **Input** `contracts/seats.txt` says the same seat can be booked for two different shows. The readers receive names only.
+  - **Action** Test `Seat` with two readers. If location and availability conflict, test `SeatNumber` and `ShowReservations` with fresh readers.
+  - **Result** Both readers assign identity to the number and booking to the show. Reserving A7 at noon leaves it free tonight.

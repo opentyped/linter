@@ -2,13 +2,17 @@ use super::error::Error;
 use download::Cache;
 use std::{path::PathBuf, sync::Arc};
 use tokio::sync::Semaphore;
-use toolbox::Toolbox;
+use toolbox::{
+    Toolbox,
+    activity::{Journal, Origin},
+};
 
 pub(crate) type Resources = utoipa_axum::router::OpenApiRouter<Arc<AppState>>;
 
 /// Reads use independent snapshots. Writes and operations that rebuild the index run in order.
 pub(super) enum Work {
     Read,
+    Check,
     Serial,
 }
 
@@ -17,18 +21,23 @@ pub(crate) struct AppState {
     pub cache: Cache,
     pub tools: Toolbox,
     pub document: String,
+    pub checks: arch::Checks,
+    checking: Arc<Semaphore>,
     operations: Arc<Semaphore>,
     readers: Arc<Semaphore>,
 }
 
 impl AppState {
     pub(super) fn new(directory: PathBuf, cache: Cache, document: String) -> Self {
-        let tools = Toolbox::new(Some(directory.clone()), cache.clone());
+        let mut tools = Toolbox::new(Some(directory.clone()), cache.clone());
+        tools.journal = Journal::new(Origin::Ui);
         Self {
             directory,
             cache,
             tools,
             document,
+            checks: arch::Checks::default(),
+            checking: Arc::new(Semaphore::new(1)),
             operations: Arc::new(Semaphore::new(1)),
             readers: Arc::new(Semaphore::new(4)),
         }
@@ -42,6 +51,7 @@ impl AppState {
     ) -> Result<T, Error> {
         let permits = match work {
             Work::Read => &self.readers,
+            Work::Check => &self.checking,
             Work::Serial => &self.operations,
         };
         let permit = Arc::clone(permits).acquire_owned().await.map_err(Error::from_cause)?;
@@ -64,9 +74,27 @@ mod tests {
     async fn reads_can_finish_while_a_project_check_is_running() -> anyhow::Result<()> {
         let state =
             Arc::new(AppState::new(std::env::current_dir()?, Cache::locate()?, String::new()));
-        let _check = state.operations.acquire().await?;
+        let (started, ready) = oneshot::channel();
+        let (finish, wait) = mpsc::channel();
+        let first = tokio::spawn(Arc::clone(&state).blocking(Work::Check, move |_| {
+            assert!(started.send(()).is_ok());
+            wait.recv()?;
+            Ok(())
+        }));
+        ready.await?;
+        let next = Arc::clone(&state).blocking(Work::Check, |_| Ok(()));
+        tokio::pin!(next);
         let read = Arc::clone(&state).blocking(Work::Read, |_| Ok(()));
-        assert!(tokio::time::timeout(std::time::Duration::from_secs(2), read).await?.is_ok());
+        tokio::select! {
+            biased;
+            _ = &mut next => panic!("a second check started before the first finished"),
+            result = tokio::time::timeout(std::time::Duration::from_secs(2), read) => {
+                assert!(result?.is_ok());
+            }
+        }
+        finish.send(())?;
+        assert!(first.await?.is_ok());
+        assert!(next.await.is_ok());
         Ok(())
     }
 

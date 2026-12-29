@@ -34,7 +34,6 @@ fn of(root: &Path, files: &[Entry], model: bool) -> Result<Fingerprint> {
     let model = if model { "true" } else { "words-v2" };
     let mut all = format!(
         "{}\0{}\0{readers}\0{model}\0{membership}",
-        // stopslop:allow once -- what builds this has it from there
         env!("CARGO_PKG_VERSION"),
         Languages::fingerprint()
     );

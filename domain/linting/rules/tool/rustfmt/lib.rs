@@ -1,9 +1,12 @@
-//! `rustfmt`: every Rust file of the Cargo workspace here is as rustfmt writes it.
+//! `rustfmt`: find Rust files that rustfmt would change across the Cargo workspace.
 //!
 //! ```kdl
 //! rule "rustfmt" "…/rustfmt.wasm" { run "cargo fmt" }
 //! rustfmt
 //! ```
+//!
+//! The rule runs `cargo fmt --all --check` from the repository root or each matched layer
+//! directory. Run `cargo fmt --all` there to apply the formatting.
 
 use sdk::{Context, Verdict, programs::Command};
 

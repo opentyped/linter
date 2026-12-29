@@ -1,17 +1,17 @@
-description: "Decide whether a design pattern simplifies a recurring problem."
-when: "The review covers repeated construction, branching, combinations or coordination."
-skills: [structure/patterns, structure/simplicity, process/review, structure/concepts]
-goal: |
-  Find repeated setup, growing switches, duplicate sequences and tangled interactions. Trace the
-  callers and what changed. Name the problem before choosing a pattern.
-  Try a realistic next case in the current design and the simplest idiomatic alternative. Show
-  which callers change, what disappears and what the alternative costs. Identify the domain
-  concept the pattern clarifies. Reject extra machinery when one operation on that concept
-  suffices. Recommend changes without applying them.
-done: >-
-  Rank the strongest change first. Show each recommendation’s specific benefit and cost, or
-  explain why no pattern helps.
+description: Decide whether a design pattern simplifies repeated work.
+when: A review covers repeated setup, branching, combinations or coordination.
+skills: [structure/patterns, structure/simplicity, structure/extension, process/review, structure/concepts]
+goal: |-
+  1. Trace repeated construction, switches, duplicate sequences and tangled interactions to their
+     callers and recent changes. Name the recurring problem and the domain concept involved.
+  2. Trace the same realistic addition and removal in the current design, a direct operation and a
+     candidate pattern. List caller edits, new parts, registrations and eliminated branches.
+  3. Check what each option costs and which existing calls it preserves. Prefer a single operation
+     when a pattern adds no benefit. Leave changes to implementation.
+done: |-
+  - **Deliverable** Rank recommendations by concrete work saved. Show the simplest viable alternative and its cost, or explain why no pattern helps.
+  - **Check** Trace the new case and one existing case through each option. Identify every edit needed to add and remove the new behavior.
 example: |-
-  - **Input** Checkout and renewals each select a carrier to buy shipping labels.
-  - **Action** Trace the edits a third carrier would require today and with one shared `buyLabel(shipment)` operation. Compare a factory’s cost.
-  - **Result** Both callers have the shipment. Two edits now replace their switches with one call each. A third carrier then needs one new branch instead of two. A factory saves no further edits.
+  - **Input** `checkout/labels.go` and renewals each switch between carriers A and B. Carrier C must support the same label purchase.
+  - **Action** Trace shipment 17 on carrier A before adding C and after removing it. Compare both switches, a shared `buyLabel(shipment)` using registered carriers and a separate factory.
+  - **Result** Today C needs two switch edits. After both callers adopt `buyLabel`, adding or removing C changes only its file and registration. Shipment 17 still buys one A label. A factory saves no further edits.

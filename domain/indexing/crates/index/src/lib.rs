@@ -1,18 +1,17 @@
-//! What is known of a codebase, kept as its code is. It takes nothing but the code: whoever asks
-//! finds what is there now. What can be asked of it is the same for who types it and for an agent.
+//! Keep a repository indexed for command-line search and paged code navigation.
 
-pub mod answer;
+mod annotations;
 mod embedding;
 mod fingerprint;
 mod index;
 mod lock;
 mod lookup;
 mod navigation;
-pub use navigation::{Navigation, Navigator, Page as CodePage};
-mod question;
+pub mod search;
 mod storage;
 mod watcher;
 
+pub use embedding::Embeddings;
 pub use index::Index;
-pub use question::Question;
+pub use navigation::{Navigation, Navigator, Page as CodePage};
 pub use watcher::Watcher;

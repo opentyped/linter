@@ -1,75 +1,173 @@
 import styled from '@emotion/styled';
-import type { ReactNode } from 'react';
+import Issue from '@mui/icons-material/ErrorOutlineOutlined';
+import Refresh from '@mui/icons-material/Refresh';
+import Search from '@mui/icons-material/Search';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import { type ReactNode, type Ref, useMemo } from 'react';
 
+import { issueEntries } from '@/_components/report';
 import type { Problem, Repo } from '@/api';
 
-import type { Grouping } from './tree';
+import { type Filters, Legend } from './legend';
+import type { Unit, View } from './units';
 
 const Toolbar = styled.header`
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 8px;
   padding: 10px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   h1 {
-    font-size: 15px;
+    font-size: 17px;
+    letter-spacing: -0.3px;
+    margin-right: 6px;
   }
-  dl {
-    display: flex;
-    gap: 20px;
-  }
-  dl div {
-    display: flex;
-    flex-direction: row-reverse;
-    gap: 5px;
-  }
-  dt {
+  .summary {
     color: var(--soft);
-  }
-  dd {
-    font-weight: 600;
-  }
-  .bad dd::before {
-    color: var(--critical);
-    content: '▲ ';
-  }
-  .tools {
-    display: flex;
-    gap: 8px;
-    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    margin-right: 8px;
   }
   [role='group'] {
     display: flex;
+    background: var(--plane);
+    border-radius: 7px;
+    padding: 3px;
   }
-  [role='group'] button:first-of-type {
-    border-radius: 6px 0 0 6px;
+  [role='group'] button {
+    padding: 5px 11px;
+    color: var(--soft);
+    font: inherit;
+    font-weight: 500;
+    background: none;
+    border-radius: 5px;
+    cursor: pointer;
+    border: 0;
   }
-  [role='group'] button:last-of-type {
-    border-left: 0;
-    border-radius: 0 6px 6px 0;
+  [role='group'] button:hover {
+    color: var(--accent);
   }
   [role='group'] button[aria-pressed='true'] {
-    background: var(--ink);
-    color: var(--surface);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 18%, transparent);
   }
-
-  @media (max-width: 980px) {
-    &,
-    dl,
-    .tools {
-      gap: 6px;
-      flex-wrap: wrap;
+  .filter,
+  .issues,
+  .refresh {
+    color: var(--soft);
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .filter[aria-expanded='true'],
+  .issues[aria-expanded='true'] {
+    color: var(--accent);
+    background: var(--selected);
+  }
+  .issues[data-errors='true'] svg {
+    color: var(--critical);
+  }
+  .issues small {
+    margin-left: 4px;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    gap: 6px;
+    width: clamp(185px, 20vw, 340px);
+    height: 34px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    padding-inline: 9px;
+    color: var(--soft);
+    background: var(--plane);
+  }
+  label:focus-within {
+    border-color: var(--focus);
+    background: var(--surface);
+  }
+  label input {
+    border: none;
+    outline: none;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    color: var(--ink);
+    font: inherit;
+    background: transparent;
+    &::placeholder {
+      color: var(--soft);
     }
   }
-  @media (max-width: 740px) {
-    dl,
+  @container (max-width: 1210px) {
+    .summary {
+      display: none;
+    }
+  }
+  @container (max-width: 900px) {
+    padding: 8px 10px;
+    gap: 5px;
+    label {
+      order: 1;
+      flex: 1 1 190px;
+    }
+  }
+  @container (max-width: 690px) {
     h1 {
       display: none;
     }
-    .tools {
-      margin: 0;
+    .issues {
+      margin-left: auto;
+    }
+    label {
+      flex-basis: 100%;
+    }
+  }
+  @container (max-width: 570px) {
+    [role='group'] button {
+      padding-inline: 7px;
+    }
+    .filter {
+      margin-left: auto;
+    }
+    label {
+      min-width: 0;
+      flex-basis: 45%;
+      input {
+        text-overflow: ellipsis;
+      }
+    }
+    .issues {
+      order: 2;
+    }
+  }
+  @container (max-width: 490px) {
+    .filter {
+      min-width: 34px;
+      padding-inline: 5px;
+      .MuiButton-startIcon {
+        margin: 0;
+      }
+      .filter-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+    [role='group'] {
+      max-width: 100%;
+    }
+    [role='group'] button {
+      padding-inline: 5px;
+      font-size: 12px;
+    }
+    .issues .MuiButton-startIcon {
+      display: none;
     }
   }
 `;
@@ -77,86 +175,101 @@ const Toolbar = styled.header`
 type Props = {
   checkNote: ReactNode;
   repo: Repo;
+  visible: Unit[];
   problems: Problem[] | null;
-  by: Grouping;
-  onBy: (by: Grouping) => void;
+  by: View;
+  onBy: (by: View) => void;
+  filters: Filters;
   query: string;
+  input: Ref<HTMLInputElement>;
   onQuery: (query: string) => void;
+  onEnter: () => void;
   onReload: () => void;
+  onIssues: () => void;
+  issues: boolean;
 };
 
-const GROUPINGS: [Grouping, string][] = [
+const GROUPINGS: [View, string][] = [
+  ['levels', 'Levels'],
   ['package', 'Packages'],
   ['cluster', 'Clusters'],
 ];
 
-export function MapToolbar({
-  repo,
-  problems,
-  checkNote,
-  by,
-  onBy,
-  query,
-  onQuery,
-  onReload,
-}: Props) {
-  // Tests are left out, as the map leaves them out.
-  const code = repo.files.filter((file) => !file.test);
-  const packages = new Set(code.map((file) => file.home));
+export function MapToolbar(props: Props) {
+  const { by, onBy, repo, visible, filters, input, query, onEnter, onQuery, onReload } = props;
+  const findLabel = by === 'levels' ? 'Find unit or file' : 'Find file or layer';
+  const counts = useMemo(() => {
+    if (by === 'levels') {
+      const count = visible.length;
+      const ranks = new Set(visible.map((unit) => unit.rank)).size;
+      return `${count.toLocaleString()} ${count === 1 ? 'unit' : 'units'} · ${ranks} ${ranks === 1 ? 'rank' : 'ranks'}`;
+    }
+    const code = repo.files.filter((file) => !file.test);
+    const packages = new Set(code.map((file) => file.home));
+    return [code.length, packages.size, repo.clusters.length]
+      .map(
+        (n, i) =>
+          `${n.toLocaleString()} ${['source file', 'package', 'cluster'][i] ?? ''}${n === 1 ? '' : 's'}`,
+      )
+      .join(' · ');
+  }, [repo, by, visible]);
   return (
     <Toolbar>
-      <h1>{repo.name}</h1>
-      <dl>
-        {problems && (
-          <Count
-            label={
-              <>
-                {problems.length === 1 ? 'problem' : 'problems'}
-                {checkNote}
-              </>
-            }
-            value={problems.length}
-            bad={problems.length > 0}
-          />
-        )}
-        <Count label="packages" value={packages.size} />
-        <Count label="files, tests aside" value={code.length} />
-        <Count label="clusters" value={repo.clusters.length} />
-      </dl>
-      <div className="tools">
-        <div role="group" aria-label="Group files by">
-          {GROUPINGS.map(([one, label]) => (
-            <button
-              key={one}
-              aria-pressed={one === by}
-              onClick={() => {
-                onBy(one);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <h1 title={repo.name}>Layers</h1>
+      <span className="summary" title="Excludes test files">
+        {counts}
+      </span>
+      <div role="group" aria-label="Group files by">
+        {GROUPINGS.map(([one, label]) => (
+          <button
+            key={one}
+            aria-pressed={one === by}
+            onClick={() => {
+              onBy(one);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <Legend {...filters} />
+      <label>
+        <Search fontSize="small" />
         <input
           type="search"
-          placeholder="Find a file"
-          aria-label="Find a file"
+          placeholder={findLabel}
+          aria-label={findLabel}
+          ref={input}
           value={query}
           onChange={(event) => {
             onQuery(event.target.value);
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) onEnter();
+          }}
         />
-        <button onClick={onReload}>Look again</button>
-      </div>
+      </label>
+      <Issues {...props} />
+      <IconButton title="Refresh map and issues" className="refresh" onClick={onReload}>
+        <Refresh fontSize="small" />
+      </IconButton>
     </Toolbar>
   );
 }
 
-function Count({ label, value, bad = false }: { label: ReactNode; value: number; bad?: boolean }) {
+function Issues({ problems, checkNote, issues, onIssues }: Props) {
+  const count = useMemo(() => problems && issueEntries(problems).length, [problems]);
+  if (count === null) return null;
   return (
-    <div className={bad ? 'bad' : undefined}>
-      <dt>{label}</dt>
-      <dd>{value.toLocaleString()}</dd>
-    </div>
+    <Button
+      className="issues"
+      startIcon={<Issue />}
+      aria-expanded={issues}
+      onClick={onIssues}
+      data-errors={count > 0}
+    >
+      {count.toLocaleString()} {count === 1 ? 'issue' : 'issues'}
+      {checkNote}
+    </Button>
   );
 }

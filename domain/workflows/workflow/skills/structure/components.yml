@@ -1,7 +1,14 @@
 body: |
-  # Shared controls or feature components
+  # Who owns a UI component?
 
-  - Keep `Button` and `Modal` together. Pass in labels and callbacks. If a control must know what
-    an order is, keep it beside the orders feature.
-  - Use singular names. Move the qualifier into the path, as in `orders/confirmation`.
-  - Assemble components on the page. Keep pricing and eligibility decisions in the domain.
+  Classify a control by what it must know to work.
+
+  - **Generic.** A button or dialog needs labels, state and events. Use the existing library.
+    Removing orders leaves the control unchanged.
+  - **Shared within a domain.** An order picker understands order IDs, labels and availability.
+    Give callers a selection and a change event. Keep lookup, validation and empty states together.
+  - **Page only.** A refund form owns the refund decision and assembles existing controls.
+    Keep it beside the refund page. The domain decides whether the order is refundable.
+
+  Sketch two callers and the same interaction before sharing a control. Remove one feature on paper.
+  Its labels, bindings, routes and styles must leave with it. Other callers must still work.

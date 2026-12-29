@@ -1,11 +1,19 @@
+import ReviewIcon from '@mui/icons-material/InfoOutlined';
 import { useState } from 'react';
 
 import { LibraryFooter, LibraryHeader } from '@/_components/library';
 import { Loading, type LoadingLabel } from '@/_components/loading';
 import { Markdown, MarkdownPreview } from '@/_components/markdown';
 import { draftActions } from '@/_components/status';
-import { documentLink } from '@/api/routes';
-import { type Catalog, dirty, type Draft, problem, type Session } from '@/pages/docs/model';
+import { documentLink, runLink, templatesPath } from '@/api/routes';
+import {
+  type Catalog,
+  dirty,
+  type Draft,
+  managedRun,
+  problem,
+  type Session,
+} from '@/pages/docs/model';
 
 import { Dependencies, Overview } from './dependencies';
 import { TemplateRules } from './template-rules';
@@ -24,21 +32,33 @@ function Review({ session, change, catalog }: Pick<Props, 'session' | 'change' |
   const { incoming, draft, base } = session;
   const current = incoming ?? base;
   if (!current) return null;
+  const message = draft.body === current.body && current.template_violation;
+  const paths = current.changed;
   return (
     <>
-      {current.template_violation && (
+      {(!!message || paths.length > 0) && (
         <div className="docs-warning" role="status">
-          <b>Saved version</b> · {current.template_violation}
-        </div>
-      )}
-      {current.stale && current.changed.length > 0 && (
-        <div className="docs-warning" role="status">
-          <b>Added, changed or deleted</b> · Review these paths and remove missing file links.
-          {current.changed.map((path) => (
-            <div key={path}>
-              <code>{path}</code>
-            </div>
-          ))}
+          <ReviewIcon fontSize="small" />
+          <div>
+            {message && (
+              <span>
+                {message}{' '}
+                <a href={'#' + templatesPath + '/' + encodeURIComponent(current.template)}>
+                  View template
+                </a>
+              </span>
+            )}
+            {paths.length > 0 && (
+              <details>
+                <summary>
+                  Review {paths.length} changed {paths.length === 1 ? 'file' : 'files'}
+                </summary>
+                {paths.map((path) => (
+                  <code key={path}>{path}</code>
+                ))}
+              </details>
+            )}
+          </div>
         </div>
       )}
       {incoming && (
@@ -92,6 +112,24 @@ function Identity({ draft, edit }: { draft: Draft; edit: (patch: Partial<Draft>)
 }
 
 export function Editor(props: Props) {
+  const { draft } = props.session;
+  const run = managedRun(draft);
+  if (run)
+    return (
+      <div className="docs-editor">
+        <LibraryHeader>
+          <strong className="docs-grow">{draft.id}.md</strong>
+          {props.operation && <Loading label={props.operation} inline />}
+          <small>Generated · Read-only</small>
+          <a className="docs-btn" href={runLink(run)}>
+            Open run #{run}
+          </a>
+        </LibraryHeader>
+        <article className="docs-article">
+          <MarkdownPreview value={draft.body} />
+        </article>
+      </div>
+    );
   return props.readOnly ? <Preview {...props} showLink /> : <Editable {...props} />;
 }
 
@@ -167,6 +205,7 @@ function Editable({ session, catalog, busy, operation, change, submit }: Props) 
         <Review catalog={catalog} session={session} change={change} />
         <Dependencies
           draft={draft}
+          linked={!!base?.workflow_id}
           template={template}
           catalog={catalog}
           busy={busy}

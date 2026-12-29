@@ -1,20 +1,21 @@
-description: "Identify reachable failures and rank the damage they can cause."
-when: "A general or reliability review covers failures, state, resources or trust boundaries."
-skills: [behavior/reliability, behavior/errors, process/review]
-goal: |
-  Trace high-impact operations through invalid input, interruptions and overlapping calls. Check
-  for partial writes, silent defaults and unchecked assumptions. Find the shortest sequence that
-  triggers each failure. Trace affected callers and tests, including whether any test would catch
-  it.
-  Check resource acquisition and release on every exit, including cancellation. Find what bounds
-  queues, caches, file reads and nested scans. Follow external input into paths, commands, queries
-  and rendered pages. Flag missing limits and hidden failures. Distinguish demonstrated defects
-  from unverified risks. Recommend the smallest fix without applying it.
-done: >-
-  Rank risks by reachable damage. Give preconditions, observable effects, confidence and fixes. If
-  risks exist, explain the top failure and detection gap first. Account for resources, bounds and
-  outside inputs. Explain omissions.
+description: Rank reachable failures by the damage they can cause.
+when: A review covers failures, shared state, resource use or outside inputs.
+skills: [behavior/lifecycle, structure/auditability, structure/transactions, behavior/reliability, behavior/errors, process/review]
+goal: |-
+  1. Trace invalid inputs, interruptions and overlapping calls through high-impact operations. Look
+     for partial writes, hidden failures and silent defaults. For a repeated guard, name the
+     event that invalidated the earlier check. Trace recovery back to the caller’s contract.
+  2. Find the shortest trigger for each failure. Follow the effect to callers and identify the
+     assertion that would catch it or the gap that lets it escape.
+  3. Check acquisition and release on every exit, including cancellation. Find bounds on queues,
+     caches, file reads and nested scans. Trace outside input into paths, commands, queries and
+     rendered pages.
+  4. Separate demonstrated defects from unverified risks. Explain omissions and propose the smallest
+     repair and a regression check. Leave code unchanged.
+done: |-
+  - **Deliverable** Rank risks by reachable damage, starting with the worst failure and its detection gap. Give preconditions, effects, confidence and a repair for each.
+  - **Check** Support each verdict with a trace or a named evidence gap. Account for resource cleanup, limits and outside inputs on all reviewed paths.
 example: |-
-  - **Input** A transfer of $20 starts with balances `(50, 0)`.
-  - **Action** Trace an interruption after the debit at `transfer.rs:42` and before the credit. Check which tests cover that exit.
-  - **Result** Separate commits leave `(30, 0)`, losing $20. Confidence is high because the debit is already committed. The only test reaches both commits. Use one transaction and test rollback between writes.
+  - **Input** `payments/transfer.rs` moves $20 between accounts with balances `(50, 0)`. Debit and credit commit separately.
+  - **Action** Trace an interruption after the debit commits and before the credit starts. Compare stored balances with the total before the transfer and inspect the test assertions.
+  - **Result** Balances remain `(30, 0)` and the total falls by $20. The committed debit confirms the loss. The sole test reaches both commits. Use one transaction and verify interruption restores `(50, 0)`.

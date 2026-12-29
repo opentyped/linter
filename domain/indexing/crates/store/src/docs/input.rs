@@ -32,6 +32,11 @@ pub struct Input {
     #[arg(long = "folder")]
     #[serde(default)]
     pub folders: Vec<String>,
+    /// Project-local workflow run. Omit to keep an existing link.
+    #[arg(long)]
+    #[schema(minimum = 1)]
+    #[schemars(range(min = 1))]
+    pub workflow_id: Option<i64>,
 }
 
 pub(super) fn file_field(index: usize) -> String {
@@ -50,14 +55,12 @@ pub(super) fn slug(id: &str) -> Result<&str> {
 }
 
 impl Input {
-    pub(super) fn validate(&mut self, db: &rusqlite::Connection) -> Result<()> {
-        self.normalize()?;
-        let template = Template::named(super::seed::list(Some(db))?, &self.template)?;
-        self.validate_folder(&template)?;
+    pub(super) fn validate(&mut self, template: &Template) -> Result<()> {
+        self.validate_folder(template)?;
         template.validate(&self.id, self.distinct_files().len(), &self.body)
     }
 
-    fn normalize(&mut self) -> Result<()> {
+    pub(super) fn normalize(&mut self) -> Result<()> {
         self.id.truncate(slug(&self.id)?.len());
         ensure!(
             self.files.len() <= 100,

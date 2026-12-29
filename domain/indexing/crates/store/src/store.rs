@@ -75,7 +75,7 @@ impl Store {
         snapshot.validate()?;
         let Snapshot { fingerprint, graph, documents, mentions } = *snapshot;
         let digests = DigestMap::try_from(documents)?;
-        self.database.write(|on| {
+        self.database.replace_index(|on| {
             Files::replace(on, &graph.files)?;
             Declarations::replace(on, graph)?;
             digests.keep(on)?;

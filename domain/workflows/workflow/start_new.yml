@@ -2,17 +2,25 @@ description: Establish the goal and enforceable architecture of a project withou
 steps:
   - interview:
       - design/interview
+  - blind:
+      - describe/requirements
+      - design/independent
+      - design/domains
+      - design/concepts
+  - structure:
+      - design/responsibilities
+      - design/architecture
+      - evaluate/alternatives
+      - design/solution
+  - contracts:
+      - design/interfaces
+      - evaluate/outline
   - purpose:
       - describe/scope
-      - describe/requirements
       - describe/constraints
       - design/goal
   - architecture:
       - describe/alternatives
-      - design/architecture
-      - design/concepts
-      - design/responsibilities
-      - design/interfaces
       - design/ports
       - design/specification
       - design/goal

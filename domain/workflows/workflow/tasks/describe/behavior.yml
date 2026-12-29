@@ -1,14 +1,15 @@
-description: "Capture a repeatable record of what the system does today."
-when: "The request must preserve existing behavior or change an existing outcome."
-skills: [process/refactoring]
-goal: |
-  Exercise the affected entrypoints with typical, boundary and failing inputs. For a narrow
-  fix, use the failing example and nearby cases. In a review, use available evidence only.
-  Record commands, inputs, conditions and actual results, including existing failures.
-  Flag values that vary between runs and limits on comparison. Leave the project unchanged.
-done: >-
-  Another agent can repeat each observation or tell exactly which evidence is missing and why.
+description: Check the requirements against a repeatable behavior baseline.
+when: Blind design and concept work are complete and existing behavior needs verification.
+skills: [process/refactoring, purpose/requirements, process/independence]
+goal: |-
+  1. Compare the brief with actual callers, dependency inputs, outside systems, tests, explanatory comments and reachable branches. Preserve public promises even without local callers.
+  2. Compare typical, boundary and failing cases at each affected entrypoint. For a narrow fix, use the failure and nearby cases. In a review, use available evidence only. Leave the project unchanged.
+  3. Record repeatable steps, conditions, inputs, outputs, side effects, existing failures and variable values. Classify each case as required, observed only, a requested change or unreachable. Cite evidence and flag conflicts or limits on comparison.
+  4. If the brief missed a material case, stop and resolve it. Give fresh readers the revised sanitized brief and repeat blind design and concept work separately. Keep evidence with the coordinator.
+done: |-
+  - **Deliverable** A baseline by case with supporting evidence, discrepancies and any gaps in reproduction.
+  - **Check** Each observation can be repeated or has a documented limit. Every material omission has been resolved and the blind work repeated.
 example: |-
-  - **Input** A parcel service promises $8 domestic delivery up to and including 20 kg.
-  - **Action** Compare `quote(19)`, `quote(20)` and `quote(21)` under the same domestic tariff.
-  - **Result** Baseline — `19 → $8`, `20 → overweight`, `21 → overweight`. The 20 kg rejection predates the change. Quote IDs vary.
+  - **Input** `src/delivery.rs` prices domestic delivery. The tariff promises $8 through 20 kg, but the brief omits the exact limit.
+  - **Action** Quote 19, 20 and 21 kg under one tariff. Compare receipts with the checkout tests and record which values vary.
+  - **Result** 19 kg costs $8. Both 20 and 21 kg return `overweight`. Quote IDs vary. The 20 kg defect predates the change. The revised blind brief requires $8 at 20 kg.

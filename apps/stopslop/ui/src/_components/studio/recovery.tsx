@@ -4,7 +4,7 @@ import { createContext, useContext, useState } from 'react';
 
 import { ApiError, type Schema } from '@/api/http';
 
-import { current, type Item, proposalFor, type Run } from './model';
+import { approvalFor, type Item, proposalFor, readyTasks, type Run } from './model';
 
 type Draft = { run: number; position: number; snapshot: string; text: string };
 
@@ -17,7 +17,7 @@ function snapshot(run: Run, item: Item) {
     item.operation,
     item.status,
     item.note,
-    proposalFor(run, item).text,
+    approvalFor(run, item) ?? proposalFor(run, item).text,
   ]);
 }
 
@@ -75,10 +75,9 @@ export function useProgressNote(run: Run, item: Item) {
 
 export function EarlierNotes({ run }: { run: Run }) {
   const drafts = useContext(Drafts);
-  const step = current(run);
-  const key = step && snapshot(run, step);
+  const live = new Set(readyTasks(run).map((item) => snapshot(run, item)));
   return drafts?.notes
-    .filter((n) => n.run === run.id && n.snapshot !== key)
+    .filter((n) => n.run === run.id && !live.has(n.snapshot))
     .map((n) => (
       <Alert
         severity="warning"
@@ -121,35 +120,53 @@ export function rejectedMark(error: ApiError, mark: Record<string, unknown>) {
   return { run, position, note: typeof note === 'string' ? note : '', message: error.message };
 }
 
-// A rejected note stays associated with the old position, never the refreshed form.
+type Refusal = NonNullable<ReturnType<typeof rejectedMark>>;
+
+function refusalKey({ run, position, note }: Refusal) {
+  return JSON.stringify([run, position, note]);
+}
+
+function retainNotes(previous: Refusal[], next: Refusal) {
+  const key = refusalKey(next);
+  return [...previous.filter((item) => item.note && refusalKey(item) !== key), next];
+}
+
+// Keep each rejected note until dismissed, even if another position changes.
 export function useProgress() {
   const drafts = useDrafts();
-  const [rejected, set] = useState<ReturnType<typeof rejectedMark>>();
+  const [rejected, set] = useState<Refusal[]>([]);
 
   function recover(error: unknown, mark: Record<string, unknown>) {
     if (!(error instanceof ApiError)) return false;
     const refusal = rejectedMark(error, mark);
     if (!refusal) return false;
     drafts.submitted(mark);
-    set(refusal);
+    set((previous) => retainNotes(previous, refusal));
     return true;
   }
 
-  const notice = rejected && (
-    <Alert
-      severity="warning"
-      onClose={() => {
-        set(undefined);
-      }}
-    >
-      Run #{rejected.run}, step {rejected.position} was not updated. {rejected.message}
-      {rejected.note && (
-        <details>
-          <summary>Unsaved note</summary>
-          <Note>{rejected.note}</Note>
-        </details>
-      )}
-    </Alert>
-  );
-  return { notice, recover, drafts, unsaved: drafts.unsaved || !!rejected?.note };
+  function dismiss(item: Refusal) {
+    set((previous) => previous.filter((entry) => entry !== item));
+  }
+
+  const notice =
+    rejected.length > 0 &&
+    rejected.map((item) => (
+      <Alert
+        key={refusalKey(item)}
+        severity="warning"
+        onClose={() => {
+          dismiss(item);
+        }}
+      >
+        Run #{item.run}, step {item.position} was not updated. {item.message}
+        {item.note && (
+          <details>
+            <summary>Unsaved note</summary>
+            <Note>{item.note}</Note>
+          </details>
+        )}
+      </Alert>
+    ));
+  return { notice, recover, drafts, unsaved: drafts.unsaved || rejected.some((item) => item.note) };
 }

@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
+  createHashRouter,
   type Location,
   NavigationType,
+  type RouteObject,
   useBlocker,
   useLocation,
   useMatch,
   useNavigate,
-  useNavigationType,
 } from 'react-router';
 
 function decode(value: string) {
@@ -40,91 +41,106 @@ export function useRoute() {
   const section = useMatch('/:section/*')?.params.section;
   const legacy = hash && !hash.startsWith('#/');
   const raw = legacy ? hash.slice(1) : location.pathname.split('/').slice(2).join('/');
+  // Both "tasks" and "runs" are valid workflow names under /workflows.
+  if (!legacy && (section === 'tasks' || section === 'runs'))
+    return {
+      section: 'workflows',
+      detail: section + '/' + decode(raw),
+      session: session(location),
+    };
   return { section: legacy ? 'layers' : section, detail: decode(raw), session: session(location) };
+}
+
+export function workflowView(target: string): 'task' | 'run' | 'workflow' {
+  if (target.startsWith('tasks/')) return 'task';
+  if (/^(?:runs\/|run:)/.test(target)) return 'run';
+  return 'workflow';
 }
 
 function position() {
   return 'navigation' in window ? window.navigation.currentEntry?.index : undefined;
 }
 
-// The router survives editor remounts. Never probe before this page was loaded.
-const firstEntry = typeof window === 'undefined' ? 0 : (historyIndex() ?? 0);
+function entry() {
+  const { history, location } = window;
+  const state = { ...(history.state as object | null), idx: historyIndex() ?? 0 };
+  return { state, url: location.href, position: position(), length: history.length };
+}
 
-// Bare hash links create entries outside React Router. Give them a position before
-// its popstate listener computes the distance to undo or replay a traversal.
-function useHashEntries() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const action = useNavigationType();
-  const last = useRef(0);
-  useLayoutEffect(() => {
-    const { history } = window;
-    // A native hash change can clear state after router initialization and
-    // before this listener mounts. Restore the router's initial index.
+// Register first, in the same phase as React Router, so it sees the new index
+// and session key even when a native hash change clears history.state.
+export function createAppRouter(routes: RouteObject[]) {
+  const { history } = window;
+  let previous = entry();
+  const first = previous.state.idx;
+  let last = first;
+  let probe: 'back' | 'push' | 'replace' | undefined;
+
+  function distance(event: PopStateEvent) {
+    const next = position();
+    if (previous.position !== undefined && next !== undefined) return next - previous.position;
+    if (history.length !== previous.length) return 1;
+    // With one forward entry, a push and a replacement can have the same length.
+    // Only visit a predecessor known to belong to this app session.
+    const { idx } = previous.state;
+    if (!probe && idx + 1 === last && idx > first) {
+      event.stopImmediatePropagation();
+      probe = 'back';
+      history.back();
+      return;
+    }
+    const pushed = probe === 'push';
+    probe = undefined;
+    return Number(pushed);
+  }
+
+  function indexEntry(event: PopStateEvent) {
     const index = historyIndex();
-    const previous = { ...(history.state as object | null), idx: index ?? 0 };
-    if (index === undefined) history.replaceState(previous, '');
-    const url = window.location.href;
-    const current = position();
-    const length = history.length;
-    last.current =
-      action === NavigationType.Push ? previous.idx : Math.max(last.current, previous.idx);
-    let probe: 'back' | 'push' | 'replace' | undefined;
-
-    function distance(event: PopStateEvent) {
-      const next = position();
-      if (current !== undefined && next !== undefined) return next - current;
-      if (history.length !== length) return 1;
-      // With one forward entry, a push and a replacement can have the same length.
-      // Only visit a predecessor known to belong to this app session.
-      if (!probe && previous.idx + 1 === last.current && previous.idx > firstEntry) {
-        event.stopImmediatePropagation();
-        probe = 'back';
-        history.back();
-        return;
-      }
-      const pushed = probe === 'push';
-      probe = undefined;
-      return Number(pushed);
+    const { state, url } = previous;
+    if (probe === 'back') {
+      event.stopImmediatePropagation();
+      probe = index === state.idx && window.location.href === url ? 'push' : 'replace';
+      history.forward();
+      return;
     }
-
-    function indexEntry(event: PopStateEvent) {
-      const index = historyIndex();
-      if (probe === 'back') {
-        event.stopImmediatePropagation();
-        probe = index === previous.idx && window.location.href === url ? 'push' : 'replace';
-        history.forward();
-        return;
-      }
-      if (typeof index === 'number' && (index !== previous.idx || window.location.href === url))
-        return;
-      const delta = distance(event);
-      if (delta === undefined) return;
-      // A native replacement has no entry to go back to. Replaying go(0) would reload.
-      if (!delta) {
-        event.stopImmediatePropagation();
-        const hash = window.location.hash.slice(1);
-        const target = hash && !hash.startsWith('/') ? '/layers/' + hash : hash;
-        history.replaceState(previous, '', url);
-        void navigate(target || '/', { replace: true });
-        return;
-      }
-      const idx = previous.idx + delta;
-      last.current = idx;
-      history.replaceState({ idx, key: String(idx) }, '');
+    if (index !== undefined && (index !== state.idx || window.location.href === url)) return;
+    const delta = distance(event);
+    if (delta === undefined) return;
+    // A native replacement has no entry to go back to. Replaying go(0) would reload.
+    if (!delta) {
+      event.stopImmediatePropagation();
+      const hash = window.location.hash.slice(1);
+      const target = hash && !hash.startsWith('/') ? '/layers/' + hash : hash;
+      history.replaceState(state, '', url);
+      void router.navigate(target || '/', { replace: true });
+      return;
     }
+    const idx = state.idx + delta;
+    last = idx;
+    history.replaceState({ idx, key: String(idx) }, '');
+  }
 
-    window.addEventListener('popstate', indexEntry, true);
-    return () => {
-      window.removeEventListener('popstate', indexEntry, true);
-    };
-  }, [location, navigate, action]);
+  window.addEventListener('popstate', indexEntry);
+  const router = createHashRouter(routes);
+  let current = router.state.location;
+  router.subscribe(({ location, historyAction }) => {
+    // A blocked POP changes the address temporarily without committing a location.
+    if (location === current) return;
+    current = location;
+    previous = entry();
+    const { idx } = previous.state;
+    last = historyAction === NavigationType.Push ? idx : Math.max(last, idx);
+  });
+  return router;
 }
 
 type DraftStatus = 'dirty' | 'saving' | null;
 
 export function useNavigationGuard() {
-  useHashEntries();
+  useLayoutEffect(() => {
+    // History state can be cleared between router initialization and first mount.
+    if (historyIndex() === undefined) window.history.replaceState(entry().state, '');
+  }, []);
   const active = useRef<DraftStatus>(null);
   const pending = useRef<DraftStatus>(null);
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {

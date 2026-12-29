@@ -3,12 +3,160 @@
   "info": {
     "title": "Stopslop",
     "description": "Local project only. Host must match the loopback server and Origin, if present, must match Host. Writes require application/json (maximum 2 MiB).",
-    "version": "0.3.1"
+    "version": "0.4.0"
   },
   "paths": {
+    "/api/annotation-targets": {
+      "post": {
+        "summary": "Preview a destination for an annotation, even if it has no notes yet.",
+        "operationId": "createAnnotationTarget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationTargetsCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationTargetsCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/annotations": {
       "get": {
-        "summary": "Review annotations in file and line order.",
+        "summary": "Review annotations in path, scope and line order.",
         "operationId": "listAnnotations",
         "responses": {
           "200": {
@@ -144,7 +292,7 @@
         }
       },
       "post": {
-        "summary": "Attach a note to the reviewed source lines.",
+        "summary": "Attach a note to a line range, file or directory.",
         "operationId": "createAnnotation",
         "requestBody": {
           "content": {
@@ -1810,6 +1958,294 @@
         }
       }
     },
+    "/api/logs": {
+      "get": {
+        "summary": "Newest 50 project operations. Reading activity generates no new events.",
+        "operationId": "listLogs",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogsListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logs/before/{id}": {
+      "get": {
+        "summary": "Continue with operations older than the last visible cursor.",
+        "operationId": "listOlderLogs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogsReadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/run/apply": {
       "post": {
         "summary": "Installs an approved specification. Check status before retrying.",
@@ -1960,7 +2396,7 @@
     },
     "/api/run/mark": {
       "post": {
-        "summary": "Trusted local human channel, including approval. No identity check. Only the current position can change.",
+        "summary": "Trusted local human channel, including approval. No identity check. Only ready positions can change.",
         "operationId": "markRun",
         "requestBody": {
           "content": {
@@ -3841,11 +4277,70 @@
   },
   "components": {
     "schemas": {
+      "Activity": {
+        "type": "object",
+        "description": "Public metadata from one completed operation.",
+        "required": [
+          "id",
+          "timestamp_ms",
+          "duration_ms",
+          "origin",
+          "operation"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Elapsed time measured with the process's monotonic clock."
+          },
+          "error_kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Public classification only. Absent for successful operations."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Database cursor, increasing across processes."
+          },
+          "operation": {
+            "type": "string",
+            "description": "Registered operation or command name, without arguments."
+          },
+          "origin": {
+            "type": "string",
+            "description": "Client that issued the operation."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Checklist position acted on, when known."
+          },
+          "timestamp_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Completion time in Unix milliseconds."
+          },
+          "workflow_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Related run, when known."
+          }
+        }
+      },
       "Annotation": {
         "allOf": [
           {
             "$ref": "#/components/schemas/AnnotationContent",
-            "description": "Selected lines, text and subject."
+            "description": "Target, feedback and optional workflow link."
           },
           {
             "type": "object",
@@ -3856,22 +4351,29 @@
             "properties": {
               "revision": {
                 "type": "string",
-                "description": "Identifies the stored note and the selected text at read time."
+                "description": "Identifies the note and its target at read time."
+              },
+              "source_revision": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Current whole-file or directory digest for reviewing changes. Absent for lines or missing targets."
               },
               "stale": {
                 "type": "boolean",
-                "description": "True if the exact lines changed, disappeared or cannot be read."
+                "description": "True if the lines, file or directory changed, disappeared or cannot be read."
               }
             }
           }
         ],
-        "description": "An annotation evaluated against its current source lines."
+        "description": "A saved review compared with the current source."
       },
       "AnnotationContent": {
         "allOf": [
           {
             "$ref": "#/components/schemas/AnnotationRange",
-            "description": "Selected source lines."
+            "description": "Project-relative target with line numbers only for line selections."
           },
           {
             "type": "object",
@@ -3910,10 +4412,9 @@
       },
       "AnnotationInput": {
         "type": "object",
-        "description": "The lines reviewed with one note. Use `code_expand` to get the source revision.",
+        "description": "One review of a range, file or directory.",
         "required": [
           "path",
-          "start_line",
           "group",
           "note"
         ],
@@ -3924,7 +4425,7 @@
               "null"
             ],
             "format": "u-int32",
-            "description": "Inclusive last line. Omit for a single line.",
+            "description": "Inclusive last line. Defaults to the first line on input.",
             "minimum": 1
           },
           "group": {
@@ -3950,7 +4451,7 @@
           },
           "path": {
             "type": "string",
-            "description": "Repository-relative source path."
+            "description": "Repository-relative path. Use . for the project directory."
           },
           "revision": {
             "type": [
@@ -3959,17 +4460,24 @@
             ],
             "description": "Revision returned by `annotations_read`. Required when editing."
           },
+          "scope": {
+            "$ref": "#/components/schemas/AnnotationScope",
+            "description": "Defaults to lines on input. File and directory notes omit both line numbers."
+          },
           "source_revision": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Whole-file revision from `code_expand`. Required to review stale or moved selections."
+            "description": "For stale or moved targets, pass the current source revision from `code_expand`\nfor lines or `annotations_read` for files and directories."
           },
           "start_line": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "u-int32",
-            "description": "First selected line, starting at 1.",
+            "description": "First selected line, starting at 1. Required for lines.",
             "minimum": 1
           },
           "workflow_id": {
@@ -4005,27 +4513,87 @@
         "description": "Exact location of reviewed source text.",
         "required": [
           "path",
-          "start_line",
-          "end_line"
+          "scope"
         ],
         "properties": {
           "end_line": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "u-int32",
-            "description": "Last selected line, inclusive.",
-            "minimum": 0
+            "description": "Inclusive last line. Defaults to the first line on input.",
+            "minimum": 1
           },
           "path": {
             "type": "string",
-            "description": "Repository-relative file."
+            "description": "Repository-relative path. Use . for the project directory."
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AnnotationScope",
+            "description": "Defaults to lines on input. File and directory notes omit both line numbers."
           },
           "start_line": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "u-int32",
-            "description": "First selected line, counted from one.",
-            "minimum": 0
+            "description": "First selected line, starting at 1. Required for lines.",
+            "minimum": 1
           }
         }
+      },
+      "AnnotationScope": {
+        "type": "string",
+        "description": "What source a note covers. A function is captured as the lines of its declaration.",
+        "enum": [
+          "lines",
+          "file",
+          "directory"
+        ]
+      },
+      "AnnotationTarget": {
+        "type": "object",
+        "description": "A destination can be reviewed before it has any annotations.",
+        "required": [
+          "path",
+          "scope",
+          "source_revision"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path relative to the project root."
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AnnotationScope",
+            "description": "What a note at this path would cover."
+          },
+          "source_revision": {
+            "type": "string",
+            "description": "Supply this revision when moving a note to this destination."
+          }
+        }
+      },
+      "AnnotationTargetsCreateRequest": {
+        "type": "object",
+        "required": [
+          "path",
+          "scope"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AnnotationScope"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AnnotationTargetsCreateResponse": {
+        "$ref": "#/components/schemas/AnnotationTarget"
       },
       "AnnotationsCreateRequest": {
         "$ref": "#/components/schemas/AnnotationInput"
@@ -4158,49 +4726,65 @@
         "$ref": "#/components/schemas/Definition"
       },
       "Checklist": {
-        "type": "object",
-        "description": "A durable checklist for one user request.",
-        "required": [
-          "id",
-          "name",
-          "request",
-          "mode",
-          "baseline",
-          "items"
-        ],
-        "properties": {
-          "baseline": {
-            "type": [
-              "string",
-              "null"
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RunLinks",
+            "description": "Connections to other runs and the working document."
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "request",
+              "mode",
+              "baseline",
+              "items"
             ],
-            "description": "Original spec before setup, to detect conflicting writes."
-          },
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Repository-local run number."
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Item"
-            },
-            "description": "Frozen assignments and their outcomes."
-          },
-          "mode": {
-            "type": "string",
-            "description": "Full, review or plan."
-          },
-          "name": {
-            "type": "string",
-            "description": "Source workflow."
-          },
-          "request": {
-            "type": "string",
-            "description": "User intent and scope."
+            "properties": {
+              "baseline": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Original spec before setup, to detect conflicting writes."
+              },
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Repository-local run number."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Item"
+                },
+                "description": "Frozen assignments and their outcomes."
+              },
+              "mode": {
+                "type": "string",
+                "description": "Full, review or plan."
+              },
+              "name": {
+                "type": "string",
+                "description": "Source workflow."
+              },
+              "ready": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "Positions eligible for progress at the time of this response."
+              },
+              "request": {
+                "type": "string",
+                "description": "User intent and scope."
+              }
+            }
           }
-        }
+        ],
+        "description": "A durable checklist for one user request."
       },
       "CodeGroup": {
         "type": "object",
@@ -4228,6 +4812,13 @@
           "role"
         ],
         "properties": {
+          "annotations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Current notes for selected source, included only on its first chunk."
+          },
           "end_line": {
             "type": "integer",
             "format": "u-int32",
@@ -4391,12 +4982,28 @@
             ],
             "properties": {
               "body": {
-                "type": "string"
+                "type": "string",
+                "description": "Exact saved Markdown, including the title and required sections."
               }
             }
           }
         ],
         "description": "A document with Markdown and its current revision."
+      },
+      "DocumentHeader": {
+        "type": "object",
+        "required": [
+          "id",
+          "template"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          }
+        }
       },
       "DocumentInput": {
         "type": "object",
@@ -4446,6 +5053,15 @@
           "template": {
             "type": "string",
             "description": "Template id from `docs_templates_read`."
+          },
+          "workflow_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Project-local workflow run. Omit to keep an existing link.",
+            "minimum": 1
           }
         },
         "additionalProperties": false
@@ -4497,18 +5113,37 @@
           }
         }
       },
+      "DocumentPreview": {
+        "type": "object",
+        "required": [
+          "title",
+          "words"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "words": {
+            "type": "integer",
+            "description": "Whitespace-separated words in the Markdown source, including headings and code.",
+            "minimum": 0
+          }
+        }
+      },
       "DocumentSummary": {
         "allOf": [
+          {
+            "$ref": "#/components/schemas/DocumentHeader"
+          },
+          {
+            "$ref": "#/components/schemas/DocumentPreview"
+          },
           {
             "$ref": "#/components/schemas/DocumentLinks"
           },
           {
             "type": "object",
             "required": [
-              "id",
-              "template",
-              "title",
-              "words",
               "stale",
               "changed",
               "revision"
@@ -4520,18 +5155,12 @@
                   "type": "string"
                 }
               },
-              "id": {
-                "type": "string"
-              },
               "revision": {
                 "type": "string"
               },
               "stale": {
                 "type": "boolean",
                 "description": "True for changed sources or a violation of the current template."
-              },
-              "template": {
-                "type": "string"
               },
               "template_violation": {
                 "type": [
@@ -4540,13 +5169,13 @@
                 ],
                 "description": "First unsatisfied template constraint, independent of changed paths."
               },
-              "title": {
-                "type": "string"
-              },
-              "words": {
-                "type": "integer",
-                "description": "Whitespace-separated words in the Markdown source, including headings and code.",
-                "minimum": 0
+              "workflow_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Linked workflow run, including for authored documents attached to a run."
               }
             }
           }
@@ -4792,6 +5421,13 @@
             },
             "description": "Referenced skill bodies at start time."
           },
+          "marks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Progress"
+            },
+            "description": "Per-assignment actions for ready parallel work."
+          },
           "note": {
             "type": "string",
             "description": "Evidence, blocker or reason to skip."
@@ -4802,6 +5438,10 @@
               "null"
             ],
             "description": "Setup operation requiring special handling. Ordinary assignments have none."
+          },
+          "parallel": {
+            "type": "boolean",
+            "description": "Independent review work within the stage. Consolidation is always ordered."
           },
           "position": {
             "type": "integer",
@@ -4844,6 +5484,66 @@
           "unauthenticated"
         ]
       },
+      "LayerUnit": {
+        "type": "object",
+        "description": "A named layer or one concrete match of a wildcard layer.",
+        "required": [
+          "name",
+          "layer",
+          "description",
+          "level",
+          "rank",
+          "files",
+          "uses"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Indexes into the map's files, excluding tests."
+          },
+          "layer": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "integer",
+            "description": "Row from the bottom. Members of a dependency cycle share a row.",
+            "minimum": 0
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Direct dependencies by index in the map's levels."
+          }
+        }
+      },
+      "LogsListResponse": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Activity"
+        }
+      },
+      "LogsReadResponse": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Activity"
+        }
+      },
       "Map": {
         "type": "object",
         "description": "The map of a repository: its files, where they belong and what they use.",
@@ -4851,6 +5551,7 @@
           "name",
           "layers",
           "files",
+          "levels",
           "ties"
         ],
         "properties": {
@@ -4866,6 +5567,13 @@
               "type": "string"
             },
             "description": "As the spec has them, the most generic first."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LayerUnit"
+            },
+            "description": "Grouped files and their dependency depth within each declared level."
           },
           "name": {
             "type": "string"
@@ -4915,7 +5623,7 @@
           },
           "position": {
             "type": "integer",
-            "description": "One-based position of the current assignment.",
+            "description": "One-based position from the ready assignments.",
             "minimum": 1
           },
           "run": {
@@ -5219,6 +5927,26 @@
         ],
         "description": "A frozen checklist and the ordinary updates allowed for its current task."
       },
+      "RunLinks": {
+        "type": "object",
+        "description": "Related runs and evidence. Older snapshots have no links.",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Managed Markdown document for this run. Older runs have only a checklist."
+          },
+          "previous_run": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A prior requirements revision. Its design and approval stay in that run."
+          },
+          "superseded_by": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A fresh run replaced this blocked checklist. The evidence remains readable."
+          }
+        }
+      },
       "RunSummary": {
         "type": "object",
         "required": [
@@ -5403,11 +6131,20 @@
               "string",
               "null"
             ],
-            "description": "full (default), plan (read only), review (refactor through assessment only)."
+            "description": "full (default), plan (read only), review (refactor through assessment only). A revision keeps its prior mode."
           },
           "name": {
             "type": "string",
             "description": "The workflow’s `id` from `catalog_read`."
+          },
+          "previous_run": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "For changed requirements, link a complete or blocked run. Begin with a fresh request.\nNo decisions, approvals or notes are copied. The blocked run becomes read-only.",
+            "minimum": 1
           },
           "request": {
             "type": "string",
@@ -5418,7 +6155,7 @@
       },
       "Step": {
         "type": "object",
-        "description": "A named group of sequential assignments.",
+        "description": "A stage of ordered tasks or independent review assignments.",
         "required": [
           "name",
           "tasks"
@@ -5427,6 +6164,10 @@
           "name": {
             "type": "string",
             "description": "Stage name."
+          },
+          "parallel": {
+            "type": "boolean",
+            "description": "Allow independent delegates to report in any order. Only read-only tasks qualify."
           },
           "tasks": {
             "type": "array",
@@ -5462,15 +6203,15 @@
           },
           "done": {
             "type": "string",
-            "description": "Evidence required to finish."
+            "description": "Two Markdown lines. Start with `- **Deliverable** ` and `- **Check** ` in order."
           },
           "example": {
             "type": "string",
-            "description": "Three Markdown bullets in order, one per line. Start each with `- **Input** `,\n`- **Action** ` or `- **Result** ` and fill in the rest of the line."
+            "description": "Three Markdown bullets in order, one per line. Start each with `- **Input** `,\n`- **Action** ` or `- **Result** `. Begin Input with one relative file path in\nbackticks, a space and the concrete situation."
           },
           "goal": {
             "type": "string",
-            "description": "Instructions to carry out."
+            "description": "Markdown instructions independent of any particular tool."
           },
           "id": {
             "type": "string",
@@ -5485,7 +6226,7 @@
           },
           "when": {
             "type": "string",
-            "description": "Applicability condition."
+            "description": "Markdown describing when the task applies."
           }
         },
         "additionalProperties": false

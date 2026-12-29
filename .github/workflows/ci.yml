@@ -8,7 +8,7 @@ permissions: { contents: read }
 
 env: { CARGO_TERM_COLOR: always }
 
-# What nothing here wrote is cached: a job takes minutes only after Cargo.lock changed.
+# Cache dependencies and downloads until the lockfile or model pins change.
 jobs:
   check:
     runs-on: ubuntu-24.04
@@ -16,9 +16,16 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: apps/stopslop/ui/package-lock.json }
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/stopslop/ui/package-lock.json
+            apps/stopslop/vscode/package-lock.json
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with: { cache-directories: ~/.cache/opentyped }
+        with:
+          cache-directories: ~/.cache/opentyped
+          key: ${{ hashFiles('domain/indexing/crates/index/src/embedding/definition.rs') }}
       - run: npm ci && npm test && npm run build
         working-directory: apps/stopslop/ui
       - run: cargo modules --locked
@@ -33,5 +40,8 @@ jobs:
             awk '/^test [[:alnum:]_:]+ \.\.\. FAILED$/ { print "::error title=Rust test failed::" $2 }' "$log"
             exit "$code"
           }
+      # Exercise the extension against the CLI built by the integration tests.
+      - run: npm ci && npm run check && npm run package
+        working-directory: apps/stopslop/vscode
       # Integration tests compare the UI contract and build the CLI used here.
       - run: target/debug/stopslop check

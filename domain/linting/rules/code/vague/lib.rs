@@ -1,12 +1,14 @@
-//! `vague`: words that would fit anything, and so are in no name: of a directory, a file, a
-//! module, a type or a function.
+//! `vague`: flag generic words in directory, file, module, type and function names.
 //!
 //! ```kdl
 //! vague "util" "utils" "core" "shared" hint="name what it does"
 //! ```
 //!
-//! A word is one of a name, however the name joins them: `core` is in `CoreData`, `core_data` and
-//! `core/`, and not in `score`. Each has to be given as it is written: `util` is not `utils`.
+//! List each banned word in lowercase. `core` matches `CoreData`, `core_data` and `core/` but
+//! leaves `score` alone. List `util` and `utils` separately to catch both.
+//!
+//! The check skips final file extensions, test declarations, fields, enum members, variables and
+//! constants. Replace vague names with ones that describe the code’s purpose.
 
 use std::collections::BTreeSet;
 

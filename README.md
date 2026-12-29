@@ -17,6 +17,8 @@ Stopslop builds an abstract syntax tree (AST) for each file it parses across 13 
 It indexes definitions and references so you can find a function and trace its callers.
 Enable embeddings with `stopslop search init` to ask questions like “Where do we retry failed payments?”
 
+The same setup enables local search by meaning across documents, annotations and workflows.
+
 Through MCP, agents can find code with `code_search`, scan signatures with `code_outline`,
 and read selected functions with `code_expand`.
 
@@ -36,8 +38,9 @@ Commit those two files for CI. Keep the project database local.
 
 ## Documents and annotations
 
-Link a document to files or directories. Change the code and Stopslop flags the document for review.
-To track a specific function, annotate its lines. Stopslop flags the note when those lines change.
+Link a document to files or folders. Stopslop flags it for review when they change.
+Leave a note on a function, file or folder. In the [VS Code extension](apps/stopslop/vscode/),
+press **Alt+A** (**⌥A** on Mac) to pick a preset or write your own.
 
 ## Skills, tasks and workflows
 
@@ -49,8 +52,8 @@ Try `stopslop workflow start docs --mode plan` to review your docs before editin
 
 ## UI
 
-Select a layer to see what it uses and who depends on it. You can also inspect violations,
-edit documents and follow workflow progress in your browser.
+Levels puts callers above their dependencies. Select a group to trace the source files behind each link.
+Inspect violations, edit documents and follow workflow runs in your browser.
 
 <p align="center">
   <img src=".github/assets/layers.png" alt="Layers preview for a sample bookstore, showing which packages use orders and which packages orders uses" width="100%">
@@ -70,5 +73,7 @@ stopslop ui
 
 Open the printed URL and choose **New project** or **Existing project**.
 The installer includes the CLI and the `mcp` server. Run it again to upgrade.
+Run `stopslop seed` to refresh bundled skills and tasks. It replaces edits to their IDs.
+The optional agent plugin runs `mcp --anywhere`. Put the installed server on your agent’s PATH.
 
 [Write your own rule](example/short/) · [Releases](https://github.com/opentyped/stopslop/releases)

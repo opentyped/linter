@@ -1,10 +1,13 @@
-//! `calls`: what may not be called here, as it is written, as a glob.
+//! `calls`: forbid function and method calls whose names or call chains match a pattern.
 //!
 //! ```kdl
 //! calls "*.unwrap" "*.db.write" hint="answer an error"
 //! ```
 //!
-//! Where a language has macros, a call inside a macro's arguments is not seen.
+//! Match the full expression before the argument list as written, without resolving aliases.
+//! `*.unwrap` catches `value.unwrap()` and `build().unwrap()` but leaves `value.unwrap_or(0)`
+//! alone. The check skips tests and calls inside macro arguments. Use `hint` to suggest a
+//! replacement.
 
 use sdk::{Context, Finding, Verdict, code::Shape, name::Pattern};
 

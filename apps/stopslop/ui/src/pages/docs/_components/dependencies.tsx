@@ -1,44 +1,38 @@
 import styled from '@emotion/styled';
-import {
-  Autocomplete,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  TextField,
-} from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { useState } from 'react';
+
+import { PathInput } from '@/_components/path';
+import { directoryIssue, directoryName } from '@/_components/path/model';
+import { runLink } from '@/api/routes';
 
 import { associationIssue, type Catalog, type Draft, type Template } from '../model';
 import { Chips } from '../styles';
-import { Files } from './files';
+import { LinkedPaths, useLinks } from './files';
+import { RunPicker } from './workflow';
 
 type Props = {
   draft: Draft;
   catalog: Catalog;
   template: Template;
+  linked: boolean;
   changed: string[];
   busy: boolean;
   edit: (patch: Partial<Draft>) => void;
 };
 
-function directory(path: string) {
-  return path === '.' ? 'Repository root' : path + '/';
-}
-
 export function Overview({ draft, folders }: { draft: Draft; folders: string[] }) {
-  const name = (path: string) =>
-    path === '.' || folders.includes(path) ? directory(path) : 'Missing · ' + directory(path);
   return (
     <Summary>
       <span>Directory</span>
-      <strong>{name(draft.location)}</strong>
+      <strong>
+        {directoryName(draft.location, draft.location !== '.' && !folders.includes(draft.location))}
+      </strong>
       <span>Depends on</span>
       {draft.folders.length || draft.files.length ? (
         <Chips>
           {draft.folders.map((path) => (
-            <code key={'dir:' + path}>{name(path)}</code>
+            <code key={'dir:' + path}>{directoryName(path, !folders.includes(path))}</code>
           ))}
           {draft.files.map((path) => (
             <code key={path}>{path}</code>
@@ -46,6 +40,12 @@ export function Overview({ draft, folders }: { draft: Draft; folders: string[] }
         </Chips>
       ) : (
         <span>None</span>
+      )}
+      {draft.workflow_id && (
+        <>
+          <span>Workflow</span>
+          <a href={runLink(draft.workflow_id)}>Run #{draft.workflow_id}</a>
+        </>
       )}
     </Summary>
   );
@@ -83,16 +83,24 @@ function Picker({
   draft,
   catalog,
   template,
+  linked,
   changed,
   busy,
   edit,
   close,
 }: Props & { close: () => void }) {
   const [location, move] = useState(draft.location);
-  const [folders, setFolders] = useState(draft.folders);
-  const [files, setFiles] = useState(draft.files);
+  const dirs = useLinks(draft.folders, template.folder_allowed ? 100 : 0, catalog.folders);
+  const sources = useLinks(draft.files, template.max_files);
+  const folders = dirs.paths;
+  const files = sources.paths;
+  const [run, setRun] = useState(draft.workflow_id);
   const options = catalog.folders.includes('.') ? catalog.folders : ['.', ...catalog.folders];
-  const issue = associationIssue({ ...draft, location, folders, files }, template, catalog);
+  const locationIssue = directoryIssue(location, options);
+  const issue =
+    dirs.value || sources.value
+      ? 'Add or clear the entered path before applying.'
+      : associationIssue({ ...draft, location, folders, files }, template, catalog);
   return (
     <Dialog
       open
@@ -105,39 +113,32 @@ function Picker({
       <DialogTitle id="links-heading">Document links</DialogTitle>
       <DialogContent>
         <Fields>
-          <Location {...{ location, options, move }} />
+          <PathInput
+            required
+            label="Directory"
+            kind="directory"
+            folders={options}
+            value={location}
+            onChange={move}
+            issue={locationIssue}
+            validate={(path) => directoryIssue(path, options)}
+          />
+          <RunPicker {...{ run, setRun, linked }} />
           <b>Depends on {template.min_files === 0 && <small>Optional</small>}</b>
-          {template.folder_allowed && (
-            <Autocomplete
-              multiple
-              filterSelectedOptions
-              size="small"
-              options={catalog.folders}
-              getOptionLabel={directory}
-              value={folders}
-              onChange={(_, values) => {
-                setFolders(values);
-              }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Directories"
-                  placeholder={folders.length ? undefined : 'Search directories'}
-                />
-              )}
-            />
+          {(template.folder_allowed || folders.length > 0) && (
+            <LinkedPaths links={dirs} changed={changed} />
           )}
-          <Files files={files} max={template.max_files} changed={changed} update={setFiles} />
-          {issue && <span role="status">{issue}</span>}
+          <LinkedPaths links={sources} changed={changed} />
+          {!locationIssue && issue && <span role="status">{issue}</span>}
         </Fields>
       </DialogContent>
       <DialogActions>
         <Button onClick={close}>Cancel</Button>
         <Button
           variant="contained"
-          disabled={busy || !!issue}
+          disabled={busy || !!locationIssue || !!issue}
           onClick={() => {
-            edit({ location, folders, files });
+            edit({ location, folders, files, workflow_id: run });
             close();
           }}
         >
@@ -166,10 +167,11 @@ const Summary = styled.div`
 `;
 const Fields = styled.div`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding-top: 8px;
   font-size: 13px;
-  small {
+  b small {
     font-weight: 400;
     color: var(--soft);
     margin-left: 6px;
@@ -178,32 +180,6 @@ const Fields = styled.div`
     min-width: 0;
   }
 `;
-
-function Location({
-  location,
-  options,
-  move,
-}: {
-  location: string;
-  options: string[];
-  move: (value: string) => void;
-}) {
-  return (
-    <Autocomplete
-      disableClearable
-      size="small"
-      options={options}
-      getOptionLabel={directory}
-      value={location}
-      onChange={(_, value) => {
-        move(value);
-      }}
-      renderInput={(params) => (
-        <TextField {...params} required label="Directory" error={!options.includes(location)} />
-      )}
-    />
-  );
-}
 
 const Row = styled.div`
   display: flex;

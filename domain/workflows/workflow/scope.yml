@@ -1,0 +1,34 @@
+description: Review every feature and package against the business goal. Propose cuts and update approved guidance.
+steps:
+  - interview:
+      - design/interview
+  - blind:
+      - describe/requirements
+      - design/independent
+      - design/domains
+      - design/concepts
+  - structure:
+      - design/responsibilities
+      - design/architecture
+      - evaluate/alternatives
+      - design/solution
+  - contracts:
+      - design/interfaces
+      - evaluate/outline
+  - inventory:
+      - describe/inventory
+  - assessment:
+      parallel:
+        - evaluate/architecture
+        - evaluate/concepts
+        - evaluate/necessity
+  - decisions:
+      - design/priorities
+      - design/goal
+  - approval:
+      - design/approval
+  - guidance:
+      - change/goal
+      - change/instructions
+  - verification:
+      - evaluate/report

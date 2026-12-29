@@ -1,6 +1,6 @@
 import '@xyflow/react/dist/style.css';
 
-import { Autocomplete, Button, TextField } from '@mui/material';
+import { Button, Checkbox, FormControlLabel, FormHelperText, TextField } from '@mui/material';
 import {
   Background,
   Controls,
@@ -12,11 +12,13 @@ import {
   ReactFlow,
   type ReactFlowInstance,
 } from '@xyflow/react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { Instructions, type Selection } from './instructions';
 import { part, type Step, type Task, type Workflow } from './model';
+import { catalogOptions, TaskPicker } from './picker';
 import * as S from './styles';
+import { consolidation } from './task';
 
 type Action = -1 | 0 | 1;
 
@@ -71,7 +73,7 @@ function Order({ index, count, name, stage, act }: OrderProps) {
 type Stage = Node<
   {
     step: Step;
-    tasks: Task[];
+    tasks: ReturnType<typeof stageTasks>;
     index: number;
     count: number;
     preview: (task?: number) => void;
@@ -81,10 +83,10 @@ type Stage = Node<
   'stage'
 >;
 
-function StageCard({ data }: { data: Stage['data'] }) {
-  const { step, tasks, index, count, update, act, preview } = data;
+function StageCard({ data }: NodeProps<Stage>) {
+  const { step, index, count, update, act, preview } = data;
   return (
-    <S.Card>
+    <S.Card role="group" aria-label={`Stage ${index + 1} ${step.name}`}>
       {index > 0 && <Handle type="target" position={Position.Left} />}
       <S.CardBar>
         <S.ViewStage
@@ -110,6 +112,45 @@ function StageCard({ data }: { data: Stage['data'] }) {
           update({ ...step, name: e.target.value });
         }}
       />
+      <TaskQueue {...data} />
+      {index < count - 1 && <Handle type="source" position={Position.Right} />}
+    </S.Card>
+  );
+}
+
+function stageTasks(tasks: Task[]) {
+  const options = tasks.filter((task) => task.id !== consolidation);
+  const parallel = options.filter(
+    (task) => task.delegate && !task.id.startsWith('change/') && task.id !== 'design/approval',
+  );
+  return {
+    ordered: catalogOptions(options),
+    parallel: catalogOptions(parallel),
+  };
+}
+
+function TaskQueue({ step, tasks, update, preview }: Stage['data']) {
+  const eligible =
+    step.tasks.length > 0 && step.tasks.every((id) => tasks.parallel.summaries.has(id));
+  return (
+    <>
+      <FormControlLabel
+        className="nodrag"
+        label="Run in parallel"
+        disabled={!step.parallel && !eligible}
+        control={
+          <Checkbox
+            size="small"
+            checked={!!step.parallel}
+            onChange={(_, checked) => {
+              update({ ...step, parallel: checked || undefined });
+            }}
+          />
+        }
+      />
+      <FormHelperText>
+        Independent, delegated read-only tasks only. No changes or approvals.
+      </FormHelperText>
       <S.Queue className="nowheel">
         {step.tasks.map((name, i) => (
           <S.Row key={i}>
@@ -117,7 +158,7 @@ function StageCard({ data }: { data: Stage['data'] }) {
             <S.ViewTask
               type="button"
               className="nodrag"
-              title={tasks.find((t) => t.id === name)?.description ?? 'Missing task'}
+              title={tasks.ordered.summaries.get(name) ?? 'Missing task'}
               aria-label={'View instructions for ' + name + ' (task ' + String(i + 1) + ')'}
               onClick={() => {
                 preview(i);
@@ -136,27 +177,23 @@ function StageCard({ data }: { data: Stage['data'] }) {
           </S.Row>
         ))}
       </S.Queue>
-      <Autocomplete
-        className="nodrag nowheel"
-        options={tasks.map((t) => t.id)}
-        value={null}
-        blurOnSelect
-        onChange={(_, id) => {
-          if (id) update({ ...step, tasks: [...step.tasks, id] });
+      <TaskPicker
+        choices={step.parallel ? tasks.parallel : tasks.ordered}
+        add={(id) => {
+          update({ ...step, tasks: [...step.tasks, id] });
         }}
-        renderInput={(params) => <TextField {...params} label="Add task" />}
       />
-      {index < count - 1 && <Handle type="source" position={Position.Right} />}
-    </S.Card>
+    </>
   );
 }
 
-const types = { stage: ({ data }: NodeProps<Stage>) => <StageCard data={data} /> };
+const types = { stage: StageCard };
 const pitch = 326;
 type Props = { workflow: Workflow; tasks: Task[]; change: (steps: Step[]) => void };
 
 export function Graph({ workflow, tasks, change }: Props) {
   const { steps } = workflow;
+  const choices = useMemo(() => stageTasks(tasks), [tasks]);
   const [preview, show] = useState<Selection>();
   const flow = useRef<ReactFlowInstance<Stage> | null>(null);
   const nodes: Stage[] = steps.map((step, index) => ({
@@ -166,7 +203,7 @@ export function Graph({ workflow, tasks, change }: Props) {
     position: { x: index * pitch, y: 0 },
     data: {
       step,
-      tasks,
+      tasks: choices,
       index,
       count: steps.length,
       preview: (task = 0) => {
@@ -195,6 +232,7 @@ export function Graph({ workflow, tasks, change }: Props) {
         <strong>
           {steps.length} stages · {steps.flatMap((s) => s.tasks).length} tasks
         </strong>
+        <small>Each stage ends with a coordinator summary.</small>
         <Button onClick={add}>+ Add stage</Button>
       </S.Bar>
       <S.Flow>

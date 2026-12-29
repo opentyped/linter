@@ -1,5 +1,14 @@
-import { Alert, Button, Snackbar, Tab, Tabs } from '@mui/material';
-import { type ComponentType, useEffect, useState } from 'react';
+import { Alert, Button, Snackbar } from '@mui/material';
+import {
+  type ComponentType,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+
+import { ApiError } from '@/api/http';
 
 import { Loading, type LoadingLabel, progress, runLabels } from '../loading';
 import { Editor } from './editor';
@@ -15,6 +24,7 @@ import {
   writeDefinition,
 } from './model';
 import { Drafts, useProgress } from './recovery';
+import { ReviseRequirements } from './revise';
 import { Status } from './runs';
 import * as S from './styles';
 
@@ -28,6 +38,7 @@ type Props = {
   onSelection?: (selection: Selection) => void;
   entry?: Selection;
   views: [View, ...View[]];
+  switchView?: Ref<(view: View) => void>;
   onProjectChange?: () => void;
 };
 type WorkspaceProps = Props & { initial: Catalog };
@@ -64,20 +75,22 @@ function first(catalog: Catalog, view: View): Selection {
 
 function useWorkspace({ views, initial, entry, onProjectChange, guard }: WorkspaceProps) {
   const [catalog, set] = useState(initial);
-  const [selection, select] = useState(() => entry ?? first(initial, views[0]));
+  const viewAtStart = entry?.view ?? views[0];
+  const [selection, select] = useState(() => (entry?.id ? entry : first(initial, viewAtStart)));
   const [revision, bump] = useState(0);
-  const [dirty, edit] = useState(false);
-  const { operation, error, fail, execute } = useRequest();
-  const [message, notify] = useState('');
+  const [edited, edit] = useState(false);
+  const [brief, revise] = useState<string>();
+  const { execute, ...request } = useRequest();
   const progress = useProgress();
   const { view, id } = selection;
   const history = useHistory(view === 'run', typeof id === 'number' ? id : undefined);
   const item = view === 'run' ? undefined : records(catalog, view).find((d) => d.id === id);
 
   function navigate(next: Selection) {
-    if (guard && !guard.canLeave(dirty)) return;
+    if (guard && !guard.canLeave(edited || !!brief)) return;
     edit(false);
-    fail('');
+    revise(undefined);
+    request.fail('');
     if (view === 'run' && next.id !== history.id) history.clearDetail();
     select(next);
     bump((n) => n + 1);
@@ -94,7 +107,7 @@ function useWorkspace({ views, initial, entry, onProjectChange, guard }: Workspa
       bump((n) => n + 1);
       edit(false);
       select(saved ? { view, id: saved.id } : first(data, view));
-      notify(remove ? 'Deleted ' + value.id : 'Saved ' + value.id);
+      request.notify(remove ? 'Deleted ' + value.id : 'Saved ' + value.id);
     });
   }
 
@@ -106,21 +119,24 @@ function useWorkspace({ views, initial, entry, onProjectChange, guard }: Workspa
         history.refresh();
       });
       if (!result) return;
-      if (command.action === 'start') progress.drafts.setRequest(command.body.name);
+      if (command.action === 'start') {
+        if (command.body.previous_run === undefined) progress.drafts.setRequest(command.body.name);
+        else revise(undefined);
+      }
       if (command.action === 'mark') progress.drafts.submitted(command.body);
       history.accept(result);
       select({ view: 'run', id: result.id });
       if (command.action !== 'mark') onProjectChange?.();
-      if (command.action === 'apply') {
-        notify('Specification applied. Verify the lock and coverage before marking done.');
-      }
+      if (command.action === 'apply')
+        request.notify('Specification applied. Verify the lock and coverage before marking done.');
     });
   }
 
   return {
     revision,
-    dirty: dirty || progress.unsaved,
-    views,
+    dirty: edited || !!brief || progress.unsaved,
+    brief,
+    revise,
     catalog,
     ...selection,
     item,
@@ -132,43 +148,44 @@ function useWorkspace({ views, initial, entry, onProjectChange, guard }: Workspa
       select({ view: 'run', id: history.id ?? id });
       history.refresh();
     },
-    operation,
-    error,
-    fail,
+    ...request,
     edit,
-    message,
     progress,
-    notify,
   };
 }
 
 function Workspace(props: WorkspaceProps) {
   const state = useWorkspace(props);
   const { view, id } = state;
-  const { operation, error, fail, message, notify } = state;
+  const { operation, error, fail, message, notify, brief, revise } = state;
   const { onSelection, guard } = props;
   const selected = view === 'run' ? state.history.id : id;
+  // A local view change keeps run notes and start requests in this workspace.
+  useImperativeHandle(props.switchView, () => (next: View) => {
+    if (!operation && next !== view && props.views.includes(next))
+      state.navigate(first(state.catalog, next));
+  });
   useEffect(() => {
     onSelection?.({ view, id: selected });
   }, [onSelection, view, selected]);
   return (
     <S.Root>
       {guard && <guard.UnsavedChanges dirty={state.dirty} saving={state.dirty && !!operation} />}
-      {operation && (
+      {operation && brief === undefined && (
         <S.Activity>
           <Loading label={operation} inline />
         </S.Activity>
       )}
       <Side {...state} />
       <S.Main inert={!!operation} aria-busy={!!operation}>
-        {error && (
+        {error && brief === undefined && (
           <Alert
             severity="error"
             onClose={() => {
               fail('');
             }}
           >
-            {error}
+            {String(error)}
           </Alert>
         )}
         {view === 'run' && state.progress.notice}
@@ -176,6 +193,24 @@ function Workspace(props: WorkspaceProps) {
           <Panel {...state} />
         </Drafts.Provider>
       </S.Main>
+      {brief !== undefined && state.history.data && (
+        <ReviseRequirements
+          run={state.history.data}
+          request={brief}
+          saving={!!operation}
+          error={error}
+          edit={revise}
+          cancel={(stale) => {
+            if (guard && !guard.canLeave(!!brief)) return;
+            fail('');
+            revise(undefined);
+            if (stale) state.refresh();
+          }}
+          start={(body) => {
+            state.run({ action: 'start', body });
+          }}
+        />
+      )}
       <Snackbar
         open={!!message}
         message={message}
@@ -192,7 +227,11 @@ function Panel(state: ReturnType<typeof useWorkspace>) {
   const { revision, catalog, view, id, group = '', item, write, run, edit } = state;
   if (view === 'run') return <RunPanel {...state} />;
   if (id && !item)
-    return <Alert severity="warning">Workflow {id} is unavailable. Choose another workflow.</Alert>;
+    return (
+      <Alert severity="warning">
+        The {view} {id} is unavailable. Choose another {view}.
+      </Alert>
+    );
   return (
     <Editor
       key={revision}
@@ -211,7 +250,15 @@ function Panel(state: ReturnType<typeof useWorkspace>) {
   );
 }
 
-function RunPanel({ history, refresh, navigate, catalog, run }: ReturnType<typeof useWorkspace>) {
+function RunPanel({
+  history,
+  refresh,
+  navigate,
+  catalog,
+  run,
+  revise,
+  fail,
+}: ReturnType<typeof useWorkspace>) {
   const choose = () => {
     navigate(first(catalog, 'workflow'));
   };
@@ -249,6 +296,10 @@ function RunPanel({ history, refresh, navigate, catalog, run }: ReturnType<typeo
     <Status
       key={detail.id}
       run={detail}
+      revise={() => {
+        fail('');
+        revise('');
+      }}
       apply={() => {
         run({ action: 'apply', body: { run: detail.id } });
       }}
@@ -261,7 +312,6 @@ function RunPanel({ history, refresh, navigate, catalog, run }: ReturnType<typeo
 
 function Side({
   operation,
-  views,
   view,
   catalog,
   id,
@@ -271,20 +321,6 @@ function Side({
 }: ReturnType<typeof useWorkspace>) {
   return (
     <S.Side inert={!!operation}>
-      {views.length > 1 && (
-        <Tabs value={view}>
-          {views.map((tab) => (
-            <Tab
-              key={tab}
-              value={tab}
-              label={tab + 's'}
-              onClick={() => {
-                if (view !== tab) navigate(first(catalog, tab));
-              }}
-            />
-          ))}
-        </Tabs>
-      )}
       {(view !== 'run' || history.runs.length > 0 || (!history.loading && !history.error)) && (
         <Library
           key={view}
@@ -300,20 +336,29 @@ function Side({
 }
 
 function useRequest() {
+  const pending = useRef(false);
   const [operation, setOperation] = useState<LoadingLabel>();
-  const [error, fail] = useState('');
+  const [error, fail] = useState<string | ApiError>('');
+  const [message, notify] = useState('');
 
   async function execute(label: LoadingLabel, work: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
     setOperation(label);
     fail('');
     try {
       await work();
     } catch (reason) {
-      fail(String(reason));
+      fail(
+        reason instanceof ApiError
+          ? reason
+          : String(reason).trim() || 'Unable to complete the request.',
+      );
     } finally {
+      pending.current = false;
       setOperation(undefined);
     }
   }
 
-  return { operation, error, fail, execute };
+  return { operation, error, fail, execute, message, notify };
 }

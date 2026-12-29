@@ -1,13 +1,13 @@
-//! `resolved`: every import is of a file of the project, of a package its manifest names, of what the
-//! language has itself as its definition says, or of one of these: what runs it has too.
+//! `resolved`: flag imports that cannot be traced to project files, declared dependencies or
+//! built-in modules.
 //!
 //! ```kdl
 //! resolved "fs" "path" "node:*"
 //! ```
 //!
-//! One that is a module is all that is taken from it too: `"fs"` is `import { read } from "fs"`.
-//!
-//! What is not is a mistake, generated code, or a package nobody declared.
+//! Fix the path or declare the package under its import name. List runtime or generated modules as
+//! names or globs. A module name covers its members, so `"fs"` allows `import { read } from "fs"`.
+//! The check skips tests.
 
 use sdk::{
     Context, Finding, Path, Reference, Repository, Verdict, name::Pattern, reference::Target,

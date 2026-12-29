@@ -1,4 +1,4 @@
-//! `files`: what is in each directory of a layer, or in the root.
+//! `files`: require specific files or restrict the contents of a directory.
 //!
 //! ```kdl
 //! files {
@@ -7,8 +7,10 @@
 //! }
 //! ```
 //!
-//! `require` takes paths of files, `only` names of what is directly inside. What is required is
-//! allowed too.
+//! The check runs at the repository root or in each directory matched by a layer. `require` lists
+//! exact relative file paths. `only` allows immediate files and directories by name or glob.
+//! Required paths are always allowed, so `src/lib.rs` also allows `src` without restricting its
+//! other contents.
 
 use std::collections::BTreeSet;
 

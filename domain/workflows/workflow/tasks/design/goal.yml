@@ -1,19 +1,25 @@
-description: Draft the project goal, then reconcile it with the proposed design.
-when: Setup needs its first goal draft or a second pass after the policy proposal.
-skills: [purpose/requirements, process/asking, representation/naming, structure/services]
-goal: |
-  Read `docs_templates_read(id="goal")`. For an existing goal, read `docs_read(id="goal")`
-  and check stale claims against the changed paths. Preserve established decisions.
-  Describe the purpose, users, exclusions, principles and vocabulary. Record known programs,
-  access, data, external needs, tests and constraints. Present key assumptions together.
-  Distinguish proposals from confirmed answers.
-  On the second pass include the agreed architecture, terms, failure reporting, library choices
-  and tests. Show which assumptions changed and which questions remain. Aim for one page.
-  Keep the draft in the run for approval. Only `change/goal` saves it.
-done: >-
-  Return a draft that follows the template and names the decisions that could change the
-  architecture. Check it against the latest architecture and policy proposals before applying it.
+description: Draft the business Goal the owner will approve.
+when: Setup or a scope review needs an initial or revised product decision.
+skills: [representation/requirements, representation/bearing, purpose/business, purpose/value, process/asking, representation/documentation, structure/services]
+goal: |-
+  Use the owner-confirmed interview to resolve stale or missing guidance. Keep undecided economics open and name a test that would change the decision.
+  Read the Goal template, prior decisions and interview answers. Draft one page in the
+  owner's language. Describe the business case, minimum outcomes today, exclusions,
+  economics, growth and vision. Mark untested ideas as hypotheses. State the smallest
+  delivery approach and what must happen before investing more.
+
+  Keep the Goal readable by naming outcomes once. Put each approved requirement’s What,
+  How and Why in its own draft in the run. Keep these drafts out of the Goal text.
+
+  Reconcile the draft with the proposed design or scope decisions. Challenge each capability
+  with a concrete loss if removed. A feature's existence proves no demand. Move technical
+  conventions to the instruction proposal. Preserve the reasons for confirmed scope.
+  Resolve contradictions with the owner. Record the complete proposed Goal as the task
+  result, starting with its title. Leave the stored Goal unchanged until approval.
+done: |-
+  - **Deliverable** The exact proposed Goal in the project's template, with confirmed decisions separated from open business hypotheses.
+  - **Check** A reader can decide whether to build a requested feature today, decline it or wait for a named signal. Every promise has owner evidence.
 example: |-
-  - **Input** The draft assumes each desk stores bookings locally. Both clerks need the same seat availability.
-  - **Action** Revise the storage assumption and spell out what “available” means for two shows.
-  - **Result** Draft excerpt — “Clerks share one booking service. A7 can be reserved once per show. Payment stays at the till. Offline sales would require a conflict policy.”
+  - **Input** `sales/desk.rs` currently reserves seats. The owner accepts two desks, rejects online checkout and may add venues.
+  - **Action** Compare shared reservations with a payment integration. Ask what problem the first venue pays to solve and what triggers expansion.
+  - **Result** The Goal retains one sale per seat across two desks. The venue pays to prevent double bookings. The till owns payment. Confirm a second venue before expanding toward multi-venue sales.

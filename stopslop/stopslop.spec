@@ -27,6 +27,7 @@ rule "unsaid" "target/wasm32-wasip2/release/unsaid.wasm"
 rule "factory" "target/wasm32-wasip2/release/factory.wasm"
 rule "empty" "target/wasm32-wasip2/release/empty.wasm"
 rule "calls" "target/wasm32-wasip2/release/calls.wasm"
+rule "wrapper" "target/wasm32-wasip2/release/wrapper.wasm"
 rule "single" "target/wasm32-wasip2/release/single.wasm"
 rule "once" "target/wasm32-wasip2/release/once.wasm"
 rule "tree" "target/wasm32-wasip2/release/tree.wasm"
@@ -56,8 +57,8 @@ clippy
 markdown max=4096 { allow "README.md" "example/**/README.md" }
 
 files {
-    only "*.toml" "*.lock" "*.nix" "stopslop" "README.md" "action.yml" ".gitignore" ".github" ".cargo" "apps" "domain" \
-        "packages" "example" "schema.sql"
+    only "*.toml" "*.lock" "*.nix" "stopslop" "README.md" "install.sh" "action.yml" ".gitignore" ".github" ".cargo" \
+        "apps" "domain" "packages" "example" "schema.sql"
 }
 owned
 
@@ -93,7 +94,11 @@ rest path="apps/stopslop/src/api/routes/**/*.rs" reply="Reply" {
 flow
 untracked max=20
 unused
-resolved
+// The extension host supplies these modules. Browser and Rust code cannot import them.
+resolved "node:child_process" "node:crypto" "node:fs" "node:fs/promises" "node:os" "node:path" "node:util" "vscode"
+confine "node:child_process" "node:crypto" "node:fs" "node:fs/promises" "node:os" "node:path" "node:util" "vscode" {
+    to "apps/vscode"
+}
 cycles "files"
 // The modules of a crate too, whatever files they use each other through.
 cycles "modules" "domain/*/crates/*/src/*" "packages/*/src/*" "apps/*/src/*"
@@ -106,7 +111,7 @@ documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/ma
     "domain/linting/rules/*/*/lib.rs" "domain/parsing/packs/*/lib.rs" max=25 \
     hint="say what it is for, as who takes it would ask"
 single arguments=4
-once length=12
+wrapper
 free "struct|enum|union" path="**/*.rs"
 free "class" path="**/*.ts"
 factory "struct|enum|union" path="**/*.rs"
@@ -138,7 +143,7 @@ agree hint="one runtime runs all modules" {
 }
 agree hint="it is one plugin" {
     in "apps/mcp/plugin/plugin.json" "\"name\": \"{}\",\n  \"version\""
-    in "apps/mcp/plugin/hooks/start.sh" "skill {}:architecture"
+    in "apps/mcp/plugin/mcp.json" "\"mcpServers\": {\n    \"{}\": {"
 }
 agree hint="a release is all of them" {
     in "Cargo.toml" "[workspace.package]\nversion = \"{}\""
@@ -187,11 +192,33 @@ layer "schema" "schema.sql" {
     describe domain "SQLite tables, indexes and triggers for the project database"
     uses
 }
+// Each explicit level places one group on the map. A nested check inherits its group.
 layer "packages" "packages" {
+    once length=12
     describe std "would mean the same in any project"
     uses
+    layer "error" "error" {
+        describe std "public errors and their classification"
+        uses
+    }
+    layer "hash" "hash" {
+        describe std "SHA-256 digests and hex encoding"
+        uses
+    }
     layer "io" "io" {
-        describe "bounded local file reads and stream operations"
+        describe std "bounded file reads and stream writes"
+        uses
+    }
+    layer "path" "path" {
+        describe std "repository paths and glob matching"
+        uses
+    }
+    layer "position" "position" {
+        describe std "line numbers and byte offsets"
+        uses
+    }
+    layer "text" "text" {
+        describe std "identifier conventions and text matching"
         uses
     }
 }
@@ -199,7 +226,8 @@ layer "packages" "packages" {
 // Each uses what those before it made, and knows nothing of those after it. A crate is a directory of
 // its domain: the next one is held to the same.
 layer "domain" "domain" {
-    describe domain "what this is about: code is read, kept and linked, held to rules, and judged"
+    once length=12
+    describe domain "parsing, code search, architecture checks and workflows"
     uses "packages" "schema"
     files { only "parsing" "indexing" "linting" "workflows" }
     tree {
@@ -236,10 +264,10 @@ layer "domain" "domain" {
     }
 
     layer "parsing" "parsing" {
-        describe "gets code and manifests, and reads them: the same tree for every language"
+        describe domain "parses source and package manifests into a common syntax tree"
         uses
         layer "download" "crates/download" {
-            describe "fetches a file once, and keeps it by its SHA-256: the one place that asks the network"
+            describe "fetches a file once, and keeps it by its SHA-256: project download client"
         }
         layer "packs" "packs/*" {
             describe "one directory, one package manager, one WASM module"
@@ -258,11 +286,11 @@ layer "domain" "domain" {
         }
     }
     layer "indexing" "indexing" {
-        describe "keeps what was read, links it and finds it again: signatures, context, what uses what"
+        describe domain "indexes symbols, resolves references and finds relevant code"
         uses "parsing"
     }
     layer "linting" "linting" {
-        describe "holds what is indexed to stopslop.spec: rules, the catalog of them, and what they find"
+        describe domain "checks project files and dependencies against stopslop.spec"
         uses "parsing" "indexing"
         layer "storage" "crates/arch/Cargo.toml" "crates/arch/src/database.rs" {
             describe "stores the architecture lock"
@@ -294,7 +322,7 @@ layer "domain" "domain" {
         }
     }
     layer "workflows" "workflows" {
-        describe "defines workflows, tasks and skills and guides agents through each run"
+        describe domain "defines workflows, tasks and skills and guides agents through each run"
         uses "parsing" "indexing" "linting"
         layer "storage" "crates/workflow/Cargo.toml" "crates/workflow/src/database.rs" "crates/workflow/src/database" \
             "crates/workflow/src/schema.rs" {
@@ -304,13 +332,14 @@ layer "domain" "domain" {
 }
 
 layer "example" "example/*" {
+    once length=12
     describe entrypoint "standalone examples built against the public SDK"
     uses "domain"
 }
 
 // One directory, one program: none knows another, and the next one is held to the same.
 layer "apps" "apps/*" {
-    describe entrypoint "what people and agents run"
+    describe entrypoint "Stopslop CLI, management UI and MCP server"
     uses "packages" "domain"
     tree {
         file "Cargo.toml" required=#true
@@ -325,11 +354,46 @@ layer "apps" "apps/*" {
         directory "*" case="snake" words=1 { any }
     }
     layer "code" "src" "tests" "Cargo.toml" "build.rs" {
-        describe "the program, which knows nothing of how its page is made"
+        once length=12
+        describe "command-line and server entry points"
         uses
     }
+    layer "vscode" "vscode" {
+        once length=12
+        describe entrypoint "editor notes, project feedback and diagnostics through the Stopslop CLI"
+        uses
+        owned
+        tsc
+        prettier "src" "tests"
+        confine "node:child_process" { to "cli" }
+        layer "model" "src/model.ts" {
+            describe "note locations, revisions, text and agent handoff"
+            uses
+        }
+        layer "cli" "src/cli.ts" {
+            describe "run Stopslop and validate its JSON responses"
+            uses "model"
+        }
+        layer "project" "src/project.ts" {
+            describe "resolve workspace roots and keep each project's notes current"
+            uses "model" "cli"
+        }
+        layer "editor" "src/check.ts" "src/inline.ts" "src/notes.ts" "src/picker.ts" "src/review.ts" "src/target.ts" {
+            describe "capture selections, present feedback and review individual notes"
+            uses "model" "project" "editor"
+        }
+        layer "extension" "src/extension.ts" {
+            describe "register commands, listen for editor changes and refresh views"
+            uses "model" "project" "editor"
+        }
+        layer "tests" "tests" {
+            describe "verify extension behavior against a temporary project"
+            uses "model" "cli" "extension"
+        }
+    }
     layer "ui" "ui" {
-        describe "the page, which knows nothing of how it is served"
+        once length=12
+        describe "web interface for inspecting and maintaining a project"
         uses
         owned
         tsc
@@ -337,23 +401,23 @@ layer "apps" "apps/*" {
         prettier "src"
         confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "api" }
         layer "api" "src/api" {
-            describe "generated client, HTTP requests and response types"
+            describe entrypoint "generated client, HTTP requests and response types"
             uses
         }
         layer "navigation" "src/route.ts" {
-            describe "maps browser URLs to selections"
+            describe entrypoint "maps browser URLs to selections"
             uses
         }
         layer "theme" "src/theme.ts" {
-            describe "global styles, system typography and layer colors"
+            describe entrypoint "global styles, system typography and layer colors"
             uses "api"
         }
         layer "store" "src/store" {
-            describe "shared application state and refreshes"
+            describe entrypoint "shared application state and refreshes"
             uses
         }
         layer "components" "src/_components" {
-            describe "reusable views shared across pages"
+            describe entrypoint "reusable views shared across pages"
             uses "api" "store"
             layer "loading" "loading.tsx" {
                 describe "progress indicators and labels"
@@ -379,13 +443,21 @@ layer "apps" "apps/*" {
                 describe "shared document, annotation and template list and detail layout"
                 uses
             }
+            layer "path" "path" {
+                describe "repository path inputs, validation and file browsing"
+                uses "loading" "status"
+            }
             layer "studio" "studio" {
                 describe "skill and workflow editors and run history"
                 uses "markdown" "loading"
             }
+            layer "search" "search.tsx" {
+                describe "ranked document and annotation results"
+                uses "loading" "library" "studio"
+            }
         }
         layer "pages" "src/pages" {
-            describe "routed screens and their private components"
+            describe entrypoint "routed screens and their private components"
             uses "api" "navigation" "theme" "components" "store"
             tree {
                 directory "overview" "issues" "rules" "layers" "skills" "workflows" "docs" "annotations" "tools" {
@@ -483,7 +555,7 @@ layer "apps" "apps/*" {
             }
         }
         layer "shell" "src/root.tsx" "src/layout.tsx" "src/main.tsx" {
-            describe "mounts the application and routes to pages"
+            describe entrypoint "mounts the application and routes to pages"
             uses "shell" "api" "theme" "navigation" "components" "store" "pages"
         }
         layer "tests" "tests" {
@@ -497,17 +569,10 @@ layer "apps" "apps/*" {
     }
     // What an agent has of it: the Agent Plugins format.
     layer "plugin" "plugin" {
-        describe "how an agent has it: the Agent Plugins format, for any of them"
+        once length=12
+        describe "agent plugin metadata, server command and guide packaging"
         tree {
-            file "plugin.json" "mcp.json" "install.sh" "package.py" required=#true
-            directory "bin" required=#true { file "stopslop" required=#true; file "*" }
-            directory "hooks" required=#true {
-                file "hooks.json" required=#true
-                file "*.sh" case="snake" words=1
-            }
-            directory "skills" required=#true {
-                file "*.json" case="kebab"
-            }
+            file "plugin.json" "mcp.json" "package.py" required=#true
         }
     }
 }

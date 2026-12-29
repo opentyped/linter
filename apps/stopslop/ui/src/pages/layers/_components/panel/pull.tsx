@@ -9,7 +9,7 @@ type Props = {
   repo: Repo;
   /** Those of what is looked at; `null` for all. */
   files: File[] | null;
-  onSelect: (file: File) => void;
+  onSelect: (path: string) => void;
 };
 
 /**
@@ -23,12 +23,12 @@ export function Pulls({ repo, files, onSelect }: Props) {
   if (!list.length) return null;
   return (
     <section>
-      <h2>{list.length.toLocaleString()} files are used more elsewhere than at home</h2>
+      <h2>Used more outside the package · {list.length.toLocaleString()}</h2>
       <List items={list} size={44}>
         {({ file, by, count, own }) => (
           <button
             onClick={() => {
-              onSelect(file);
+              onSelect(file.path);
             }}
           >
             {file.path}

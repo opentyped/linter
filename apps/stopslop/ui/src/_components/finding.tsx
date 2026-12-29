@@ -11,14 +11,15 @@ import { lazy, Suspense, useCallback, useContext, useRef, useState } from 'react
 
 import type { Problem } from '@/api';
 import { canPreview, type Located, locationOf, sourceContext } from '@/api/findings';
-import { documentLink } from '@/api/routes';
-import { annotateLink } from '@/api/routes';
+import { annotateLink, documentLink } from '@/api/routes';
 import { ProjectVersion, useResource } from '@/store/app';
 
 import { Loading, progress } from './loading';
 import { Status } from './status';
 
 const Source = lazy(() => import('./source'));
+
+export const firmLabel = 'Cannot suppress';
 
 // Rechecking replaces the trigger. Both pages keep their search field while loading.
 export function useRecheck(reload: () => void) {
@@ -37,22 +38,23 @@ export function useRecheck(reload: () => void) {
 }
 
 function Message({ problem }: { problem: Problem }) {
-  const id = problem.document;
+  const { document: id, message } = problem;
   if (problem.rule === 'docs' && problem.line === null && id) {
+    const quoted = message.indexOf(`'${id}'`);
     return (
       <>
-        <Firm>Review required</Firm> This file changed since{' '}
+        <Firm>Review required</Firm> {quoted < 0 ? message + ' ' : message.slice(0, quoted + 1)}
         <a href={documentLink(id)} aria-label={`Review ${id}`}>
           {id}
-        </a>{' '}
-        was saved.
+        </a>
+        {quoted >= 0 && message.slice(quoted + 1 + id.length)}
       </>
     );
   }
-  if (!problem.firm) return problem.message;
+  if (!problem.firm) return message;
   return (
     <>
-      <Firm>Cannot suppress</Firm> {problem.message}
+      <Firm>{firmLabel}</Firm> {message}
     </>
   );
 }
@@ -76,7 +78,7 @@ export function FindingMessage({ problem, recheck, showLocation }: Props) {
       <Trigger
         type="button"
         aria-haspopup="dialog"
-        aria-label={`View code at ${target}. ${firm ? 'Cannot suppress. ' : ''}${message}`}
+        aria-label={`View code at ${target}. ${firm ? firmLabel + '. ' : ''}${message}`}
         onClick={() => {
           setOpen(true);
         }}
@@ -92,12 +94,31 @@ export function FindingMessage({ problem, recheck, showLocation }: Props) {
   );
 }
 
+export function useFindingSource(problem: Located, recheck: () => void) {
+  const read = useCallback((signal: AbortSignal) => sourceContext(problem, signal), [problem]);
+  const { data, error } = useResource(read, useContext(ProjectVersion));
+  const annotate = data && (
+    <Button href={annotateLink(problem.path, problem.line, problem.line, data.revision)}>
+      Annotate
+    </Button>
+  );
+  const excerpt = (
+    <Suspense fallback={<Loading label={progress.source} />}>
+      {data ? (
+        <Source item={data} />
+      ) : (
+        <Status label={progress.source} error={error} retry={recheck} retryLabel="Recheck" />
+      )}
+    </Suspense>
+  );
+  return { annotate, excerpt };
+}
+
 type PreviewProps = { problem: Located; target: string; recheck: () => void; close: () => void };
 
 function Preview({ target, problem, recheck, close }: PreviewProps) {
   const compact = useMediaQuery('(max-width: 600px)');
-  const read = useCallback((signal: AbortSignal) => sourceContext(problem, signal), [problem]);
-  const { data, error } = useResource(read, useContext(ProjectVersion));
+  const { annotate, excerpt } = useFindingSource(problem, refresh);
 
   function refresh() {
     close();
@@ -116,11 +137,7 @@ function Preview({ target, problem, recheck, close }: PreviewProps) {
       <DialogTitle>
         <Location>
           <code>{target}</code>
-          {data && (
-            <Button href={annotateLink(problem.path, problem.line, problem.line, data.revision)}>
-              Annotate
-            </Button>
-          )}
+          {annotate}
           <IconButton size="small" aria-label="Close preview" onClick={close}>
             <Close fontSize="small" />
           </IconButton>
@@ -130,13 +147,7 @@ function Preview({ target, problem, recheck, close }: PreviewProps) {
         <Description>
           <code>{problem.rule}</code> <Message problem={problem} />
         </Description>
-        <Suspense fallback={<Loading label={progress.source} />}>
-          {data ? (
-            <Source item={data} />
-          ) : (
-            <Status label={progress.source} error={error} retry={refresh} retryLabel="Recheck" />
-          )}
-        </Suspense>
+        {excerpt}
         {problem.hint && <Hint>{problem.hint}</Hint>}
       </DialogContent>
     </Dialog>

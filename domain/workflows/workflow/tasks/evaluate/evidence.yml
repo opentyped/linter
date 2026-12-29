@@ -1,0 +1,15 @@
+description: Try to disprove each suspected problem and identify the cause shared by its symptoms.
+when: Local reviews and dependency checks produced findings or gaps.
+skills: [process/review, process/testing, structure/removal]
+goal: |-
+  1. Give a fresh reviewer the obligation and concrete case without the first reviewer's verdict. Check alternate paths, guards, generated origins, documented exceptions and actual runtime behavior.
+  2. Reproduce in isolation or prove the effect from resolved source, constraints or a binding rule. Compare expected and actual results. When a design is disputed, name a realistic change that crosses an unrelated boundary. Reject preference alone.
+  3. Check across packages for conflicting decisions and absent responsibilities. Merge symptoms only when the cause and remedy match. Distinguish a missing feature from an excluded one. Escalate conflicting requirements.
+  4. Rank confirmed findings by harm and exposure. Give each the narrowest source target, the smallest safe change and a check that distinguishes the fix. Keep unanswered questions separate.
+done: |-
+  - **Deliverable** Ranked confirmed problems, disproved suspicions and unresolved gaps. Include the obligation, evidence for and against, trigger, consequence and verification for each.
+  - **Check** Account for every suspicion and required outcome. An independent reader can repeat the decisive check. Only confirmed findings qualify for source annotations.
+example: |-
+  - **Input** `jobs/import.rs` sends a $60 refund against a $40 balance. `storage/refunds.sql` may reject it.
+  - **Action** Run both entry points against disposable storage. Check the balance, ledger and caller response after each request.
+  - **Result** Storage rejects both writes. The balance stays $40. Dismiss over-refunding. The importer reports success for the rejected row, violating its failure-reporting promise. Verify a fix by requiring one rejected row.

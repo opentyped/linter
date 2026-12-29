@@ -1,11 +1,12 @@
-//! `documented`: a file that stands for a package starts with a comment that says what that is, in
-//! a few lines: more is not read.
+//! `documented`: require a short opening comment in each source file matching a path pattern.
 //!
 //! ```kdl
 //! documented "packages/*/src/lib.rs" "apps/*/main.py" max=20
 //! ```
 //!
-//! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
+//! Describe the file’s purpose before imports, declarations or other code. File attributes may come
+//! first, and a Python module docstring counts. The first uninterrupted comment block must fit in
+//! `max` lines. Each pattern must match at least one non-test source file.
 
 use sdk::{Context, Filter, Finding, Path, Repository, Verdict, code::Shape};
 

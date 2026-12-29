@@ -2,6 +2,8 @@
 
 #[path = "run/annotations.rs"]
 mod annotations;
+#[path = "run/contributions.rs"]
+mod contributions;
 #[path = "run/dependencies.rs"]
 mod dependencies;
 #[path = "run/docs.rs"]
@@ -12,6 +14,8 @@ mod marks;
 mod navigation;
 #[path = "run/templates.rs"]
 mod templates;
+#[path = "run/tools.rs"]
+mod tools;
 #[path = "run/ui.rs"]
 mod ui;
 use std::{
@@ -47,6 +51,10 @@ impl Agent {
             json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": who });
         let about = agent.ask("initialize", &hello)?;
         let intro = about["instructions"].as_str().context("missing instructions")?;
+        assert!(
+            intro.contains("before inspecting source") && intro.contains("fresh designer"),
+            "{intro}"
+        );
         assert!(intro.contains("code_search") && intro.contains("code_expand"), "{intro}");
         let ready = json!({"jsonrpc":"2.0","method":"notifications/initialized"});
         writeln!(agent.program.stdin.as_mut().context("no input")?, "{ready}")?;
@@ -136,20 +144,24 @@ fn only_the_public_contract_is_offered() -> Result<()> {
         ("arch_dependencies", "path"),
         ("arch_rules", "names"),
         ("arch_check", "paths"),
-        ("workflow_start", "mode name request"),
+        ("workflow_start", "mode name previous_run request"),
         ("workflow_status", "run"),
         ("workflow_mark", "note position run status"),
         ("workflow_apply", "run"),
+        ("catalog_search", "kind query"),
         ("catalog_read", "id kind"),
         ("catalog_save", "item"),
         ("docs_templates_read", "id"),
         ("docs_templates_create", "description id max_chars rules sections starter"),
-        ("docs_read", "folder id path stale"),
-        ("docs_save", "body files folders id location revision template"),
-        (annotations::READ, "group id offset path stale workflow_id"),
+        ("docs_read", "folder id path stale workflow_id"),
+        ("docs_search", "query stale workflow_id"),
+        ("annotations_search", "query stale workflow_id"),
+        ("docs_append", "body id position workflow_id"),
+        ("docs_save", "body files folders id location revision template workflow_id"),
+        (annotations::READ, "group id offset path scope stale workflow_id"),
         (
             annotations::SAVE,
-            "end_line group id note path revision source_revision start_line workflow_id",
+            "end_line group id note path revision scope source_revision start_line workflow_id",
         ),
         (annotations::DELETE, "id revision"),
     ];
@@ -175,6 +187,7 @@ fn invalid_arguments_identify_only_the_public_field() -> Result<()> {
     let mut agent = Agent::at(&place)?;
     for (tool, args, field) in [
         (annotations::READ, json!({"stale": "private-value"}), "stale"),
+        (annotations::READ, json!({"scope": "private-value"}), "scope"),
         (annotations::READ, json!({"workflow_id": "private-value"}), "workflow_id"),
         (annotations::DELETE, json!({"id": 1}), "revision"),
         ("docs_read", json!({"stale": "private-value"}), "stale"),
@@ -326,6 +339,9 @@ fn an_agent_cannot_approve_or_bypass_new_project_setup() -> Result<()> {
     Ok(())
 }
 
+const CONSOLIDATE: &str = "evaluate/consolidation";
+const DECISION: &str = "Decision: Retain the payments scope.\nAction: Checked payment callers.\nNext: Share the result.";
+
 fn reach_approval(agent: &mut Agent) -> Result<Value> {
     let start = json!({"name":"start_new", "request":"Set up a payments library."});
     let mut brief = agent.reply("workflow_start", &start)?;
@@ -342,7 +358,15 @@ fn reach_approval(agent: &mut Agent) -> Result<Value> {
             break;
         }
         assert!(!task.as_str().context("missing task")?.starts_with("change/"));
-        let note = if task == "design/specification" { proposal } else { "Payments library only." };
+        let note = if task == "design/specification" {
+            proposal
+        } else if task == "design/goal" {
+            docs::GOAL
+        } else if task == CONSOLIDATE {
+            DECISION
+        } else {
+            "Payments library only."
+        };
         let mark = json!({"run":run, "position":position, "status":"done", "note":note});
         brief = agent.reply("workflow_mark", &mark)?;
     }
@@ -358,11 +382,27 @@ fn plans_and_reviews_end_with_a_report_without_changes() -> Result<()> {
     let source = place.join("bank.py");
     let before = (std::fs::read(&spec)?, std::fs::read(&source)?);
     for (name, mode, stages) in [
-        ("refactor", "review", "discovery assessment"),
-        ("design", "plan", "discovery solution preparation report"),
-        ("refactor", "plan", "discovery assessment solution preparation report"),
-        ("start_existing", "plan", "interview discovery purpose architecture report"),
-        ("start_new", "plan", "interview purpose architecture report"),
+        (
+            "refactor",
+            "review",
+            "blind structure contracts discovery ownership reuse readability maintainability correctness assessment",
+        ),
+        (
+            "design",
+            "plan",
+            "blind structure contracts discovery assessment solution preparation report",
+        ),
+        (
+            "refactor",
+            "plan",
+            "blind structure contracts discovery ownership reuse readability maintainability correctness assessment solution preparation report",
+        ),
+        (
+            "start_existing",
+            "plan",
+            "interview blind structure contracts discovery purpose assessment architecture report",
+        ),
+        ("start_new", "plan", "interview blind structure contracts purpose architecture report"),
     ] {
         let start = json!({"name":name, "mode":mode, "request":"Report only. No edits."});
         let brief = agent.reply("workflow_start", &start)?;
@@ -376,7 +416,8 @@ fn plans_and_reviews_end_with_a_report_without_changes() -> Result<()> {
         }
         actual.dedup();
         assert_eq!(actual.join(" "), stages, "{name} {mode}");
-        assert_eq!(items.last().context("empty checklist")?["task"], "evaluate/report");
+        assert_eq!(items.last().context("empty checklist")?["task"], CONSOLIDATE);
+        assert_eq!(items[items.len() - 2]["task"], "evaluate/report");
         let args = json!({"run":brief["run"]});
         agent.refused("workflow_apply", &args, "change/specification")?;
         assert_eq!(agent.reply("workflow_status", &args)?, brief);

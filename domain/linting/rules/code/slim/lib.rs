@@ -1,12 +1,16 @@
-//! `slim`: require a minimum percentage of short, low-branching functions per package.
+//! `slim`: require a minimum share of each package’s functions to meet line and decision limits.
 //!
 //! ```kdl
 //! slim lines=12 decisions=3 most=80
 //! ```
 //!
-//! A function passes if it meets both limits. Decisions count branches, matches, loops and
-//! explicit returns. The package passes if at least `most` percent of its functions pass.
-//! Tests are excluded. A failing package lists up to five functions that exceed a limit.
+//! At least `most` percent of functions and methods must meet both limits, rounding the required
+//! count up. `lines` counts the full declaration. `decisions` counts branches, matches, loops and
+//! explicit returns. `path` limits the files counted. Tests and files without a package are
+//! skipped.
+//!
+//! A failing package lists up to five functions over a limit, starting with the most decisions.
+//! Simplify their control flow or extract smaller functions.
 
 use std::collections::BTreeMap;
 

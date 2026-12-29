@@ -51,6 +51,25 @@ impl CreateTemplate {
     }
 
     pub(super) fn goal() -> Self {
+        let sections =
+            ["Business case", "Essential now", "Exclusions", "Economics", "Growth", "Vision"];
+        Self::outline(
+            "goal",
+            "The business case, scope and long-term direction confirmed by the owner.",
+            &format!("# Goal\n\n## {}\n", sections.join("\n\n## ")),
+            &sections,
+            &[
+                "Ask the owner who needs this, what they do today and why that workaround fails.",
+                "List only the outcomes the owner requires now.",
+                "Separate nice-to-haves the owner deferred from work they ruled out.",
+                "State the funding or revenue model, or write “unknown”.",
+                "Name the trigger for the next stage and how to build it.",
+                "Describe the long-term change the owner wants for users.",
+            ],
+        )
+    }
+
+    pub(super) fn legacy_goal() -> Self {
         Self::outline(
             "goal",
             "The project's purpose and boundaries.",
@@ -59,6 +78,21 @@ impl CreateTemplate {
             &[
                 "Name the user and the problem the project solves.",
                 "Keep principles that settle tradeoffs and state which requests are out of scope.",
+            ],
+        )
+    }
+
+    pub(super) fn use_case() -> Self {
+        Self::outline(
+            "use-case",
+            "One business or domain requirement and the Goal it serves.",
+            "# Title\n\n## What\n\n## How\n\n## Why\n",
+            &["What", "How", "Why"],
+            &[
+                "What — Name who needs one observable outcome. Use one sentence.",
+                "How — Follow the trigger to the result. Include the exception that changes it.",
+                "Why — Name the promise in the Goal and the cost of breaking it.",
+                "Lead with the outcome. Link detailed rules or concepts instead of copying them.",
             ],
         )
     }

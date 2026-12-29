@@ -1,21 +1,14 @@
 body: |
-  # Configuring and verifying stopslop.spec rules
+  # Verify architecture rules on the files they protect
 
-  - During setup use `workflow_apply` for the approved spec. List rules with `arch_rules()`,
-    inspect settings with `arch_rules(names=["owned","uses"])` and read `stopslop describe stopslop.spec` for syntax.
-  - Justify the `untracked` limit and each exclusion. Mark tests with `tests`.
-  - Check file ownership with `owned`, paths with `tree`, required contents with `files` and imports
-    with `resolved`.
-  - Restrict dependencies with `flow` and `uses`. Restrict external access with `confine`.
-    Check `cycles` across domain instances, modules and files.
-  - Check entities with `cohesive`, `empty` and `each`. Example limits are 12 methods per type and
-    four parameters per public function. Check decomposition with `whole`, `cycles` and `slim`.
-  - After authorized manual spec edits, run `stopslop fmt` then `stopslop lock` to update `stopslop/stopslop.db`.
-    Inspect layers with `arch_overview()`, uncovered files with `stopslop gaps` and proposed paths
-    with `arch_overview(path="src/pay.ts")`.
-  - Run `arch_check`. Report skipped files, exceptions, tool errors and violations separately.
-    Never weaken rules or suppress findings just to pass.
-  - For an authorized exception, put `stopslop:allow single -- keep a breakpoint here` in a
-    trailing comment on the reported line or directly above the affected declaration.
-    Use `stopslop:allow-file single -- generated adapters` only for a whole file.
-    Name the actual rule and reason. Remove unused allowances. Firm findings require a fix.
+  - Check language coverage, ownership, path conventions, required files and unresolved imports.
+    Justify exclusions, test boundaries and the allowed number of untracked files.
+  - Verify dependency direction, allowed peer imports, external access and cycles at every
+    declared level. Check the actual rules applied to a representative file in each layer.
+  - For entity cohesion, empty types, public signatures, method counts and decomposition,
+    test both a valid sibling and a deliberate violation. State the reason for each limit.
+  - Apply only approved policy. Verify that the formatted spec, module versions and lock agree.
+    Repeat the checks in a clean checkout before relying on them in CI.
+  - Report skipped files, execution errors, exceptions and violations separately. Resolve
+    firm findings. Scope an authorized exception to its smallest affected range, record why
+    and remove it when obsolete.

@@ -14,5 +14,6 @@ mod overview;
 mod place;
 mod upgrade;
 
+pub use arch::MISSING_SPEC;
 pub use command::Command;
 pub use output::Output;

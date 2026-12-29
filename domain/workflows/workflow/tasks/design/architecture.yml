@@ -1,43 +1,44 @@
-description: Propose who owns each part of the system and what it may depend on.
-when: Setup is requested or ownership, external access or dependency direction must change.
+description: "Assign every operation and file to an owner with explicit dependency rules."
+when: "Setup, a feature, a fix or a refactor requires a structure decision before edits."
 skills:
-  - process/migrations
+  - behavior/lifecycle
+  - structure/auditability
   - structure/architecture
   - structure/packages
-  - structure/ports
-  - process/selection
-  - process/compliance
-  - structure/services
+  - structure/models
   - structure/modules
+  - structure/extension
+  - structure/ports
+  - process/configuration
+  - process/conventions
+  - structure/services
   - structure/api
-  - structure/middleware
   - structure/ownership
   - structure/components
-  - representation/documentation
-  - behavior/errors
   - process/asking
-goal: |
-  Derive subjects from the goal, constraints, public operations and observed dependencies.
-  Use `arch_overview()` and `code_outline(targets=["."])` when available. Inspect owned folders
-  using their repository-relative paths. For `src`, use `code_outline(targets=["src"])` and
-  `arch_dependencies(path="src")`. Follow outline pages with `next` as `offset`. Narrow truncated
-  dependency reports to folders or files and record any remaining gaps.
-  For existing code, compare every top-level folder with the proposal. Use similarity search
-  across domains. Inspect each match in context and record confirmed references that would
-  cross a boundary. Place shared work at the most general level its contract allows.
-  Separate startup, transport, use cases, domain rules and reusable packages. Respect each
-  language's module boundaries. Keep one domain when it suffices. Assign owners to APIs,
-  tables, UI components, CI, containers, documents, build output and generated clients.
-  For each program identify its operator, lifetime, machine, repository, entrypoint, who sees
-  errors and what state survives restart. Justify each deployment and each network hop over
-  a direct call.
-  Show how a new feature fits and how proposed moves affect callers. Present dependency choices
-  and ask the user about disputed directions before adoption. Do not move code.
-done: >-
-  Return a short table of owners, purposes, levels, permitted uses, external access and current
-  violations. Cover each domain, language and applicable surface. List confirmed crossings,
-  proposed moves, how cycles are avoided, deployment reasons and limits of the review.
+  - structure/flow
+  - structure/domains
+  - process/independence
+goal: |-
+  Work from requirements and the primary model alone. Draw one branch per user action
+  from startup through its adapter and use case to models, storage, packages and clients.
+  Mark shared calls, failures and resource lifetimes. Name the step that prepares each
+  resource and the operations entitled to assume it is ready. Separate containment, call order
+  and permitted imports. Classify decisions as entrypoint, domain, external or std.
+
+  For each service, name the supported operations, domains, owner, release boundary and
+  authority over writes. Map binaries to work and running copies. Justify a new service
+  by team ownership and independent releases. Draw service calls separately, including
+  queues and callbacks. Mark which callers can use a direct library call.
+
+  Propose paths using the chosen language's conventions. Include configuration, schema,
+  generated clients, UI and tests where needed. Each segment must narrow its parent.
+  Record an immutable candidate before asking someone else to choose an extension.
+  Keep both the source and independent design closed. Leave project policy untouched.
+done: |-
+  - **Deliverable** A versioned candidate with a feature tree, owners, proposed paths, allowed and forbidden imports, applicable service and deployment maps and one trace per outcome.
+  - **Check** Every requirement has an owner. Check imports down to individual types and service calls across transports for cycles. No branch reaches into another owner’s internals.
 example: |-
-  - **Input** `api/reserve.rs` decides whether A7 is free. A new import tool needs the same decision.
-  - **Action** Trace both callers to the reservations table. They ship together and run on the same machine.
-  - **Result** Proposed layout — `api/` and `import/` call `booking/` directly. Booking owns occupancy and the table. A cancellation route can use it without another service.
+  - **Input** `src/api/routes/users.rs` would create users and profiles. A batch import must guarantee the same atomic write.
+  - **Action** Draw the registration and import branches. Assign the atomic write and a failed profile insert to one owner.
+  - **Result** One service owns registration. API and batch binaries call `src/usecase/register.rs` directly. A failed profile insert leaves neither row. No interservice call is needed.

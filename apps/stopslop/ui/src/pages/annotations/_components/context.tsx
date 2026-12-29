@@ -6,34 +6,43 @@ import Source from '@/_components/source';
 import { Status } from '@/_components/status';
 import { useResource } from '@/store/app';
 
-import { type Draft, locationOf, rangeError } from '../model';
-import { extend, type Preview, preview } from '../source';
+import {
+  type Annotation,
+  type Draft,
+  linesOf,
+  locationOf,
+  pathError,
+  rangeError,
+  scopeOf,
+} from '../model';
+import { extend, type Preview, preview, sourceRevision, verifyTarget } from '../source';
 import * as S from '../styles';
 
-function useSettledPath(path: string) {
-  const [settled, set] = useState(path);
+function useSettledTarget({ path, scope: rawScope }: Draft) {
+  const scope = scopeOf(rawScope);
+  const [settled, set] = useState({ path, scope });
+  const ready = path === settled.path && scope === settled.scope;
   useEffect(() => {
-    if (path === settled) return;
+    if (ready) return;
     const timer = window.setTimeout(() => {
-      set(path);
+      set({ path, scope });
     }, 200);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [path, settled]);
-  return settled === path;
+  }, [path, scope, ready]);
+  return ready;
 }
 
-export function usePreview(draft: Draft, version: number) {
-  const { path, start_line: start, end_line } = draft;
-  const end = end_line ?? start;
-  const issue = rangeError(draft);
-  const ready = useSettledPath(path);
+function useLines(path: string, version: number, range: ReturnType<typeof linesOf>) {
+  const { start, end } = range ?? {};
   const load = useCallback(
-    (signal: AbortSignal) => preview(path, start, end, signal),
+    async (signal: AbortSignal) => {
+      if (start && end) return preview(path, start, end, signal);
+    },
     [path, start, end],
   );
-  const initial = useResource(load, version, !issue && ready);
+  const initial = useResource(load, version, !!range);
   // An extension belongs only to the exact read that requested it.
   const [more, set] = useState<{ base: Preview; read: typeof load }>();
   const active = !!more && more.base === initial.data;
@@ -45,7 +54,58 @@ export function usePreview(draft: Draft, version: number) {
       set({ base: initial.data, read: (signal) => extend(path, data, signal) });
   }
 
-  return { data, error, issue, start, end, location: locationOf(draft), expand };
+  return { data, error, expand };
+}
+
+function useWholeTarget(draft: Draft | undefined, version: number, current?: Annotation) {
+  const { path, scope } = draft ?? {};
+  const same = current && current.path === path && current.scope === scope;
+  const known = same ? sourceRevision(current.source_revision) : undefined;
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      if (path && scope && scope !== 'lines') return verifyTarget(path, scope, signal);
+    },
+    [path, scope],
+  );
+  const { data, error } = useResource(load, version, !!draft && !known);
+  const { revision, issue } = data ?? {};
+  // Restoring the original target also changes the annotation revision.
+  if (same && revision)
+    return { error: `The ${scope} is available again. Retry to reload the annotation.` };
+  if (same && error)
+    return {
+      error: `${error} · If moved, update the path. If deleted, restore it or delete this note.`,
+    };
+  return { revision: known ?? revision, issue, error };
+}
+
+export function usePreview(
+  draft: Draft,
+  version: number,
+  current: Annotation | undefined,
+  awaitingItem: boolean,
+) {
+  const invalidPath = pathError(draft);
+  const issue = invalidPath ?? rangeError(draft);
+  const range = linesOf(draft);
+  const enabled = useSettledTarget(draft) && !issue;
+  const source = useLines(draft.path, version, enabled ? range : undefined);
+  // On refresh, wait for the item's own digest before requesting a separate read.
+  const whole = enabled && !range && !awaitingItem ? draft : undefined;
+  const target = useWholeTarget(whole, version, current);
+  const location = locationOf(draft);
+  const revision = range ? source.data?.first.revision : target.revision;
+  return {
+    ...source,
+    range,
+    location,
+    pathIssue: invalidPath ?? target.issue,
+    issue,
+    error: source.error ?? target.error,
+    revision,
+    awaitingItem,
+    ready: !issue && !!revision,
+  };
 }
 
 type Props = {
@@ -55,8 +115,19 @@ type Props = {
 };
 
 export function Context({ source, refresh, pick }: Props) {
-  const { data, issue, error, start, end, location, expand } = source;
-  if (issue) return <small role="status">{issue}</small>;
+  const { data, issue, error, range, location, expand } = source;
+  if (pick && source.pathIssue) return null;
+  const message = source.pathIssue ?? issue;
+  if (message) return <small role="status">{message}</small>;
+  if (!range)
+    return (
+      <S.Bar>
+        <code>{location}</code>
+        {!source.revision && !source.awaitingItem && (
+          <Status label="Verifying target…" error={error} retry={refresh} />
+        )}
+      </S.Bar>
+    );
   if (!data)
     return (
       <>
@@ -65,6 +136,7 @@ export function Context({ source, refresh, pick }: Props) {
       </>
     );
   const { first, last } = data;
+  const { start, end } = range;
   return (
     <div>
       <S.Bar>

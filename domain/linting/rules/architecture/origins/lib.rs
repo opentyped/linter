@@ -1,9 +1,13 @@
-//! `origins`: where what is needed may be taken from: the `registry` packages are published in, a
-//! `directory` beside, or an `address` elsewhere, as a repository.
+//! `origins`: restrict where manifests can get dependencies and their replacements.
 //!
 //! ```kdl
 //! origins "registry" "directory"
 //! ```
+//!
+//! List the allowed sources. Use `registry` for published packages, `directory` for local paths and
+//! `address` for remote repositories or files. The check follows inherited dependencies and reports
+//! missing workspace definitions even if you allow all three sources. It skips other sources it
+//! cannot identify.
 
 use sdk::{Context, Dependency, Finding, Path, Repository, Verdict, dependency::Source};
 

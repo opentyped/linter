@@ -1,10 +1,12 @@
-//! `owned`: every source file here is in one of the layers here. At the top of the spec, in
-//! any layer; inside a layer, in one inside it.
+//! `owned`: require every source file outside tests to belong to a layer.
 //!
 //! ```kdl
 //! owned
 //! layer "sdk" "sdk/*" { owned }
 //! ```
+//!
+//! At the top of the spec, any layer qualifies. Inside a layer, each source file must belong to a
+//! sublayer. Move uncovered files into an existing layer or update the layer paths in the spec.
 
 use sdk::{Context, Finding, Path, Verdict};
 

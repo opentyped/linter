@@ -1,21 +1,23 @@
 import TextField from '@mui/material/TextField';
 import { useId } from 'react';
 
+import { PathInput } from '@/_components/path';
 import { Status } from '@/_components/status';
 import { listRuns } from '@/api/http';
 import { useResource } from '@/store/app';
 
-import { type Annotation, type Draft, lineFields } from '../model';
+import { type Annotation, type Draft, lineFields, pathError, scopeOf } from '../model';
 import * as S from '../styles';
 
 type Fields = {
   draft: Draft;
+  pathIssue?: string;
   update: (patch: Partial<Draft>) => void;
 };
 
 type Props = Fields & { groups: Annotation[]; version: number; refresh: () => void };
 
-export function Fields({ draft, update, groups, version, refresh }: Props) {
+export function Fields({ draft, update, pathIssue, groups, version, refresh }: Props) {
   const suggestions = useId();
   const { data, error } = useResource(listRuns, version);
   const run = draft.workflow_id;
@@ -68,30 +70,66 @@ export function Fields({ draft, update, groups, version, refresh }: Props) {
           update({ note: e.target.value });
         }}
       />
-      <Range {...{ draft, update }} />
+      <Target {...{ draft, update, pathIssue }} />
     </>
   );
 }
 
-function Range({ draft, update }: Fields) {
+function Target({ draft, update, pathIssue }: Fields) {
+  const directory = draft.scope === 'directory';
   return (
-    <S.Fields data-range>
+    <S.Fields data-scope={draft.scope}>
       <TextField
-        label="File path"
+        label="Scope"
+        name="scope"
+        select
+        slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+        value={draft.scope}
+        onChange={(e) => {
+          const scope = scopeOf(e.target.value);
+          update(
+            scope === 'lines' && draft.start_line == null
+              ? { scope, start_line: 1, end_line: null }
+              : { scope },
+          );
+        }}
+      >
+        <option value="lines">Lines</option>
+        <option value="file">File</option>
+        <option value="directory">Directory</option>
+      </TextField>
+      <PathInput
         name="path"
-        placeholder="src/main.rs"
+        kind={directory ? 'directory' : 'file'}
+        placeholder={directory ? 'src' : 'src/main.rs'}
+        helperText={directory && draft.path !== '.' ? 'Use . for the project root.' : undefined}
+        issue={draft.path ? pathIssue : undefined}
+        validate={(path) => pathError({ path, scope: draft.scope })}
+        symbols={draft.scope === 'lines'}
         required
         value={draft.path}
-        onChange={(e) => {
-          update({ path: e.target.value });
+        onChange={(path) => {
+          update({ path });
+        }}
+        onPick={({ path, line }) => {
+          update(line ? { path, start_line: line, end_line: null } : { path });
         }}
       />
+      {draft.scope === 'lines' && <Range {...{ draft, update }} />}
+    </S.Fields>
+  );
+}
+
+function Range({ draft, update }: Fields) {
+  const start = draft.start_line ?? 0;
+  return (
+    <>
       <TextField
         label="Start line"
         name={lineFields.start}
         required
         type="number"
-        value={draft.start_line || ''}
+        value={start || ''}
         slotProps={{ htmlInput: { min: 1 } }}
         onChange={(e) => {
           update({ start_line: Number(e.target.value) });
@@ -102,12 +140,12 @@ function Range({ draft, update }: Fields) {
         name={lineFields.end}
         type="number"
         value={draft.end_line ?? ''}
-        placeholder={String(draft.start_line)}
-        slotProps={{ htmlInput: { min: draft.start_line || 1 } }}
+        placeholder={String(start || '')}
+        slotProps={{ htmlInput: { min: start || 1 } }}
         onChange={(e) => {
           update({ end_line: e.target.value ? Number(e.target.value) : null });
         }}
       />
-    </S.Fields>
+    </>
   );
 }

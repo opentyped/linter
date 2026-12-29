@@ -13,8 +13,13 @@ pub struct Start {
     name: String,
     /// Original user request, scope and constraints.
     request: String,
-    /// full (default), plan (read only), review (refactor through assessment only).
+    /// full (default), plan (read only), review (refactor through assessment only). A revision keeps its prior mode.
     mode: Option<String>,
+    /// For changed requirements, link a complete or blocked run. Begin with a fresh request.
+    /// No decisions, approvals or notes are copied. The blocked run becomes read-only.
+    #[schema(minimum = 1)]
+    #[schemars(range(min = 1))]
+    previous_run: Option<i64>,
 }
 
 /// Install the approved proposal of a setup run.
@@ -25,17 +30,17 @@ pub struct Apply {
     /// Approved setup run.
     #[schema(minimum = 1)]
     #[schemars(range(min = 1))]
-    run: i64,
+    pub run: i64,
 }
 
 impl Start {
-    /// Start a full run unless the caller selects a mode.
+    /// Start a workflow. Revised work inherits its previous mode.
     ///
     /// # Errors
     /// Preserves the error from [`Project::start`] for invalid input, a missing workflow
     /// or a storage failure.
     pub fn execute(self, project: &mut Project) -> Result<Run> {
-        project.start(&self.name, self.request, self.mode.unwrap_or_else(|| "full".into()))
+        project.start_after(&self.name, self.request, self.mode, self.previous_run)
     }
 }
 

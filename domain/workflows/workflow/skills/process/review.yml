@@ -1,12 +1,17 @@
 body: |
   # Evidence for a review finding
 
-  - Count examined, skipped and uncertain items separately.
-  - Find candidates with `code_search(query="payment retry")` or `code_outline(targets=["src"])`.
-    Copy a `files[].items[].target` into `code_expand(targets=["src/pay.ts:42"])` for source
-    and dependencies or `code_impact(targets=["src/pay.ts:42"])` for consumers and tests.
-    Verify `possible` matches. Read any `notice` and continue with `offset` set to `next` if present.
-  - Confirm ranked matches and manifest dependencies at call sites or resolved references.
-    Check index freshness and coverage before claiming a use is absent.
-  - Record location, trigger, consequence and fix. Separate reproduced failures from risks.
-    Merge findings only when both cause and fix match.
+  - Start from the user-visible result. Find the relevant declaration, inspect its callers,
+    dependencies and tests. Follow all pages. Confirm possible matches at the use site.
+  - Check freshness and coverage before claiming a use is absent. Count examined, skipped
+    and uncertain items separately.
+  - Record the path, trigger, consequence and smallest fix. Distinguish reproduced failures
+    from risks. Merge findings only when both cause and remedy match.
+
+  For an unfamiliar folder, describe its work as a request a caller could make. Search for
+  that responsibility and a failure it could cause. Use the closest skill to choose a
+  criterion and a review task to test it. A match suggests a question. Only a source trace,
+  reproducible failure or binding rule can establish a problem.
+
+  If an importer skips a route's balance check, try a refund above the remaining balance.
+  A database constraint may protect the money. Check what the importer reports too.

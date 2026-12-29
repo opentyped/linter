@@ -3,9 +3,12 @@ use crate::api::{
     reply::{Reply, json},
     state::{AppState, Resources, Work},
 };
-use arch::{Arch, Linter};
-use axum::extract::State;
-use host::{Report, Trust};
+use arch::Arch;
+use axum::{
+    extract::State,
+    http::{HeaderMap, header::CACHE_CONTROL},
+};
+use host::Report;
 use std::sync::Arc;
 use utoipa_axum::routes;
 
@@ -18,10 +21,11 @@ pub(super) fn routes() -> Resources {
     operation_id = "getProblems",
     responses((status = 200, body = Report), Error)
 )]
-async fn read(State(state): State<Arc<AppState>>) -> Reply<Report> {
-    json(state, Work::Serial, |state| {
+async fn read(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Reply<Report> {
+    let reuse = headers.get(CACHE_CONTROL).is_some_and(|value| value == "max-age=60");
+    json(state, Work::Check, move |state| {
         let arch = Arch::open(&state.directory, &state.cache)?;
-        Linter::locked(&arch)?.check(Trust::Nothing)
+        state.checks.run(&arch, reuse)
     })
     .await
 }

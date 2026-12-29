@@ -1,12 +1,16 @@
-import Back from '@mui/icons-material/ArrowBack';
-import Folder from '@mui/icons-material/FolderOpen';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import TextField from '@mui/material/TextField';
 import { useEffect, useRef, useState } from 'react';
 
 import { Loading, type LoadingLabel, progress } from '@/_components/loading';
-import { code, type Go, type Mode, type Page, type Query, read, title } from '@/api/code';
+import { PathInput } from '@/_components/path';
+import { targetText, toolIssue, toolPaths } from '@/_components/path/model';
+import { code, type Go, type Mode, type Page, type Query, read } from '@/api/code';
+import { toolLabel } from '@/api/tools';
 
+import { Location } from './location';
+import { Options, queryIssue, SymbolKind } from './options';
 import { Results } from './results';
 import * as S from './styles';
 
@@ -29,12 +33,13 @@ function formQuery(mode: Mode, data: FormData): Query {
       within: text('within') || undefined,
       limit: number(data, 'limit'),
     };
-  const targets = text('targets')
-    .split(/[\n,]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
+  const targets = toolPaths(text('targets'), true);
   const depth = number(data, 'depth');
   if (mode === code.outline) return { mode, targets, depth, kind: text('kind') || undefined };
+  if (mode === code.expand) {
+    const context = number(data, 'context');
+    if (context !== undefined) return { mode, targets, context };
+  }
   return { mode, targets, depth };
 }
 
@@ -47,69 +52,68 @@ type FormProps = {
   opening: boolean;
 };
 
-function SearchFields({ previous }: { previous?: Query }) {
+function Paths({ mode, initial }: { mode: Mode; initial: string }) {
+  // Result checkboxes supply defaults until the user edits the field independently.
+  const [draft, edit] = useState<string>();
+  const value = draft ?? initial;
+  const targets = mode !== code.search;
+  const kind = mode === code.expand || mode === code.impact ? 'file' : 'either';
+  const paths = toolPaths(value, targets);
+  return (
+    <PathInput
+      name={targets ? 'targets' : 'within'}
+      label={targets ? (kind === 'file' ? 'Files or symbols' : 'Files or directories') : 'Limit to'}
+      placeholder={targets ? 'One path, path:line or path:symbol per line' : 'Entire repository'}
+      multiple={targets}
+      symbols={targets}
+      required={targets}
+      issue={toolIssue(paths, kind, targets)}
+      {...{ kind, value }}
+      onChange={(text) => {
+        edit(text === initial ? undefined : text);
+      }}
+    />
+  );
+}
+
+function SearchFields({ previous }: Pick<FormProps, 'previous'>) {
   const prior = previous?.mode === code.search ? previous : undefined;
   return (
     <>
-      <input
+      <TextField
         type="search"
         required
         name="query"
         defaultValue={prior?.query}
-        aria-label="Search code"
-        placeholder="Search code by name or text, e.g. entrypoint"
+        label={toolLabel(code.search)}
+        placeholder="Name, path or question"
+        slotProps={{ inputLabel: { shrink: true } }}
       />
-      <input
-        name="within"
-        defaultValue={prior?.within ?? ''}
-        aria-label="Within path"
-        placeholder="Within path"
-      />
+      <Paths mode={code.search} initial={prior?.within ?? ''} />
     </>
   );
 }
 
 function Fields({ mode, previous, selected }: Pick<FormProps, 'mode' | 'previous' | 'selected'>) {
-  if (mode === code.search) {
-    return <SearchFields previous={previous} />;
-  }
+  if (mode === code.search) return <SearchFields previous={previous} />;
   const targets = previous?.mode === code.search ? undefined : previous;
   return (
     <>
-      <textarea
-        name="targets"
-        key={selected.join('\n')}
-        rows={1}
-        required
-        aria-label="Targets"
-        defaultValue={(selected.length ? selected : (targets?.targets ?? [])).join('\n')}
-        placeholder="Paths or path:line, one per line"
+      <Paths
+        mode={mode}
+        initial={(selected.length ? selected : (targets?.targets ?? [])).map(targetText).join('\n')}
       />
-      {mode === code.outline && (
-        <input
-          name="kind"
-          defaultValue={targets?.mode === code.outline ? (targets.kind ?? '') : ''}
-          aria-label="Symbol kind"
-          placeholder="Symbol kind"
-        />
-      )}
+      {mode === code.outline && <SymbolKind previous={previous} />}
     </>
   );
 }
-
-const bounds = {
-  [code.search]: 100,
-  [code.outline]: undefined,
-  [code.expand]: 3,
-  [code.impact]: 10,
-};
 
 function operation(query: Query): LoadingLabel {
   switch (query.mode) {
     case code.search:
       return 'Searching code…';
     case code.outline:
-      return query.targets[0] === '.' ? progress.packages : 'Loading outline…';
+      return query.targets[0] === '.' ? progress.files : 'Loading outline…';
     case code.expand:
       return progress.source;
     case code.impact:
@@ -117,141 +121,51 @@ function operation(query: Query): LoadingLabel {
   }
 }
 
+const instructions = {
+  [code.search]: 'Find files and symbols, or browse the repository below.',
+  [code.outline]: 'Browse folders and see declarations without opening the source.',
+  [code.expand]: 'Read the selected code alongside the signatures it uses.',
+  [code.impact]: 'Find callers and tests that a change could affect.',
+};
+
+const actions = {
+  [code.search]: 'Search',
+  [code.outline]: 'Show outline',
+  [code.expand]: toolLabel(code.expand),
+  [code.impact]: toolLabel(code.impact),
+};
+
 function QueryForm({ mode, go, selected, pending, opening, previous }: FormProps) {
-  const search = mode === code.search;
-  const size = search ? 'limit' : 'depth';
+  const [issue, report] = useState('');
   return (
     <S.Form
+      onChange={() => {
+        report('');
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         const query = formQuery(mode, new FormData(e.currentTarget));
-        if (query.mode === code.search ? query.query : query.targets.length) go(query);
+        const problem = queryIssue(query);
+        report(problem);
+        if (!problem) go(query);
       }}
     >
       <S.Fields>
         <Fields {...{ mode, selected, previous }} />
         <S.Primary type="submit" disabled={!!pending}>
-          {mode.slice('code_'.length)}
+          {actions[mode]}
         </S.Primary>
       </S.Fields>
       <S.Row>
-        <Button
-          type="button"
-          startIcon={<Folder />}
-          onClick={() => {
-            go({ mode: code.outline, targets: ['.'] });
-          }}
-        >
-          Browse packages
-        </Button>
-        {pending && <Loading label={operation(pending)} inline />}
-        {opening && <Loading label={progress.packages} inline />}
-        <S.Options>
-          <summary>Options</summary>
-          <label>
-            {search ? 'Limit' : 'Depth'}{' '}
-            <input
-              aria-label={size}
-              type="number"
-              min={search || mode === code.impact ? 1 : 0}
-              max={bounds[mode]}
-              name={size}
-              defaultValue={
-                (previous?.mode === code.search ? previous.limit : previous?.depth) ?? ''
-              }
-              placeholder="Auto"
-            />
-          </label>
-        </S.Options>
+        {pending || opening ? (
+          <Loading label={pending ? operation(pending) : progress.files} inline />
+        ) : (
+          <span>{instructions[mode]}</span>
+        )}
+        <Options {...{ mode, previous }} />
       </S.Row>
+      {issue && <Alert severity="warning">{issue}</Alert>}
     </S.Form>
-  );
-}
-
-function caption(query: Query) {
-  if (query.mode === code.outline)
-    return `${query.kind === 'function' ? 'Functions' : 'Outline'} / ${title(query) === '.' ? 'Repository' : (title(query) ?? '')}`;
-  if (query.mode === code.expand)
-    return `Source · depth ${query.depth ?? 0} / ${title(query) ?? ''}`;
-  return `${query.mode.slice('code_'.length)} / ${title(query) ?? ''}`;
-}
-
-function ContextAction({ page, go }: { page: Page; go: Go }) {
-  const { query } = page;
-  if (query.mode === code.expand) {
-    const depth = (query.depth ?? 0) + 1;
-    if (depth > 3) return null;
-    return (
-      <Button
-        title={`Include dependency sources to depth ${depth}`}
-        onClick={() => {
-          go({ mode: code.expand, targets: query.targets, depth });
-        }}
-      >
-        Depth +1
-      </Button>
-    );
-  }
-  if (query.mode !== code.outline || query.kind === 'function') return null;
-  return (
-    <Button
-      onClick={() => {
-        go({ mode: code.outline, targets: query.targets, kind: 'function' });
-      }}
-    >
-      All functions
-    </Button>
-  );
-}
-
-type TrailProps = { pages: Page[]; back: (index: number) => void; go: Go };
-
-function Trail({ pages, back, go }: TrailProps) {
-  const page = pages.at(-1);
-  if (!page) return null;
-  const { next } = page.result;
-  return (
-    <S.Trail>
-      <Button
-        disabled={pages.length < 2}
-        startIcon={<Back />}
-        onClick={() => {
-          back(pages.length - 2);
-        }}
-      >
-        Back
-      </Button>
-      <nav
-        aria-label="Exploration history"
-        ref={(node) => {
-          if (node) node.scrollLeft = node.scrollWidth;
-        }}
-      >
-        {pages.map(({ query }, i) => (
-          <button
-            key={i}
-            title={title(query)}
-            disabled={i === pages.length - 1}
-            onClick={() => {
-              back(i);
-            }}
-          >
-            {caption(query)}
-            {query.offset ? ` · ${query.offset}` : ''}
-          </button>
-        ))}
-      </nav>
-      <ContextAction page={page} go={go} />
-      {typeof next === 'number' && next > (page.query.offset ?? 0) && (
-        <Button
-          onClick={() => {
-            go({ ...page.query, offset: next });
-          }}
-        >
-          Next page
-        </Button>
-      )}
-    </S.Trail>
   );
 }
 
@@ -267,20 +181,16 @@ function Selection({ targets, go, clear }: { targets: string[]; go: Go; clear: (
             go({ mode, targets });
           }}
         >
-          {mode.slice('code_'.length)}
+          {actions[mode]}
         </Button>
       ))}
-      <Button
-        title="Expand selected sources with direct dependencies"
-        onClick={() => {
-          go({ mode: code.expand, targets, depth: 1 });
-        }}
-      >
-        Source +1
-      </Button>
       <Button onClick={clear}>Clear</Button>
     </S.Batch>
   );
+}
+
+function sameQuery(a: Query, b: Query) {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 function useHistory(mode: Mode) {
@@ -288,8 +198,9 @@ function useHistory(mode: Mode) {
   const [error, fail] = useState('');
   const [pending, setPending] = useState<Query>();
   const ticket = useRef(0);
+  const browse = mode === code.search || mode === code.outline;
   useEffect(() => {
-    if (mode !== code.search || pages.length || ticket.current) return;
+    if (!browse || pages.length || ticket.current) return;
     let live = true;
     const current = () => live && ticket.current === 0;
     const showRoot = (root: Page) => {
@@ -307,8 +218,9 @@ function useHistory(mode: Mode) {
       live = false;
       clearTimeout(timer);
     };
-  }, [mode, pages.length]);
+  }, [browse, pages.length]);
   const go: Go = (query) => {
+    if (pending && sameQuery(query, pending)) return;
     const id = ++ticket.current;
     setPending(query);
     fail('');
@@ -316,7 +228,11 @@ function useHistory(mode: Mode) {
       (page) => {
         if (id !== ticket.current) return;
         setPending(undefined);
-        setPages((old) => [...old.slice(-29), page]);
+        setPages((old) => {
+          const last = old.at(-1);
+          const replace = last && sameQuery(query, last.query);
+          return [...old.slice(-29, replace ? -1 : undefined), page];
+        });
       },
       (reason: unknown) => {
         if (id !== ticket.current) return;
@@ -326,18 +242,20 @@ function useHistory(mode: Mode) {
     );
   };
 
-  function back(index: number) {
+  function back() {
     ++ticket.current;
     setPending(undefined);
     fail('');
-    setPages(pages.slice(0, index + 1));
+    setPages(pages.slice(0, -1));
   }
 
-  return { pages, pending, error, go, back };
+  const opening = browse && !pages.length && !pending && !error;
+  const retry = browse && !pages.length && !pending && !!error;
+  return { pages, pending, error, go, back, opening, retry };
 }
 
 export function Explorer({ mode }: { mode: Mode }) {
-  const { pages, pending, error, go, back } = useHistory(mode);
+  const { pages, pending, error, go, back, opening, retry } = useHistory(mode);
   const [selected, select] = useState<string[]>([]);
 
   function toggle(target: string) {
@@ -347,7 +265,6 @@ export function Explorer({ mode }: { mode: Mode }) {
   }
 
   const page = pages.at(-1);
-  const opening = mode === code.search && !page && !pending && !error;
   const previous = pages.findLast((p) => p.query.mode === mode)?.query;
   const list = pages.findLast((p) => p.query.mode !== code.expand);
   return (
@@ -364,7 +281,16 @@ export function Explorer({ mode }: { mode: Mode }) {
           select([]);
         }}
       />
-      <Trail {...{ pages, back, go }} />
+      {page && <Location page={page} back={pages.length > 1 ? back : undefined} go={go} />}
+      {retry && (
+        <Button
+          onClick={() => {
+            go({ mode: code.outline, targets: ['.'] });
+          }}
+        >
+          Retry opening repository
+        </Button>
+      )}
       {error && <Alert severity="error">{error}</Alert>}
       {page && (page.result.files.length > 0 || (!pending && !error)) && (
         <Results {...{ page, list, selected, toggle, go }} />

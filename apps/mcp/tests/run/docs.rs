@@ -7,8 +7,13 @@ use std::{
     path::Path,
 };
 
-const GOAL: &str =
-    "# Goal\nKeep payments safe.\n\n## Principles\nAudit transfers.\n\n## Not doing\nLoans.\n";
+pub(super) const GOAL: &str = "# Goal\n\
+    ## Business case\nClerks reconcile transfers by hand and miss duplicates.\n\
+    ## Essential now\nClerks can trace each transfer by ID.\n\
+    ## Exclusions\nNo loans.\n\
+    ## Economics\nTransfer fees fund the service.\n\
+    ## Growth\nAt 100 transfers a day, import bank statements to flag duplicates.\n\
+    ## Vision\nClerks close the books each day without manual checks.";
 const OBJECTIVE: &str =
     "# Transfers\n\n## Outcome\nRecord transfers.\n\n## Acceptance\nEach has an ID.\n";
 const PROCESS: &str = "# Review\n\n## Steps\nRead the ledger.\n\n## Checks\nVerify the balance.\n";
@@ -33,6 +38,8 @@ fn setup_offers_templates_and_accepts_a_goal_before_source_exists() -> Result<()
     let page = agent.reply("docs_templates_read", &json!({}))?;
     assert!(page.get("documents").is_none());
     check_templates(&page)?;
+    let template = agent.reply("docs_templates_read", &json!({"id":"goal"}))?;
+    assert!(template["example"].as_str().is_some_and(|s| s.starts_with("# Goal\n")));
     let goal = json!({"id":"goal","template":"goal","body":GOAL,"files":[]});
     let mut wrong = goal.clone();
     wrong["body"] = json!(GOAL.replace("# Goal", "# Transfers"));
@@ -56,6 +63,7 @@ fn check_templates(page: &Value) -> Result<()> {
         ("goal", 0, 100, 100_000),
         ("concepts", 0, 100, 100_000),
         ("requirements", 0, 100, 100_000),
+        ("use-case", 0, 100, 900),
         ("objective", 0, 100, 100_000),
         ("process", 0, 100, 100_000),
         ("note", 1, 1, 2000),
@@ -102,7 +110,10 @@ fn templates_enforce_sections_body_and_file_limits() -> Result<()> {
     write(place.join("bank.py"), "balance = 1")?;
     write(place.join("fees.py"), "fee = 0")?;
     let mut agent = Agent::at(&place)?;
+    let requirement = agent.reply("docs_templates_read", &json!({"id":"use-case"}))?;
+    let example = requirement["example"].as_str().context("missing use case")?;
     for (id, body, missing) in [
+        ("use-case", example, "# Transfer\n## What\nSend funds.\n## Why\nSettle a bill."),
         ("objective", OBJECTIVE, "# Transfers\n\n## Outcome\nRecord transfers."),
         ("process", PROCESS, "# Review\n\n## Steps\nRead the ledger."),
         ("note", "Check the caller.", "   "),
@@ -295,8 +306,8 @@ fn check_finish(name: &str, mut args: Value, path: &str, body: &str) -> Result<(
     let mut agent = Agent::at(&place)?;
     let task = json!({
         "id":"review/bank","description":"Review payments","when":"Payments change",
-        "goal":"Trace pay","done":"Call sites listed","skills":[],"delegate":false,
-        "example":"- **Input** pay\n- **Action** Trace the checkout.\n- **Result** checkout.ts:18 calls pay."
+        "goal":"Trace pay","done":"- **Deliverable** A list of payment callers.\n- **Check** Every entry links to the exact call.","skills":[],"delegate":false,
+        "example":"- **Input** `bank.ts` exports pay.\n- **Action** Trace the checkout.\n- **Result** checkout.ts:18 calls pay."
     });
     let flow = json!({
         "id":"audit","description":"Check payments",
@@ -308,7 +319,7 @@ fn check_finish(name: &str, mut args: Value, path: &str, body: &str) -> Result<(
     agent.reply("docs_save", &args)?;
     let start = json!({"name":"audit","mode":"full","request":"Review payments."});
     let first = agent.reply("workflow_start", &start)?;
-    assert_eq!(first["checklist"].as_array().context("missing checklist")?.len(), 1);
+    assert_eq!(first["checklist"].as_array().context("missing checklist")?.len(), 2);
     write(place.join(path), if path == "bank.py" { "balance = 2" } else { "pub fn refund() {}" })?;
     let id = args["id"].as_str().context("missing document id")?;
     let run = &first["run"];
@@ -333,7 +344,9 @@ fn check_finish(name: &str, mut args: Value, path: &str, body: &str) -> Result<(
     mark["status"] = json!("done");
     let finished = agent.reply("workflow_mark", &mark)?;
     assert_eq!(finished["checklist"][0]["status"], "done");
-    assert!(finished["current"].is_null());
+    assert_eq!(finished["current"]["task"]["id"], super::CONSOLIDATE);
+    let closing = json!({"run":run,"position":2, "status":"done","note":super::DECISION});
+    assert!(agent.reply("workflow_mark", &closing)?["current"].is_null());
     Ok(())
 }
 

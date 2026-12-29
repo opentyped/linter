@@ -56,20 +56,8 @@ export const Editor = styled(Column)`
 
 export const Side = styled(Column)`
   padding: 12px;
-  &:has(.MuiTabs-root) {
-    padding-top: 0;
-  }
   gap: 12px;
   border-right: 1px solid var(--line);
-  .MuiTabs-root {
-    flex: none;
-  }
-  .MuiTab-root {
-    padding-inline: 4px;
-    text-transform: capitalize;
-    flex: 1;
-    min-width: 0;
-  }
   @media (max-width: 760px) {
     height: 216px;
     border-bottom: 1px solid var(--line);
@@ -168,6 +156,9 @@ export const Hint = styled.div`
   padding: 8px 20px;
   color: var(--soft);
   font-size: 12px;
+  &:empty {
+    padding: 0;
+  }
 `;
 
 const Grid = styled.div`
@@ -199,7 +190,10 @@ export const Fields = styled(Grid)`
     }
   }
   &[data-kind='task'] {
-    --md-body: clamp(155px, 24vh, 255px);
+    gap: 12px;
+    @media (min-width: 761px) {
+      padding: 16px 20px;
+    }
   }
   &[data-kind='workflow'] {
     &:has(> :nth-child(2)) {
@@ -213,6 +207,22 @@ export const Fields = styled(Grid)`
       }
       padding: 12px;
     }
+  }
+`;
+
+export const TaskOptions = styled.div`
+  ${row}
+  flex-wrap: wrap;
+  column-gap: 22px;
+  .MuiAutocomplete-root {
+    flex: 1 1 240px;
+    min-width: 0;
+    .MuiAutocomplete-inputRoot .MuiAutocomplete-input {
+      min-width: min(9ch, 100%);
+    }
+  }
+  .MuiFormControlLabel-root {
+    margin-right: 0;
   }
 `;
 
@@ -255,6 +265,9 @@ export const CardBar = styled(Bar)`
 
 export const ViewTask = styled.button`
   min-width: 0;
+  && {
+    white-space: normal;
+  }
   padding: 3px 2px;
   background: transparent;
   color: inherit;
@@ -303,6 +316,9 @@ export const Row = styled.div`
 
 export const Order = styled.span`
   ${buttons}
+  button {
+    min-width: 24px;
+  }
   margin-left: auto;
   display: flex;
   color: var(--soft);
@@ -316,6 +332,10 @@ export const Sheet = styled(Grid)`
 export const SheetBar = styled(Bar)`
   padding: 0 0 8px;
   border: none;
+  flex-wrap: wrap;
+  > strong {
+    margin-left: auto;
+  }
 `;
 
 const prose = css`

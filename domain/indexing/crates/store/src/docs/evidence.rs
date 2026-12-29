@@ -1,5 +1,5 @@
 use super::folders::Folders;
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use error::Error;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
@@ -17,11 +17,32 @@ pub(super) struct Links {
     pub(super) folders: Vec<String>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[schema(as = DocumentPreview)]
+pub(super) struct DocPreview {
+    pub(super) title: String,
+    /// Whitespace-separated words in the Markdown source, including headings and code.
+    words: usize,
+}
+
+impl DocPreview {
+    pub(super) fn from_body(body: &str) -> Self {
+        let first = body.trim().lines().next().unwrap_or_default();
+        Self {
+            title: first.strip_prefix("# ").unwrap_or(first).trim().to_owned(),
+            words: body.split_whitespace().count(),
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub(super) struct Evidence {
     #[serde(flatten)]
     pub(super) links: Links,
     pub(super) hashes: Hashes,
+    // Only the runner writes this field. A project may own a template named workflow.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) workflow: Option<DocPreview>,
 }
 
 #[derive(Deserialize)]
@@ -33,6 +54,7 @@ struct Stored {
     folder: Option<String>,
     package: Option<String>,
     hashes: Hashes,
+    workflow: Option<DocPreview>,
 }
 
 fn parent_folder(path: &str) -> String {
@@ -40,6 +62,20 @@ fn parent_folder(path: &str) -> String {
 }
 
 impl Evidence {
+    pub(super) fn workflow(body: &str) -> Result<Self> {
+        ensure!(
+            !body.trim().is_empty() && !body.contains('\0'),
+            Error::invalid_argument("expected nonblank workflow Markdown without NUL").at("body")
+        );
+        let mut preview = DocPreview::from_body(body);
+        preview.title.truncate(preview.title.floor_char_boundary(512));
+        Ok(Self {
+            links: Links { files: vec![], location: ".".into(), folders: vec![] },
+            hashes: Hashes::new(),
+            workflow: Some(preview),
+        })
+    }
+
     // Early documents stored only the explicit path-to-hash map.
     pub(super) fn decode(json: &str) -> Result<Self> {
         if let Ok(mut old) = serde_json::from_str::<Stored>(json) {
@@ -50,6 +86,7 @@ impl Evidence {
             return Ok(Self {
                 links: Links { files: old.files, location, folders: old.folders },
                 hashes: old.hashes,
+                workflow: old.workflow,
             });
         }
         let hashes: Hashes = serde_json::from_str(json)?;
@@ -60,6 +97,7 @@ impl Evidence {
                 folders: vec![],
             },
             hashes,
+            workflow: None,
         })
     }
 
@@ -146,8 +184,11 @@ impl<'a> Sources<'a> {
         if location != "." && self.folders.members(&location).next().is_none() {
             return Err(self.failure(&location, "location", Rejection::MissingFolder).into());
         }
-        let mut evidence =
-            Evidence { links: Links { files, location, folders }, hashes: Hashes::new() };
+        let mut evidence = Evidence {
+            links: Links { files, location, folders },
+            hashes: Hashes::new(),
+            workflow: None,
+        };
         let live = self.observe(&evidence);
         self.require_hashes(&evidence.links, &live)?;
         evidence.links.files.sort();
@@ -199,6 +240,7 @@ mod tests {
         let evidence = Evidence {
             links: super::Links { files: files.clone(), location: ".".into(), folders: vec![] },
             hashes: Hashes::new(),
+            workflow: None,
         };
         assert_eq!(sources.observe(&evidence)["a"], "");
         let error = sources

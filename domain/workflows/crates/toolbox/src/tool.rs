@@ -21,7 +21,7 @@ pub struct Tool {
 
 impl Tool {
     /// JSON Schema field describing a tool or argument.
-    const DESCRIPTION: &str = "description";
+    pub(super) const DESCRIPTION: &str = "description";
 
     /// An operation with no inputs beyond the server's project selection.
     #[must_use]

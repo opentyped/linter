@@ -1,22 +1,31 @@
-description: "Tell the user what the run established and what remains open."
-when: "An assessment, plan or workflow reaches its reporting point."
-skills: [process/review, representation/documentation]
-goal: |
-  Check this run’s evidence. Merge findings only when cause and remedy match. Rank by consequence.
-  Give locations, causes, remedies and unresolved risks. Separate exceptions from unresolved
-  findings.
-  For setup, group existing findings by rule, including parse failures. Give severity, effort and
-  choices. For plans, summarize proposed changes and verification. For implementation, distinguish
-  verified results from blocked checks.
-  For a review, lead with the most consequential issue and first repair. Cover examined, clean and
-  unseen areas and remaining findings in one page where practical. Include the target dependency
-  graph, extraction examples and port transitions when applicable. Name rules that would prevent
-  recurrence. Keep detailed evidence and plans in the run. Stop at the requested endpoint.
-done: >-
-  Say whether the requested outcome was reached, what is known and what remains uncertain. Link
-  each finding to its location and a verified cause or explicit uncertainty. Include each
-  requested plan or mark it blocked. Report policy coverage separately from code quality.
+description: Report verified outcomes, remaining risks and the first repair.
+when: A review, plan, setup or implementation reaches its reporting point.
+skills: [structure/simplicity, representation/bearing, process/review, representation/documentation]
+goal: |-
+  1. Say what the user can accomplish, what prevents it and which decision matters next.
+     Assume the reader knows the project goal and has not read the code. Rank findings by consequence. Merge only those with the same cause and remedy. Cite locations
+     and effects. Separate accepted exceptions from open findings. Link each iteration and the latest verified design.
+     Distinguish an obsolete wrapper from behavior the user agreed to retire.
+  2. Lead a review with the worst issue and first repair. Cover examined, clean and unseen areas and
+     remaining findings in one page where practical. Name preventive rules.
+  3. For each disputed owner or edge, justify a keep, move, split or remove decision with a concrete
+     behavior check. Include the target dependency graph, extraction examples and port transitions
+     where relevant.
+  4. For extraction, reconcile paths and signatures per package. List candidate spans, new and reused
+     note IDs or plan ranges, grouped decisions, deferrals and gaps. Name the first safe refactor.
+  5. For discovery, reconcile every folder and package with the repository's file count.
+     List each unread file and explain the gap. Count confirmed findings once each. Cite
+     saved notes, or exact ranges for a plan. Separate disproved and unresolved claims.
+     Recommend the first repair and wait for authorization.
+  6. For a diff, link or write its simplicity review in the run document. Include changes
+     outside code. Confirm every change has a reason to ship and every revision was rechecked.
+  7. Group setup findings by rule, including parse failures, severity, effort and choices. Summarize
+     planned changes and checks. Distinguish verified outcomes from blocked checks. Keep details in
+     the run and stop at the requested endpoint.
+done: |-
+  - **Deliverable** State whether the requested outcome was reached. Give ranked findings, coverage, uncertainties and every requested plan or its specific blocker.
+  - **Check** Link each finding to a location and a verified cause or explicit uncertainty. Report policy coverage separately from code quality and account for every unexamined area. A changed requirement needs a fresh design before completion.
 example: |-
-  - **Input** A checkout review covers six files. Two findings flag bank access.
-  - **Action** Trace both findings to their causes and remedies. Check parser coverage and whether a rule confines bank access.
-  - **Result** Both findings trace to `checkout/pay.ts:8`. Route its SDK call through the bank adapter first. No `confine` rule prevents recurrence. Four files are clean. The parser skipped `legacy.ts`, leaving the review incomplete.
+  - **Input** `checkout/pay.ts` is one of six checkout files. Two findings flag direct bank access for a $12 payment.
+  - **Action** Trace both findings to the bank call, compare their remedies and check parser coverage and the rules on bank access.
+  - **Result** One direct debit at line 8 caused both findings. Move it to the bank adapter and verify exactly one $12 debit. No rule restricts bank access. Four files are clean. The review is incomplete because `legacy.ts` failed to parse.

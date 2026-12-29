@@ -1,17 +1,29 @@
 body: |
-  # Who owns an operation?
+  # Which layer owns this operation?
 
-  Split mixed logic at the point where the decision changes. Classify each part in order.
+  Split the operation wherever the rule deciding the answer changes. Apply the first match.
 
-  1. **Domain.** A product rule determines the answer. Stopslop decides which files may
-     be tracked, what counts as stale and which error to show. Keep this with its owner.
-  2. **External.** A named provider determines the contract. Put its requests, credentials,
-     response decoding and retries in the adapter. Keep the decision to call it outside.
-  3. **Std.** The contract survives a change of product and provider. Reading a bounded
-     file beneath an open directory without following links belongs in `packages/io`.
-     Calling a library internally does not make this an external contract.
+  1. **Entrypoint** wires a running program or translates its protocol. Reading the server's
+     port and mapping a refusal to an HTTP response belong here.
+  2. **Std** works unchanged in unrelated products. Bounded file reads, HTTP encoding and a
+     generic client for a third-party API fit `packages/` or `libs/`. Naming a vendor settles nothing.
+  3. **External** needs the field's vocabulary but another product in that field can use it
+     unchanged. A shipping library that computes chargeable weight from a carrier's tariff fits here.
+  4. **Domain** needs this product's decisions, records or use cases. A shop deciding which
+     customers receive free shipping owns that rule.
 
-  Check the standard library, maintained dependencies and existing packages first.
-  Extend a package when the operation fits its contract. Create one for independent
-  callers or a coherent set of operations. Keep isolated helpers local until then.
-  Name packages by subject. They must compile without product imports.
+  Try a second caller and name the inputs it could supply. If the answer still needs local
+  policy, keep that part local. Reuse an existing library first. Create a shared package only
+  for a coherent independent contract. Neither reusable layer may import product code.
+
+  Count signatures by physical package, path, qualified symbol and range. In `shop/rates.ts`,
+  two `quote` overloads, one implementation and one nested callback count as four.
+  Re-exporting `quote` from `shop/index.ts` adds a reference. Ownership can still span
+  several domains inside one physical package.
+
+  A function can contain several operations. In `quote`, reading a bounded file is `std/io`,
+  computing chargeable weight is `external/shipping`, and waiving the fee belongs to Orders.
+  Mark only the portable ranges. Each new annotation carries the run's `workflow_id` and
+  names the proposed owner, for example `packages/io::read_bounded(path, limit)`.
+  Count independent consumers of the same contract. Ten reads with incompatible error
+  and overflow policies do not justify a single file library.

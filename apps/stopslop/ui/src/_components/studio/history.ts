@@ -37,7 +37,7 @@ export function useRead<T>(load: (key: number) => Promise<T>, key?: number, revi
   return { data: state?.data, error: failure && loadError(failure), failure, replace };
 }
 
-function missingRun(error: Error | undefined, id?: number) {
+export function missingRun(error: Error | undefined, id?: number) {
   if (!(error instanceof ApiError) || error.kind !== 'not_found' || error.reason !== 'missing_run')
     return;
   const meta = error.details.metadata;
@@ -65,7 +65,10 @@ export function useHistory(active: boolean, selected?: number) {
 
   function accept(run: Run) {
     set(run);
-    if (list.data) {
+    if (list.data && run.id !== id) {
+      // Starting from a run changes both the list and the previous run's status.
+      retry((n) => n + 1);
+    } else if (list.data) {
       const summary = { id: run.id, name: run.name, status: current(run)?.status ?? 'complete' };
       list.replace(runs.map((row) => (row.id === run.id ? summary : row)));
     }

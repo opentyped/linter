@@ -1,0 +1,19 @@
+description: Verify that a new user can finish each important job in a browser without coaching.
+when: Establishing the baseline or verifying a UI change before reporting.
+skills: [representation/bearing, representation/interface, representation/layout, process/testing]
+goal: |-
+  Give a fresh reviewer a realistic goal, safe data and the starting page. Withhold click
+  instructions. Record the first click, predicted result, confusion and actual outcome.
+  Reproduce each failure. Check the visible result against saved state after reload.
+
+  Exercise a phone, laptop and wide display. Test keyboard and touch, long labels, empty
+  results, pending requests and recovery after failure. Compare spacing and repeated controls.
+  Follow deep links. Check Back, focus, selection, drafts and cancel. Repeat changed journeys
+  with a fresh reviewer. Separate observed results from guesses and missing checks.
+done: |-
+  - **Deliverable** Browser evidence by job and viewport with the observed path, first wrong turn, consequence, owner and retest result.
+  - **Check** Each priority job has a verified outcome or a reproducible failure. A passing result requires every primary action to remain reachable without clipping or losing work.
+example: |-
+  - **Input** `ui/orders/detail.tsx` shows order 42. A reviewer needs to cancel a refund and return to overdue orders.
+  - **Action** Open `/orders?due=late` at 375, 1366 and 3200 pixels. Follow the reviewer’s choices. Cancel, go back and reload.
+  - **Result** The phone loses the filter after Back. Desktop preserves it. Keep the query in the return link, then verify all three widths and confirm no refund was saved.

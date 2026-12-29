@@ -44,7 +44,7 @@ export const Form = styled.form`
   @media (max-width: 810px) {
     padding: 9px;
   }
-  & :is(input, textarea) {
+  details input {
     font: inherit;
     min-width: 0;
     color: inherit;
@@ -59,7 +59,7 @@ export const Form = styled.form`
       background: var(--surface);
     }
   }
-  label {
+  details label {
     ${muted}
     input {
       width: 66px;
@@ -72,22 +72,20 @@ export const Form = styled.form`
 
 export const Fields = styled.div`
   ${row}
+  align-items: flex-start;
   > :first-child {
     flex: 1;
-    font-size: 13px;
-    line-height: 19px;
-    resize: vertical;
-    min-height: 37px;
+    min-width: 0;
   }
-  input:not(:first-child) {
-    width: 23%;
+  > :nth-child(2):not(button) {
+    width: clamp(180px, 30%, 500px);
   }
   @media (max-width: 810px) {
     flex-wrap: wrap;
     > :first-child {
       flex-basis: 100%;
     }
-    input:not(:first-child) {
+    > :nth-child(2):not(button) {
       flex: 1;
     }
   }
@@ -117,15 +115,27 @@ export const Row = styled.div`
   margin-top: 7px;
   flex-wrap: wrap;
   gap: 4px 16px;
-  button {
-    margin-right: auto;
+  > span:first-child {
+    ${muted}
+    margin-right:auto;
   }
 `;
 
 export const Options = styled.details`
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  label {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-end: 8px;
+  }
+  small {
+    display: block;
+    margin-top: 5px;
+    color: var(--soft);
+  }
   summary {
     ${muted} padding: 4px 0;
     cursor: pointer;
@@ -182,6 +192,10 @@ export const Trail = styled.div`
   nav {
     ${breadcrumbs}
     flex: 1;
+    strong {
+      overflow-wrap: anywhere;
+      font-size: 13px;
+    }
     button:disabled {
       font-weight: 600;
       color: var(--ink);
@@ -218,7 +232,7 @@ export const Body = styled.div`
   grid-template-columns: minmax(0, 1fr);
   border-top: 1px solid var(--line);
   &[data-split='true'] {
-    grid-template-columns: minmax(240px, 33%) minmax(0, 1fr);
+    grid-template-columns: minmax(240px, min(30%, 490px)) minmax(0, 1fr);
     @media (max-width: 810px) {
       grid-template-columns: minmax(0, 1fr);
       > div:first-of-type {
@@ -230,12 +244,14 @@ export const Body = styled.div`
 
 const Pane = styled.div`
   overflow: auto;
-  max-height: max(320px, calc(100dvh - 340px));
+  max-height: max(320px, calc(100dvh - 205px));
   overscroll-behavior: contain;
 `;
 
 export const Reader = styled(Pane)`
-  border-left: 1px solid var(--line);
+  &:not(:first-child) {
+    border-left: 1px solid var(--line);
+  }
   @media (max-width: 810px) {
     border-left: none;
   }
@@ -312,13 +328,6 @@ export const FileActions = styled.div`
     padding: 3px 5px;
     min-width: 0;
   }
-  @container (max-width: 400px) {
-    flex-direction: column;
-    gap: 0;
-    button.MuiButton-root {
-      padding: 1px 3px;
-    }
-  }
 `;
 
 export const Copy = styled.button`
@@ -354,9 +363,20 @@ export const Item = styled.div`
   }
 `;
 
+export const Annotations = styled.ul`
+  padding: 6px 12px 6px 34px;
+  background: var(--selected);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  li::marker {
+    color: var(--accent);
+  }
+`;
+
 export const Location = styled.div`
   ${row}
-  padding: 0 12px 4px 34px;
+  padding: 5px 12px;
   gap: 3px;
   span {
     font-size: 11px;
@@ -370,8 +390,5 @@ export const Location = styled.div`
     min-width: 0;
     font-size: 11px;
   }
-  @media (max-width: 810px) {
-    padding-left: 12px;
-    flex-wrap: wrap;
-  }
+  flex-wrap: wrap;
 `;

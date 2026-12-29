@@ -38,6 +38,8 @@ const documents = ['first', 'sdk/guide'].map((id) => ({
   location: '.',
   files: [],
   folders: [],
+  changed: [],
+  stale: false,
   revision: '1',
 }));
 const task = {
@@ -190,26 +192,30 @@ test('Docs keeps the exact editor on Cancel and prompts once per discarded selec
   assert.equal(unload(), false);
 });
 
-const filterTools = (value) => change(find('.tool-strip input[type="search"]'), value);
+const toolGroup = (name) => find('nav button[aria-label="Tools for ' + name + '"]');
+const toggleTools = (name) => act(async () => toolGroup(name).click());
 const selectTool = (name) => act(async () => find('a[href="#/tools/' + name + '"]').click());
 
-test('filtering tools preserves a document draft until an explicit departure', async (t) => {
+test('browsing tool groups preserves a document draft until an explicit departure', async (t) => {
   const state = await mount(t, '#/tools/docs_save');
   await until(editor);
   await click('sdk/guide');
   await until(() => editor()?.textContent === 'saved sdk/guide');
   await editMarkdown();
   const original = editor();
-  await filterTools('docs_read');
-  assert.ok(find('a[href="#/tools/docs_read"]'));
-  assert.equal(find('a[href="#/tools/arch_check"]'), null);
+  assert.equal(toolGroup('documents').getAttribute('aria-expanded'), 'true');
+  await toggleTools('architecture');
+  assert.equal(toolGroup('documents').getAttribute('aria-expanded'), 'false');
+  assert.equal(toolGroup('architecture').getAttribute('aria-expanded'), 'true');
+  assert.equal(find('nav a[href="#/tools/arch_check"]').textContent, 'Run checks');
+  assert.equal(find('nav a[aria-current=page]').textContent, 'Save document');
+  await toggleTools('documents');
   await selectTool('docs_save');
   assert.equal(unload(), true);
   assert.equal(state.prompts, 0);
   await selectTool('docs_read');
   assert.equal(state.prompts, 1);
   assert.equal(location.hash, '#/tools/docs_save');
-  await filterTools('');
   assert.ok(editor() === original);
   assert.equal(editor().textContent, 'draft saved sdk/guide');
   assert.equal(find('.docs-bar strong').textContent, 'sdk/guide');
@@ -220,20 +226,20 @@ test('filtering tools preserves a document draft until an explicit departure', a
   assert.equal(unload(), false);
 });
 
-test('filtering away a pending document save keeps the draft and error on failure', async (t) => {
+test('a pending document save keeps the draft and error when tool navigation fails', async (t) => {
   const state = await mount(t, '#/tools/arch_check');
-  await until(() => find('.tool-strip input'));
-  await filterTools('docs_save');
+  await until(() => button('Check project'));
+  await toggleTools('documents');
+  await selectTool('docs_save');
   await until(editor);
   await editMarkdown();
   const original = editor();
   await click('Save document');
-  await filterTools('no such tool');
-  await sidebar('Skills');
+  await toggleTools('architecture');
+  await selectTool('arch_check');
   await act(async () => state.write.reject(new Error('write failed')));
-  assert.equal(location.hash, '#/tools/arch_check');
+  assert.equal(location.hash, '#/tools/docs_save');
   assert.equal(state.prompts, 0);
-  await filterTools('');
   assert.ok(editor() === original);
   assert.equal(editor().textContent, 'draft saved first');
   assert.match(find('[role="alert"]').textContent, /write failed/);
@@ -248,20 +254,25 @@ test('filtering away a pending document save keeps the draft and error on failur
   assert.equal(unload(), false);
 });
 
-test('filtering tools resumes normal selection after discarding a draft', async (t) => {
+test('Back and Forward restore the tool and its group after discarding a draft', async (t) => {
   const state = await mount(t, '#/tools/arch_check');
-  await until(() => find('.tool-strip input'));
-  await filterTools('docs_save');
+  await until(() => button('Check project'));
+  await toggleTools('documents');
+  await selectTool('docs_save');
   await until(editor);
   await editMarkdown();
-  await filterTools('');
   state.accept = true;
   await selectTool('docs_read');
   await traverse(-1);
+  await until(() => editor()?.textContent === 'saved first');
+  assert.equal(location.hash, '#/tools/docs_save');
+  await traverse(-1);
   assert.equal(location.hash, '#/tools/arch_check');
+  assert.equal(toolGroup('architecture').getAttribute('aria-expanded'), 'true');
   assert.equal(find('h3').textContent, 'arch_check');
-  await filterTools('no such tool');
-  assert.ok(document.body.textContent.includes('No matching tools.'));
+  await traverse(1);
+  assert.equal(location.hash, '#/tools/docs_save');
+  assert.equal(toolGroup('documents').getAttribute('aria-expanded'), 'true');
   assert.equal(state.prompts, 1);
 });
 
@@ -272,7 +283,7 @@ test('Skills restores the history position on canceled Back and Forward', async 
   await until(description);
   await sidebar('Skills');
   await until(editor);
-  await sidebar('Docs');
+  await sidebar('Documents');
   await until(() => editor()?.textContent === 'saved first');
   await traverse(-1);
   await until(() => editor()?.textContent === 'saved skill');
@@ -301,7 +312,7 @@ test('Skills restores the history position on canceled Back and Forward', async 
 test('accepting Back to an earlier Skills entry discards the current draft', async (t) => {
   const state = await mount(t, '#/skills');
   await until(editor);
-  await sidebar('Docs');
+  await sidebar('Documents');
   await until(() => editor()?.textContent === 'saved first');
   await sidebar('Skills');
   await until(() => editor()?.textContent === 'saved skill');
@@ -318,7 +329,7 @@ test('workflow arguments, internal replacements and direct hashes keep distinct 
   const state = await mount(t, '#/workflows/alpha');
   await until(description);
   await change(description(), 'edited');
-  await sidebar('Docs');
+  await sidebar('Documents');
   assert.equal(state.prompts, 1);
   assert.equal(description().value, 'edited');
   assert.equal(unload(), true);
@@ -407,11 +418,12 @@ test('the suggested package review links once and respects unsaved run notes', a
   assert.equal(state.prompts, 2);
 });
 
-test('local workflow tabs retain run notes and guard task drafts on departure', async (t) => {
+test('local workflow links retain run notes and guard task drafts on departure', async (t) => {
   const state = await mount(t, '#/workflows/run:3');
   await until(description);
   await change(description(), 'evidence');
-  await click('tasks');
+  await sidebar('Tasks');
+  assert.equal(find('nav a[aria-current=page]').textContent, 'Tasks');
   assert.equal(location.hash, '#/workflows/tasks/ui/check');
   assert.equal(description().value, 'saved task');
   assert.equal(state.prompts, 0);
@@ -420,8 +432,9 @@ test('local workflow tabs retain run notes and guard task drafts on departure', 
   assert.equal(state.prompts, 1);
   assert.equal(description().value, 'in progress');
   await click('Reset');
-  await click('runs');
+  await sidebar('Runs');
   await until(() => description()?.value === 'evidence');
+  assert.equal(find('nav a[aria-current=page]').textContent, 'Runs');
   assert.equal(state.prompts, 1);
   await sidebar('Skills');
   assert.equal(state.prompts, 2);
@@ -440,20 +453,20 @@ test('a pending skill save holds navigation and a failure preserves the draft an
   assert.equal(state.prompts, 0);
   assert.ok(editor() === original);
   await click('Save skill');
-  await sidebar('Docs');
+  await sidebar('Documents');
   assert.equal(location.hash, '#/skills/ui/edit');
   assert.equal(unload(), true);
   assert.equal(state.prompts, 0);
   await act(async () => state.write.reject(new Error('write failed')));
   assert.match(find('[role="alert"]').textContent, /write failed/);
   assert.equal(state.prompts, 0);
-  await sidebar('Docs');
+  await sidebar('Documents');
   assert.equal(state.prompts, 1);
   assert.ok(editor() === original);
   assert.equal(editor().textContent, 'draft saved skill');
   assert.match(find('[role="alert"]').textContent, /write failed/);
   state.accept = true;
-  await sidebar('Docs');
+  await sidebar('Documents');
   await until(() => editor()?.textContent === 'saved first');
   assert.equal(state.prompts, 2);
   assert.equal(unload(), false);
@@ -492,7 +505,7 @@ test('a new document save finishes before following the requested destination', 
   const state = await mount(t, '#/docs/first');
   await until(editor);
   await draftDocument();
-  await sidebar('Docs');
+  await sidebar('Documents');
   assert.equal(state.prompts, 0);
   assert.equal(find('.docs-meta input').value, newDocument.id);
   await click('Save document');
@@ -513,7 +526,7 @@ test('a new document save finishes before following the requested destination', 
 test('Back wins when a new document save finishes before the blocked render', async (t) => {
   const state = await mount(t, '#/skills');
   await until(editor);
-  await sidebar('Docs');
+  await sidebar('Documents');
   await until(() => editor()?.textContent === 'saved first');
   await draftDocument();
   await click('Save document');
@@ -535,7 +548,7 @@ test('Back wins when a new document save finishes before the blocked render', as
 test('a stale document write cancels a pending Back and protects the conflict', async (t) => {
   const state = await mount(t, '#/skills');
   await until(editor);
-  await sidebar('Docs');
+  await sidebar('Documents');
   await until(() => editor()?.textContent === 'saved first');
   const original = editor();
   await editMarkdown();
@@ -610,7 +623,7 @@ test('a delayed Back restoration keeps later workflow selections in sync', async
   assert.equal(location.hash, '#/workflows/alpha');
   assert.equal(description().value, 'edited alpha');
   state.accept = true;
-  await click('tasks');
+  await sidebar('Tasks');
   assert.equal(state.prompts, 2);
   assert.equal(description().value, 'saved task');
   assert.equal(location.hash, '#/workflows/tasks/ui/check');
@@ -634,7 +647,7 @@ for (const [steps, hash] of [
     assert.deepEqual(restore.mock.calls[0].arguments, [steps]);
     assert.equal(state.prompts, 1);
     state.accept = true;
-    await click('tasks');
+    await sidebar('Tasks');
     assert.equal(state.prompts, 2);
     assert.equal(description().value, 'saved task');
     assert.equal(location.hash, hash);
@@ -651,7 +664,7 @@ test('reselecting Docs during a save keeps the new document address', async (t) 
   await until(editor);
   await draftDocument();
   await click('Save document');
-  await sidebar('Docs');
+  await sidebar('Documents');
   assert.equal(unload(), true);
   await act(async () => state.write.resolve(Response.json(newDocument)));
   await until(() => find('.docs-bar strong')?.textContent === newDocument.id);
@@ -663,7 +676,7 @@ test('reselecting Docs during a save keeps the new document address', async (t) 
 test('a native replacement without the Navigation API leaves a cancelled draft in place', async (t) => {
   const state = await mount(t, '#/skills');
   await until(editor);
-  await sidebar('Docs');
+  await sidebar('Documents');
   await until(() => editor()?.textContent === 'saved first');
   await sidebar('Skills');
   await until(() => editor()?.textContent === 'saved skill');
@@ -736,7 +749,7 @@ test('cancelling a replacement after Back restores the workflow and its history 
   assert.equal(location.hash, '#/docs/documents/first');
 });
 
-test('Docs tabs keep a single workspace and protect full-width edits on departure', async (t) => {
+test('Knowledge links keep a single workspace and protect full-width edits on departure', async (t) => {
   const state = await mount(t, '#/docs/documents/first');
   await until(editor);
   await click('Preview');
@@ -745,7 +758,7 @@ test('Docs tabs keep a single workspace and protect full-width edits on departur
   await editMarkdown();
   await act(async () => find('button[aria-label="Hide list"]').click());
   assert.equal(find('button[aria-label="Show list"]').getAttribute('aria-expanded'), 'false');
-  await click('Annotations');
+  await sidebar('Annotations');
   assert.equal(state.prompts, 1);
   assert.equal(editor().textContent, 'draft saved first');
   assert.equal(find('[data-view]').dataset.view, 'Write');
@@ -754,19 +767,17 @@ test('Docs tabs keep a single workspace and protect full-width edits on departur
     find('aside.docs-library').id,
   );
   state.accept = true;
-  await click('Annotations');
+  await sidebar('Annotations');
   await until(() => find('input[aria-label="Search annotations"]'));
   assert.equal(location.hash, '#/docs/annotations');
-  assert.equal(
-    find('[role=tab][aria-selected=true]').getAttribute('aria-controls'),
-    find('[role=tabpanel]:not([hidden])').id,
-  );
-  assert.equal(find('nav a[title="Docs"]').getAttribute('aria-current'), 'page');
-  await click('Templates');
+  assert.equal(find('nav a[aria-current=page]').textContent, 'Annotations');
+  assert.equal(find('.viewport').getAttribute('aria-label'), 'Annotations');
+  assert.equal(find('[role=tablist]'), null);
+  await sidebar('Templates');
   await until(() => button('note'));
   await click('note');
   assert.equal(location.hash, '#/docs/templates/note');
-  await click('Documents');
+  await sidebar('Documents');
   await until(editor);
   assert.equal(location.hash, '#/docs/documents/first');
 });
@@ -808,7 +819,7 @@ test('a new project can open its goal while the template request is still pendin
   assert.equal(unload(), true);
 });
 
-test('retry fetches a missing template and keeps the document address across tabs', async (t) => {
+test('retry fetches a missing template and keeps the document address across views', async (t) => {
   const existing = resources['/api/templates'];
   t.after(() => {
     resources['/api/templates'] = existing;
@@ -820,9 +831,9 @@ test('retry fetches a missing template and keeps the document address across tab
   await click('Retry templates');
   await until(editor);
   assert.equal(editor().textContent, 'saved sdk/guide');
-  await click('Templates');
+  await sidebar('Templates');
   await until(() => button('note'));
-  await click('Documents');
+  await sidebar('Documents');
   await until(editor);
   assert.equal(location.hash, '#/docs/documents/sdk/guide');
   assert.equal(editor().textContent, 'saved sdk/guide');

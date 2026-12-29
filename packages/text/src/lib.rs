@@ -1,6 +1,12 @@
-//! Text as code writes it, beside the standard library's `str`: the words of a name and its case,
-//! the names in a text, a term said by itself, a name inside another, the parts of a text outside
-//! its groups, a text on one line, and a text shortened to whole lines.
+//! Split and format identifiers, match terms, and shorten text to whole lines.
+//!
+//! ```
+//! use text::Case;
+//!
+//! let name = "parseHTTPResponse";
+//! assert!(!Case::Snake.holds(name));
+//! assert_eq!(Case::Snake.write(name), "parse_http_response");
+//! ```
 
 mod case;
 mod flat;

@@ -35,6 +35,22 @@ pub(super) async fn json<T: Serialize + 'static>(
         .await
 }
 
+/// Record the public action and run link even if the HTTP client disconnects during a write.
+pub(super) async fn change<T: Serialize + 'static>(
+    state: Arc<AppState>,
+    operation: &'static str,
+    perform: impl FnOnce(&AppState, &mut toolbox::activity::Target) -> anyhow::Result<T>
+    + Send
+    + 'static,
+) -> Reply<T> {
+    json(state, Work::Serial, move |state| {
+        Ok(state.tools.journal.record(&state.directory, operation, |link| {
+            perform(state, link).map_err(::error::Error::from)
+        })?)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::{AppState, Reply, Work, json};

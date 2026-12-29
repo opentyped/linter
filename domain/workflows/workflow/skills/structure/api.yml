@@ -78,3 +78,11 @@ body: |
   - In CI, regenerate and build each client. Test the same requests and responses
     across languages. Fail on stale contracts or checked-in generated files.
   - For Protobuf APIs, generate clients directly from the `.proto` files.
+
+  ## Verify the public contract
+
+  - Through the real router and isolated database, exercise protected requests without
+    a session and with insufficient permissions. Supply valid paths. Check the expected
+    401 or 403 and that neither request writes data.
+  - Compare the served and exported OpenAPI operations. Check the generated client against
+    real consumers. Track protected routes from the contract so new actions get coverage.

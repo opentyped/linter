@@ -105,6 +105,8 @@ jobs:
             cd "$RUNNER_TEMP/checkout"
             git init -q
             test ! -e stopslop/stopslop.db
+            XDG_CACHE_HOME=$(mktemp -d)
+            export XDG_CACHE_HOME
             stopslop check
             test ! -e stopslop/stopslop.db
           )

@@ -1,12 +1,13 @@
 //! Dependency direction at layer boundaries, with file evidence for a selected path.
 use std::{
+    cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
     fmt::Write as _,
     path::Path,
 };
 
 use anyhow::Result;
-use arch::{Arch, Linter};
+use arch::{Arch, Linter, levels};
 use graph::{Reference, Ties};
 use host::{Report, Repository};
 use spec::{
@@ -19,10 +20,12 @@ const RULES: &[&str] = &["uses", "flow", "cycles"];
 pub(crate) fn render(arch: &Arch, path: Option<&str>) -> Result<String> {
     let scope = path.map(|p| arch.root.existing(p)).transpose()?.unwrap_or_default();
     let (repository, mut report) = Linter::locked(arch)?.inspect(RULES)?;
-    let edges = Edges::collect(&repository, &scope);
+    let places = repository.places();
+    let edges = Edges::collect(&repository, &places, &scope);
     edges.filter(&scope, &mut report);
     let mut text = String::new();
     findings(&report, &mut text)?;
+    levels(&repository, &places, &scope, &mut text)?;
     edges.show(&mut text)?;
     edges.policy(&repository.spec, &scope, &mut text)?;
     Ok(text)
@@ -58,13 +61,12 @@ impl Counts {
 }
 
 impl Edges {
-    fn collect(repo: &Repository, scope: &str) -> Self {
+    fn collect(repo: &Repository, places: &Places, scope: &str) -> Self {
         let graph = &repo.graph;
-        let places = repo.places();
         let mut edges = Self::default();
         for file in &graph.files {
             if within(&file.path, scope) {
-                edges.include(&places, &file.path);
+                edges.include(places, &file.path);
             }
         }
         for (source, target, reference) in Ties::references(graph) {
@@ -74,9 +76,9 @@ impl Edges {
                 continue;
             }
             if !scope.is_empty() {
-                edges.detail(&places, from, to, reference);
+                edges.detail(places, from, to, reference);
             }
-            if let Some(pair) = boundary(&places, from, to) {
+            if let Some(pair) = boundary(places, from, to) {
                 edges.layers.entry(pair).or_default().add(reference);
             }
         }
@@ -163,6 +165,56 @@ impl Edges {
         }
         Ok(())
     }
+}
+
+// Use the full graph even for a single file so ranks agree with the map.
+fn levels(repo: &Repository, places: &Places, scope: &str, text: &mut String) -> Result<()> {
+    let units = levels::units(repo, places, &Ties::of(&repo.graph))?;
+    let mut selected: Vec<_> = units
+        .iter()
+        .filter(|unit| {
+            unit.files.iter().any(|id| within(&repo.graph.files[id.index()].path, scope))
+        })
+        .collect();
+    if selected.is_empty() {
+        writeln!(
+            text,
+            "No non-test source was parsed here. Check language coverage with `stopslop gaps` before judging dependencies."
+        )?;
+        return Ok(());
+    }
+    writeln!(text, "\nDependency rows (caller -> direct dependencies, row 0 at the bottom)")?;
+    selected.sort_by_key(|unit| Reverse(unit.rank));
+    for unit in selected.iter().take(60) {
+        row(text, unit, &units)?;
+    }
+    if selected.len() > 60 {
+        writeln!(text, "Showing 60 of {} units. Narrow the path for more.", selected.len())?;
+    }
+    Ok(())
+}
+
+fn row(text: &mut String, unit: &levels::Unit, units: &[levels::Unit]) -> Result<()> {
+    let level = unit.level.map_or_else(|| "unclassified".to_owned(), |l| l.to_string());
+    let layer = unit.chain.to_string();
+    let name = match unit.chain.names().last() {
+        Some(last) if last.as_str() == unit.name => layer,
+        Some(_) => format!("{layer} ({})", unit.name),
+        None => unit.name.clone(),
+    };
+    write!(text, "{} {level} {name}", unit.rank)?;
+    for (i, &id) in unit.uses.iter().enumerate() {
+        let target = &units[id];
+        let warning = match (unit.level, target.level) {
+            _ if target.rank == unit.rank => " (cycle)",
+            (Some(from), Some(to)) if to > from => " (upward)",
+            _ => "",
+        };
+        let separator = if i == 0 { " -> " } else { ", " };
+        write!(text, "{separator}{}{warning}", target.name)?;
+    }
+    writeln!(text)?;
+    Ok(())
 }
 
 fn within(path: &str, scope: &str) -> bool {

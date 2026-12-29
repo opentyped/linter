@@ -37,7 +37,18 @@ async function responseBody<T>(
 
 export const getMap = (signal: AbortSignal) => responseBody(client.GET(MAP, { signal }));
 
-export const getProblems = (signal: AbortSignal) => responseBody(client.GET(PROBLEMS, { signal }));
+export function getProblems(signal: AbortSignal, reuse: boolean) {
+  const headers = { 'Cache-Control': reuse ? 'max-age=60' : 'no-cache' };
+  return responseBody(client.GET(PROBLEMS, { signal, headers }));
+}
+
+export function listLogs(signal: AbortSignal, before?: number) {
+  return before === undefined
+    ? responseBody(client.GET('/api/logs', { signal }))
+    : responseBody(
+        client.GET('/api/logs/before/{id}', { signal, params: { path: { id: before } } }),
+      );
+}
 
 export const getArchitecture = (signal: AbortSignal) =>
   responseBody(client.GET('/api/architecture', { signal }));
@@ -89,6 +100,12 @@ export const catalogSave = 'catalog_save';
 export const listAnnotations = (signal: AbortSignal) =>
   responseBody(client.GET('/api/annotations', { signal }));
 
+export const getAnnotationTarget = (
+  path: string,
+  scope: 'file' | 'directory',
+  signal: AbortSignal,
+) => responseBody(client.POST('/api/annotation-targets', { body: { path, scope }, signal }));
+
 export const createAnnotation = (body: AnnotationInput) =>
   responseBody(client.POST('/api/annotations', { body }));
 
@@ -118,9 +135,9 @@ export const getDoc = (id: string) =>
 export const putDoc = (body: Schema['DocsPutRequest']) =>
   responseBody(client.PUT('/api/docs/{id}', { params: { path: { id: body.id } }, body }));
 
-export async function rawTool(name: string, body: Record<string, unknown>) {
+export async function rawTool(name: string, body: Record<string, unknown>, signal?: AbortSignal) {
   const { result } = await responseBody(
-    client.POST('/api/tools/{name}', { params: { path: { name } }, body }),
+    client.POST('/api/tools/{name}', { params: { path: { name } }, body, signal }),
   );
   return result;
 }

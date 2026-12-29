@@ -1,13 +1,19 @@
-import { trimWhitespace, trimWhitespaceEnd } from '@/_components/markdown/whitespace';
+import {
+  trimWhitespace,
+  trimWhitespaceEnd,
+  withoutWhitespace,
+} from '@/_components/markdown/whitespace';
+import { trackedIssue } from '@/_components/path/model';
 import { ApiError, getDoc, listDocs, listTemplates, putDoc, type Schema } from '@/api/http';
+import { validDocumentId } from '@/api/routes';
 
 export type Document = Schema['Document'];
 
-export type Summary = Schema['DocumentSummary'];
+export type Summary = Catalog['documents'][number];
 
 export type Template = Schema['DocumentTemplate'];
 
-export type Draft = Pick<Document, 'id' | 'template' | 'body' | 'files' | 'folders' | 'location'>;
+export type Draft = Omit<Schema['DocumentInput'], 'revision'> & Schema['DocumentLinks'];
 
 export type Catalog = Schema['DocumentList'] & { templates: Template[] };
 
@@ -16,6 +22,12 @@ export type Session = { draft: Draft; base?: Document; incoming?: Document };
 export { getDoc as read, listDocs as list, listTemplates as templates };
 
 export const slug = (id: string) => id.trim().replace(/\.md$/, '');
+
+export const workflowTemplate = 'workflow';
+
+export function managedRun({ template, workflow_id }: Summary | Draft) {
+  if (template === workflowTemplate && workflow_id && workflow_id > 0) return workflow_id;
+}
 
 function write({ draft, base }: Session) {
   const { id, template, body, files } = draft;
@@ -26,6 +38,7 @@ function write({ draft, base }: Session) {
     files,
     location: draft.location,
     folders: draft.folders,
+    workflow_id: draft.workflow_id ?? undefined,
     revision: base?.revision,
   });
 }
@@ -86,6 +99,7 @@ export function dirty({ base, draft }: Session) {
   if (!base) return true;
   return (
     draft.location !== base.location ||
+    (draft.workflow_id ?? undefined) !== (base.workflow_id ?? undefined) ||
     draft.template !== base.template ||
     draft.body !== base.body ||
     associationsChanged(base, draft)
@@ -99,11 +113,7 @@ export function reconcile(session: Session, current: Document): Session {
 }
 
 export function validPath(path: string) {
-  return (
-    new TextEncoder().encode(path).length <= 4096 &&
-    !/[\\:\p{Cc}]|\.(db|sqlite3?)$/iu.test(path) &&
-    path.split('/').every((part) => part && !/[. ]$/.test(part) && part.toLowerCase() !== '.git')
-  );
+  return !trackedIssue(path, 'file');
 }
 
 function structure(body: string, template: Template) {
@@ -148,18 +158,17 @@ function checkSections(lines: string[], sections: string[]) {
     if (level === 1) return 'Use a single title.';
     if (level === 0) pending = '';
     if (level === 2) {
-      if (pending) return 'Add content under ## ' + pending;
+      if (pending) return `Add content under “${pending}”.`;
       if (!sections.includes(name)) continue;
-      if (name !== sections[index++])
-        return 'Use these sections once, in order — ' + sections.join(', ');
+      const next = sections[index++];
+      if (!next) return `Remove the duplicate “${name}” section.`;
+      if (name !== next) return `Place “${next}” before “${name}”.`;
       pending = name;
     }
   }
-  return pending ? 'Add content under ## ' + pending : missingSection(sections[index]);
-}
-
-function missingSection(next?: string) {
-  return next && 'Add the heading ## ' + next;
+  if (pending) return `Add content under “${pending}”.`;
+  const next = sections[index];
+  if (next) return `Add the “${next}” section.`;
 }
 
 function associationsChanged(base: Document, draft: Draft) {
@@ -172,18 +181,16 @@ function associationsChanged(base: Document, draft: Draft) {
 }
 
 function needsCorrection(base: Document, draft: Draft) {
-  const content = (text: string) => text.replace(/\p{White_Space}/gu, '');
   const changedSources = base.stale && (!base.template_violation || base.changed.length > 0);
   return (
     (changedSources || associationsChanged(base, draft)) &&
-    content(base.body) === content(draft.body)
+    withoutWhitespace(base.body) === withoutWhitespace(draft.body)
   );
 }
 
 export function problem({ draft, base }: Session, template: Template, catalog: Catalog) {
   const id = slug(draft.id);
-  if (id.length > 256 || !/^[\w-]+(?:\/[\w-]+)*$/.test(id))
-    return 'Use a document ID like api/auth.';
+  if (!validDocumentId(id)) return 'Use a document ID like api/auth.';
   if ((id === 'goal') !== (template.id === 'goal')) return 'Use goal for the project goal only.';
   if (!base && catalog.documents.some((doc) => slug(doc.id) === id))
     return 'This document ID already exists.';
@@ -204,6 +211,8 @@ export function associationIssue(draft: Draft, template: Template, catalog: Cata
     return 'Remove or replace the missing folder.';
   if (draft.files.length < template.min_files) return 'Link one file.';
   if (draft.files.length > template.max_files) return 'Too many linked files.';
+  if (draft.files.some((path) => !validPath(path)))
+    return 'Remove or replace the invalid file path.';
 }
 
 export function sectionNames(starter: string) {

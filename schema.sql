@@ -15,13 +15,25 @@ CREATE TABLE IF NOT EXISTS docs_templates (
 
 -- [documents]
 -- hashes contains the reviewed paths, directories and file digests.
+-- Run documents have no sources. Their hashes JSON holds a small workflow preview.
 CREATE TABLE IF NOT EXISTS docs_documents (
     id TEXT PRIMARY KEY,
     template TEXT NOT NULL,
     body TEXT NOT NULL,
     hashes TEXT NOT NULL,
-    generation INTEGER NOT NULL
+    generation INTEGER NOT NULL,
+    workflow_id INTEGER REFERENCES workflow_run(id) ON DELETE SET NULL
 ) STRICT;
+
+CREATE INDEX IF NOT EXISTS docs_workflow ON docs_documents (workflow_id, id);
+
+-- Ordinary saves, including older clients, always replace the template.
+CREATE TRIGGER IF NOT EXISTS protect_workflow_document
+BEFORE UPDATE OF template ON docs_documents
+WHEN OLD.template = 'workflow' AND json_type(OLD.hashes, '$.workflow') = 'object'
+BEGIN
+    SELECT RAISE(ABORT, 'Use the workflow runner to update a run document');
+END;
 
 -- [runs]
 -- A run keeps its frozen instructions even after a catalog edit.
@@ -62,13 +74,15 @@ BEGIN
 END;
 
 -- [annotations]
--- A review points to inclusive, one-based lines. The digest covers that range.
+-- The digest covers inclusive lines, the file bytes or the visible files under a directory.
+-- Whole targets use 1 for both line columns to support databases created before scope.
 -- Paths survive file deletion and index rebuilds so a stale note can be reviewed.
 CREATE TABLE IF NOT EXISTS annotation (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     subject TEXT NOT NULL CHECK (length(subject) BETWEEN 1 AND 80),
     note TEXT NOT NULL CHECK (length(note) BETWEEN 1 AND 4000),
     path TEXT NOT NULL,
+    scope TEXT NOT NULL DEFAULT 'lines' CHECK (scope IN ('lines', 'file', 'directory')),
     start_line INTEGER NOT NULL CHECK (start_line >= 1),
     end_line INTEGER NOT NULL CHECK (end_line >= start_line),
     digest TEXT NOT NULL CHECK (length(digest) = 64),
@@ -79,6 +93,33 @@ CREATE TABLE IF NOT EXISTS annotation (
 CREATE INDEX IF NOT EXISTS annotation_path ON annotation (path, start_line);
 CREATE INDEX IF NOT EXISTS annotation_subject ON annotation (subject);
 CREATE INDEX IF NOT EXISTS annotation_workflow ON annotation (workflow_id);
+
+-- A line-only client validates just the first line of a file or directory note.
+-- Writers that verified the whole target release this guard inside their transaction.
+CREATE TRIGGER IF NOT EXISTS protect_annotation_edit
+BEFORE UPDATE OF generation ON annotation WHEN OLD.scope <> 'lines'
+BEGIN
+    SELECT RAISE(ABORT, 'Update Stopslop to edit file and directory notes');
+END;
+
+CREATE TRIGGER IF NOT EXISTS protect_annotation_delete
+BEFORE DELETE ON annotation WHEN OLD.scope <> 'lines'
+BEGIN
+    SELECT RAISE(ABORT, 'Update Stopslop to delete file and directory notes');
+END;
+
+-- [logs]
+-- Public operation names and outcomes only. The cursor survives retention and reindexing.
+CREATE TABLE IF NOT EXISTS activity_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp_ms INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    origin TEXT NOT NULL CHECK (origin IN ('cli', 'mcp', 'ui')),
+    operation TEXT NOT NULL,
+    workflow_id INTEGER,
+    position INTEGER,
+    error_kind TEXT
+) STRICT;
 
 -- [index]
 -- This section alone determines the disposable code index version.

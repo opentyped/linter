@@ -1,6 +1,12 @@
-description: "Implement one planned change and check its behavior against the baseline."
-when: "The planned increment requires a source or configuration change."
+description: Implement one authorized change and compare it with the baseline.
+when: A planned increment requires a source or configuration change.
 skills:
+  - representation/examples
+  - structure/simplicity
+  - behavior/lifecycle
+  - structure/auditability
+  - purpose/value
+  - structure/services
   - structure/responsibility
   - process/conventions
   - process/compliance
@@ -16,22 +22,25 @@ skills:
   - behavior/errors
   - process/refactoring
   - structure/modules
-goal: |
-  Before editing a type, check its responsibility and an example call. Record missing
-  boundaries in the task note. Identify the owner of any operation outside them first.
-  Follow sibling conventions and resolve inconsistencies before adding another variant.
-  Check placement before adding or moving files. Reuse existing parts and preserve unrelated
-  behavior and policy.
-  For decomposition, build the simplest parts first with executable public examples. Compose
-  them to replace the old logic. List the parts, examples, composed operations and original
-  exits. Replay real inputs against the baseline.
-  Exercise affected cases and run applicable builds and tests. Record unexpected differences.
-  Keep behavior fixes separate. Capture a reproducer for each new defect before correcting it.
-done: >-
-  Show where the proposal is implemented and which tests pass. Rerun any tests from `change/tests`. Each extracted
-  part has a passing example. The composition covers every original exit. Record new defects
-  separately with their scope and evidence.
+  - structure/models
+  - process/configuration
+  - structure/ports
+  - structure/transactions
+  - structure/flow
+  - process/testing
+goal: |-
+  Check each new branch, option and dependency against a named current use case or failure. Reuse established guarantees. Keep setup and repair in their designated operations.
+
+  1. Before editing, verify a recorded independent structure decision and permission to implement this increment. Stop if either is missing. Check owners, paths, allowed imports and the evidence that a sibling can be added and removed.
+  2. For each affected type, check its responsibility against a concrete call. Record missing boundaries in the task note and assign outside operations to their owners. Resolve conflicting sibling conventions before adding a variant.
+  3. Reuse existing parts and preserve unrelated behavior and policy. For a split, build the simplest parts first with executable public examples. Compose them and map each original exit to the new flow.
+  4. Add or update a runnable public example for each affected std or external package. Run it and check the result.
+  5. Remove temporary diagnostics. Retain only deep public scenarios and unit tests explicitly approved by the user. Preserve existing tests.
+  6. Replay real inputs against the baseline. Build affected targets and rerun relevant tests, including cases from `change/tests`. Record unexpected differences. Stop on a changed requirement and restart from the revised brief before making further changes. Capture a reproducer for each new defect and keep fixes separate.
+done: |-
+  - **Deliverable** A mapping from the recorded decision to changed files, operations, examples and test results, with separate evidence and scope for new defects.
+  - **Check** Permission and the independent decision preceded edits. Each extracted part's example passes, the composition covers every original exit and baseline differences are accounted for.
 example: |-
-  - **Input** Split parcel pricing without changing its known rejection of 20 kg parcels.
-  - **Action** Extract `weight(kg)` and `rate(weight)` with runnable examples. In `quote(kg)`, return weight errors before pricing.
-  - **Result** Before and after — `quote(-1) → invalid`, `quote(19) → $8`, `quote(20) → overweight`. The last case reproduces the separate limit bug.
+  - **Input** `src/parcel.rs` rejects 20 kg although the tariff includes it. The recorded independent decision separates weight validation from pricing. Permission covers only that split.
+  - **Action** Give `weight(kg)` and `rate(weight)` executable examples. In `quote(kg)` return weight errors before pricing. Replay domestic quotes for −1, 19 and 20 kg.
+  - **Result** Before and after, `quote(-1)` returns `invalid`, `quote(19)` returns `$8` and `quote(20)` returns `overweight`. The last case remains a separate limit defect.

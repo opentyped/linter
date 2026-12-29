@@ -1,18 +1,29 @@
-description: "Check whether each type, trait and module represents one clear idea."
-when: "The review covers a type, package or its responsibilities."
-skills: [structure/responsibility, structure/concepts, process/review]
-goal: |
-  Inventory all types, traits and modules before judging them. Define each in one domain sentence
-  or explain why you cannot. List the state it owns, the rule it enforces, its operations, inputs
-  and outputs. Count the concepts needed to understand it and explain whether each is simpler.
-  Check for operations using unrelated fields, independent reasons to change, mode switches,
-  borrowed state carried across steps and meanings clear only from a caller. Recommend changes
-  without making them.
-done: >-
-  Report counts examined and judged simple. Lead with the worst exception. For each rejection,
-  show the evidence and cause. Justify removal or define each simpler replacement in one domain
-  sentence and assign its share of the work.
+description: Decide which types, traits and modules represent one clear concept.
+when: Existing types and modules need comparison with the model derived from requirements.
+skills:
+  - structure/responsibility
+  - structure/concepts
+  - structure/models
+  - process/independence
+  - process/review
+goal: |-
+  1. Use the caller questions and primary model recorded before source review. Compare the agreed owners with actual declarations. Inventory every type, trait and module before
+     judging any.
+  2. Start with simple values. Define each concept in one domain sentence or explain why it lacks
+     one. List its guarantee, state, operations, inputs and results. Count the concepts it needs and
+     test whether each is simpler.
+  3. Challenge each inherited owner against requirements. Separate model rules, collection
+     operations, lookups, storage and use cases. Flag ownership gaps, overlap and cycles. Check for
+     unrelated fields, separate reasons to change, mode switches and borrowed state passed between
+     steps.
+  4. Check the two independent name readings. For new or revised names, give two fresh readers only
+     the names, separately and without tools. Record predicted operations and confidence before
+     comparison. Block if either reading is missing.
+  5. Check external promises before proposing removal. Leave the code unchanged.
+done: |-
+  - **Deliverable** Lead with the worst mismatch and first repair. Count concepts reviewed and judged simple. Justify a keep, move, split or remove decision for each discrepancy.
+  - **Check** Cite evidence for every retained concept. Define each replacement, assign its operations and give real calls and expected results to preserve.
 example: |-
-  - **Input** Billing has four types, including `Invoice`.
-  - **Action** Define each type in one sentence. Trace which fields `total()` and `paginate()` use and what changes each result.
-  - **Result** Three types are simple. `Invoice.total()` uses lines and tax rates. Move `paginate()` to a print layout that fits rows to pages using paper size and font.
+  - **Input** `billing/invoice.py` defines four types. An invoice totals two $10 lines with 5% tax and paginates them for printing.
+  - **Action** Trace the fields read by `total()` and `paginate()`. Change the page capacity from two rows to one and compare the totals and page counts.
+  - **Result** Three of four types have one responsibility. The total stays $21 while the page count rises from one to two. Split printing into a layout that owns page size and font. Keep tax on the invoice.

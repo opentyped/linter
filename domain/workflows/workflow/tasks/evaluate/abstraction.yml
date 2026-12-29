@@ -1,24 +1,25 @@
-description: "Find operations that callers can use through one contract."
-when: "The review covers duplicate operations, polymorphism or shared interfaces."
+description: Find operations that can share a contract.
+when: A review covers similar operations, polymorphism or shared interfaces.
 skills:
   - structure/interfaces
   - structure/concepts
+  - structure/models
   - process/review
   - structure/simplicity
   - representation/naming
-goal: |
-  List the selected types, their operations and consumers. Search the repository for related
-  methods and similar code, even under different names. Compare collections with their members
-  too.
-  Check that inputs, results, partial results, exhaustion and failures mean the same thing. Try
-  standard interfaces first. Reject matches that would change behavior.
-  For each viable group, show the signature, how each member fits, one shared caller and the code
-  it could drop. Use an established domain term if it fits. Read it in the caller’s namespace.
-  Propose the contract without changing code.
-done: >-
-  Give each group one meaning, name its members and show the caller benefit or why they must stay
-  separate. Rank viable groups by how much they simplify.
+  - structure/ports
+  - structure/isolation
+goal: |-
+  1. List the types, operations and consumers in scope. Look across packages for the same behavior
+     under different names. Compare collections with their members.
+  2. Try standard interfaces first. Compare inputs, results, partial progress, exhaustion and
+     failures on the same cases. Reject any match that changes a caller’s outcome.
+  3. Propose a signature for each viable group. Show how each member fits, how the name reads at a
+     call site and which caller code disappears. Leave the code unchanged.
+done: |-
+  - **Deliverable** Rank shared contracts by the work they save. Give each contract’s meaning, members, signature and a real caller.
+  - **Check** Trace a boundary case for every member and give a distinguishing example for operations that must stay separate.
 example: |-
-  - **Input** A Go importer counts rows in files and uploaded bytes with separate loops.
-  - **Action** Compare how both loops handle a final read that returns bytes and an error. Check each source against `io.Reader`.
-  - **Result** Both process the bytes first. `countRows(r io.Reader)` accepts `file` and `bytes.NewReader(upload)`, removing the source switch and duplicate loop.
+  - **Input** `internal/importer/count.go` counts rows in files and uploaded bytes with separate loops. Both inputs contain `a\nb\n`.
+  - **Action** Trace one reader returning `b\n` with the end-of-file error and another returning the error on its next read.
+  - **Result** Processing bytes first gives two rows for both sources. Checking the error first loses row `b` in the first case. Share one `countRows(r io.Reader)` loop.

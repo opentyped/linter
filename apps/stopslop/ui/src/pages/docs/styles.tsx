@@ -21,7 +21,6 @@ export const DocsPage = styled(LibraryFrame)`
     padding: 16px 20px 10px;
     border: 0;
   }
-  .docs-browser,
   .docs-options {
     padding: 6px;
     border: 1px solid var(--docs-border);
@@ -29,14 +28,6 @@ export const DocsPage = styled(LibraryFrame)`
     overflow: auto;
     max-height: 230px;
     flex: none;
-  }
-  .docs-browser {
-    font-size: 12px;
-  }
-  .docs-browser .docs-row {
-    position: sticky;
-    top: -6px;
-    background: var(--surface);
   }
   .docs-work > [role='alert'],
   .docs-warning,
@@ -49,7 +40,6 @@ export const DocsPage = styled(LibraryFrame)`
     overflow: auto;
     flex: none;
   }
-  .docs-warning,
   [data-changed='true'] {
     color: light-dark(#995100, #ffbd76);
     font-size: 12px;
@@ -100,12 +90,6 @@ export const DocsPage = styled(LibraryFrame)`
     .docs-markdown {
       margin-inline: 12px;
     }
-    .docs-files form {
-      flex-wrap: wrap;
-    }
-    .docs-files input {
-      flex-basis: 130px;
-    }
   }
   .docs-meta p {
     overflow-wrap: anywhere;
@@ -113,11 +97,47 @@ export const DocsPage = styled(LibraryFrame)`
   .docs-meta {
     flex: none;
   }
-  .docs-browser code {
-    overflow-wrap: anywhere;
-  }
   .docs-warning {
-    max-height: 120px;
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--plane);
+    line-height: 20px;
+    max-height: 152px;
+    margin-bottom: 10px;
+    color: var(--ink);
+    font-size: 13px;
+    svg {
+      color: light-dark(#a05a00, #ffbd76);
+    }
+    div {
+      min-width: 0;
+      flex: 1;
+    }
+    a,
+    summary {
+      color: var(--docs-blue);
+      cursor: pointer;
+      font-weight: 500;
+    }
+    a {
+      margin-left: 6px;
+      white-space: nowrap;
+    }
+    summary {
+      width: fit-content;
+    }
+    span + details {
+      margin-top: 3px;
+    }
+    code {
+      display: block;
+      color: var(--soft);
+      font-size: 12px;
+      line-height: 1.75;
+    }
   }
 `;
 
@@ -141,50 +161,5 @@ export const Chips = styled.div`
   }
   & span {
     min-width: 0;
-  }
-`;
-
-export const Workspace = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100%;
-  min-width: 0;
-  > header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding-right: 10px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-  }
-  .MuiTabs-root {
-    flex: 1;
-    min-width: 0;
-  }
-  @media (max-width: 680px) {
-    > header {
-      gap: 0;
-      padding-inline: 2px;
-    }
-    .MuiTab-root {
-      min-width: 0;
-      padding-inline: 6px;
-      font-size: 12px;
-    }
-    .MuiTabs-scrollButtons {
-      width: 22px;
-    }
-  }
-  > [role='tabpanel'] {
-    min-height: 0;
-    min-width: 0;
-    overflow: auto;
-  }
-  > [role='tabpanel'][hidden] {
-    display: none;
-  }
-  &[data-list='hidden'] .docs-library {
-    display: none;
   }
 `;

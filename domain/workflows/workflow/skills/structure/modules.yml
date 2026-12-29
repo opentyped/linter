@@ -1,9 +1,28 @@
 body: |
-  # Enforcing package boundaries by language
+  # Choose a layout the language can enforce
 
-  - **Rust** — Keep exports in `lib.rs` and startup in `main.rs`. Use `pub(crate)` for internal
-    cross-module access. Check workspace versions with `inherit` and dependencies with `unused`.
-  - **Python** — Locate package boundaries via `pyproject.toml`. Keep startup out of `__init__.py`.
-    Check import cycles between files.
-  - **TypeScript** — Restrict package and folder dependencies with `uses`. Confine `fetch` to the API
-    layer. Check re-exports with `opens`.
+  After the blind design, read manifests, executable targets, public imports and tests.
+  Map each owner to the smallest native boundary that enforces the intended imports.
+  Keep existing conventions that pass the dependency and removal checks.
+
+  - **[Rust](https://doc.rust-lang.org/cargo/guide/project-layout.html)** — Follow the Cargo
+    targets. Default to `src/main.rs` for startup, `src/lib.rs` for library exports, `src/bin/`
+    for extra executables and `tests/` for integration tests. A service can use `config.rs`,
+    `models/user.rs` with its collection and `db` module, `usecase/register.rs` and
+    `api/routes/users.rs`. Keep internals private. Use a workspace crate for an independent library.
+  - **[Go](https://go.dev/doc/modules/layout)** — Start with `go.mod` and a root package.
+    For several commands use `cmd/<name>/main.go`. Keep private packages under `internal/`.
+    Put public packages at importable paths and `*_test.go` beside the package.
+    [project-layout](https://github.com/golang-standards/project-layout) lists conventions.
+    `pkg/` is optional.
+  - **[Python](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/)** —
+    For an installable package use `pyproject.toml`, `src/<package>/` and `tests/`. Keep imports
+    free of startup effects. Use `__main__.py` for module execution or `[project.scripts]` for
+    commands. Test the installed package.
+  - **[TypeScript](https://www.typescriptlang.org/docs/handbook/project-references.html)** —
+    Check `package.json`, `tsconfig.json` and the runtime entry. Put source in `src/`.
+    Expose library entry points through [exports](https://nodejs.org/api/packages.html#package-entry-points).
+    For separate builds use workspace packages or project references. In a UI, keep pages
+    and their private components together, shared controls separate and HTTP calls under `api/`.
+
+  Check one allowed import and one forbidden reverse import. Add directories only for roles the project has.

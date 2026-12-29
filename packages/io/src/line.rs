@@ -24,6 +24,20 @@ pub fn written(result: Result<()>) -> Result<bool> {
     }
 }
 
+/// Escape control characters for terminal display while preserving newlines and tabs.
+#[must_use]
+pub fn terminal_text(input: &str) -> String {
+    let mut text = String::with_capacity(input.len());
+    for ch in input.chars() {
+        if ch.is_control() && !matches!(ch, '\n' | '\t') {
+            text.extend(ch.escape_default());
+        } else {
+            text.push(ch);
+        }
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{Error, ErrorKind, Result, Write};

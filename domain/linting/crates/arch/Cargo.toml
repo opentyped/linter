@@ -21,6 +21,7 @@ graph.workspace = true
 hash.workspace = true
 host.workspace = true
 lang.workspace = true
+pathfinding.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true

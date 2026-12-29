@@ -1,194 +1,221 @@
-import styled from '@emotion/styled';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { useState } from 'react';
+import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { FindingMessage, useRecheck } from '@/_components/finding';
+import { firmLabel, useRecheck } from '@/_components/finding';
 import { progress } from '@/_components/loading';
-import { Lineup, type Reports } from '@/_components/report';
+import {
+  type Issue,
+  issueEntries,
+  IssueList,
+  issueSource,
+  issueTitle,
+  type Reports,
+} from '@/_components/report';
 import { Status, unavailable } from '@/_components/status';
-import type { Problem } from '@/api';
-import { canPreview, specPath } from '@/api/findings';
-import { documentLink, layerLink, ruleSourceLink } from '@/api/routes';
+import { useReplace, useRoute } from '@/route';
+
+import { Details } from './details';
+import { Browser, Screen, Toolbar } from './styles';
 
 const pageSize = 100;
 type Props = Reports & { skipped: string[]; retry: () => void };
 
-type Review = { id: string; paths: string[] };
+function matches(entry: Issue, query: string) {
+  const { problem, paths } = entry;
+  const { path, message, rule, hint, document } = problem;
+  const fields = [path, message, rule, hint, document, issueSource(entry), issueTitle(entry)];
+  return (
+    fields.some((field) => field?.toLowerCase().includes(query)) ||
+    paths?.some((file) => file.toLowerCase().includes(query))
+  );
+}
 
-function groupReviews(problems: Problem[]) {
-  const entries: (Problem | Review)[] = [];
-  const reviews = new Map<string, Review>();
-  for (const problem of problems) {
-    const id = problem.document;
-    if (problem.rule !== 'docs' || !id || problem.line !== null) {
-      entries.push(problem);
-      continue;
+// A history traversal can open or close the inspector without a click.
+function useIssueFocus(page: RefObject<HTMLDivElement | null>, id?: string) {
+  const trigger = useRef<HTMLAnchorElement | null>(null);
+  useLayoutEffect(() => {
+    if (id) {
+      trigger.current = page.current?.querySelector<HTMLAnchorElement>('a[aria-current]') ?? null;
+      page.current?.querySelector('aside')?.focus({ preventScroll: true });
+    } else if (document.activeElement === document.body) {
+      trigger.current?.focus();
     }
-    let review = reviews.get(id);
-    if (!review) {
-      review = { id, paths: [] };
-      reviews.set(id, review);
-      entries.push(review);
-    }
-    review.paths.push(problem.path);
+  }, [page, id]);
+}
+
+type SearchProps = {
+  query: string;
+  filter: (value: string) => void;
+  skipped: string[];
+  count?: number;
+  total?: number;
+  recheck: () => void;
+};
+
+function Search({ query, filter, skipped, count, total, recheck }: SearchProps) {
+  return (
+    <Toolbar>
+      <div>
+        <h2>Issues</h2>
+        {count !== undefined && (
+          <span role="status" aria-label={`${count} ${count === 1 ? 'issue' : 'issues'}`}>
+            {count.toLocaleString()}
+            {total !== count && ' of ' + String(total)}
+          </span>
+        )}
+      </div>
+      <TextField
+        label="Search issues"
+        size="small"
+        type="search"
+        value={query}
+        slotProps={{
+          htmlInput: { 'aria-description': 'Search by rule, path, message, hint or document' },
+        }}
+        onChange={(event) => {
+          filter(event.target.value);
+        }}
+      />
+      {skipped.length > 0 && <small>Skipped checks that run programs · {skipped.join(', ')}</small>}
+      <Button variant="outlined" disabled={count === undefined} onClick={recheck}>
+        Recheck
+      </Button>
+    </Toolbar>
+  );
+}
+
+function pageAt(index: number) {
+  const start = Math.floor(Math.max(index, 0) / pageSize) * pageSize;
+  return { start, end: start + pageSize };
+}
+
+// Direct links can point well past the first page. Keep their surrounding
+// rows mounted when the inspector closes so keyboard focus can return there.
+function Results({ rows, index }: { rows: Issue[]; index: number }) {
+  const [{ start, end }, setRange] = useState(() => pageAt(index));
+  if (index >= 0 && (index < start || index >= end)) setRange(pageAt(index));
+  return (
+    <>
+      {start > 0 && (
+        <Button
+          onClick={() => {
+            setRange({ start: start - pageSize, end });
+          }}
+        >
+          Show earlier
+        </Button>
+      )}
+      <IssueList
+        entries={rows.slice(start, end)}
+        detail={{ selected: rows[index]?.id, firmLabel }}
+      />
+      {rows.length > end && (
+        <Button
+          onClick={() => {
+            setRange({ start, end: end + pageSize });
+          }}
+        >
+          Show more
+        </Button>
+      )}
+    </>
+  );
+}
+
+function useIssues({ data }: Reports['problems']) {
+  const { detail, session } = useRoute();
+  const replace = useReplace();
+  const [{ query, typed }, setSearch] = useState({ query: '', typed: session });
+  const entries = useMemo(() => data && issueEntries(data), [data]);
+  const term = query.trim().toLowerCase();
+  const rows = term ? entries?.filter((entry) => matches(entry, term)) : entries;
+  const index = rows?.findIndex((entry) => entry.id === detail) ?? -1;
+
+  // Back can restore a link hidden by a more recent search.
+  if (typed !== session && detail && term && index < 0) setSearch({ query: '', typed: session });
+
+  function close() {
+    replace('/issues');
   }
-  return entries;
+
+  function filter(value: string) {
+    setSearch({ query: value, typed: session });
+    if (detail) close();
+  }
+
+  return {
+    term,
+    rows,
+    index,
+    detail,
+    selected: rows?.[index],
+    close,
+    search: { query, filter, count: rows?.length, total: entries?.length },
+  };
 }
 
 export function Findings({ arch, problems, skipped, retry }: Props) {
   const { page, recheck } = useRecheck(retry);
-  const [query, setQuery] = useState('');
-  const [limit, setLimit] = useState(pageSize);
+  const { term, rows, index, detail, selected, close, search } = useIssues(problems);
+  useIssueFocus(page, selected?.id);
 
-  const term = query.trim().toLowerCase();
-  const rows = term
-    ? problems.data?.filter(({ path, message, rule, hint, document }) =>
-        [path, message, rule, hint, document].join(' ').toLowerCase().includes(term),
-      )
-    : problems.data;
-  const entries = rows && groupReviews(rows);
+  function refresh() {
+    close();
+    recheck();
+  }
 
   return (
-    <div ref={page} className="sheet">
-      <h2>Issues</h2>
-      {skipped.length > 0 && (
-        <Alert severity="info">
-          Automatic checks skip rules that run programs. Skipped rules include {skipped.join(', ')}.
-        </Alert>
-      )}
-      <TextField
-        label="Search rule, path, message, hint or document"
-        type="search"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setLimit(pageSize);
-        }}
-      />
-      {!rows || !entries ? (
+    <Screen
+      ref={page}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Escape' &&
+          selected &&
+          !(event.target instanceof Element && event.target.matches('input'))
+        )
+          close();
+      }}
+    >
+      <Search {...search} skipped={skipped} recheck={refresh} />
+      {!rows ? (
         <Status
           retry={problems.error !== undefined || arch.error !== undefined ? retry : undefined}
           label={progress.issues}
           error={problems.error ?? unavailable(arch)}
         />
       ) : (
-        <div className="card">
-          <h3>
-            {rows.length.toLocaleString()} {rows.length === 1 ? 'issue' : 'issues'}
-          </h3>
-          {entries
-            .slice(0, limit)
-            .map((entry) =>
-              'paths' in entry ? (
-                <ReviewRow key={entry.id} review={entry} />
-              ) : (
-                <IssueRow key={JSON.stringify(entry)} problem={entry} recheck={recheck} />
-              ),
+        <Browser data-open={!!selected}>
+          <div className="results">
+            {detail && !selected && (
+              <Alert severity="info" onClose={close}>
+                This issue is no longer in the report.
+              </Alert>
             )}
-          {entries.length > limit && (
-            <Button
-              onClick={() => {
-                setLimit((current) => current + pageSize);
-              }}
-            >
-              Show more
-            </Button>
+            {rows.length ? (
+              <Results key={term} rows={rows} index={index} />
+            ) : (
+              <Empty filtered={!!term} partial={!!skipped.length} />
+            )}
+          </div>
+          {selected && (
+            <Details
+              key={selected.id}
+              entry={selected}
+              spec={arch.data?.spec ?? ''}
+              query={term}
+              close={close}
+              recheck={refresh}
+            />
           )}
-        </div>
+        </Browser>
       )}
-    </div>
+    </Screen>
   );
 }
 
-function ReviewRow({ review: { id, paths } }: { review: Review }) {
-  return (
-    <Issue className="row">
-      <Lineup>
-        <span>
-          Review document{' '}
-          <a href={documentLink(id)} aria-label={'Review ' + id}>
-            {id}
-          </a>
-        </span>
-      </Lineup>
-      <details>
-        <summary>
-          {paths.length} tracked {paths.length === 1 ? 'file' : 'files'} changed or disappeared
-          since the last review
-        </summary>
-        <ul>
-          {paths.map((path) => (
-            <li key={path}>
-              <a href={layerLink(path)}>{path}</a>
-            </li>
-          ))}
-        </ul>
-      </details>
-    </Issue>
-  );
+function Empty({ filtered, partial }: { filtered: boolean; partial: boolean }) {
+  if (filtered) return <p>No matching issues.</p>;
+  return <p>{partial ? 'No issues in completed checks.' : 'No issues found.'}</p>;
 }
-
-function IssueRow({ problem, recheck }: { problem: Problem; recheck: () => void }) {
-  const { path, line, hint, spec, rule } = problem;
-  const inSpec = path === specPath;
-  const href = inSpec ? ruleSourceLink(line ?? spec) : layerLink(path);
-  const preview = canPreview(problem);
-  return (
-    <Issue className="row">
-      <Lineup>
-        <span>
-          <code>{rule}</code>
-          {spec > 0 && (
-            <small>
-              {' '}
-              · <a href={ruleSourceLink(spec)}>stopslop.spec · {spec}</a>
-            </small>
-          )}
-        </span>
-        {preview && <a href={href}>{inSpec ? 'Show in Rules' : 'Show in Layers'}</a>}
-      </Lineup>
-      {!preview && (
-        <a href={href}>
-          {path}
-          {line !== null && line > 0 && `:${line}`}
-        </a>
-      )}
-      <p>
-        <FindingMessage problem={problem} showLocation recheck={recheck} />
-      </p>
-      {hint && <small>{hint}</small>}
-    </Issue>
-  );
-}
-
-// The whole row opens source. File and document links keep their own actions.
-const Issue = styled.article`
-  position: relative;
-  summary {
-    color: var(--soft);
-    cursor: pointer;
-    font-size: 13px;
-    padding-block: 4px;
-  }
-  ul {
-    padding-inline-start: 18px;
-    margin-block: 6px;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
-  }
-  a {
-    position: relative;
-    z-index: 1;
-  }
-  button[aria-haspopup='dialog']::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 4px;
-  }
-  button:focus-visible::after {
-    outline: 2px solid var(--accent);
-  }
-`;

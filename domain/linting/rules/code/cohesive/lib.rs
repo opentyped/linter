@@ -1,15 +1,18 @@
-//! `cohesive`: a type is one thing: its functions hang together. Where some share no field with the
-//! others, and neither name the other, it is several types in one.
+//! `cohesive`: flag structs and classes with two or more independent groups of methods and fields.
 //!
 //! ```kdl
 //! cohesive
 //! ```
 //!
-//! What makes one, and what it has for a trait, belongs to all of it and is left out; so is a
-//! function that names none of its fields, and a pair that shows and sets one. `but="constructor|__init__"` leaves out others by name.
-//! `path="**/*.rs"` asks only of files there: where a language does not say each field there is, as JavaScript,
-//! nobody can tell.
-//! What names another is meant widely, anywhere in its lines: what is found does hold apart.
+//! Methods belong to the same group if they share a field or one mentions the other, even
+//! indirectly. Names anywhere in a method’s lines count, including comments. A group needs at least
+//! two methods and two fields, or at least three methods and one field. A getter and setter for one
+//! field alone do not qualify.
+//!
+//! The check skips tests, methods that return the enclosing type and methods in trait
+//! implementations. Use `but="constructor|__init__"` to exclude other methods by name. Use
+//! `path="**/*.rs"` to avoid languages such as JavaScript where the parser cannot identify every
+//! field. Consider giving each group its own type.
 
 use std::collections::{BTreeMap, BTreeSet};
 

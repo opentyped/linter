@@ -1,25 +1,18 @@
-description: Correct misleading documentation and remove text that adds no useful information.
-when: A document needs a correction, a source review or a shorter version.
-skills: [representation/documentation, representation/naming]
-goal: |
-  During a documentation review, work through the agreed ids, including fresh documents.
-  For a code change, find affected ids with `docs_read(path=...)` and `docs_read(folder=...)`.
-  Check `docs_read(stale=true)` without filters. Report out-of-scope corrections as blockers.
-  Read one id at a time. Follow the rules and example from `docs_templates_read`.
-  Inspect changed sources, including additions and deletions. Fix template violations.
-  For concepts, define the entities this package owns and verify each part against source.
-  Move guarantees or procedures to their own documents when needed.
-  Cut filler, restated code and volatile detail. Leave concise, correct documents unchanged.
-  Fix obsolete examples and links. Cover changed guarantees, failures and migration steps.
-  Run executable examples and applicable format or generation checks.
-  Send `docs_save` the id, full body, template, location, files, folders and current revision.
-  Preserve links unless the change requires otherwise. A note needs one file. On conflict,
-  reread and reconcile. Never drop a link to clear staleness. If a source changed and
-  there is no substantive correction, report the blocker. Whitespace edits are rejected.
-done: >-
-  Reread saved ids. Record words before and after and any changed usage. Recheck all stale
-  documents and report remaining ids and paths as blockers.
+description: Correct misleading documents and cut text that obscures a decision.
+when: Documentation needs review, a correction or an update after a code change.
+skills: [representation/requirements, representation/examples, structure/simplicity, representation/bearing, representation/documentation, representation/naming]
+goal: |-
+  1. Review all agreed documents, including current ones. Trace changed files and folders to linked documents. Check project-wide staleness and flag out-of-scope corrections as blockers.
+  2. Check one document at a time against its template, example and source changes, including additions and deletions. Verify each owned entity and its parts.
+     Give each changed business or domain outcome its own `use-case` document. Connect it to
+     the Goal. Keep detailed package contracts in `requirements`.
+  3. Fix template errors, examples and links. Place guarantees and procedures in their own documents as needed. Explain failures and migrations. Cut repetition, restated code and volatile detail. Keep concise, accurate text.
+  4. Save the full text under the same identifier with its template, location, links and current revision. Link a note to one file. Reread and reconcile conflicts. Never drop links or change whitespace to clear staleness.
+  5. Run the public examples of every affected std and external package. Report missing examples and keep code edits within the approved scope. Test formatting and generation where applicable. Reread saved documents and recheck staleness across the project.
+done: |-
+  - **Deliverable** Corrected documents, word counts before and after, changed usage and a list of unchanged or blocked documents.
+  - **Check** Verify each revision against its template and sources. Report check results. Each stale document blocks completion even when no substantive correction is possible. List its identifier and changed paths.
 example: |-
-  - **Input** The book search guide promises a 404 for no matches. The revised handler returns an empty list.
-  - **Action** Compare the guide with the route test, replace the example and update its link to `routes/books.ts`.
-  - **Result** Guide excerpt — “For no matches, `GET /books?q=quartz` returns `200 OK` and `[]`. Clients that handled 404 should now check list length.”
+  - **Input** `routes/books.ts` now returns an empty list for a search with no matches. The search guide still promises a 404.
+  - **Action** Check the route test for `quartz` against an empty catalog. Revise the guide's example and migration advice, then verify its link to the handler.
+  - **Result** The saved guide links to `routes/books.ts` and reads “With no matches, `GET /books?q=quartz` returns `200 OK` and `[]`. Clients that handled 404 should check the list length.”

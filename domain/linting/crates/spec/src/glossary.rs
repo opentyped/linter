@@ -1,13 +1,17 @@
-//! `stopslop.spec`: what a repository is held to, in [KDL](https://kdl.dev), at its root.
+//! `stopslop/stopslop.spec` defines the architecture in [KDL](https://kdl.dev).
 //!
 //! ```kdl
 //! language "https://…/rust.toml"
 //! rule "uses" "https://…/uses.wasm"
+//! rule "flow" "https://…/flow.wasm"
+//! rule "cycles" "https://…/cycles.wasm"
 //! rule "each" "https://…/each.wasm"
 //! rule "answers" "rules/answers.wasm" { run "scripts/answers" }
 //!
 //! ignore "vendor/**" reason="others wrote it"
 //! tests "**/tests/**"
+//! flow
+//! cycles "files"
 //!
 //! layer "packages" "packages/*" {
 //!     describe std "generic: they know nothing of this project"
@@ -30,11 +34,14 @@
 //!   number of them. Each directory a path matches is an instance of it: with `"apps/*"`, every
 //!   app is one. Layers nest, and those inside have paths from the instance around them. Those
 //!   beside each other are written the most generic first: each may use only those before it.
-//!   `describe` says how general it is and what it is for, which `stopslop overview` shows to who is
-//!   new here. The most general first: `std` would mean the same in any project, `external`
-//!   in another of a like domain, `domain` is what this one is about, `entrypoint` is where it
-//!   starts. With the rule `flow`, none may use what is more specific. Inside a layer that says it,
-//!   what it is for is enough.
+//!   Use `describe` with a level and purpose. From the bottom up, `std` works in any project,
+//!   `external` suits other projects in the same field, `domain` owns this project's rules and
+//!   `entrypoint` assembles the application. Children inherit their parent's level.
+//!   The `flow` check reports dependencies on a more specific level.
+//!   The Layers view groups code by the nearest explicit level. Repeat the level on a child
+//!   to show it separately. Within one level, resolved imports put callers above dependencies.
+//!   If `io` imports `strings`, put `strings` first and allow `uses "strings"` in `io`.
+//!   A permission alone creates no arrow. Members of a cycle share a row.
 //! - Any other line is a check: a rule's name, and what that takes. A `path=` it takes is written as a
 //!   layer's path: `**/*.rs` is in every directory. At the top it holds
 //!   everywhere, in a layer for what is in it. `stopslop describe <rule>` says what it takes.

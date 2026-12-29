@@ -6,7 +6,7 @@ use hash::Sha256;
 #[derive(Debug)]
 pub(crate) struct Download {
     /// Where it is.
-    url: &'static str,
+    url: String,
     /// What it must be.
     sha256: Sha256,
 }
@@ -17,8 +17,10 @@ impl Download {
     /// # Errors
     ///
     /// When `sha256` is no SHA-256.
-    pub(super) fn new(url: &'static str, sha256: &str) -> Result<Self> {
-        Ok(Self { url, sha256: sha256.parse().with_context(|| format!("of {url}"))? })
+    pub(super) fn new(url: impl Into<String>, sha256: &str) -> Result<Self> {
+        let url = url.into();
+        let sha256 = sha256.parse().with_context(|| format!("of {url}"))?;
+        Ok(Self { url, sha256 })
     }
 
     /// Whether it is in `cache`: then nothing is fetched to read it.

@@ -6,44 +6,30 @@ import { createServer } from 'vite';
 
 const window = new Window({ url: 'http://localhost/#/issues' });
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
-for (const key of [
-  'Node',
-  'HTMLElement',
-  'DocumentFragment',
-  'Element',
-  'getComputedStyle',
-  'MutationObserver',
-  'OffscreenCanvas',
-  'ResizeObserver',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-]) {
-  globalThis[key] = window[key];
-}
+const dom = ['Node', 'HTMLElement', 'DocumentFragment', 'Element', 'getComputedStyle'];
+const view = ['MutationObserver', 'OffscreenCanvas', 'ResizeObserver'];
+const frames = ['requestAnimationFrame', 'cancelAnimationFrame'];
+for (const key of [...dom, ...view, ...frames]) globalThis[key] = window[key];
 globalThis.Request = class extends Request {
   constructor(input, options) {
     super(typeof input === 'string' ? new URL(input, location.href) : input, options);
   }
 };
 globalThis.location = window.location;
-const transport = {
-  fetch: () => {
-    throw new Error('Unexpected source request');
-  },
-};
+const transport = { fetch: () => assert.fail('Unexpected source request') };
 globalThis.fetch = (request) => transport.fetch(request);
 after(() => window.happyDOM.close());
 
 const { createRoot } = await import('react-dom/client');
-// Keep the module runner alive until the lazy source view opens.
 const vite = await createServer({
   configFile: false,
   server: { middlewareMode: true, hmr: false, watch: null },
   resolve: { alias: { '@': process.cwd() + '/src' } },
 });
 after(() => vite.close());
+const { HashRouter } = await import('react-router');
+const { Layout } = await vite.ssrLoadModule('/src/layout.tsx');
 const { Findings } = await vite.ssrLoadModule('/src/pages/issues/page.tsx');
-
 const finding = {
   rule: 'single',
   path: 'src/main.rs',
@@ -55,16 +41,42 @@ const finding = {
   firm: false,
 };
 
-async function show(t, problems, retry) {
+const target = 'src/main.rs:14';
+const find = (selector) => document.querySelector(selector);
+const all = (selector) => [...document.querySelectorAll(selector)];
+const click = (element) => act(async () => element.click());
+
+function selection(item) {
+  const selected = { target, line: 14, revision: finding.revision, role: 'selected', ...item };
+  return Response.json({ files: [{ items: [selected] }] });
+}
+
+function sourceFile(t, source, options) {
+  t.mock.method(transport, 'fetch', async () => selection({ source, ...options }));
+}
+
+async function openCode(link = preview()) {
+  await click(link);
+  await waitFor(() => find('aside samp'));
+}
+
+async function mount(t, content) {
   const root = createRoot(document.body);
-  t.after(() => act(async () => root.unmount()));
-  await act(async () => {
-    root.render(createElement(Findings, { arch: {}, problems, retry, skipped: [] }));
+  t.after(async () => {
+    await act(async () => root.unmount());
+    window.history.replaceState(null, '', '#/issues');
   });
+  await act(async () => root.render(content));
+}
+
+function show(t, problems = { data: [finding] }, retry) {
+  const shell = { page: 'issues', path: '/issues', title: 'Issues', tools: {}, switchView: {} };
+  const page = createElement(Findings, { arch: {}, problems, retry, skipped: [] });
+  return mount(t, createElement(HashRouter, { window }, createElement(Layout, shell, page)));
 }
 
 function search(text) {
-  const input = document.querySelector('input[type=search]');
+  const input = find('input[type=search]');
   return act(async () => {
     const value = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
     value.set.call(input, text);
@@ -76,103 +88,67 @@ test('filtering issues searches all rows and resets pagination', async (t) => {
   const data = Array.from({ length: 102 }, (_, index) => ({ ...finding, line: index + 1 }));
   data[101].hint = 'First-party exception';
   await show(t, { data });
-
-  const rows = () => document.querySelectorAll('article');
-  assert.match(document.querySelector('label').textContent, /hint/);
-  assert.equal(rows().length, 100);
-  const next = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Show more');
-  await act(async () => next.click());
-  assert.equal(rows().length, 102);
+  assert.match(find('input[type=search]').getAttribute('aria-description'), /hint/);
+  assert.equal(issues().length, 100);
+  await click(all('button').find((b) => b.textContent === 'Show more'));
+  assert.equal(issues().length, 102);
+  const last = issues()[101].hash;
   await search('  FIRST-Party ');
-  assert.equal(rows().length, 1);
-  assert.match(rows()[0].querySelector('[aria-haspopup="dialog"]').textContent, /src\/main.rs:102/);
-  assert.equal(rows()[0].querySelector('a[href^="#/layers/"]').textContent, 'Show in Layers');
+  assert.equal(issues().length, 1);
+  assert.match(preview().textContent, /src\/main.rs:102/);
+  assert.equal(preview().hash, last);
   await search('');
-  assert.equal(rows().length, 100);
+  assert.equal(issues().length, 100);
 });
 
-test('Issues links and searches by document id independently of the message', async (t) => {
-  const issue = {
-    ...finding,
-    rule: 'docs',
-    line: null,
-    firm: true,
-    message: 'Document needs review.',
-    hint: 'Review and save.',
-  };
+test('Issues groups changed files by document without hiding template violations', async (t) => {
+  const message = 'Document needs review.';
+  const issue = { ...finding, rule: 'docs', line: null, firm: true, message };
   const review = { ...issue, document: 'graph/concepts' };
   const located = { ...review, line: 1, document: 'other' };
-  await show(t, { data: [issue, located, review, { ...review, path: 'other.rs' }] });
-  const ordinary = document.querySelector('article');
-  assert.match(ordinary.textContent, /Cannot suppress/);
-  assert.equal(ordinary.querySelectorAll('a[href^="#/docs"]').length, 0);
-  assert.match(preview().textContent, /Cannot suppress Document needs review/);
-  assert.equal(preview().querySelectorAll('a').length, 0);
-
+  const template = { ...review, path: 'stopslop/stopslop.db', message: 'Fails its template.' };
+  await show(t, { data: [issue, located, review, { ...review, path: 'other.rs' }, template] });
+  assert.equal(issues().length, 4);
+  assert.match(preview().textContent, /Cannot suppress/);
+  assert.match(issues()[1].textContent, /Document needs review/);
+  assert.match(issues()[3].textContent, /Fails its template/);
   await search('GRAPH/concepts');
-  const rows = document.querySelectorAll('article');
-  assert.equal(rows.length, 1);
-  assert.match(document.querySelector('h3').textContent, /2 issues/);
-  assert.match(rows[0].querySelector('summary').textContent, /2 tracked files/);
-  assert.equal(rows[0].querySelector('details').open, false);
-  await act(async () => rows[0].querySelector('summary').click());
-  const files = [...rows[0].querySelectorAll('a[href^="#/layers/"]')];
-  assert.deepEqual(
-    files.map((link) => link.textContent),
-    [issue.path, 'other.rs'],
-  );
-  const links = rows[0].querySelectorAll('a[href^="#/docs"]');
-  assert.equal(links.length, 1);
-  assert.equal(links[0].getAttribute('href'), '#/docs/documents/graph/concepts');
-  assert.equal(links[0].getAttribute('aria-label'), 'Review graph/concepts');
-  assert.equal(links[0].textContent, 'graph/concepts');
+  assert.equal(issues().length, 2);
+  assert.equal(find('[aria-label="2 issues"]').textContent, '2 of 4');
+  assert.match(preview().textContent, /2 files changed or deleted/);
+  await click(preview());
+  const files = all('aside a[href^="#/layers/"]').map((link) => link.textContent);
+  assert.deepEqual(files, [issue.path, 'other.rs']);
+  const link = find('aside a[href^="#/docs"]');
+  assert.equal(link.hash, '#/docs/documents/graph/concepts');
+  assert.equal(find('.results a[href^="#/docs"]').hash, link.hash);
+  assert.equal(link.getAttribute('aria-label'), 'Open document graph/concepts');
   await search('other.rs');
-  assert.match(document.querySelector('summary').textContent, /1 tracked file changed/);
-  assert.equal(document.querySelectorAll('article li').length, 1);
+  assert.equal(issues().length, 1);
+  await click(preview());
+  assert.equal(find('aside li mark').textContent, 'other.rs');
 });
 
 test('a check error never masquerades as an empty report', async (t) => {
   await show(t, { error: 'Could not read the project' });
-  assert.match(document.querySelector('[role="alert"]').textContent, /Could not read/);
-  assert.equal(document.querySelector('h3'), null);
+  assert.match(find('[role="alert"]').textContent, /Could not read/);
+  assert.equal(find('h3'), null);
 });
 
 test('a firm finding keeps its warning when opening code from the keyboard', async (t) => {
-  const target = 'src/header.tsx:1';
-  t.mock.method(transport, 'fetch', async () =>
-    Response.json({
-      files: [
-        {
-          path: 'src/header.tsx',
-          items: [
-            {
-              target,
-              role: 'selected',
-              line: 1,
-              revision: finding.revision,
-              source: 'return <h2>Title</h2>;',
-            },
-          ],
-        },
-      ],
-    }),
-  );
+  sourceFile(t, 'return <h2>Title</h2>;', { target: 'src/header.tsx:1', line: 1 });
   await show(t, { data: [{ ...finding, path: 'src/header.tsx', firm: true, line: 1 }] });
   const button = preview();
-  assert.match(button.getAttribute('aria-label'), /Cannot suppress/);
+  assert.match(button.textContent, /Cannot suppress/);
   button.focus();
-  await act(async () => button.click());
-  await waitFor(() => document.querySelector('[role=dialog] samp'));
-  assert.match(document.querySelector('[role=dialog]').textContent, /Cannot suppress/);
-  assert.equal(document.querySelector('samp .hljs-name').textContent, 'h2');
-  assert.equal(
-    document.querySelector('pre').getAttribute('aria-description'),
-    'Highlighted line 1: return <h2>Title</h2>;',
-  );
-  await act(async () => {
-    close().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  });
-  assert.equal(document.querySelector('[role=dialog]'), null);
+  await openCode(button);
+  assert.match(find('aside').textContent, /Cannot suppress/);
+  assert.equal(find('samp .hljs-name').textContent, 'h2');
+  const description = find('pre').getAttribute('aria-description');
+  assert.equal(description, 'Highlighted line 1: return <h2>Title</h2>;');
+  const escape = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+  await act(async () => find('aside').dispatchEvent(escape));
+  assert.equal(find('aside'), null);
   assert.ok(document.activeElement === button, 'focus returns to the issue');
 });
 
@@ -181,103 +157,83 @@ async function waitFor(find) {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
   }
   assert.ok(find(), document.body.textContent.slice(-350));
+  return find();
 }
 
-const preview = () => document.querySelector('article [aria-haspopup="dialog"]');
-const close = () => document.querySelector('[aria-label="Close preview"]');
+const issues = () => all('ul a[href^="#/issues/"]');
+const preview = () => issues()[0];
+const close = () => click(find('[aria-label="Close issue"]'));
 
 test('a click reads only the chosen line window, highlights it and keeps the list in place', async (t) => {
   const requests = [];
   const source = 'fn check() {\n    emit("<script>");\n}';
-  const target = 'src/main.rs:14';
   t.mock.method(transport, 'fetch', async (request) => {
     requests.push([new URL(request.url).pathname, await request.json()]);
-    return Response.json({
-      files: [
-        {
-          path: finding.path,
-          items: [{ target, line: 13, source, revision: finding.revision, role: 'selected' }],
-        },
-      ],
-    });
+    return selection({ target, line: 13, source });
   });
   await show(t, { data: [finding, { ...finding, path: '.', line: null }] });
   assert.deepEqual(requests, []);
-  assert.equal(document.querySelectorAll('article [aria-haspopup="dialog"]').length, 1);
-  await act(async () => preview().click());
-  await waitFor(() => document.querySelector('[role=dialog] samp'));
-  assert.deepEqual(requests, [
-    ['/api/selections', { code_expand: { targets: [target], context: 8 } }],
-  ]);
-  const dialog = document.querySelector('[role=dialog]');
-  assert.equal(dialog.querySelector('samp').textContent, source);
-  const link = dialog.querySelector('a[href^="#/docs/annotations/new"]');
+  const targetLink = preview().hash;
+  assert.equal(issues().length, 2);
+  assert.ok(find('.results a[href="#/rules/definitions/single"]'));
+  await openCode();
+  const code_expand = { targets: [target], context: 8 };
+  assert.deepEqual(requests, [['/api/selections', { code_expand }]]);
+  assert.equal(location.hash, targetLink);
+  assert.equal(preview().getAttribute('aria-current'), 'true');
+  assert.equal(find('samp').textContent, source);
+  assert.ok(find('aside a[href="#/rules/definitions/single"]'));
+  assert.ok(find('aside a[href="#/rules/source/8"]'));
+  assert.ok(find('aside').textContent.includes(finding.hint));
+  const link = find('a[href^="#/docs/annotations/new"]');
   assert.deepEqual(Object.fromEntries(new URLSearchParams(link.hash.split('?')[1])), {
     path: finding.path,
     start_line: '14',
     end_line: '14',
     source_revision: finding.revision,
   });
-  assert.equal(dialog.querySelector('script'), null);
-  const code = dialog.querySelector('pre');
+  assert.equal(find('aside script'), null);
+  const code = find('pre');
   assert.equal(code.getAttribute('role'), 'group');
   assert.equal(code.getAttribute('aria-label'), target);
   assert.equal(code.getAttribute('aria-description'), 'Highlighted line 14:     emit("<script>");');
   assert.equal(code.textContent, '13\n14\n15' + source);
-  assert.equal(dialog.querySelector('mark').getAttribute('data-line'), '14');
-  assert.equal(dialog.querySelector('mark').getAttribute('aria-hidden'), 'true');
-  assert.equal(dialog.querySelector('pre b').textContent, '13\n14\n15');
-  await act(async () => close().click());
-  assert.equal(document.querySelector('[role=dialog]'), null);
+  assert.equal(find('mark').getAttribute('data-line'), '14');
+  assert.equal(find('mark').getAttribute('aria-hidden'), 'true');
+  assert.equal(find('pre b').textContent, '13\n14\n15');
+  await close();
+  assert.equal(find('aside'), null);
   assert.equal(window.location.hash, '#/issues');
-  assert.equal(document.querySelectorAll('article').length, 2);
+  assert.equal(issues().length, 2);
 });
 
 test('a changed file cannot highlight an old line, rechecking dismisses the preview', async (t) => {
   const retry = t.mock.fn();
-  const target = 'src/main.rs:14';
-  t.mock.method(transport, 'fetch', async () =>
-    Response.json({
-      files: [
-        {
-          path: finding.path,
-          items: [{ target, line: 14, revision: 'updated', source: 'moved()', role: 'selected' }],
-        },
-      ],
-    }),
-  );
+  sourceFile(t, 'moved()', { revision: 'updated' });
   await show(t, { data: [finding] }, retry);
   const button = preview();
   button.focus();
-  await act(async () => button.click());
-  await waitFor(() => document.querySelector('[role=dialog] [role=alert], [role=dialog] samp'));
-  const dialog = document.querySelector('[role=dialog]');
-  assert.match(dialog.textContent, /file changed/i);
-  assert.equal(dialog.querySelector('samp,mark,a[href^="#/docs/annotations"]'), null);
-  const recheck = dialog.querySelector('[role=alert] button');
+  await click(button);
+  await waitFor(() => find('aside [role=alert], aside samp'));
+  assert.match(find('aside').textContent, /file changed/i);
+  assert.equal(find('aside :is(samp, mark, a[href^="#/docs/annotations"])'), null);
+  const recheck = find('[role=alert] button');
   assert.equal(recheck.textContent, 'Recheck');
-  await act(async () => recheck.click());
+  await click(recheck);
   assert.equal(retry.mock.calls.length, 1);
-  assert.equal(document.querySelector('[role=dialog]'), null);
+  assert.equal(find('aside'), null);
   await act(async () => new Promise(requestAnimationFrame));
   assert.ok(document.activeElement === button, 'a surviving trigger keeps focus');
 });
 
 test('a preview must actually include the requested line, even when the revision matches', async (t) => {
   const { sourceContext } = await vite.ssrLoadModule('/src/api/findings.ts');
-  const target = 'src/main.rs:14';
   let item;
   t.mock.method(transport, 'fetch', async () => Response.json({ files: [{ items: [item] }] }));
   const read = () => sourceContext(finding, new AbortController().signal);
   const valid = { target, line: 14, revision: finding.revision, source: 'return;\n' };
-  for (const invalid of [
-    { line: 15 },
-    { line: 13 },
-    { line: 13.5 },
-    { line: 0 },
-    { source: '' },
-    { target: 'src/main.rs:12' },
-  ]) {
+  const lines = [15, 13, 13.5, 0].map((line) => ({ line }));
+  for (const invalid of [...lines, { source: '' }, { target: 'src/main.rs:12' }]) {
     item = { ...valid, ...invalid };
     await assert.rejects(read, /No source available/, JSON.stringify(invalid));
   }
@@ -285,115 +241,71 @@ test('a preview must actually include the requested line, even when the revision
   assert.deepEqual(await read(), item);
 });
 
-test('source uses the full phone viewport and keeps long lines in the scroller', async (t) => {
+test('source keeps its scroller and selection when the viewport changes', async (t) => {
   const { innerWidth: width, innerHeight: height } = window;
   window.happyDOM.setViewport({ width: 375, height: 667 });
   t.after(() => window.happyDOM.setViewport({ width, height }));
-  const matchMedia = window.matchMedia.bind(window);
-  const media = matchMedia('(max-width: 600px)');
-  t.mock.method(window, 'matchMedia', (query) =>
-    query === media.media ? media : matchMedia(query),
-  );
   const source = 'value '.repeat(600);
-  const target = 'src/main.rs:14';
-  t.mock.method(transport, 'fetch', async () =>
-    Response.json({
-      files: [{ items: [{ target, source, line: 14, revision: finding.revision }] }],
-    }),
-  );
-  await show(t, { data: [finding] });
-  await act(async () => preview().click());
-  await waitFor(() => document.querySelector('samp'));
-  const dialog = document.querySelector('[role=dialog]');
-  assert.ok(dialog.classList.contains('MuiDialog-paperFullScreen'));
-  const scroller = dialog.querySelector('pre');
+  sourceFile(t, source);
+  await show(t);
+  await openCode();
+  assert.equal(find('aside'), document.activeElement);
+  const scroller = find('aside pre');
   assert.equal(scroller.tabIndex, 0);
-  assert.equal(scroller.querySelector('samp').textContent, source);
-  assert.ok(
-    scroller.querySelector('samp').parentNode === scroller.querySelector('mark').parentNode,
-  );
-  assert.ok(scroller.querySelector('samp').parentNode !== scroller);
-  await act(async () => {
-    window.happyDOM.setViewport({ width: 1280, height: 800 });
-    // happy-dom updates .matches without delivering a change event.
-    media.dispatchEvent(new window.Event('change'));
-  });
-  assert.ok(
-    !document.querySelector('[role=dialog]').classList.contains('MuiDialog-paperFullScreen'),
-  );
+  const sample = scroller.querySelector('samp');
+  assert.equal(sample.textContent, source);
+  assert.equal(sample.parentNode, scroller.querySelector('mark').parentNode);
+  assert.notEqual(sample.parentNode, scroller);
+  await act(async () => window.happyDOM.setViewport({ width: 1280, height: 800 }));
+  assert.equal(find('aside pre'), scroller);
   assert.equal(transport.fetch.mock.calls.length, 1);
 });
 
 test('a location without a verified file keeps its navigation link and no code action', async (t) => {
   await show(t, { data: [{ ...finding, revision: undefined }] });
-  assert.ok(!preview());
-  assert.equal(
-    document.querySelector('article a[href^="#/layers/"]').textContent,
-    'src/main.rs:14',
-  );
+  await click(preview());
+  assert.equal(find('aside a[href^="#/layers/"]').textContent, 'src/main.rs:14');
+  assert.equal(find('aside pre, aside [role=status], aside [role=alert]'), null);
 });
 
 test('a Layers issue opens source without changing the selected file', async (t) => {
   const { Problems } = await vite.ssrLoadModule('/src/pages/layers/_components/panel/problem.tsx');
-  const root = createRoot(document.body);
-  const selected = t.mock.fn();
+  const onSelect = t.mock.fn();
   const recheck = t.mock.fn();
-  const target = 'src/main.rs:14';
-  const item = { target, line: 13, source: 'first()\nfocus()\nlast()', revision: finding.revision };
+  const source = 'first()\nfocus()\nlast()';
   t.mock.getter(window.HTMLElement.prototype, 'clientHeight', () => 300);
-  t.mock.method(transport, 'fetch', async () => Response.json({ files: [{ items: [item] }] }));
-  t.after(() => act(async () => root.unmount()));
-  await act(async () => {
-    root.render(
-      createElement(Problems, {
-        problems: [finding, { ...finding, path: 'other.rs' }],
-        files: [{ path: finding.path }],
-        skipped: [],
-        onSelect: selected,
-        recheck,
-      }),
-    );
-  });
-  assert.equal(document.querySelectorAll('.problem').length, 1);
-  const open = document.querySelector('.problem [aria-haspopup="dialog"]');
-  await act(async () => open.click());
-  await waitFor(() => document.querySelector('[role=dialog] samp'));
-  assert.equal(document.querySelector('mark').getAttribute('data-line'), '14');
-  assert.equal(document.querySelector('samp').textContent, item.source);
-  assert.equal(
-    document.querySelector('pre').getAttribute('aria-description'),
-    'Highlighted line 14: focus()',
-  );
-  await act(async () => close().click());
-  assert.equal(selected.mock.calls.length, 0);
+  sourceFile(t, source, { line: 13 });
+  const problems = [finding, { ...finding, path: 'other.rs' }];
+  const files = [{ path: finding.path }];
+  await mount(t, createElement(Problems, { problems, files, skipped: [], onSelect, recheck }));
+  assert.equal(all('.problem').length, 1);
+  await click(find('.problem [aria-haspopup="dialog"]'));
+  await waitFor(() => find('[role=dialog] samp'));
+  assert.equal(find('mark').getAttribute('data-line'), '14');
+  assert.equal(find('samp').textContent, source);
+  assert.equal(find('pre').getAttribute('aria-description'), 'Highlighted line 14: focus()');
+  await click(find('[aria-label="Close preview"]'));
+  assert.equal(onSelect.mock.calls.length, 0);
   assert.equal(recheck.mock.calls.length, 0);
-  await act(async () => document.querySelector('.problem button').click());
-  assert.deepEqual(selected.mock.calls[0].arguments, [finding.path]);
+  await click(find('.problem button'));
+  assert.deepEqual(onSelect.mock.calls[0].arguments, [finding.path]);
   assert.equal(transport.fetch.mock.calls.length, 1);
 });
 
 test('a Go preview highlights keywords, an unknown extension stays readable', async (t) => {
   const content = 'func price() int { return 2 }';
   t.mock.method(transport, 'fetch', async (request) => {
-    const {
-      code_expand: {
-        targets: [target],
-      },
-    } = await request.json();
-    return Response.json({
-      files: [{ items: [{ target, line: 14, source: content, revision: finding.revision }] }],
-    });
+    const { code_expand } = await request.json();
+    return selection({ target: code_expand.targets[0], source: content });
   });
   await show(t, { data: ['invoice.go', 'unknown.ext'].map((path) => ({ ...finding, path })) });
-  const [go, other] = document.querySelectorAll('article [aria-haspopup=dialog]');
-  await act(async () => go.click());
-  await waitFor(() => document.querySelector('samp'));
-  assert.equal(document.querySelector('samp .hljs-keyword')?.textContent, 'func');
-  await act(async () => close().click());
-  await act(async () => other.click());
-  await waitFor(() => document.querySelector('samp'));
-  assert.equal(document.querySelector('samp').textContent, content);
-  assert.equal(document.querySelector('samp span'), null);
+  const [go, other] = issues();
+  await openCode(go);
+  assert.equal(find('samp .hljs-keyword')?.textContent, 'func');
+  await close();
+  await openCode(other);
+  assert.equal(find('samp').textContent, content);
+  assert.equal(find('samp span'), null);
 });
 
 test('spec issues use the checked spec without opening ignored files to code search', async (t) => {
@@ -404,16 +316,15 @@ test('spec issues use the checked spec without opening ignored files to code sea
     return Response.json({ spec: lines.join('\r\n'), specRevision: finding.revision });
   });
   await show(t, { data: [{ ...finding, rule: 'spec', path: 'stopslop/stopslop.spec' }] });
-  await act(async () => preview().click());
-  await waitFor(() => document.querySelector('[role=dialog] samp, [role=dialog] [role=alert]'));
+  await openCode();
   assert.deepEqual(requests, ['/api/architecture']);
-  assert.equal(document.querySelector('samp').textContent, lines.slice(5).join('\n'));
-  assert.equal(document.querySelector('mark').getAttribute('data-line'), '14');
-  assert.ok(document.querySelector('article a[href="#/rules/source/14"]'));
-  assert.ok(document.querySelector('article a[href="#/rules/source/8"]'));
+  assert.equal(find('samp').textContent, lines.slice(5).join('\n'));
+  assert.equal(find('mark').getAttribute('data-line'), '14');
+  assert.ok(find('aside a[href="#/rules/source/14"]'));
+  assert.ok(find('aside a[href="#/rules/source/8"]'));
 });
 
-test('closing an unfinished preview aborts it, and an absent source stays local to its dialog', async (t) => {
+test('closing an unfinished preview aborts it, and an absent source stays local to its panel', async (t) => {
   let signal;
   t.mock.method(transport, 'fetch', async (request) => {
     if (!signal) {
@@ -424,40 +335,28 @@ test('closing an unfinished preview aborts it, and an absent source stays local 
     }
     return Response.json({ kind: 'not_found', message: 'Source moved' }, { status: 404 });
   });
-  await show(t, { data: [finding] });
-  await act(async () => preview().click());
+  await show(t);
+  await click(preview());
   await waitFor(() => signal);
-  assert.match(document.querySelector('[role=dialog] [role=status]').textContent, /Loading source/);
-  await act(async () => close().click());
+  assert.match(find('aside [role=status]').textContent, /Loading source/);
+  await close();
   assert.equal(signal.aborted, true);
-  await act(async () => preview().click());
-  await waitFor(() => document.querySelector('[role=dialog] [role=alert]'));
-  assert.match(document.querySelector('[role=dialog] [role=alert]').textContent, /Source moved/);
-  assert.equal(document.querySelector('article [role=alert]'), null);
+  await click(preview());
+  await waitFor(() => find('aside [role=alert]'));
+  assert.match(find('aside [role=alert]').textContent, /Source moved/);
+  assert.equal(find('.results [role=alert]'), null);
 });
 
 test('a blank target line is described without inserting text into the source', async (t) => {
-  const item = {
-    target: 'src/main.rs:14',
-    line: 13,
-    source: 'first()\r\n\r\n',
-    revision: finding.revision,
-  };
-  t.mock.method(transport, 'fetch', async () => Response.json({ files: [{ items: [item] }] }));
-  await show(t, { data: [finding] });
-  await act(async () => preview().click());
-  await waitFor(() => document.querySelector('samp'));
-  assert.equal(
-    document.querySelector('pre').getAttribute('aria-description'),
-    'Highlighted line 14 is blank',
-  );
-  assert.equal(document.querySelector('samp').textContent, 'first()\r\n');
+  sourceFile(t, 'first()\r\n\r\n', { line: 13 });
+  await show(t);
+  await openCode();
+  assert.equal(find('pre').getAttribute('aria-description'), 'Highlighted line 14 is blank');
+  assert.equal(find('samp').textContent, 'first()\r\n');
 });
 
 test('Recheck focuses search while Issues and Layers replace their findings', async (t) => {
   const { Root } = await vite.ssrLoadModule('/src/root.tsx');
-  const root = createRoot(document.body);
-  t.after(() => act(async () => root.unmount()));
   t.mock.getter(window.HTMLElement.prototype, 'clientHeight', () => 300);
   t.mock.method(window.OffscreenCanvas.prototype, 'getContext', () => ({
     fillRect() {},
@@ -469,26 +368,22 @@ test('Recheck focuses search while Issues and Layers replace their findings', as
     '/api/architecture': { spec: 'project', locked: true },
     '/problems.json': report,
     '/map.json': { name: 'project', files: [file], ties: [], layers: [] },
-    '/api/selections': { files: [{ items: [{ target: 'src/main.rs:14', revision: 'changed' }] }] },
+    '/api/selections': { files: [{ items: [{ target, revision: 'changed' }] }] },
   };
   t.mock.method(transport, 'fetch', async (request) =>
     Response.json(await data[new URL(request.url).pathname]),
   );
 
   async function checkFocus(trigger) {
-    await waitFor(trigger);
-    const button = trigger();
-    const search = document.querySelector('input[type=search]');
+    const button = await waitFor(trigger);
+    const search = find('input[type=search]');
     button.focus();
-    await act(async () => button.click());
-    const recheck = () => document.querySelector('[role=dialog] [role=alert] button');
-    await waitFor(recheck);
+    await click(button);
+    const recheck = await waitFor(() => find(':is(aside,[role=dialog]) [role=alert] button'));
     const next = Promise.withResolvers();
     data['/problems.json'] = next.promise;
-    await act(async () => {
-      recheck().focus();
-      recheck().click();
-    });
+    recheck.focus();
+    await click(recheck);
     assert.equal(button.isConnected, false);
     await waitFor(() => document.activeElement === search);
     next.resolve(report);
@@ -496,8 +391,9 @@ test('Recheck focuses search while Issues and Layers replace their findings', as
     assert.ok(document.activeElement === search);
   }
 
-  await act(async () => root.render(createElement(Root)));
+  await mount(t, createElement(Root));
   await checkFocus(preview);
-  await act(async () => document.querySelector('nav a[title=Layers]').click());
-  await checkFocus(() => document.querySelector('.problem [aria-haspopup=dialog]'));
+  await click(find('nav a[title=Layers]'));
+  await click(await waitFor(() => find('header button.issues')));
+  await checkFocus(() => find('.problem [aria-haspopup=dialog]'));
 });

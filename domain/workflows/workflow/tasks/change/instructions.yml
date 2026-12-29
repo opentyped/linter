@@ -1,0 +1,15 @@
+description: Align project instructions with the approved Goal and verify the next agent will follow them.
+when: The owner approved the scope decisions and the stored Goal reflects them.
+skills: [representation/requirements, representation/bearing, purpose/value, representation/documentation, process/asking]
+goal: |-
+  1. Read back the approved Goal, decisions and exact instruction edits. Compare the current project guidance with the reviewed versions. Block on a conflict.
+  2. Apply only approved edits in project documents. Point to changed use cases by ID instead of repeating their process. Leave files unchanged. Keep reusable defaults independent of this product. If no guidance exists, create a short project process document only when approved. Link the Goal and state the current exclusion, its exception and the condition for reconsidering it.
+  3. On conflict, record the saved Goal revision and any pending document IDs. Block, reread and reconcile before continuing. Never overwrite another editor's revision or roll back their work.
+  4. Reread the Goal and affected instructions. Test one allowed request and one deferred request against them. Preserve unrelated decisions. Leave code, policy and shared data untouched. Report any proposed implementation work separately.
+done: |-
+  - **Deliverable** Updated project instructions with their identifiers, verified revisions and separate proposals for any code changes, or evidence that no edit was needed.
+  - **Check** Goal and guidance produce the same decision for both requests. No unapproved document, implementation, default or policy changed.
+example: |-
+  - **Input** `exports/pdf/send.ts` must keep weekly statements. The owner approved updating the export guide to defer manual PDF downloads.
+  - **Action** Replace the guide's advice to expose every renderer. Compare the next weekly statement with a request for a download button.
+  - **Result** The guide requires weekly delivery and defers the button until a buyer commits. The sender and existing routes are unchanged.

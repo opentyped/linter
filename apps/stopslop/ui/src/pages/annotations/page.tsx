@@ -12,11 +12,13 @@ import { annotationsLink, docsAddress } from '@/api/routes';
 import { draftGuard, useReplace, useRoute } from '@/route';
 import { loadError, ProjectVersion, useResource } from '@/store/app';
 
+import { usePreview } from './_components/context';
 import { Editor, RunLink, View } from './_components/editor';
 import { List, useFilter } from './_components/list';
 import {
   type Annotation,
   dirty,
+  type Draft,
   edit,
   locationOf,
   type Mode,
@@ -156,13 +158,20 @@ function useSelection(mode: Mode, entry: Entry) {
 function useItems(version: number, { run, id }: { run?: number; id?: number }, session?: Session) {
   const { data, error } = useResource(listAnnotations, version);
   const rows = data?.annotations.filter((item) => !run || item.workflow_id === run);
-  const filters = useFilter(rows);
+  const filters = useFilter(rows, run);
   const selected = session ? session.base?.id : filters.current(id);
   // The list includes the full note, status and revision.
   const item = rows?.find((item) => item.id === selected);
   const outside = !!item && !filters.matches.includes(item);
   const missing = rows && selected && !item ? 'Annotation not found in this view.' : undefined;
-  return { items: rows, selected, item, error: error ?? missing, filters, outside };
+  return {
+    items: rows,
+    selected,
+    item,
+    error: error ?? missing,
+    filters,
+    outside,
+  };
 }
 
 function Workspace({ mode, entry }: { mode: Mode; entry: Entry }) {
@@ -224,28 +233,15 @@ function Workspace({ mode, entry }: { mode: Mode; entry: Entry }) {
   );
 }
 
-function Detail({ mode, state }: { mode: Mode; state: ReturnType<typeof useSelection> }) {
+type DetailProps = { mode: Mode; state: ReturnType<typeof useSelection> };
+
+function Detail({ mode, state }: DetailProps) {
   const { items, item, outside, error, filters } = state.list;
-  if (state.session)
-    return (
-      <>
-        {outside && <DraftNotice />}
-        <Editor {...state} session={state.session} incoming={item} groups={items ?? []} />
-      </>
-    );
+  if (state.session) return <Selection {...{ mode, state }} draft={state.session.draft} />;
   if (!items || error) return null;
   if (outside) return <p>Select a matching annotation or clear the filter.</p>;
-  if (item)
-    return (
-      <View
-        {...state}
-        item={item}
-        mode={mode}
-        onEdit={(item) => {
-          state.change(edit(item));
-        }}
-      />
-    );
+  if (item) return <Selection {...{ mode, state }} draft={item} />;
+  if (filters.intent.active && !filters.intent.results) return null;
   if (filters.stale)
     return (
       <p role="status">
@@ -254,5 +250,33 @@ function Detail({ mode, state }: { mode: Mode; state: ReturnType<typeof useSelec
           : 'No annotations need review.'}
       </p>
     );
-  return <p>Select an annotation to view its source.</p>;
+  return <p>Select an annotation to view its target.</p>;
+}
+
+// Keep the same verification request when a reader opens the editor.
+function Selection({ mode, state, draft }: DetailProps & { draft: Draft }) {
+  const { item, items, outside } = state.list;
+  const { session, version } = state;
+  const awaitingItem = !!session?.base && !item;
+  const source = usePreview(draft, version, item, awaitingItem);
+  if (session)
+    return (
+      <>
+        {outside && <DraftNotice />}
+        <Editor {...state} session={session} source={source} incoming={item} groups={items ?? []} />
+      </>
+    );
+  return (
+    item && (
+      <View
+        {...state}
+        item={item}
+        mode={mode}
+        source={source}
+        onEdit={(item) => {
+          state.change(edit(item));
+        }}
+      />
+    )
+  );
 }

@@ -10,7 +10,8 @@ pub(crate) const DECLARATION: &str = "declaration";
 
 pub(crate) const ANNOTATION: &str = "annotation";
 pub(crate) const START_LINE: &str = "start_line";
-pub(crate) const WORKFLOW_ID: &str = "workflow_id";
+/// Field linking a document or annotation to a project workflow run.
+pub const WORKFLOW_ID: &str = "workflow_id";
 
 pub(crate) const DOCUMENTS: &str = "docs_documents";
 
@@ -59,11 +60,15 @@ fn project(db: &Connection) -> rusqlite::Result<bool> {
     Ok(empty)
 }
 
+const LOG_COLUMNS: &[&str] =
+    &["timestamp_ms", "duration_ms", "origin", "operation", WORKFLOW_ID, "position", "error_kind"];
+
 /// Check stable columns, allowing additions and unrelated tables. Older indexes used
 /// `symbol` before `declaration`; a legacy note table may still carry user data.
 fn recognized(db: &Connection, table: &str) -> rusqlite::Result<bool> {
     let (key, fields): (&[&str], &[&str]) = match table {
         "architecture_state" => (&["path"], &["content"]),
+        "activity_log" => (&["id"], LOG_COLUMNS),
         WORKFLOW_DEFINITION => (&["kind", "id"], &["content"]),
         "workflow_run" | TEMPLATES => (&["id"], &["content"]),
         DOCUMENTS => (&["id"], &["template", "body", "hashes", "generation"]),

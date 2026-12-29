@@ -2,12 +2,14 @@ mod annotations;
 mod architecture;
 mod catalog;
 mod docs;
+mod logs;
 mod map;
 mod openapi;
 mod previews;
 mod problems;
 mod run;
 mod selections;
+mod targets;
 mod templates;
 mod tools;
 
@@ -22,7 +24,9 @@ pub(super) fn all() -> Resources {
         .merge(templates::routes())
         .merge(run::routes())
         .merge(selections::routes())
+        .merge(targets::routes())
         .merge(tools::routes())
+        .merge(logs::routes())
         .merge(map::routes())
         .merge(previews::routes())
         .merge(problems::routes())

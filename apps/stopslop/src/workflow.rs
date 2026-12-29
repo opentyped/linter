@@ -25,8 +25,12 @@ struct Target {
 struct StartArgs {
     name: String,
     request: Option<String>,
-    #[arg(long,default_value="full",value_parser=["full","review","plan"])]
-    mode: String,
+    /// Restart after a requirement changed. The prior run must be blocked or complete.
+    #[arg(long, requires = "request")]
+    previous_run: Option<i64>,
+    /// Defaults to full for new work. A revision inherits its previous mode.
+    #[arg(long,value_parser=["full","review","plan"])]
+    mode: Option<String>,
 }
 
 #[derive(Args)]
@@ -50,15 +54,24 @@ enum Action {
     Status { run: Option<i64> },
     /// Record evidence, a blocker, or a reason to skip the current task.
     Mark(ProgressArgs),
-    /// Approve the exact setup proposal shown by status. For the user only.
+    /// Confirm the displayed proposal. Only the person may approve.
     Approve(Target),
     /// Apply and lock the approved proposal at change/specification.
     Apply { run: i64 },
 }
 
 impl Workflow {
-    pub(crate) fn run(self, directory: &Path, json: bool) -> Result<ExitCode> {
+    pub(crate) fn run(
+        self,
+        directory: &Path,
+        json: bool,
+        link: &mut toolbox::activity::Target,
+    ) -> Result<ExitCode> {
         let mut project = Project::open(directory)?;
+        if let Action::Mark(ProgressArgs { target, .. }) | Action::Approve(target) = &self.action {
+            link.run = Some(target.run);
+            link.position = i64::try_from(target.position).ok();
+        }
         let run = match self.action {
             Action::List => return list(&project.catalog()?, json),
             Action::Start(args) => args.start(&mut project)?,
@@ -67,10 +80,12 @@ impl Workflow {
             Action::Mark(args) => args.mark(&mut project)?,
             Action::Approve(target) => target.approve(&mut project, json)?,
             Action::Apply { run } => {
+                link.run = Some(run);
                 project.apply(run)?;
                 project.status(Some(run))?
             }
         };
+        link.run = Some(run.id);
         display(&run, json)
     }
 }
@@ -78,7 +93,7 @@ impl Workflow {
 impl StartArgs {
     fn start(self, project: &mut Project) -> Result<Run> {
         let request = self.request.unwrap_or_else(|| self.name.clone());
-        project.start(&self.name, request, self.mode)
+        project.start_after(&self.name, request, self.mode, self.previous_run)
     }
 }
 
@@ -115,9 +130,21 @@ fn display(run: &Run, json: bool) -> Result<ExitCode> {
 
 fn show(out: &mut impl Write, run: &Run) -> std::io::Result<()> {
     writeln!(out, "#{}  {}  ({})  {}", run.id, run.name, run.mode, run.request)?;
+    if let Some(id) = &run.links.document_id {
+        writeln!(out, "Document  {id}")?;
+    }
+    if run.ready.len() > 1 {
+        writeln!(out, "Parallel assignments  {:?}", run.ready)?;
+    }
     checklist(out, &run.items)?;
     let brief = run.brief();
     writeln!(out, "\n{}", brief["action"].as_str().unwrap_or_default())?;
+    if let Some(id) = run.links.superseded_by {
+        writeln!(out, "Replaced by run #{id}")?;
+    }
+    if let Some(id) = brief["previous_run"].as_i64() {
+        writeln!(out, "Compare with run #{id}")?;
+    }
     if let Some(name) = &run.next_workflow {
         writeln!(out, "stopslop workflow start {name}")?;
     }
@@ -165,37 +192,57 @@ impl Target {
         let Self { run, position } = self;
         let pending = project.status(Some(run))?;
         pending.require_approval(position)?;
-        let subject =
-            if pending.items.iter().any(|item| item.operation.as_deref() == Some("proposal")) {
-                "exact proposal"
-            } else {
-                "task"
-            };
-        if json {
+        let subject = if json {
             ensure!(
-            stderr().is_terminal(),
-            Kind::FailedPrecondition.message(
-                "Approval needs a visible prompt. Leave stderr on the terminal or run without --json.",
-            )
-        );
-            prompt(&mut stderr().lock(), &pending, subject)?;
+                stderr().is_terminal(),
+                Kind::FailedPrecondition.message(
+                    "Approval needs a visible prompt. Leave stderr on the terminal or run without --json.",
+                )
+            );
+            prompt(&mut stderr().lock(), &pending, position)?
         } else {
-            prompt(&mut stdout().lock(), &pending, subject)?;
-        }
+            prompt(&mut stdout().lock(), &pending, position)?
+        };
         let mut input = String::new();
         std::io::stdin().read_line(&mut input)?;
         ensure!(input.trim() == "approve", Kind::Aborted.message("approval cancelled"));
-        project.mark(
-            (run, position),
-            Update::Approve,
-            format!("User approved the {subject} via CLI"),
-        )
+        let note = format!("User approved the {subject} via CLI");
+        project.mark((run, position), Update::Approve, note)
     }
 }
 
-fn prompt(out: &mut impl Write, pending: &Run, subject: &str) -> Result<()> {
-    show(out, pending)?;
+fn prompt(out: &mut impl Write, pending: &Run, position: usize) -> Result<&'static str> {
+    let evidence = |task: &str| {
+        pending
+            .items
+            .iter()
+            .rfind(|item| item.position < position && item.task.id == task)
+            .filter(|item| item.status == "done" && !item.note.trim().is_empty())
+            .ok_or_else(|| {
+                Kind::FailedPrecondition.message(format!("Missing evidence from {task}."))
+            })
+    };
+    let subject = match pending.name.as_str() {
+        "scope" => {
+            let decisions = [evidence("design/priorities")?, evidence("design/goal")?];
+            writeln!(out, "#{}  {}  {}", pending.id, pending.name, pending.request)?;
+            for item in decisions {
+                writeln!(out, "\n{}\n{}\n", item.task.description, item.note)?;
+            }
+            "guidance update only, with no code changes"
+        }
+        "start_new" | "start_existing" => {
+            evidence("design/goal")?;
+            evidence("design/specification")?;
+            show(out, pending)?;
+            "exact proposal"
+        }
+        _ => {
+            show(out, pending)?;
+            "task"
+        }
+    };
     writeln!(out, "Approve this {subject}? Type approve to confirm.")?;
     out.flush()?;
-    Ok(())
+    Ok(subject)
 }

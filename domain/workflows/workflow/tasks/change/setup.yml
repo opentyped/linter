@@ -1,16 +1,14 @@
-description: "Prepare ignore rules and existing CI for architecture checks."
-when: "Setup needs repository initialization, updated ignore rules or CI integration."
+description: Prepare repository exclusions and existing CI for architecture checks.
+when: An approved setup run needs initialization, ignore rules or CI changes.
 skills: [process/compliance, process/scope]
-goal: |
-  Check whether the repository is initialized. Use `stopslop init` only if needed.
-  Use build and history evidence to keep installed dependencies and build output out of
-  source control. Check effective exclusions and verify no owned source is hidden.
-  Add `stopslop check` to existing CI after tool setup. Report missing prerequisites.
-  Leave the spec, exported lock and clean checkout check to `change/specification`.
-done: >-
-  List the ignored paths and evidence for each. Identify the CI job and check step, or
-  explain what is missing.
+goal: |-
+  1. Confirm the user's approval for this setup run. Check whether local project storage exists and initialize it only if missing.
+  2. Use build steps and history to identify installed dependencies and build output. Add missing ignore rules. Check effective exclusions against tracked and untracked paths, including owned source.
+  3. Add the architecture check to existing CI after its prerequisites. Report missing prerequisites or an absent CI job. Leave policy application, lock export and clean checkout verification to `change/specification`.
+done: |-
+  - **Deliverable** The initialization status, ignored paths with evidence and the existing CI job and check step or missing prerequisites.
+  - **Check** Ignore rules cover installed dependencies and build output while keeping owned source visible. Where CI exists, the check follows setup. Policy and lock files are untouched.
 example: |-
-  - **Input** The web build installs into `node_modules/` and writes `dist/`. CI installs Stopslop.
-  - **Action** Add both ignore entries. Run `git check-ignore --no-index -- node_modules/ dist/ src/index.ts` to test tracked source too. Add `stopslop check` to CI.
-  - **Result** Only the two build directories are ignored. CI still needs the approved spec and exported lock.
+  - **Input** `ci/build.yml` prepares the architecture checker in the web job. The web build installs dependencies into `node_modules/` and writes output to `dist/`.
+  - **Action** After approval, add both directories to the ignore rules. Check them alongside tracked `src/index.ts` and insert the architecture check after preparation.
+  - **Result** Only `node_modules/` and `dist/` are ignored. The web job now prepares the checker before checking the project. CI still needs the approved policy and exported lock.

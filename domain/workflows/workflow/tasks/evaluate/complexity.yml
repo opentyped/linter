@@ -1,23 +1,26 @@
-description: "Find a simpler way to satisfy each difficult operation’s requirements."
-when: "The review covers maintainability, cost or solution quality."
+description: Find simpler ways to meet the same requirements.
+when: A review covers difficult operations, maintenance cost or runtime cost.
 skills:
+  - structure/auditability
   - structure/simplicity
   - structure/isolation
   - representation/code
   - process/independence
   - structure/concepts
-goal: |
-  Give a fresh reader only the requirements for each difficult operation. Withhold tools, history,
-  code and prior answers. Record the simplest sufficient solution before comparing it with the
-  implementation.
-  Trace accumulated patches, competing implementations, flags, hidden defaults and misplaced
-  fixes back to the decision behind them. Find any missing concept that removes local exceptions.
-  Compare what readers must understand in each design and which concepts and paths disappear.
-  Assess runtime cost separately. Leave implementation unchanged.
-done: >-
-  Show a simpler alternative covering the same cases for every criticism. Rank alternatives by
-  work eliminated and name the first correction.
+goal: |-
+  1. Give a separate fresh reader only the requirements for each difficult operation. Withhold tools,
+     history, code and prior answers. Block if isolation is unavailable.
+  2. Record the reader’s simplest sufficient solution before comparing it with the implementation.
+     Trace patches, competing paths, flags, hidden defaults and misplaced fixes back to the decisions
+     behind them.
+  3. Test a shorter concept name in a second project and check for collisions. Look for a missing concept that removes exceptions. Compare the state, branches and concepts
+     each design requires. Assess runtime cost separately. Leave the implementation unchanged.
+  4. Trace a request in reading order. Record the first unexplained effect and the
+     branch, assumption or lookup a simpler design removes.
+done: |-
+  - **Deliverable** Rank simpler alternatives by work eliminated. Name the first correction and the decision that made it necessary.
+  - **Check** Support each criticism with the independent proposal and a trace showing that it covers the same successes, refusals and ambiguous cases.
 example: |-
-  - **Input** An account lookup must distinguish no matches, one match and several matches.
-  - **Action** Give a fresh reader only these cases. Record their simplest solution before comparing it with the lookup and its callers.
-  - **Result** The reader’s `Missing | One(Account) | Ambiguous` replaces a nullable row and two flags. Both callers can drop repairs for inconsistent states. The same rows are scanned.
+  - **Input** `accounts/lookup.ts` returns a nullable row and two flags. A lookup can match zero, one or several accounts.
+  - **Action** Give a fresh reader only the three required cases. Record the proposal before tracing the existing lookup and both callers for matches `[]`, `[A]` and `[A, B]`.
+  - **Result** The reader proposes `Missing`, `One(A)` and `Ambiguous`. Both callers can drop the branch that handles a missing row marked as a single match. The scan visits the same rows.

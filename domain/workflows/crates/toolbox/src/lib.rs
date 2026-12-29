@@ -1,4 +1,5 @@
 //! One tool registry and authorization boundary for MCP and the local UI.
+pub mod activity;
 mod input;
 pub use input::decode_body;
 
@@ -12,5 +13,7 @@ mod annotations;
 pub use annotations::{AnnotationReply, Annotations};
 
 mod architecture;
+mod catalog;
 mod registry;
-pub use registry::Toolbox;
+mod search;
+pub use registry::{Toolbox, UI_START, validate_task_prose};

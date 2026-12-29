@@ -12,12 +12,12 @@ use std::{
 };
 use toolbox::{Tool, Toolbox};
 
-pub(crate) const START: &str = "ui_start";
+pub(crate) use toolbox::UI_START as START;
 
 pub(crate) fn tool() -> Tool {
     Tool::without_arguments(
         START,
-        "Start or reuse this project's local UI. Share its URL with the user. It closes when this MCP session ends.",
+        "Start or reuse this project's local UI. Share its URL with the user. An MCP-launched UI closes when its original session ends.",
     )
 }
 
@@ -34,13 +34,12 @@ impl Sessions {
         if let Some(key) = arguments.keys().next() {
             return Err(Error::invalid_argument(format!("unknown argument `{key}`")));
         }
-        let root = workflow::root(&directory)?;
-        self.open(root)
+        toolbox.journal.record(&directory, START, |_| self.open(workflow::root(&directory)?))
     }
 
     fn open(&self, root: PathBuf) -> Result<String> {
         let mut sessions = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        sessions.retain(|_, ui| running(&mut ui.child));
+        sessions.retain(|_, ui| matches!(ui.child.try_wait(), Ok(None)));
         if let Some(ui) = sessions.get(&root) {
             return Ok(ui.reply());
         }
@@ -79,7 +78,9 @@ impl Ui {
 }
 
 fn launch_server(root: &Path) -> Result<Child> {
-    let executable = current_exe().map_err(unavailable)?.with_file_name("stopslop");
+    let executable = current_exe()
+        .map_err(|cause| Error::unavailable("cannot locate the MCP executable").caused_by(cause))?
+        .with_file_name("stopslop");
     // stopslop:allow confine -- MCP starts only the adjacent stopslop with fixed UI arguments
     std::process::Command::new(executable)
         .arg("-C")
@@ -88,12 +89,9 @@ fn launch_server(root: &Path) -> Result<Child> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
-        .map_err(unavailable)
-}
-
-fn unavailable(cause: std::io::Error) -> Error {
-    Error::unavailable("install matching stopslop and mcp binaries together to start the UI")
-        .caused_by(cause)
+        .map_err(|cause| {
+            Error::unavailable("cannot start the adjacent stopslop UI executable").caused_by(cause)
+        })
 }
 
 fn address(child: &mut Child) -> Result<(String, u32)> {
@@ -112,14 +110,10 @@ fn address(child: &mut Child) -> Result<(String, u32)> {
         .and_then(|p| u32::try_from(p).ok())
         .filter(|p| *p > 0)
         .ok_or_else(|| Error::unavailable("missing UI pid"))?;
-    if pid == child.id() && !running(child) {
+    if pid == child.id() && !matches!(child.try_wait(), Ok(None)) {
         return Err(Error::unavailable("the local UI exited during startup"));
     }
     Ok((validate(data["url"].as_str().unwrap_or_default().to_owned())?, pid))
-}
-
-fn running(child: &mut Child) -> bool {
-    matches!(child.try_wait(), Ok(None))
 }
 
 fn handshake(output: impl Read) -> Option<String> {
@@ -158,8 +152,7 @@ impl Drop for Ui {
 
 #[cfg(test)]
 mod tests {
-    use super::{handshake, running};
-    use std::process::{Command, Stdio};
+    use super::handshake;
 
     #[test]
     fn handshake_requires_a_complete_first_line() {
@@ -169,14 +162,5 @@ mod tests {
         }
         assert_eq!(handshake(url.as_bytes()), None);
         assert_eq!(handshake(format!("{}\n", "x".repeat(256)).as_bytes()), None);
-    }
-
-    #[test]
-    fn exited_child_is_not_running() -> std::io::Result<()> {
-        let mut child =
-            Command::new(std::env::current_exe()?).arg("--list").stdout(Stdio::null()).spawn()?;
-        child.wait()?;
-        assert!(!running(&mut child));
-        Ok(())
     }
 }

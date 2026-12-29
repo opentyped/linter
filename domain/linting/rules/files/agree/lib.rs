@@ -1,4 +1,4 @@
-//! `agree`: what several files say, as a version, is the same in all of them.
+//! `agree`: check that a value such as a version number is the same everywhere it appears.
 //!
 //! ```kdl
 //! agree hint="a release is made of all of them" {
@@ -7,9 +7,14 @@
 //! }
 //! ```
 //!
-//! `{}` is what has to be the same: letters, digits, `.`, `-`, `_` and `+`, the last of them a
-//! letter or a digit. What is around it is as it is in the file, and is looked for everywhere in
-//! it: a place that only starts the same is another one. A text that is nowhere is a finding too.
+//! Each `in` takes a file path and one or more patterns. Put a single `{}` after fixed text. All
+//! surrounding text, including whitespace, must match exactly.
+//!
+//! `{}` captures the longest sequence of letters, digits, `.`, `-`, `_` and `+` ending in a letter
+//! or digit. In `app@v1.2.0-rc.1.`, the pattern `app@v{}` captures `1.2.0-rc.1`.
+//!
+//! Every file must exist and every pattern must match. The check needs at least two matches and
+//! compares each with the first, including repeats within one file.
 
 use sdk::{Context, Finding, Line, Path, Refusal, Verdict};
 

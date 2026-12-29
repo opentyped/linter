@@ -1,20 +1,28 @@
-description: "Connect the changed contract to each affected caller."
-when: "A caller, adapter, entrypoint or data path needs to use the changed part."
+description: Connect a changed contract to its callers and verify each path.
+when: A caller, adapter, entrypoint or data path must adopt a changed contract.
 skills:
+  - representation/examples
+  - structure/simplicity
+  - behavior/lifecycle
+  - structure/services
   - structure/interfaces
   - structure/api
   - structure/middleware
   - process/compiler
   - structure/ports
   - structure/architecture
-goal: |
-  Follow the transition plan in order. Select concrete implementations at the intended
-  boundary and update the listed callers. Exercise every supported entrypoint, including
-  older paths still in use. Keep consumer-specific policy out of the shared part.
-done: >-
-  Show the contract and observed result for each in-scope caller. Verify older supported
-  paths still work. Report incompatible external callers as blockers.
+  - structure/extension
+  - process/configuration
+  - structure/transactions
+  - process/testing
+goal: |-
+  1. Follow the transition plan in dependency order. Select concrete implementations at the agreed boundary and update each listed caller.
+  2. Keep consumer-specific policy with its caller. Trace the same input through every supported entrypoint, including older paths still in use.
+  3. Compare each observed result and side effect with the contract. Break one prerequisite and verify the consumer reports it without silently repeating setup. Report incompatible external callers as blockers.
+done: |-
+  - **Deliverable** The selected implementations and a record of the contract, input and observed outcome for each affected caller.
+  - **Check** Current and older supported paths meet their guarantees. Every incompatible external caller is identified and blocks completion.
 example: |-
-  - **Input** Image storage gains a bucket driver. Existing disk deployments must keep previews and exports.
-  - **Action** Select the driver at startup. Connect the thumbnail handler and export job through `images.get(key)`.
-  - **Result** For `cover.png`, disk and bucket both yield a 96 px preview and an export with the original bytes.
+  - **Input** `domain/orders/api/grpc/orders.rs` adds order creation beside `lib.rs` and `api/http/routes/orders.rs`. The client timed out after order K9 was stored.
+  - **Action** Submit order K9 over gRPC and retry the same key over HTTP. Read the result through the existing direct API. Check the stored order count.
+  - **Result** Both submissions return order 42. Direct callers still read 42. Exactly one order exists. The new adapter shares the existing use case and retry rule.

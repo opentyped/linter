@@ -1,0 +1,19 @@
+body: |
+  # What can the next step assume?
+
+  Give each guarantee one owner. Name the step that establishes it, who relies on it
+  and what can invalidate it.
+
+  - Validate outside input where it enters. Pass the validated value or ready resource
+    to consumers. Keep setup, upgrades and repair out of ordinary calls.
+  - Before adding a check, name a reachable event that breaks the guarantee. If it can
+    happen, handle it where the failure occurs. Report the missing prerequisite.
+    Recover automatically only when the caller expects that effect.
+  - Test a normal call and a broken prerequisite. Check for unexpected writes, downloads
+    and retries in both.
+
+  **Installation.** The installer verifies and places the binaries. Launch runs the installed
+  command. If the binary disappears, startup fails. Only an explicit install downloads it.
+
+  **Orders.** A validated quantity stays positive. Stock can change between requests.
+  Reserve it atomically at checkout. Rechecking the quantity in every layer adds nothing.

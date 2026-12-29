@@ -1,0 +1,18 @@
+description: Map what users see and do in the running UI before reading its implementation.
+when: The Goal, independent concept designs and public contracts are settled.
+skills: [representation/bearing, representation/interface, process/review]
+goal: |-
+  1. Open the product in a real browser with representative, disposable data. Follow every
+     navigation branch. Record the entry path, visible state and evidence for each page.
+     Record missing access as a blocker. A source outline cannot establish what is visible.
+  2. Decompose each rendered page into layout regions and controls. Record the visible words,
+     order, repeated patterns, actions and destinations. Include menus, panels and dialogs.
+  3. For each page, name the user's first question from the Goal. Compare its answer with
+     the most prominent item. Record the first mismatch and the steps needed to find the answer.
+done: |-
+  - **Deliverable** A route map, representative browser captures and a region and action inventory with each page’s primary question.
+  - **Check** Follow every visible action to a destination, outcome or stated blocker. Identify unreachable screens and the evidence still needed.
+example: |-
+  - **Input** `orders/sample.csv` contains order 42 with a declined payment. Staff need to find failed orders.
+  - **Action** Open `/orders`, locate 42 without using source and follow the payment link. Record the first row and where the decline appears.
+  - **Result** The list leads with a request ID. The decline appears after two clicks in `/orders/42/payment`. The order list needs payment status.

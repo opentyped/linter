@@ -1,14 +1,14 @@
-// Where boxes and files are drawn. A file is as large as it is long; a box is as large as
-// what is in it. What a box uses is below it, as far down as it has to be.
-
-import { hierarchy, treemap, treemapSquarify } from 'd3-hierarchy';
+// Lay out sibling groups in dependency order. Divide the available rectangle along
+// its longer side so a long chain can turn a corner instead of shrinking the map.
+import { hierarchy, treemap, treemapBinary, treemapSquarify } from 'd3-hierarchy';
 
 import type { File, Repo } from '@/api';
 
 import { type Box, type Flow, type Grouping, plain, type Tree, tree } from './tree';
 
-/** Where something is drawn: its corner nearest the origin, its width and its height. */
 export type Rect = { x: number; y: number; w: number; h: number };
+
+export type Size = Pick<Rect, 'w' | 'h'>;
 
 export type Cell = Rect & { file: File };
 
@@ -20,27 +20,40 @@ export type Layout = Tree & {
   plain: Set<Flow>;
 };
 
-/** The room for a box's name, and around what is in it. */
-export const TITLE = 24;
-const EDGE = 6;
-/** Between boxes: more at the top, where the arrows need it. */
-const GAPS = [56, 30, 18];
-/** A file's room: some for its name, the rest for its lines. */
-const area = (file: File) => 1900 + file.lines * 18;
+export const TITLE = 30;
+const EDGE = 7;
 
-export function arrange(repo: Repo, by: Grouping, hidden: ReadonlySet<string>): Layout {
+export function titleHeight(box: Box) {
+  if (!box.depth) return 0;
+  const room = Math.sqrt((box.w * box.h) / box.files.length);
+  return Math.min(TITLE, Math.max(17, room), box.h * 0.44);
+}
+
+// A small allowance keeps short files selectable alongside long ones.
+const weight = (file: File) => 110 + file.lines;
+
+export function arrange(
+  repo: Repo,
+  by: Grouping,
+  hidden: ReadonlySet<string>,
+  size?: Size,
+): Layout {
   const all = tree(repo, by, hidden);
   const cells = new Map<File, Cell>();
   const place = ({ layer }: Box) => (layer === null ? 0 : repo.layers.indexOf(layer));
-  // The spec has layers bottom up: one that uses a later one goes against it.
   const up = new Set(all.flows.filter(({ from, to }) => place(to) > place(from)));
   const down = by === 'package' ? all.flows.filter((flow) => !up.has(flow)) : [];
-  size(all.root, rank(all.boxes, down));
-  settle(all.root, 0, 0, cells);
+  const { root } = all;
+  const area = root.files.reduce((sum, file) => sum + weight(file), 0) * 18;
+  root.w = size ? Math.max(1, size.w - 40) : Math.sqrt(area * 1.6) + EDGE * 2;
+  root.h = size ? Math.max(1, size.h - 40) : Math.sqrt(area / 1.6) + TITLE + EDGE;
+  const density = Math.sqrt((root.w * root.h) / Math.max(1, all.root.files.length));
+  const spacing = Math.max(0.24, Math.min(1, density / 62));
+  placeGroups(root, rank(all.boxes, down), cells, spacing);
   return { ...all, cells, up, plain: plain(all.flows) };
 }
 
-/** How deep below each box the last thing it uses is; of a circle, one use is left out. */
+/** How far above the last thing each box uses it is. Break cycles on the way down. */
 function rank(boxes: Box[], flows: Flow[]): Map<Box, number> {
   const uses = Map.groupBy(flows, (flow) => flow.from);
   const ranks = new Map<Box, number>();
@@ -57,80 +70,69 @@ function rank(boxes: Box[], flows: Flow[]): Map<Box, number> {
   return ranks;
 }
 
-/** Sizes `box` and all in it, and places that in it. */
-function size(box: Box, ranks: Map<Box, number>) {
-  for (const inner of box.boxes) size(inner, ranks);
-  const gap = GAPS[Math.min(box.depth, GAPS.length - 1)] ?? 0;
-  const top = box.depth ? TITLE : 0;
-  const files = box.own.reduce((sum, file) => sum + area(file), 0);
-  const inside = box.boxes.reduce((sum, { w, h }) => sum + (w + gap) * (h + gap), 0);
-  const widest = Math.max(0, ...box.boxes.map((inner) => inner.w));
-  const maxWidth = Math.max(widest, Math.sqrt((files + inside) * (box.depth ? 1.6 : 3)));
-  const levels = Map.groupBy(box.boxes, (child) => ranks.get(child) ?? 0);
-  const descending = [...levels].sort(([a], [b]) => b - a);
-  const rows = descending.flatMap(([, level]) => wrap(level, gap, maxWidth));
-  let y = top + EDGE;
-  let w = 0;
-  for (const line of rows) {
-    let x = EDGE;
-    for (const inner of line) {
-      Object.assign(inner, { x, y });
-      x += inner.w + gap;
-    }
-    w = Math.max(w, x - gap - EDGE);
-    y += Math.max(...line.map((inner) => inner.h)) + gap;
-  }
-  if (files) {
-    w = Math.max(w, Math.min(maxWidth, Math.sqrt(files * 1.5)), box.name.length * 10 + 16);
-    y += files / w;
-  } else if (rows.length) y -= gap;
-  box.w = w + 2 * EDGE;
-  box.h = y + EDGE;
-  center(box, w);
+type Part = { box?: Box; weight: number; children?: Part[] };
+
+function parts(box: Box, ranks: Map<Box, number>) {
+  const area = (files: File[]) => files.reduce((sum, file) => sum + weight(file), 0);
+  const level = (part: Part) => (part.box && ranks.get(part.box)) ?? 0;
+  const groups: Part[] = box.boxes.map((item) => ({
+    box: item,
+    weight: area(item.files) + 800 + item.boxes.length * 350,
+  }));
+  // The files directly inside this box share one uninterrupted region.
+  if (box.own.length) groups.push({ weight: area(box.own) });
+  return groups.sort((a, b) => level(b) - level(a) || b.weight - a.weight);
 }
 
-/** Pack siblings of one dependency rank into rows, largest area first. */
-function wrap(level: Box[], gap: number, maxWidth: number): Box[][] {
-  const sorted = level.toSorted((a, b) => b.w * b.h - a.w * a.h);
-  const lines: Box[][] = [];
-  let wide = 0;
-  for (const box of sorted) {
-    const line = lines.at(-1);
-    if (line && wide + gap + box.w <= maxWidth) {
-      line.push(box);
-      wide += gap + box.w;
-    } else {
-      lines.push([box]);
-      wide = box.w;
-    }
+function placeGroups(box: Box, ranks: Map<Box, number>, cells: Map<File, Cell>, spacing: number) {
+  const top = titleHeight(box);
+  const edge = box.depth ? Math.min(EDGE * spacing, box.w / 10, box.h / 10) : 0;
+  const x = box.x + edge;
+  const y = box.y + top;
+  const w = box.w - 2 * edge;
+  const h = box.h - top - edge;
+  if (!box.boxes.length) {
+    placeFiles(box.own, { x, y, w, h }, cells);
+    return;
   }
-  return lines;
-}
 
-/** Puts each line of boxes in the middle of `w`. */
-function center(box: Box, w: number) {
-  const lines = Map.groupBy(box.boxes, (inner) => inner.y);
-  for (const line of lines.values()) {
-    const right = Math.max(...line.map((inner) => inner.x + inner.w));
-    for (const inner of line) inner.x += (w + EDGE - right) / 2;
-  }
-}
-
-/** Moves `box` to where it is from the origin, and gives its files the room below the rest. */
-function settle(box: Box, x: number, y: number, cells: Map<File, Cell>) {
-  box.x += x;
-  box.y += y;
-  for (const inner of box.boxes) settle(inner, box.x, box.y, cells);
-  if (!box.own.length) return;
-  const bottom = Math.max(box.y + (box.depth ? TITLE : 0), ...box.boxes.map((b) => b.y + b.h + 10));
-  const [w, h] = [box.w - 2 * EDGE, box.y + box.h - EDGE - bottom];
-  type Item = { file?: File; children?: Item[] };
-  const items = hierarchy<Item>({ children: box.own.map((file) => ({ file })) })
-    .sum(({ file }) => (file ? area(file) : 0))
-    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-  const map = treemap<Item>().tile(treemapSquarify.ratio(1.2)).size([w, h]).paddingInner(3);
+  const items = hierarchy<Part>({ children: parts(box, ranks), weight: 0 }).sum((p) => p.weight);
+  const gap = (box.depth === 0 ? 32 : box.depth === 1 ? 22 : 12) * spacing;
+  const map = treemap<Part>().tile(treemapBinary).size([w, h]);
   for (const { data, x0, y0, x1, y1 } of map(items).leaves()) {
-    const cell = { x: box.x + EDGE + x0, y: bottom + y0, w: x1 - x0, h: y1 - y0 };
+    // Limit padding per tile. Even a very small tile must survive for zoom and hit testing.
+    const inset = Math.min(gap / 2, (x1 - x0) / 8, (y1 - y0) / 8);
+    const left = x0 === 0 ? 0 : inset;
+    const above = y0 === 0 ? 0 : inset;
+    const rect = {
+      x: x + x0 + left,
+      y: y + y0 + above,
+      w: x1 - x0 - left - (x1 === w ? 0 : inset),
+      h: y1 - y0 - above - (y1 === h ? 0 : inset),
+    };
+    if (!data.box) placeFiles(box.own, rect, cells);
+    else {
+      Object.assign(data.box, rect);
+      placeGroups(data.box, ranks, cells, spacing);
+    }
+  }
+}
+
+type Item = { file?: File; children?: Item[] };
+
+function placeFiles(files: File[], rect: Rect, cells: Map<File, Cell>) {
+  if (!files.length) return;
+  const { x, y, w, h } = rect;
+  const items = hierarchy<Item>({ children: files.map((file) => ({ file })) })
+    .sum(({ file }) => (file ? weight(file) : 0))
+    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+  // Give file names more horizontal room, keeping the hit area of a tiny file intact.
+  const stretch = 1.8;
+  const map = treemap<Item>()
+    .tile(treemapSquarify.ratio(1.2))
+    .size([w / stretch, h]);
+  for (const { data, x0, y0, x1, y1 } of map(items).leaves()) {
+    const cell = { x: x + x0 * stretch, y: y + y0, w: (x1 - x0) * stretch, h: y1 - y0 };
     if (data.file) cells.set(data.file, { file: data.file, ...cell });
   }
 }

@@ -1,9 +1,12 @@
-//! `siblings`: when many files of a directory start with the same word, that word is a
-//! directory.
+//! `siblings`: limit how many source files in one directory can share the same first word.
 //!
 //! ```kdl
 //! siblings max=2
 //! ```
+//!
+//! The check skips test files and reads names up to the first dot. `user.rs`, `user_key.rs` and
+//! `UserRole.rs` all count toward `user`. If the count exceeds `max`, move related files into a
+//! directory named for that word and drop the repeated prefix.
 
 use std::collections::BTreeMap;
 

@@ -1,0 +1,16 @@
+description: Assign each repeated interaction and visual rule to its smallest useful owner.
+when: Page jobs and navigation are settled, before editing UI code.
+skills: [structure/components, structure/removal, structure/interfaces, representation/layout]
+goal: |-
+  Compare the rendered controls across pages with their source. Group by behavior and
+  the concepts they require. Distinguish general controls, domain controls and page composition.
+  For each shared control sketch inputs, states and emitted events at two actual call sites.
+  Name the existing library primitive or file that owns it. Define shared spacing, type,
+  focus and loading conventions. List which files disappear if the feature is removed.
+done: |-
+  - **Deliverable** A component ownership map, compact caller examples, visual conventions and a removal plan with paths.
+  - **Check** Both callers express their intent without page flags. Removing a feature leaves no feature-specific strings or logic in generic controls.
+example: |-
+  - **Input** `orders/edit.tsx` and `returns/create.tsx` ask for an order number. Only returns asks for a refund reason.
+  - **Action** Sketch both callers of `orders/picker.tsx` with a selected order ID and a change event. Remove returns on paper.
+  - **Result** The picker owns order lookup and empty results. The library owns keyboard navigation. The reason field disappears with `returns/create.tsx`.

@@ -1,18 +1,17 @@
-description: "Save the agreed project goal and verify the stored document."
-when: "The project goal is agreed and ready to save. Setup requires the user's approval first."
-skills: [purpose/requirements, representation/documentation]
-goal: |
-  Read `docs_templates_read(id="goal")` and any existing goal with `docs_read(id="goal")`.
-  Review changed sources. Preserve unrelated material, prior decisions and project terms.
-  Label provisional assumptions. Leave unsettled choices open.
-  Save only the agreed goal with `docs_save`. Use `goal` for both id and template. Send the
-  complete body, location, files and folders. Link only existing sources. Setup may start
-  with an empty file list. For updates, include the revision just read. On conflict,
-  reread and reconcile before saving.
-done: >-
-  Verify that `docs_read(id="goal")` returns the agreed text with `stale=false`. Report the
-  confirmed decisions and remaining questions separately.
+description: Save the exact approved business Goal and verify the stored document.
+when: The owner approved this run's Goal and any proposed instruction edits.
+skills: [representation/requirements, representation/bearing, purpose/business, purpose/value, representation/documentation]
+goal: |-
+  1. Find the final proposed Goal in this run and the owner's decision on that version. Before the first write, check the revisions and dependencies of both the Goal and all approved guidance. Block if a decision, source or reviewed revision has changed.
+  2. Compare the current document and template. Keep relevant business evidence linked. Preserve the location and valid dependencies unless the approved change replaces them. An empty project can start without sources.
+  3. Save the complete approved text under `goal`. Use the reviewed revision for updates. Avoid rewriting an identical current document. On conflict, reread and reconcile with the owner.
+  4. For each approved business or domain requirement, save its separate `use-case` draft
+     with the current revision. Preserve its ID and evidence. Leave undecided drafts in the run.
+  5. Read it back. Account for any instructions still awaiting updates. Keep code, policy and unrelated documents unchanged.
+done: |-
+  - **Deliverable** The IDs and revisions of the approved use cases and the stored Goal identifier, verified revision and linked evidence, or its unchanged current revision.
+  - **Check** The saved text matches the approved proposal, satisfies the template and has no stale links. No speculative feature became a commitment.
 example: |-
-  - **Input** A stock counter needs offline counts and excludes cloud sync. There are no source files yet.
-  - **Action** Use the goal template with `files=[]`. Check the stored principles and exclusions against the agreed text.
-  - **Result** Sample readback — `goal`, `stale=false`. “Count stock offline at the depot. Cloud sync is out of scope. Retention is undecided.”
+  - **Input** `src/counts.rs` is only planned. The depot approved offline counting and excluded cloud sync. Sales to other depots remain untested.
+  - **Action** Save the approved Goal without linking the planned file. Compare the result and revision with the proposal.
+  - **Result** The current Goal describes one depot, offline counting, internal savings and a second-depot pilot before expansion. Sync remains excluded. No missing file is linked.

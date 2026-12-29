@@ -1,16 +1,14 @@
-description: "Remove a retired feature and only the parts it owns."
-when: "Removal is authorized or a verified replacement makes the old path obsolete."
-skills: [structure/removal, process/refactoring, process/review, structure/packages]
-goal: |
-  Name the retired boundary and the guarantees that must survive. Check callers, public
-  contracts, exports, build settings and runtime loading. Migrate required consumers first.
-  Remove the feature and its exclusive dependencies together. Preserve shared behavior and
-  independently owned data. Regenerate clients. Search for old paths and identifiers and
-  explain every remaining reference. Run affected tests and check any replacement.
-done: >-
-  List what was removed, the search results and a passing check for each retained guarantee.
-  Block on unresolved callers, orphaned contracts or loss of unrelated behavior or data.
+description: Remove a retired feature and its exclusive dependencies.
+when: Removal is authorized or a verified replacement makes an old path obsolete.
+skills: [structure/simplicity, structure/services, purpose/requirements, process/asking, structure/removal, process/refactoring, process/review, structure/packages]
+goal: |-
+  1. Name the retired boundary and the guarantees that must survive. Trace callers, public contracts, exports, registrations, build settings and runtime loading. Migrate required consumers first.
+  2. Ask which requirement still needs each dependency. Remove only parts owned solely by the feature. Preserve shared behavior and independently owned data. Data deletion requires separate permission.
+  3. Regenerate affected clients. Search for old paths and identifiers and explain every remaining reference. Exercise the replacement and test each retained guarantee.
+done: |-
+  - **Deliverable** A removal list, migrated consumers, remaining references with reasons and test results for each retained guarantee.
+  - **Check** Block on unresolved callers, orphaned contracts, missing replacement behavior or loss of unrelated functionality or data.
 example: |-
-  - **Input** Retire CSV receipt downloads. Invoice exports and stored receipts must survive.
-  - **Action** Move the viewer to JSON. Remove the route and regenerate its client. Trace CSV uses. Export an invoice and open receipt `R17`.
-  - **Result** No `downloadReceiptCsv` references remain. Invoices still export CSV through `writeCsv`. Receipt `R17` opens as JSON.
+  - **Input** `src/receipts/download.ts` serves CSV receipt downloads. The viewer can switch to JSON, but invoice exports still need CSV and stored receipt `R17` must survive.
+  - **Action** Migrate the viewer, remove the CSV receipt route and regenerate its client. Trace remaining CSV uses, export invoice `I9` and open `R17`.
+  - **Result** No `downloadReceiptCsv` references remain. Invoice `I9` still exports through `writeCsv`. The viewer reads the original `R17` as JSON.

@@ -1,10 +1,13 @@
-//! `clippy`: what clippy and the compiler say of the Cargo workspace here. Its arguments are
-//! added to `cargo clippy`'s.
+//! `clippy`: report Clippy and Rust compiler diagnostics for all targets in a Cargo workspace.
 //!
 //! ```kdl
 //! rule "clippy" "…/clippy.wasm" { run "cargo clippy" }
 //! clippy "--all-features"
 //! ```
+//!
+//! The rule runs `cargo clippy --workspace --all-targets` from the repository root or each matched
+//! layer directory. It appends any arguments you supply. Findings include the diagnostic code and a
+//! suggested fix when available.
 
 use sdk::{
     Context, Finding, Line, Verdict,

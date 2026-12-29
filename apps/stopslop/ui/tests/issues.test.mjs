@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { Window } from 'happy-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
 import { runnerImport } from 'vite';
 
 const config = { resolve: { alias: { '@': process.cwd() + '/src' } } };
@@ -75,10 +76,21 @@ test('malformed reports fail the check instead of displaying incomplete findings
   }
 });
 
-test('issues and overview count both findings for the same file and rule', (t) => {
-  const window = new Window();
-  t.after(() => window.happyDOM.close());
+function renderIssues(t, props) {
+  const window = new Window({ url: 'http://localhost/#/issues' });
+  globalThis.window = window;
+  t.after(() => {
+    delete globalThis.window;
+    return window.happyDOM.close();
+  });
   const { body } = window.document;
+  body.innerHTML = renderToStaticMarkup(
+    createElement(MemoryRouter, { initialEntries: ['/issues'] }, createElement(Findings, props)),
+  );
+  return body;
+}
+
+test('issues and overview count both findings for the same file and rule', (t) => {
   const props = {
     arch: { data: { spec: 'project', locked: true } },
     problems: { data: issues },
@@ -88,24 +100,27 @@ test('issues and overview count both findings for the same file and rule', (t) =
     },
     tools: { data: [] },
   };
-  body.innerHTML = renderToStaticMarkup(createElement(Findings, props));
-  assert.equal(body.querySelector('h3').textContent, '2 issues');
-  const rows = body.querySelectorAll('article');
+  const body = renderIssues(t, props);
+  assert.equal(body.querySelector('[role=status]').getAttribute('aria-label'), '2 issues');
+  const rows = body.querySelectorAll('a[href^="#/issues/"]');
   assert.equal(rows.length, 2);
-  assert.match(rows[0].textContent, /Cannot suppress First issue/);
+  assert.match(rows[0].textContent, /^First issue.*Cannot suppress/);
   assert.match(rows[1].textContent, /Second issue/);
+  assert.notEqual(rows[0].hash, rows[1].hash);
   assert.doesNotMatch(rows[1].textContent, /Cannot suppress/);
-  assert.match(body.querySelector('[role="alert"]').textContent, /program/);
+  assert.match(body.querySelector('header small').textContent, /program/);
   assert.equal(body.querySelector('[role="tab"]'), null);
 
   body.innerHTML = renderToStaticMarkup(createElement(Overview, props));
-  assert.equal(body.querySelector('.metrics a[href="#/issues"] b').textContent, '2');
-  assert.equal(body.querySelector('.row code').textContent, 'scope');
-  assert.equal(body.querySelector('.row b').textContent, '2');
-  assert.equal(body.querySelector('a[href^="#/issues/"]'), null);
+  assert.equal(body.querySelector('#latest-issues span').textContent, '2');
+  const links = body.querySelectorAll('a[href^="#/issues/"]');
+  assert.equal(links.length, 2);
+  assert.equal(links[0].hash, rows[0].hash);
+  assert.equal(links[1].hash, rows[1].hash);
 });
 
-test('a single finding uses the singular issue heading', () => {
+test('a single finding uses the singular issue count', (t) => {
   const props = { arch: {}, problems: { data: [issues[0]] }, skipped: [] };
-  assert.match(renderToStaticMarkup(createElement(Findings, props)), /<h3>1 issue<\/h3>/);
+  const body = renderIssues(t, props);
+  assert.equal(body.querySelector('[role=status]').getAttribute('aria-label'), '1 issue');
 });

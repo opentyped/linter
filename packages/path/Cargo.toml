@@ -5,9 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Slash-separated paths, the same on every system, beside the standard library's path: the glob that matches one"
 
-[lib]
-doctest = false
-
 [dependencies]
 globset.workspace = true
 relative-path.workspace = true

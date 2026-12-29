@@ -44,13 +44,42 @@ export const LibraryFrame = styled.div`
     flex: 1;
     min-width: 0;
   }
-  .docs-row input {
+  .docs-row input,
+  .docs-run {
     padding: 8px 11px;
     border: 1px solid var(--edge, var(--line));
     border-radius: 7px;
     font: inherit;
     color: inherit;
     background: var(--surface);
+  }
+  .docs-search {
+    gap: 2px;
+  }
+  .docs-search input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .docs-search .docs-btn {
+    padding-inline: 5px;
+    min-height: 36px;
+  }
+  .docs-search,
+  .docs-filters {
+    flex-shrink: 0;
+  }
+  .docs-filters,
+  .docs-filters .docs-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .docs-filters > :not(.docs-row) {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+  .docs-list {
+    overflow-wrap: anywhere;
   }
   .docs-btn,
   .docs-item {
@@ -144,6 +173,8 @@ export const LibraryFrame = styled.div`
   .docs-group:focus-visible,
   .docs-btn:focus-visible,
   .docs-item:focus-visible,
+  .docs-run:focus-visible,
+  .docs-list summary:focus-visible,
   .docs-row input:focus-visible {
     outline: 2px solid var(--docs-blue);
     outline-offset: 1px;
@@ -210,8 +241,56 @@ export const LibraryFrame = styled.div`
     .docs-work {
       flex: 1 1 0;
     }
+    .docs-search input {
+      font-size: 16px;
+    }
+    .docs-search .docs-btn,
+    .docs-filters .docs-btn,
+    .docs-list summary {
+      min-height: 42px;
+      min-width: 40px;
+    }
   }
 `;
+
+export const linkedRun = 'Linked run';
+
+export function Filters({ children }: { children: ReactNode }) {
+  return <div className="docs-filters">{children}</div>;
+}
+
+export function RunFilter({
+  rows,
+  run,
+  setRun,
+}: {
+  rows: { workflow_id?: number | null }[];
+  run?: number;
+  setRun: (id?: number) => void;
+}) {
+  const ids = new Set(rows.flatMap((row) => (row.workflow_id ? [row.workflow_id] : [])));
+  if (run) ids.add(run);
+  if (!ids.size) return null;
+  return (
+    <select
+      className="docs-run"
+      aria-label={linkedRun}
+      value={run ?? ''}
+      onChange={(event) => {
+        setRun(Number(event.target.value) || undefined);
+      }}
+    >
+      <option value="">All runs</option>
+      {[...ids]
+        .sort((a, b) => b - a)
+        .map((id) => (
+          <option key={id} value={id}>
+            Run #{id}
+          </option>
+        ))}
+    </select>
+  );
+}
 
 export function StatusFilter({
   all,

@@ -1,0 +1,30 @@
+-- stopslop/stopslop.spec --
+language "rust"
+rule "wrapper"
+
+wrapper
+-- src/lib.rs --
+use std::process::Child;
+
+fn running(child: &mut Child) -> bool {
+    matches!(child.try_wait(), Ok(None))
+}
+fn unavailable(cause: std::io::Error) -> Error {
+    Error::unavailable("install both programs").caused_by(cause)
+}
+fn lookup(id: u32) -> String { name_for(id) }
+pub fn public(id: u32) -> String { name_for(id) }
+pub(super) fn routes(id: u32) -> String { name_for(id) }
+fn fee(amount: u32) -> u32 { charge(amount / 10) }
+struct Page(u32);
+impl Page {
+    fn display(&self) -> String { name_for(self.0) }
+    fn lookup(id: u32) -> String { name_for(id) }
+}
+trait Directory { fn lookup(id: u32) -> String { name_for(id) } }
+#[cfg(test)]
+fn test_only(id: u32) -> String { name_for(id) }
+-- findings --
+src/lib.rs:3: `running` only wraps one call
+src/lib.rs:6: `unavailable` only wraps one call
+src/lib.rs:9: `lookup` only wraps one call

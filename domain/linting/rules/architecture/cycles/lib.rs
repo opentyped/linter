@@ -1,5 +1,4 @@
-//! `cycles`: no circle of things that use each other: files, the instances of a layer, or the
-//! modules paths name.
+//! `cycles`: find circular dependencies between files, layer instances or modules.
 //!
 //! ```kdl
 //! cycles "files"
@@ -7,11 +6,16 @@
 //! cycles "modules" "crates/*/src/*"
 //! ```
 //!
-//! A module is each directory or file a path matches, with all that is in it, as a layer's
-//! instances are: `src/a.rs`, which its language has be one with `src/a/`, is one module with
-//! it, `src/a`. A file in no module named is not counted. Something re-exported is used where
-//! it is declared, not where it is passed on. Where a language has all files of a directory be
-//! one module, as Go, that is what is in a circle, and no path cuts it.
+//! - `files` checks individual source files. Go files in one directory always stay together.
+//! - `instances` checks dependencies between the files or directories matched by a layer. Use it
+//!   inside that layer.
+//! - `modules` groups each matching file or directory with its contents. For example, `src/*`
+//!   groups `src/a.rs` with `src/a/` in Rust. Each glob must match. Files outside these groups are
+//!   skipped.
+//!
+//! The check ignores tests and follows re-exports to the original declaration when known. It
+//! reports a shortest cycle for each participant. Break the cycle by moving shared code into a
+//! module both sides can use.
 
 mod grain;
 

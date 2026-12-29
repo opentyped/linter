@@ -1,25 +1,35 @@
-description: "Trace dependencies that cross boundaries or put work in the wrong place."
-when: "Existing boundaries are being established, reviewed or changed."
+description: Test each owner and dependency against a requirement.
+when: Existing code needs an architecture review during setup or development.
 skills:
-  - structure/removal
+  - structure/auditability
+  - structure/services
   - structure/architecture
+  - structure/modules
   - structure/packages
   - structure/ports
+  - structure/removal
+  - process/configuration
   - process/review
   - process/compliance
-goal: |
-  Compare actual dependencies with allowed ones and each part’s purpose, from entrypoints to
-  general packages. At each relevant level, trace cycles, upward dependencies, access to another
-  part’s internals and dependencies the caller could supply. Find external access outside its
-  owner and reusable operations buried in a domain.
-  Trace what removing each changed feature would leave behind or take with it. Flag orphaned
-  contracts and loss of unrelated behavior. Keep existing check output separate from extra
-  findings. Distinguish confirmed violations from suggested improvements. Leave changes to
-  implementation.
-done: >-
-  List the levels examined. For each disputed edge or responsibility, give the dependency path,
-  evidence, consequence and smallest correction.
+  - structure/flow
+  - structure/domains
+goal: |-
+  1. Require both designs, domain decisions and the reviewed outline before inspecting source.
+     Compare actual paths, calls and imports against the candidate. A discrepancy needs proof.
+  2. Treat inherited structure as unproven. For each owner and dependency, cite a required outcome
+     and caller. Trace startup, transport, use cases, models, collections and storage. Check that
+     startup parses flags and environment values once and passes typed settings inward.
+  3. Check language boundaries and import directions across layers, packages, modules and types.
+     Trace cycles, upward imports, private access, misplaced external calls, dependencies callers
+     could supply and reusable work buried in a domain.
+     Trace service calls separately. For each proposed service, name the team and release
+     boundary. Check whether scaling a binary would suffice.
+  4. Trace what removing each changed feature would orphan or break. Separate existing check results,
+     confirmed violations and proposed improvements. Leave code unchanged.
+done: |-
+  - **Deliverable** Map each reviewed level. Justify every retained owner and edge. For each discrepancy, choose keep, move, split or remove and cite the dependency path.
+  - **Check** Name the smallest correction. For each affected caller and surviving feature, give an input and expected result to replay before and after the change.
 example: |-
-  - **Input** Shared packages may not import domains. Receipts now use a default currency in the shared money formatter.
-  - **Action** Follow the imports from checkout through the formatter. Find who uses the default and trace what removing receipts would affect.
-  - **Result** `money/format.go:18` closes the forbidden cycle `checkout → money → checkout`. Only receipts need the default. Pass currency from checkout to `format` so invoices stay independent.
+  - **Input** `packages/money/format.go` imports checkout for a receipt default of USD. Invoices pass EUR explicitly. Shared packages cannot depend on checkout.
+  - **Action** Trace both callers for 500 cents. Follow the default back to checkout and trace invoice formatting with receipts removed.
+  - **Result** The cycle `checkout → money → checkout` blocks compilation. Move the default to receipts. Check that 500 cents prints `USD 5.00` on receipts and `EUR 5.00` on invoices. Invoices must still work without receipts.

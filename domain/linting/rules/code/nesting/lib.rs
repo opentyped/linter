@@ -1,8 +1,11 @@
-//! `nesting`: how many branches, matches, loops and closures may be inside each other.
+//! `nesting`: limit how deeply branches, matches, loops and closures can nest within a declaration.
 //!
 //! ```kdl
 //! nesting max=3
 //! ```
+//!
+//! The outermost construct counts as level 1. The check reports each point where the depth first
+//! exceeds `max` and skips tests. Return early or extract the inner logic into a function.
 
 use sdk::{
     Context, Finding, Verdict,

@@ -1,0 +1,18 @@
+body: |
+  # One document per business or domain requirement
+
+  Use the `use-case` template. Give each independently changeable outcome its own
+  title and stable ID, such as `orders/reserve`. Start with what a person can do.
+
+  - **What** — In one sentence, name the person and the result they need.
+  - **How** — Follow one request from trigger to result. Include the decision that
+    changes the answer. Name concepts in the order the reader encounters them.
+  - **Why** — Identify the promise in the Goal and what the user loses without it.
+
+  The title and first sentence should answer “Is this the right document?”
+  Link to a detailed rule, concept or procedure only when a reader needs the next
+  level of detail. Keep implementation steps out of the business requirement.
+
+  **Reserve the last loaf.** A baker can promise the last loaf to one customer.
+  The first confirmed pickup reserves it. Later callers see it is taken.
+  The Goal promises reliable pickups. Double booking leaves someone empty-handed.

@@ -1,3 +1,0 @@
-#!/bin/sh
-# As `stopslop`, which is beside it, for the program that agents ask.
-. "$(dirname "$0")/stopslop"

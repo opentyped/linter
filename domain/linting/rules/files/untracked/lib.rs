@@ -1,9 +1,11 @@
-//! `untracked`: how many files may be here that Git does not track: more are work nobody can
-//! see, or something a `.gitignore` should have.
+//! `untracked`: limit the total number of untracked Git files in the repository or selected layer.
 //!
 //! ```kdl
 //! untracked max=20
 //! ```
+//!
+//! The check counts all layer instances together. If the total exceeds `max`, it lists up to five
+//! paths. Add source files to Git and ignore generated files in `.gitignore`.
 
 use sdk::{Context, Finding, Path, Verdict};
 

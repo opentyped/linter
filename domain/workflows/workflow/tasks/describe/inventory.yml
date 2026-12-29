@@ -1,0 +1,17 @@
+description: Map each domain, package and file to a promised outcome.
+when: Problem discovery, a scope review or extraction needs coverage beyond recent changes.
+skills: [process/scope, process/review, purpose/requirements, structure/flow]
+goal: |-
+  1. After blind design, fix a snapshot. From the project root list every domain, package and path. Include apps, tests, configuration, tooling and assets. Record generated or third-party origins and any exclusions.
+  2. Read each owned file's outline. Follow callers and dependencies to a Goal outcome, integrity guarantee or operational need. Check the source when an outline is missing or incomplete.
+  3. Map each directory, including root, to its direct files, children and physical packages. Give each folder and package one sentence naming the concept, its callers, the decision it owns and the outcome served. Mark empty, mixed or unexplained owners explicitly.
+  4. For extraction, list all public and private signatures with qualified names and ranges per package. Include helpers, methods, constructors, callbacks, interfaces and overloads. Count each overload declaration and implementation once at its defining range. Identify anonymous callbacks by parent and range. Treat re-exports as references.
+  5. For a cost review, count handwritten lines by feature within each package. Split shared ranges and avoid double counting.
+  6. Trace every promised outcome back to its files. Reconcile batches and recheck the snapshot. Record missing paths, unsupported syntax and untraced behavior.
+done: |-
+  - **Deliverable** A per-domain inventory with folder and package summaries, path totals, purpose, callers, dependencies, exclusions and unresolved gaps. Include signature counts for extraction or line counts for product cost.
+  - **Check** Every path has a disposition and totals reconcile. Each required outcome has evidence or a gap. Mark the review incomplete while any owned code remains unexamined.
+example: |-
+  - **Input** `exports/pdf/render.ts` is one of ten PDF files. The export package has twelve files and 1,000 handwritten lines.
+  - **Action** Trace both download routes and the scheduled sender. Separate 100 shared formatting lines inside the PDF files. Check the other two files.
+  - **Result** Ten files contain 700 PDF-only lines and 100 shared lines. Two contain 200 CSV lines. All twelve are accounted for. The sender still requests PDF.

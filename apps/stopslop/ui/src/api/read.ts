@@ -86,6 +86,6 @@ function readReport(report: Pick<Schema['Report'], 'findings' | 'unasked'> | nul
 }
 
 /** Automatic checks skip rules requiring permission to run programs. */
-export async function check(signal: AbortSignal) {
-  return readReport(await getProblems(signal));
+export async function check(signal: AbortSignal, reuse = true) {
+  return readReport(await getProblems(signal, reuse));
 }

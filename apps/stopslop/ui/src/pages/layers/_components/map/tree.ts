@@ -3,7 +3,6 @@
 // packages around it.
 
 import type { File, Repo } from '@/api';
-import { type Neighbor, tally } from '@/api/neighbor';
 
 export type Grouping = 'package' | 'cluster';
 
@@ -28,13 +27,13 @@ export type Box = {
 /** How much one box uses another beside it. */
 export type Flow = { from: Box; to: Box; count: number };
 
-export type Tree = { root: Box; boxes: Box[]; flows: Flow[] };
+export type Tree = { root: Box; boxes: Box[]; flows: Flow[]; chains: Map<File, Box[]> };
 
 export function tree(repo: Repo, by: Grouping, hidden: ReadonlySet<string>): Tree {
   const root = make('', '', null, 0);
   const chains = new Map<File, Box[]>();
   for (const file of repo.files) {
-    if (file.test || hidden.has(file.layer)) continue;
+    if (file.test) continue;
     // What is tied to no file for certain is in no cluster.
     if (by === 'cluster' && file.cluster === null) continue;
     const chain = [root];
@@ -52,7 +51,21 @@ export function tree(repo: Repo, by: Grouping, hidden: ReadonlySet<string>): Tre
     chains.set(file, chain);
   }
   const flat = merge(root, chains);
-  return { root, boxes: flat, flows: flows(chains) };
+  if (hidden.size) prune([root, ...flat], chains, hidden);
+  const boxes = flat.filter((box) => box.files.length);
+  return { root, boxes, flows: flows(chains), chains };
+}
+
+// Collapse redundant wrappers before filtering so hiding a sibling cannot
+// rename a selected group or break its address.
+function prune(boxes: Box[], chains: Map<File, Box[]>, hidden: ReadonlySet<string>) {
+  const visible = (file: File) => !hidden.has(file.layer);
+  for (const file of chains.keys()) if (!visible(file)) chains.delete(file);
+  for (const box of boxes.reverse()) {
+    box.files = box.files.filter(visible);
+    box.own = box.own.filter(visible);
+    box.boxes = box.boxes.filter((inner) => inner.files.length);
+  }
 }
 
 type Step = Pick<Box, 'key' | 'name' | 'layer'>;
@@ -72,10 +85,11 @@ function packages(file: File): Step[] {
 function clusters(repo: Repo, file: File): Step[] {
   const [{ layer, instance }] = file.places;
   const name = repo.clusters[file.cluster ?? -1] ?? '';
-  const cluster = `around ${name}`;
+  const id = file.cluster ?? 0;
+  const key = `cluster ${id}`;
   return [
-    { key: `cluster ${file.cluster ?? ''}`, name: cluster, layer: null },
-    { key: `${cluster} ${instance}`, name: instance, layer },
+    { key, name: `${id + 1} · ${name}`, layer: null },
+    { key: `${key} ${instance}`, name: instance, layer },
   ];
 }
 
@@ -134,25 +148,4 @@ export function plain(flows: Flow[]): Set<Flow> {
   const implied = ({ from, to }: Flow) =>
     (uses.get(from) ?? []).some((flow) => flow.to !== to && reaches(flow.to, to, new Set([from])));
   return new Set(flows.filter((flow) => !implied(flow)));
-}
-
-/**
- * The box of the package `files` are in, as the map is grouped: the outermost that holds the first
- * of them it can, and only files of that package. Grouped by cluster, it is the part of the package
- * in that file's cluster.
- */
-export function home(boxes: Box[], files: File[]): Box | null {
-  for (const file of files) {
-    const own = (box: Box) => box.files.every((other) => other.home === file.home);
-    const found = boxes.find((box) => box.files.includes(file) && own(box));
-    if (found) return found;
-  }
-  return null;
-}
-
-/** The packages `box` uses, or is used by, itself left out. */
-export function neighbors(box: Box, side: 'uses' | 'usedBy'): Neighbor[] {
-  const inside = new Set(box.files);
-  const ties = box.files.flatMap((file) => file[side]);
-  return tally(ties.filter((tie) => !inside.has(tie.file)));
 }

@@ -1,0 +1,15 @@
+description: Agree which capabilities to keep, simplify, defer or retire at the current stage.
+when: A full inventory and a necessity review are ready for a product decision.
+skills: [representation/bearing, purpose/business, purpose/value, process/asking, structure/removal]
+goal: |-
+  1. Reconcile the stored Goal with the owner-confirmed interview. Use confirmed answers where the document is missing or stale. Block on a conflict that changes the product.
+  2. Compare keeping, simplifying and retiring each use case. Weigh actual usage, recurring cost, migration effort, lost opportunities and future demand. Rank proposals by avoidable cost and risk. Include the evidence that would reverse each recommendation.
+  3. Show the owner who loses what, what survives, the smaller alternative, savings, verification and the trigger for restoring it. Ask about disputed items. Record decisions even when all features stay. Preserve uncertain behavior.
+  4. Draft exact changes to project guidance documents with IDs, reviewed revisions and relevant source links. Separate any code or file edits for a later refactor. Change nothing here.
+done: |-
+  - **Deliverable** A decision per use case, ranked proposals, owner answers, retained guarantees, exact instruction edits and follow-up checks.
+  - **Check** Each cut has a consequence and recovery plan. Unknown or rejected cuts remain unapproved. No code change is implied. Zero cuts is valid.
+example: |-
+  - **Input** `exports/pdf/send.ts` still delivers weekly statements. PDF accounts for 700 of 1,000 export lines. Buyers use CSV daily.
+  - **Action** Ask whether weekly PDF statements are promised and whether manual PDF downloads are needed. Separate the shared renderer from the download route.
+  - **Result** The owner keeps weekly delivery and CSV. Only the 45-line manual route is a candidate. Require a weekly delivery check and reopen downloads if a buyer commits.

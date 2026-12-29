@@ -1,5 +1,11 @@
-//! Where something is in a text, beside the standard library's `str`: the line it is on, from 1,
-//! the byte it starts at, from 0, and the run of lines or bytes it covers.
+//! Locate text by line number or byte offset. Lines start at 1 and bytes start at 0.
+//!
+//! ```
+//! let log = "ready\nconnecting\ntimeout\nretrying\ndone";
+//! let context = position::Lines::around(3, 1);
+//! let lines: Vec<_> = context.select(log).collect();
+//! assert_eq!(lines, ["connecting", "timeout", "retrying"]);
+//! ```
 
 mod line;
 mod lines;

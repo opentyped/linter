@@ -1,9 +1,13 @@
-//! `tsc`: what the TypeScript installed here says of the project whose `tsconfig.json` is here.
+//! `tsc`: report TypeScript errors and source files the compiler skips.
 //!
 //! ```kdl
 //! rule "tsc" "…/tsc.wasm" { run "node_modules/.bin/tsc" }
 //! layer "page" "ui" { tsc }
 //! ```
+//!
+//! The rule runs the local `tsc` with `--noEmit` and `--listFiles` from the repository root or each
+//! matched layer directory. It checks the compiler’s file list for every non-test `.ts`, `.tsx`,
+//! `.mts` and `.cts` source file there. Update `include` in `tsconfig.json` to cover missing files.
 
 use std::collections::BTreeSet;
 

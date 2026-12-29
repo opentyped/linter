@@ -1,0 +1,21 @@
+//! Defaults shared by command-line and JSON search inputs.
+
+/// How many are given of a ranking: of what a question is about, or of what is like something.
+pub(super) const fn ranking() -> u32 {
+    12
+}
+
+/// How many of what is called by a name are listed.
+pub(super) const fn matches() -> u32 {
+    30
+}
+
+/// By how many uses a change is followed.
+pub(super) const fn depth() -> u32 {
+    3
+}
+
+/// Where: the directory who asks is in.
+pub(super) fn within() -> String {
+    ".".to_owned()
+}

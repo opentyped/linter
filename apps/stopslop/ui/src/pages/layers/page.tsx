@@ -1,208 +1,56 @@
 import styled from '@emotion/styled';
-import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import { useTheme } from '@mui/material/styles';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 
 import { useRecheck } from '@/_components/finding';
 import { Loading, progress } from '@/_components/loading';
 import { PartialChecks } from '@/_components/report';
 import { Status } from '@/_components/status';
-import type { File, Problem, Repo } from '@/api';
-import type { Neighbor } from '@/api/neighbor';
+import type { Problem, Repo } from '@/api';
+import { layerLink } from '@/api/routes';
 import { useReplace } from '@/route';
 import type { Resource } from '@/store/app';
-import { hues, theme } from '@/theme';
+import { theme } from '@/theme';
 
 import { Canvas } from './_components/map/canvas';
 import type { Picked } from './_components/map/draw';
-import { arrange, type Layout } from './_components/map/layout';
-import { Legend } from './_components/map/legend';
+import { arrange, type Layout, type Size } from './_components/map/layout';
+import { Levels } from './_components/map/levels';
 import { MapToolbar } from './_components/map/toolbar';
-import { type Grouping, home } from './_components/map/tree';
-import { Inside } from './_components/panel/box';
-import { Clusters } from './_components/panel/cluster';
-import { About } from './_components/panel/file';
-import { Layers } from './_components/panel/layer';
-import { Problems } from './_components/panel/problem';
-import { Pulls } from './_components/panel/pull';
-import { Search } from './_components/panel/search';
+import type { Box } from './_components/map/tree';
+import { useFilters, type View } from './_components/map/units';
+import { Inspector, type Panel } from './_components/panel';
+import { matches, searchKey } from './_components/panel/search';
 
 const Visual = styled.div`
+  display: flex;
+  flex-direction: column;
   height: 100%;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  .swatch {
-    display: inline-block;
-    flex: none;
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-  }
-  button,
-  input {
-    padding: 4px 10px;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
-    background: var(--surface);
-    color: inherit;
-    font: inherit;
-  }
-  button {
-    cursor: pointer;
-  }
-  & :focus-visible {
+  min-height: 340px;
+  min-width: 0;
+  container-type: inline-size;
+  & :focus-visible:not(input) {
     outline: 2px solid var(--focus);
-    outline-offset: 1px;
+    outline-offset: -2px;
+  }
+  & > header {
+    flex: none;
   }
 `;
 
 const MapLayout = styled.main`
   display: grid;
-  grid-template-columns: 1fr 380px;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   min-height: 0;
-  .stage,
-  .map {
-    position: relative;
-    min-width: 0;
-    height: 100%;
-    overflow: hidden;
-  }
-  .map canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-    touch-action: none;
-    cursor: grab;
-    &.over {
-      cursor: pointer;
+  @media (max-width: 800px) {
+    grid-template-columns: minmax(0, 1fr);
+    &[data-open='true'] {
+      grid-template-rows: minmax(0, 45%) minmax(0, 55%);
     }
-    &:active {
-      cursor: grabbing;
-    }
-  }
-  .tip {
-    position: absolute;
-    pointer-events: none;
-    width: max-content;
-    max-width: min(420px, 100%);
-    overflow-wrap: anywhere;
-    z-index: 1;
-    padding: 5px 8px;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
-    background: var(--surface);
-    white-space: pre-line;
-  }
-
-  @media (max-width: 980px) {
-    grid-template-columns: minmax(0, 1fr) 290px;
-  }
-  @media (max-width: 740px) {
-    grid-template-columns: 100%;
-    grid-template-rows: 55% 45%;
-  }
-`;
-
-const Details = styled.aside`
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-left: 1px solid var(--line);
-  background: var(--surface);
-  h2 {
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
-  h3 {
-    margin-top: 12px;
-    color: var(--soft);
-    font-size: 12px;
-    font-weight: 500;
-  }
-  h3 .swatch {
-    height: 3px;
-    margin-right: 6px;
-    vertical-align: middle;
-  }
-  section {
-    padding: 14px 16px;
-  }
-  section + section {
-    border-top: 1px solid var(--line);
-  }
-  .fill {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 160px;
-  }
-  .fill .list {
-    flex: 1;
-    max-height: none;
-    margin-top: 8px;
-  }
-  .list,
-  .rows {
-    max-height: 210px;
-    overflow: auto;
-  }
-  .rows {
-    padding: 0;
-    list-style: none;
-  }
-  .layers {
-    max-height: none;
-  }
-  .list p,
-  .rows p {
-    color: var(--soft);
-  }
-  .title {
-    display: flex;
-    justify-content: space-between;
-    align-items: start;
-    gap: 8px;
-  }
-  .list ul {
-    position: relative;
-    padding: 0;
-    list-style: none;
-  }
-  .list li {
-    position: absolute;
-    width: 100%;
-  }
-  .list button,
-  .rows button {
-    width: 100%;
-    margin-left: -4px;
-    padding: 2px 4px;
-    border: 0;
-    border-radius: 4px;
-    background: none;
-    overflow-wrap: anywhere;
-    text-align: left;
-  }
-  .list button:hover,
-  .rows button:hover {
-    background: var(--plane);
-  }
-  .problem {
-    padding: 8px 0;
-    border-top: 1px solid var(--line);
-    overflow-wrap: anywhere;
-  }
-  .problem p {
-    color: var(--soft);
-  }
-  .wrong {
-    padding: 24px;
-    white-space: pre-wrap;
-  }
-  .against::before {
-    color: var(--critical);
-    content: '▲ ';
   }
 `;
 
@@ -260,132 +108,281 @@ function CheckStatus({
 
 function resolveSelection(repo: Repo, layout: Layout, address: string) {
   const file = repo.byPath.get(address) ?? null;
-  const box = file ? null : (layout.boxes.find((box) => box.key === address) ?? null);
-  return { file, box, missing: !!address && address !== 'clusters' && !file && !box };
+  const find = (box: Box) => {
+    if (box.key === address) return true;
+    // Older links identify a package within its cluster by the package at its centre.
+    if (!address.startsWith('around ')) return false;
+    const first = box.files[0];
+    const name = repo.clusters[first?.cluster ?? -1];
+    return !!first && box.depth === 2 && address === `around ${name ?? ''} ${first.home}`;
+  };
+  const box = file ? null : (layout.boxes.find(find) ?? null);
+  const missing = !!address && address !== 'clusters' && !file && !box;
+  return { file, box, missing };
 }
 
-export function Look({
-  repo,
-  problems,
-  skipped,
-  onReload,
-  address,
-  problemError,
-  refreshing,
-}: LookProps) {
-  const { page, recheck } = useRecheck(onReload);
-  const [by, setBy] = useState<Grouping>(address === 'clusters' ? 'cluster' : 'package');
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+type Visit = { address: string; panel: Panel; by: View };
+
+function view(repo: Repo, address: string, search: string): View {
+  const mode = new URLSearchParams(search).get('by');
+  if (mode === 'levels' || mode === 'cluster') return mode;
+  if (!repo.byPath.has(address) && /^(clusters$|cluster \d+|around )/.test(address))
+    return 'cluster';
+  return address || mode === 'package' ? 'package' : 'levels';
+}
+
+function useAddress(repo: Repo, address: string) {
+  const { search } = useLocation();
   const replace = useReplace();
-  const [query, setQuery] = useState('');
+  const by = view(repo, address, search);
+
+  function navigate(to: string, mode = by) {
+    const path = to || (mode === 'cluster' ? 'clusters' : '');
+    const url = path ? layerLink(path).slice(1) : '/layers';
+    replace(view(repo, path, '') === mode ? url : `${url}?by=${mode}`);
+  }
+
+  return { by, navigate };
+}
+
+function useReturnFocus() {
+  const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+
+  function remember() {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && !active.closest('aside')) {
+      trigger.current = active;
+    }
+  }
+
+  function restore() {
+    const target = trigger.current?.isConnected ? trigger.current : input.current;
+    target?.focus({ preventScroll: true });
+    trigger.current = null;
+  }
+
+  return { input, remember, restore };
+}
+
+function useSelection({ repo, address }: LookProps) {
+  const { by, navigate } = useAddress(repo, address);
+  const { input, remember, restore } = useReturnFocus();
+  const filters = useFilters(repo, by);
+  const [query, onQuery] = useState('');
+  const [panel, setPanel] = useState<Panel>(null);
+  const [trail, setTrail] = useState<Visit[]>([]);
+
+  function go(to: string, mode = by) {
+    onQuery('');
+    navigate(to, mode);
+  }
+
+  function close() {
+    setPanel(null);
+    setTrail([]);
+    go('');
+    restore();
+  }
+
+  function onSelect(to: string, mode: View = by === 'levels' ? 'package' : by) {
+    if (!to) {
+      close();
+      return;
+    }
+    remember();
+    if (panel || (address && address !== 'clusters' && (address !== to || by !== mode))) {
+      setTrail([...trail, { address, panel, by }]);
+    }
+    filters.reveal(to, mode);
+    setPanel(null);
+    go(to, mode);
+  }
+
+  function back() {
+    const visit = trail.at(-1);
+    if (!visit) return;
+    setTrail(trail.slice(0, -1));
+    setPanel(visit.panel);
+    go(visit.address, visit.by);
+  }
+
+  function toggle(next: Panel) {
+    remember();
+    onQuery('');
+    setPanel(panel === next ? null : next);
+  }
+
+  function onBy(next: View) {
+    if (by === next) return;
+    if (next === 'levels' && panel === 'browse') setPanel(null);
+    setTrail([]);
+    const selected = next === 'levels' ? filters.find(address) : repo.byPath.get(address);
+    if (selected && next === 'levels') filters.reveal(address, next);
+    navigate(selected ? address : '', next);
+  }
+
+  function onHidden(next: ReadonlySet<string>) {
+    filters.setHidden(next);
+    setTrail([]);
+  }
+
+  const dismiss = () => {
+    if (query) {
+      onQuery('');
+      input.current?.focus();
+    } else close();
+  };
+  const actions = {
+    onClose: dismiss,
+    onSelect,
+    onBack: trail.length && !panel && !query ? back : undefined,
+  };
+  return { ...filters, by, onBy, query, onQuery, onHidden, input, actions, panel, toggle };
+}
+
+function useMap(props: LookProps, state: ReturnType<typeof useSelection>) {
+  const { repo, address, problems } = props;
+  const { by, hidden, query, visible, colors } = state;
+  const [size, setSize] = useState<Size>();
   const dark = useTheme().palette.mode === 'dark';
-
-  const colors = useMemo(() => hues(repo), [repo]);
-  // The colors are the page's, which change with `dark`.
-  const palette = useMemo(() => ({ dark, ...theme(colors) }), [colors, dark]);
-  const layout = useMemo(() => arrange(repo, by, hidden), [repo, by, hidden]);
+  const palette = useMemo(
+    () => (by === 'levels' ? null : { dark, ...theme(colors) }),
+    [by, colors, dark],
+  );
+  const layout = useMemo(
+    () => (by === 'levels' ? undefined : arrange(repo, by, hidden, size)),
+    [repo, by, hidden, size],
+  );
+  const unit = by === 'levels' ? state.find(address) : undefined;
+  const selection = layout
+    ? resolveSelection(repo, layout, address)
+    : { file: null, box: null, missing: !!address && !unit };
   const wrong = useMemo(() => new Set(problems?.map((problem) => problem.path)), [problems]);
+  const results = useMemo(
+    () => matches(repo, layout?.boxes ?? [], query, visible),
+    [repo, layout, query, visible],
+  );
+  const filters = {
+    hues: colors,
+    hidden,
+    onHidden(next: ReadonlySet<string>) {
+      state.onHidden(next);
+      if (
+        (unit && next.has(unit.layer)) ||
+        selection.box?.files.every((file) => next.has(file.layer))
+      )
+        state.actions.onSelect('');
+    },
+  };
+  return { filters, layout, visible, unit, selection, results, palette, wrong, setSize };
+}
 
-  const { file, box, missing } = resolveSelection(repo, layout, address);
-  const select = (to: string) => {
-    setQuery('');
-    replace(`/layers/${encodeURIComponent(to)}`);
-  };
+export function Look(props: LookProps) {
+  const { repo, problems, skipped, onReload, problemError, refreshing } = props;
+  const { page, recheck } = useRecheck(onReload);
+  const state = useSelection(props);
+  const { by, onBy, hidden, onHidden, input, query, onQuery, actions, panel, toggle } = state;
+  const { filters, layout, visible, unit, selection, results, palette, wrong, setSize } = useMap(
+    props,
+    state,
+  );
+  const open = !!query || !!(panel ?? unit ?? selection.file ?? selection.box ?? selection.missing);
   const pick = ({ file, box }: Picked) => {
-    select(file?.path ?? box?.key ?? '');
+    actions.onSelect(file?.path ?? box?.key ?? '');
   };
-  const open = (file: File | null) => {
-    select(file?.path ?? '');
-  };
+  const empty = <Empty {...{ hidden, onHidden, by, onBy }} />;
   return (
-    <Visual ref={page} className="visual">
+    <Visual
+      ref={page}
+      className="visual"
+      onKeyDown={(event) => {
+        if (!open || event.defaultPrevented || !event.currentTarget.contains(event.target as Node))
+          return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          actions.onClose();
+        } else if (query) searchKey(event, input.current);
+      }}
+    >
       <MapToolbar
-        {...{ repo, problems, by, query, onReload }}
+        {...{ repo, problems, by, query, onReload, input, onBy, onQuery, filters, visible }}
         checkNote={<PartialChecks skipped={skipped} />}
-        onBy={setBy}
-        onQuery={setQuery}
+        onEnter={() => {
+          if (results[0]) actions.onSelect(results[0].key, results[0].view);
+        }}
+        issues={!query && panel === 'issues'}
+        onIssues={() => {
+          toggle('issues');
+        }}
       />
-      <MapLayout>
-        <div className="stage">
-          <Canvas {...{ layout, wrong }} theme={palette} picked={{ file, box }} onPick={pick} />
-          <Legend hues={colors} hidden={hidden} onHidden={setHidden} />
-        </div>
-        <Details>
-          {missing && !query && (
-            <Alert severity="warning">
-              This file or layer is unavailable. <a href="#/layers">Show all layers</a>
-            </Alert>
-          )}
-          <CheckStatus
-            error={problemError}
-            refreshing={refreshing}
-            checking={!!query && !problems}
+      <CheckStatus error={problemError} refreshing={refreshing} checking={!problems} />
+      <MapLayout data-open={open}>
+        {layout && palette ? (
+          <Canvas
+            {...{ layout, wrong }}
+            theme={palette}
+            picked={selection}
+            onPick={pick}
+            onSize={setSize}
+            browsing={!query && panel === 'browse'}
+            onBrowse={() => {
+              toggle('browse');
+            }}
+          >
+            {empty}
+          </Canvas>
+        ) : (
+          <Levels {...{ visible, unit }} colors={filters.hues} onSelect={actions.onSelect}>
+            {empty}
+          </Levels>
+        )}
+        {open && (
+          <Inspector
+            {...props}
+            {...actions}
+            {...selection}
+            {...{ layout, results, query, by, panel, recheck, unit }}
           />
-          {query ? (
-            <Search repo={repo} query={query} onSelect={open} />
-          ) : (
-            <Beside
-              {...{ repo, layout, problems, skipped, by, file, box }}
-              showProblems={!problemError && !refreshing}
-              recheck={recheck}
-              onSelect={select}
-            />
-          )}
-        </Details>
+        )}
       </MapLayout>
     </Visual>
   );
 }
 
-type BesideProps = Picked & {
-  skipped: string[];
-  repo: Repo;
-  layout: Layout;
-  problems: Problem[] | null;
-  showProblems: boolean;
-  recheck: () => void;
-  by: Grouping;
-  onSelect: (to: string) => void;
-};
-
-/**
- * The map in words, or what is looked at; then what is wrong there, and the files other packages
- * pull on.
- */
-function Beside({
-  repo,
-  layout,
-  problems,
-  skipped,
-  showProblems,
-  recheck,
+function Empty({
+  hidden,
+  onHidden,
   by,
-  file,
-  box,
-  onSelect,
-}: BesideProps) {
-  const open = (file: File | null) => {
-    onSelect(file?.path ?? '');
-  };
-  const files = file ? [file] : (box?.files ?? null);
-  // A package has a box of its own, or one in each cluster its files are in.
-  const openPackage = (neighbor: Neighbor) => {
-    const found = home(layout.boxes, neighbor.files);
-    if (found) onSelect(found.key);
-  };
-  return (
-    <>
-      {file ? (
-        <About file={file} onSelect={open} />
-      ) : box ? (
-        <Inside box={box} onSelect={open} onNeighbor={openPackage} />
-      ) : by === 'package' ? (
-        <Layers {...{ layout, onSelect }} />
-      ) : (
-        <Clusters repo={repo} onSelect={open} />
-      )}
-      {showProblems && <Problems {...{ skipped, problems, files, onSelect, recheck }} />}
-      <Pulls repo={repo} files={files} onSelect={open} />
-    </>
-  );
+  onBy,
+}: Pick<ReturnType<typeof useSelection>, 'hidden' | 'onHidden' | 'by' | 'onBy'>) {
+  if (hidden.size)
+    return (
+      <>
+        No files in the visible layers.
+        <Button
+          onClick={() => {
+            onHidden(new Set());
+          }}
+        >
+          Show all layers
+        </Button>
+      </>
+    );
+  if (by !== 'package')
+    return (
+      <>
+        {by === 'levels'
+          ? 'No dependency levels to display.'
+          : 'No clusters found among source files.'}
+        <Button
+          onClick={() => {
+            onBy('package');
+          }}
+        >
+          Show packages
+        </Button>
+      </>
+    );
+  return <>No source files to display.</>;
 }

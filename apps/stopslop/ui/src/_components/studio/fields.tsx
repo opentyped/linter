@@ -1,33 +1,31 @@
-import { Autocomplete, Button, Checkbox, FormControlLabel, TextField } from '@mui/material';
+import { Checkbox, FormControlLabel, TextField } from '@mui/material';
 
 import { Markdown } from '@/_components/markdown';
 
-import type { Document, Kind, Task } from './model';
-import { exampleStub, validId } from './model';
+import type { Catalog, Document, Kind, Skill, Task } from './model';
+import { DefinitionName, SkillPicker } from './picker';
 import * as S from './styles';
+import { needsDesigner, sectionText, taskSections } from './task';
 
 type FieldsProps = {
   kind: Kind;
   value: Document;
   existing: boolean;
-  change: (next: Document) => void;
-  skills: string[];
+  change: (patch: Partial<Document>) => void;
+  catalog: Catalog;
+  resetVersion: number;
 };
 
-export function Fields({ kind, value, existing, change, skills }: FieldsProps) {
-  const invalid = !validId(value.id, kind);
+export function Fields({ kind, value, existing, change, catalog, resetVersion }: FieldsProps) {
   return (
     <S.Fields data-kind={kind}>
       {!existing && (
-        <TextField
-          label={kind === 'workflow' ? 'Workflow name' : 'Group/name'}
-          value={value.id}
-          autoFocus
-          onChange={(e) => {
-            change({ ...value, id: e.target.value });
+        <DefinitionName
+          {...{ kind, catalog }}
+          id={value.id}
+          change={(id) => {
+            change({ id });
           }}
-          error={!!value.id && invalid}
-          helperText={invalid ? 'Use lowercase a–z, digits, - or _ in each part.' : undefined}
         />
       )}
       {'body' in value ? (
@@ -35,20 +33,24 @@ export function Fields({ kind, value, existing, change, skills }: FieldsProps) {
           label="Skill instructions"
           value={value.body}
           onChange={(body) => {
-            change({ ...value, body });
+            change({ body });
           }}
         />
       ) : (
         <TextField
           label={kind === 'task' ? 'Task description' : 'Workflow description'}
+          size={kind === 'task' ? 'small' : undefined}
           multiline
+          maxRows={kind === 'task' ? 2 : undefined}
           value={value.description}
           onChange={(e) => {
-            change({ ...value, description: e.target.value });
+            change({ description: e.target.value });
           }}
         />
       )}
-      {'goal' in value && <TaskFields task={value} skills={skills} change={change} />}
+      {'goal' in value && (
+        <TaskFields task={value} skills={catalog.skills} {...{ change, resetVersion }} />
+      )}
     </S.Fields>
   );
 }
@@ -57,63 +59,48 @@ function TaskFields({
   task,
   skills,
   change,
+  resetVersion,
 }: {
   task: Task;
-  skills: string[];
-  change: (task: Task) => void;
+  skills: Skill[];
+  change: (patch: Partial<Task>) => void;
+  resetVersion: number;
 }) {
-  const setExample = (example: string) => {
-    change({ ...task, example });
-  };
+  const required = needsDesigner(task.id);
   return (
     <>
-      {(['when', 'goal', 'done'] as const).map((key) => (
-        <TextField
-          key={key}
-          label={{ when: 'When', goal: 'Instructions', done: 'Done when' }[key]}
-          multiline
-          minRows={2}
-          value={task[key]}
-          onChange={(e) => {
-            change({ ...task, [key]: e.target.value });
+      <S.TaskOptions>
+        <SkillPicker
+          skills={skills}
+          value={task.skills}
+          change={(values) => {
+            change({ skills: values });
           }}
         />
-      ))}
-      {!task.example.trim() && (
-        <S.Hint>
-          This task needs a worked example.{' '}
-          <Button
-            size="small"
-            onClick={() => {
-              setExample(exampleStub);
-            }}
-          >
-            Insert template
-          </Button>
-        </S.Hint>
-      )}
-      <Markdown label="Worked example" value={task.example} onChange={setExample} />
-      <Autocomplete
-        multiple
-        options={skills}
-        value={task.skills}
-        filterSelectedOptions
-        onChange={(_, values) => {
-          change({ ...task, skills: values });
-        }}
-        renderInput={(params) => <TextField {...params} label="Skills" />}
-      />
-      <FormControlLabel
-        control={
-          <Checkbox
-            size="small"
-            checked={task.delegate}
-            onChange={(e) => {
-              change({ ...task, delegate: e.target.checked });
-            }}
-          />
-        }
-        label="Delegate task"
+        <FormControlLabel
+          disabled={required}
+          control={
+            <Checkbox
+              size="small"
+              checked={required || task.delegate}
+              onChange={(e) => {
+                change({ delegate: e.target.checked });
+              }}
+            />
+          }
+          label={required ? 'Delegate task (fresh agent required)' : 'Delegate task'}
+        />
+      </S.TaskOptions>
+      <Markdown
+        label="Task details"
+        reset={resetVersion}
+        sections={taskSections.map(({ key, ...section }) => ({
+          ...section,
+          value: sectionText(task, key),
+          onChange: (text) => {
+            change({ [key]: text });
+          },
+        }))}
       />
     </>
   );

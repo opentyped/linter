@@ -1,10 +1,13 @@
-//! `copies`: no two functions have the same `lines`, or more, right after one another. Lines are
-//! the same when they say the same, however far in they are; empty ones and comments are left
-//! out, and so is test code.
+//! `copies`: find repeated blocks of code within or across functions, methods and macros.
 //!
 //! ```kdl
 //! copies lines=8
 //! ```
+//!
+//! Set `lines` to the minimum number of consecutive matching lines, at least 2. The check skips
+//! tests, blank lines and lines that start with a comment. It trims leading and trailing whitespace
+//! but keeps inline comments and spacing within a line. Extract the repeated code into a shared
+//! function.
 
 use std::collections::{BTreeMap, BTreeSet};
 

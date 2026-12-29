@@ -40,6 +40,7 @@ impl<'a> Layers<'a> {
             around: around.clone(),
             layer: layer.name().clone(),
             path: base.join(&claim.path),
+            wildcard: !layer.globs().names(&claim.tried),
             level: layer.level(),
         };
         let inner = file.within(&claim).map(|below| {

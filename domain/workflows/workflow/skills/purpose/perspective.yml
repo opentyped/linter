@@ -1,0 +1,16 @@
+body: |
+  # Find the requirement behind a request
+
+  “Make it simpler” leaves out who struggles and what they need to do.
+
+  - Walk through the moment before, during and after use. Who chooses whether to proceed?
+    Who performs the work, checks the outcome or recovers from failure?
+  - For each affected person, name the decision, what they can see and what a wrong guess costs.
+    Ask for the last difficult case if two interpretations would lead to different designs.
+  - Turn the answer into a test. Give someone the same information and watch them decide.
+    Prefer the design that lets them succeed with fewer assumptions.
+  - When feedback reveals a missed requirement, update the brief and revisit earlier choices
+    that depended on it. Keep hypothetical needs out of scope.
+
+  An installer must install the program. Before running it, a stranger must also decide whether
+  to trust it. Can they identify the downloads, checks and files replaced by reading it once?

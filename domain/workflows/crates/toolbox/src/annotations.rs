@@ -5,26 +5,29 @@ use error::Kind;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use store::annotations::{self, Annotation, AnnotationFilter, Draft};
+use store::annotations::{self, Annotation, AnnotationFilter, AnnotationTarget, Draft, Scope};
 
-/// Read, save or delete notes on source lines.
+/// Read, save or delete notes on lines, files or directories.
 #[derive(Deserialize, JsonSchema, clap::Subcommand)]
 #[serde(deny_unknown_fields)]
 pub enum Annotations {
-    /// Read one annotation by id alone, or list matching annotations. Pass `next` as `offset` with the same filters to continue.
-    /// After edits or deletions, restart without `offset` to avoid skipping notes.
+    /// Read by id alone or list notes. Paths match exactly. Use `code_expand` for inherited notes.
+    /// For a destination revision instead of notes, supply only `path` and `scope`.
+    /// Continue with `next` as `offset` and the same filters. Restart without `offset` after edits or deletions.
     #[serde(rename = "annotations_read")]
-    #[command(
-        about = "Read one annotation by ID or list matching notes. After edits or deletions, restart without --offset."
-    )]
+    #[command(about = "Read one note by ID or list matching notes. Paths match exactly. \
+            After edits or deletions, restart without --offset.")]
     Read {
         /// Exact annotation id. Omit to list annotations.
         #[schemars(range(min = 1))]
         id: Option<i64>,
         // Explicit fields keep the failing argument visible to serde_path_to_error.
-        /// Exact repository-relative source path.
+        /// Exact project-relative path. Use `.` for the root directory.
         #[arg(long)]
         path: Option<String>,
+        /// With --path only, preview the source revision even if no note exists.
+        #[arg(long, value_enum)]
+        scope: Option<Scope>,
         /// Exact annotation group.
         #[arg(long)]
         group: Option<String>,
@@ -32,18 +35,26 @@ pub enum Annotations {
         #[arg(long)]
         #[schemars(range(min = 1))]
         workflow_id: Option<i64>,
-        /// Match changed or unchanged source lines.
+        /// Match changed or unchanged targets.
         #[arg(long, num_args = 0..=1, default_missing_value = "true")]
         stale: Option<bool>,
         /// The previous page's next value. Omit after edits or deletions to restart the list.
         #[arg(long)]
         offset: Option<usize>,
     },
-    /// Create or replace a note on source lines. Pass the `code_expand` revision as `source_revision` to check the file, or omit it on creation to use the current file.
-    /// Replacements require the annotation revision and, for stale or moved targets, a fresh `source_revision`.
+    /// Save a note at a project-relative path. The default `scope` is `lines`, with required
+    /// `start_line` and optional `end_line`. For `file` or `directory`, omit both. Use `.` for the root directory.
+    /// For edits, copy `id`, `revision` and `workflow_id` from `annotations_read`.
+    /// After reviewing stale or moved targets, pass `source_revision` from `annotations_read(path, scope)`
+    /// for files and directories or the `code_expand` revision for lines.
     #[serde(rename = "annotations_save")]
     #[command(
-        about = "Create a note or replace one with --id and --revision. For stale or moved lines, pass source_revision from `stopslop --json search show PATH:LINE` as --source-revision."
+        about = "Save a note on lines (default), a file or a directory.",
+        long_about = "For lines (default), use --start-line and optionally --end-line. \
+            Omit both for --scope=file or --scope=directory. Use --path=. for the project root.\n\n\
+            For edits, keep --id, --revision and any --workflow-id. After reviewing stale or moved \
+            targets, pass --source-revision from `stopslop --json search show PATH:LINE` for lines \
+            or `stopslop --json annotations read --path PATH --scope file|directory`."
     )]
     Save(Draft),
     /// Delete one annotation using the revision returned by `annotations_read`.
@@ -65,6 +76,8 @@ pub enum Annotations {
 pub enum AnnotationReply {
     /// A saved or requested annotation.
     Item(Annotation),
+    /// A preview for a new or moved note.
+    Target(AnnotationTarget),
     /// The requested page, in source order.
     Page {
         /// Matching annotations.
@@ -87,16 +100,31 @@ impl Annotations {
     /// Invalid selections, unreadable files, concurrent edits or storage failures.
     pub fn answer(self, root: &Path) -> Result<AnnotationReply> {
         match self {
-            Self::Read { id, path, group, workflow_id, stale, offset } => {
+            Self::Read {
+                id: None,
+                path: Some(path),
+                scope: Some(scope),
+                group: None,
+                workflow_id: None,
+                stale: None,
+                offset: None,
+            } => AnnotationTarget::read(root, path, scope).map(AnnotationReply::Target),
+            Self::Read { scope: Some(_), .. } => Err(Kind::InvalidArgument
+                .message("to preview a target supply only path and scope")
+                .into()),
+            Self::Read { id, path, group, workflow_id, stale, offset, scope: None } => {
                 let filters = AnnotationFilter {
                     path: path.as_deref(),
                     group: group.as_deref(),
                     workflow_id,
                     stale,
+                    ..Default::default()
                 };
                 read(root, id, &filters, offset)
             }
-            Self::Save(input) => annotations::save(root, &input).map(AnnotationReply::Item),
+            Self::Save(input) => {
+                workflow::annotations::save(root, &input).map(AnnotationReply::Item)
+            }
             Self::Delete { id, revision } => {
                 annotations::delete(root, id, &revision)?;
                 Ok(AnnotationReply::Deleted { id })

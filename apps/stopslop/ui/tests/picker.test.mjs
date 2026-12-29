@@ -48,13 +48,15 @@ async function mount(t, action = 'status') {
   const tool = { name: 'workflow_' + action, description: 'Workflow test' };
   const calls = [];
   const ids = [9, 7];
+  const workflow = (id) => (action === 'apply' && id === 7 ? 'start_existing' : 'design');
   const step = {};
   respond = async (request) => {
     const path = new URL(request.url).pathname;
     calls.push(path);
     if (path === '/api/runs')
-      return Response.json(ids.map((id) => ({ id, name: 'design', status: 'pending' })));
+      return Response.json(ids.map((id) => ({ id, name: workflow(id), status: 'pending' })));
     if (path === '/api/runs/7' || path === '/api/runs/9') {
+      const id = Number(path.split('/').at(-1));
       const done = (operation, position) => ({
         operation,
         position,
@@ -62,7 +64,8 @@ async function mount(t, action = 'status') {
         note: 'fixture',
       });
       return Response.json({
-        id: Number(path.split('/').at(-1)),
+        id,
+        name: workflow(id),
         request: 'Saved run',
         marks: ['active'],
         items: [
@@ -131,6 +134,7 @@ for (const [action, label] of [
     const { calls, ids } = await mount(t, action);
     await select(7);
     assert.ok(button(label));
+    if (action === 'apply') assert.match(document.body.textContent, /#7 · start_existing/);
     ids.pop();
     await click('Refresh');
     assert.match(document.body.textContent, /#7.*unavailable/i);

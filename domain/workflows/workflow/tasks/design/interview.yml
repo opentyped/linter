@@ -1,15 +1,24 @@
-description: Agree on the first use case and the rules for organizing the project.
-when: A new project starts or an existing project adopts architecture checks.
-skills: [structure/responsibility, process/asking, purpose/requirements]
-goal: |
-  Use known answers. Ask about users, the first use case, languages, deployment and data needs.
-  Use the first case to show what the core concept owns and what stays outside it. Propose a
-  folder tree, allowed dependencies, API boundaries, tests and design rules. Give one forbidden
-  example per rule. Ask which choices to change. Leave files untouched and approval pending.
-done: >-
-  Record the user's answers, the layout and rules they reviewed, and any open decisions.
-  All questions that affect the design need answers.
+description: Establish what the business needs now, what can wait and what would justify growth.
+when: Setting a project's first Goal or reassessing its scope with the owner.
+skills: [purpose/perspective, representation/bearing, purpose/business, purpose/value, process/asking, process/independence]
+goal: |-
+  Interview the owner before inspecting the implementation. Start from the request and
+  any existing Goal. Confirm which answers still hold. Ask one high-impact question at a
+  time. Probe vague claims with a recent case, competing alternative or forced tradeoff.
+
+  Identify the user, buyer, current workaround, loss and measurable success. Walk through
+  the minimum useful release, a refusal, an integrity failure and what can be removed.
+  Ask how to reach users, fund delivery and test a plausible alternative revenue model.
+  Explore the long-term vision, binding constraints, first delivery approach, next
+  bottleneck and signal that justifies expansion. Keep speculative demand out of scope.
+
+  Read the conclusions back. Resolve conflicting commitments. Mark unknown economics or
+  growth assumptions open, with evidence that would settle them. Block on missing decisions
+  that affect today's product. Keep proposed architecture out of the brief.
+done: |-
+  - **Deliverable** Owner-confirmed case, current minimum, exclusions, funding assumptions, delivery limits, growth trigger, vision and open hypotheses.
+  - **Check** Every commitment traces to an answer. One success and one refusal distinguish today's promise from future options. No material conflict remains.
 example: |-
-  - **Input** Two box office clerks need to reserve seat A7 for the evening show.
-  - **Action** Ask whether the desks share bookings and who takes payment. Sketch `api/ → booking/` and a test for two claims on A7.
-  - **Result** “Both desks share one service. Booking rejects the second claim and cannot import the API. The till handles payment. What would you change?”
+  - **Input** `README.md` promises two desks can sell seats. The owner wants fewer double bookings and mentions paid online tickets.
+  - **Action** Ask what happened on the last double sale, who pays, whether both desks may sell A7, what the till handles and when online sales would matter.
+  - **Result** The theater funds a shared seat list. Only one desk confirms A7. The till takes payment. Revisit online sales after a second venue commits. Future fees remain undecided.

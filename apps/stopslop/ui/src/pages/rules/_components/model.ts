@@ -8,6 +8,9 @@ export type Scope = {
 };
 type Entry = { scope: Scope; node: SpecNode };
 
+// These spec directives have glossary entries instead of module declarations.
+const directives = new Set(['language', 'architect', 'ignore', 'tests', 'model']);
+
 function scopes(nodes: SpecNode[], path: string[], layer?: SpecNode): Scope[] {
   const scope = {
     path,
@@ -27,15 +30,17 @@ export function indexSpec(nodes: SpecNode[]) {
     (n) => n.args[0] ?? n.name,
   );
   const uses = Map.groupBy(entries, (e) => e.node.name);
-  const rules = [...new Set([...declarations.keys(), ...uses.keys()])].sort().map((name) => ({
+  const names = [...new Set([...declarations.keys(), ...uses.keys()])].sort();
+  const rules = names.map((name) => ({
     name,
+    directive: directives.has(name),
     declarations: declarations.get(name) ?? [],
     entries: uses.get(name) ?? [],
   }));
-  return { layers, rules };
+  return { layers, rules: rules.sort((a, b) => Number(a.directive) - Number(b.directive)) };
 }
 
-export type Rule = { name: string; declarations: SpecNode[]; entries: Entry[] };
+export type Rule = { name: string; directive: boolean; declarations: SpecNode[]; entries: Entry[] };
 
 export function label(scope: Scope) {
   return scope.path.join('/') || 'Project';
@@ -66,7 +71,10 @@ export function matchesRule(rule: Rule, query: string) {
   return [
     rule.name,
     ...rule.declarations.map(text),
-    ...rule.entries.map((e) => label(e.scope) + ' ' + text(e.node)),
+    ...rule.entries.flatMap(({ scope, node }) => [
+      label(scope) + ' ' + text(node),
+      ...(scope.layer?.args.slice(1) ?? []),
+    ]),
   ]
     .join(' ')
     .toLowerCase()

@@ -50,6 +50,8 @@ fn directory_and_file_filters_exclude_unrelated_edges() -> Result<()> {
     let all = graph(&mut agent, &json!({}))?;
     assert!(all.contains("models -> db"), "{all}");
     assert!(all.contains("reports -> rates"), "{all}");
+    assert!(all.contains("1 unclassified models"), "{all}");
+    assert!(all.contains("0 unclassified db"), "{all}");
     for path in ["models", WALLET, "db", "db/conn.py"] {
         let selected = graph(&mut agent, &json!({"path":path}))?;
         assert!(selected.contains("models -> db"), "{path}: {selected}");

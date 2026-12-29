@@ -1,0 +1,15 @@
+description: Find a concrete problem or justify the current design for every folder and package.
+when: The expected design, folder summaries and actual dependencies are available.
+skills: [structure/simplicity, behavior/lifecycle, process/review, purpose/requirements, structure/ownership]
+goal: |-
+  1. Divide the inventory into disjoint batches. For each folder and package, restate its responsibility from its callers. Compare it with the expected concepts. Follow a typical input, a failure and a change that should stay local.
+  2. Search the catalog using the responsibility and a plausible failure in plain language. Read the closest skills and review tasks. Apply only criteria whose preconditions hold. Record the IDs and why they apply. With no match, test the obligation directly.
+  3. Check source, actual consumers, architecture findings and existing feedback. Try an addition and a removal. Name the specific promise, owner or dependency that would fail. Record counterexamples and uncertain references separately.
+  4. Trace in both directions. Identify outcomes with no implementation, owners with no apparent purpose, split guarantees, hidden setup, unsolicited repair and competing owners. Leave code and notes unchanged.
+done: |-
+  - **Deliverable** One row per folder and package with concept, expected owner, selected checks, source evidence and a verdict of supported, suspected problem or unresolved.
+  - **Check** Reconcile all rows with the inventory. Every suspicion has a trigger and an observable consequence. A search result or unfamiliar layout alone proves nothing.
+example: |-
+  - **Input** `apps/shop/refunds.rs` checks the remaining refundable amount. `jobs/import.rs` also calls the same refund use case.
+  - **Action** Search for “refund limit enforced at one entry point”. Apply responsibility and reliability checks. Trace both paths for a $60 refund with $40 remaining.
+  - **Result** The shop refuses. The importer reaches storage. Record a suspected over-refund at the shared use case until the database guard is checked.

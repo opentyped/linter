@@ -1,4 +1,4 @@
-//! `each`: every declaration of a kind looks a certain way.
+//! `each`: check the names, signatures, size or members of selected declarations.
 //!
 //! ```kdl
 //! each "trait" { has "method" max=10 }
@@ -8,6 +8,19 @@
 //! }
 //! each "method" public=#true { avoids "u32" "(*" }
 //! ```
+//!
+//! Join declaration kinds with `|` or use `*` for all kinds. Filter with `name`, `not`, `attribute`
+//! or `public`. Only the outermost `each` accepts `path`. The check skips tests.
+//!
+//! - `name` checks patterns, `case` and a maximum word count set by `words`. Use `*` for any text,
+//!   `|` for alternatives and `{file.pascal}` for the file stem in PascalCase.
+//! - `param 1` checks the first explicit parameter. `params max=3` allows up to three, excluding
+//!   the receiver. `returns` matches a return type. `avoids` forbids matching parameter or return
+//!   types.
+//! - `lines max=50` caps length. `attribute` requires an attribute. `public #true` requires public
+//!   visibility.
+//! - Nest `each` to check members individually. `has` counts matching members with inclusive `min`
+//!   and `max` bounds. Without bounds, it requires at least one match.
 
 mod expect;
 mod name;

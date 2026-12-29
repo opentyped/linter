@@ -1,7 +1,5 @@
-description: Turn design rules into a proposed stopslop.spec with examples of violations.
-when: >-
-  Setup or requested policy work needs a proposal, or a boundary, entity or decomposed
-  part needs a rule.
+description: "Translate the selected architecture into enforceable rules and test cases."
+when: "Setup needs a complete proposal or a feature affects an existing policy boundary."
 skills:
   - process/conventions
   - process/compliance
@@ -11,26 +9,23 @@ skills:
   - structure/concepts
   - structure/modules
   - structure/architecture
+  - structure/extension
   - representation/code
   - process/refactoring
-goal: |
-  Start from the owners, dependency graph, entity guarantees and caller questions. Read
-  `arch_rules()` for the catalog, `arch_rules(names=["stopslop.spec"])` for syntax and
-  `arch_rules(names=["uses"])` for a rule's settings. Flag coverage lost to truncated replies.
-  For each convention and applicable group in `process/compliance`, give the check, scope,
-  settings and a mistake it catches. Cover languages, package resolution, dependencies, external
-  access, folder contents, justified exclusions, tests and language tools.
-  Set limits on methods, parameters and avoidable primitive signatures by language and kind.
-  Show a valid future addition without naming current entities. Preserve stricter rules.
-  Never relax a rule to pass. Separate existing violations from unsupported checks.
-  For setup, explain initialization and CI separately. Put only the exact proposed
-  `stopslop/stopslop.spec` text in the completion note, without Markdown fences.
-  For development, propose only the relevant changes. Resolve material choices with the user.
-  Identify what they authorized and what remains a recommendation. Do not edit the spec.
-done: >-
-  Return the proposal and expected coverage using documented syntax. Give evidence for each
-  inapplicable or unsupported check. Keep explanations outside the setup completion note.
+goal: |-
+  Use the chosen owners, imports and entity guarantees. Check supported syntax and settings.
+  Map each rule to paths and a specific violation. Cover languages, new siblings, ownership,
+  external access, test scope, generated files and justified exclusions. Set limits on
+  operations and signatures by kind. Retain stronger rules. Identify gaps and existing violations.
+
+  Try a legal addition and removal plus a forbidden edge. Reject a rule that requires editing
+  for each valid sibling. Separate policy from installation and CI steps.
+  For setup, put the entire proposed specification alone in the completion note, without
+  fences or explanations. Otherwise describe only the agreed delta. Do not edit or lock files.
+done: |-
+  - **Deliverable** Exact proposed policy for setup, or a scoped change proposal. Keep rationale and coverage evidence separately.
+  - **Check** Every boundary has a valid sibling and an invalid example. Unsupported checks and lost coverage are explicit. The setup note contains only the proposed file contents.
 example: |-
-  - **Input** An existing project needs an API above its dependency-free `booking` layer.
-  - **Action** Check the `uses` syntax. Try a future cancellation handler and the reverse import.
-  - **Result** Proposed development edit — `layer "api" "api" { uses "booking" }` permits `api → booking`. The reverse still fails. A setup note would require the entire spec.
+  - **Input** `stopslop/stopslop.spec` must allow all handlers under `api/` to use `booking/` while keeping booking independent.
+  - **Action** Test a proposed `api/cancel.rs` and a reverse import in `booking/reserve.rs` against the same directory rule.
+  - **Result** Cancellation fits without a policy edit. The reverse import is rejected. Removing cancellation leaves the rule intact.

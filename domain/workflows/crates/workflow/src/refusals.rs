@@ -40,7 +40,7 @@ impl fmt::Display for Refusal {
             Self::AlreadyActive { .. } => {
                 f.write_str("already active. Read workflow_status before continuing")
             }
-            Self::Required(task) => write!(f, "{task} is required for setup"),
+            Self::Required(task) => write!(f, "{task} is required for this workflow"),
             Self::Approval { run, position } => write!(
                 f,
                 "only a person can approve in the UI or with stopslop workflow approve {run} {position}"

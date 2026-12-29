@@ -1,7 +1,7 @@
 use crate::api::{
     error::Error,
     extract::Payload,
-    reply::{Reply, json},
+    reply::{Reply, change, json},
     state::{AppState, Resources, Work},
 };
 use ::error::Error as Failure;
@@ -112,9 +112,11 @@ async fn missing(
     responses((status = 200, body = Run), Error)
 )]
 async fn start(State(state): State<Arc<AppState>>, body: Payload) -> Reply<Run> {
-    json(state, Work::Serial, move |state| {
+    change(state, "workflow_start", move |state, link| {
         let mut project = Project::open(&state.directory)?;
-        body.decode::<Start>()?.execute(&mut project).map(Run::from)
+        let run = body.decode::<Start>()?.execute(&mut project)?;
+        link.run = Some(run.id);
+        Ok(Run::from(run))
     })
     .await
 }
@@ -125,7 +127,7 @@ async fn start(State(state): State<Arc<AppState>>, body: Payload) -> Reply<Run> 
 struct MarkRequest {
     #[schema(minimum = 1)]
     run: i64,
-    /// One-based position of the current assignment.
+    /// One-based position from the ready assignments.
     #[schema(minimum = 1)]
     position: usize,
     #[schema(value_type = Progress)]
@@ -134,7 +136,7 @@ struct MarkRequest {
     note: String,
 }
 
-/// Trusted local human channel, including approval. No identity check. Only the current position can change.
+/// Trusted local human channel, including approval. No identity check. Only ready positions can change.
 #[utoipa::path(
     post, path = "/mark",
     operation_id = "markRun",
@@ -142,9 +144,11 @@ struct MarkRequest {
     responses((status = 200, body = Run), Error)
 )]
 async fn mark(State(state): State<Arc<AppState>>, body: Payload) -> Reply<Run> {
-    json(state, Work::Serial, move |state| {
+    change(state, "workflow_mark", move |state, link| {
         let mut project = Project::open(&state.directory)?;
         let MarkRequest { run, position, status, note } = body.decode()?;
+        link.run = Some(run);
+        link.position = i64::try_from(position).ok();
         project.mark((run, position), Update::LocalMark(&status), note).map(Run::from)
     })
     .await
@@ -158,9 +162,11 @@ async fn mark(State(state): State<Arc<AppState>>, body: Payload) -> Reply<Run> {
     responses((status = 200, body = Run), Error)
 )]
 async fn apply(State(state): State<Arc<AppState>>, body: Payload) -> Reply<Run> {
-    json(state, Work::Serial, move |state| {
+    change(state, "workflow_apply", move |state, link| {
         let project = Project::open(&state.directory)?;
-        let run = body.decode::<Apply>()?.execute(&project)?;
+        let apply = body.decode::<Apply>()?;
+        link.run = Some(apply.run);
+        let run = apply.execute(&project)?;
         project.status(Some(run)).map(Run::from)
     })
     .await

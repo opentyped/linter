@@ -1,0 +1,19 @@
+body: |
+  # Can a stranger verify what this code does?
+
+  Trust comes from being able to check a claim without taking the author’s word for it.
+
+  - Give a fresh reader one real request and the public entry point. Ask what this part owns,
+    where the decision happens, what it reads, what it changes and who sees the result.
+  - Ask for the shortest trace that proves the answer. Follow one success and one failure.
+    Name every external call and lasting change in order. Check what survives a retry.
+  - Have the reader predict both results before running them against disposable data.
+    Compare visible output and stored state. Record the first guess or unexplained effect.
+  - When the trace requires unrelated code, move the decision to one owner. Separate unrelated
+    responsibilities. Keep related effects together. Repeat the reading with a new person.
+
+  **Installer.** Can a reader locate the download, checksum and two destination files?
+  Corrupt the archive. Verify that neither installed binary changes.
+
+  **Orders.** Can a reader locate the stock reservation and order write from `create_order`?
+  Fail the write. Verify that stock returns to its original count and no confirmation is sent.

@@ -1,10 +1,13 @@
-//! `twins`: two types with so much in common that they are one, written twice.
+//! `twins`: find types that share at least the configured number of fields or enum members.
 //!
 //! ```kdl
 //! twins fields=4 members=5
 //! ```
 //!
-//! A field is the same when its name and its type are, a member of an enum when its name is.
+//! Set `fields`, `members` or both. Each threshold applies independently across all selected source
+//! files outside tests. Fields match by name and declared type. Untyped fields are skipped. Enum
+//! members match by name. Each distinct match counts once per pair of types, even across variants.
+//! Merge the types or extract their common fields into a shared type.
 
 use std::collections::{BTreeMap, BTreeSet};
 

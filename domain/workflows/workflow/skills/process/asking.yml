@@ -1,6 +1,10 @@
 body: |
-  # Which decisions need the user
+  # Resolve ownership with the user
 
-  - Resolve questions from the request, project goal and code. State assumptions for reversible details.
-  - Group outstanding choices by consequence. Give a recommendation, its cost and an alternative.
-    Leave approval pending until the user answers.
+  - Ask about the outcome the user needs, who decides it and what must survive.
+    “If the PDF exporter goes away, must customers still be able to download invoices?”
+  - Show a proposed split, a competing split and one consequence of each. Use the user's
+    terms. Ask only about choices that change ownership, behavior, data or scope.
+  - Record the answer or cite the user's existing decision. Silence leaves the choice open.
+    A request to reconsider something starts an investigation. Confirm any loss of behavior
+    separately. Decide reversible implementation details within the agreed boundaries.

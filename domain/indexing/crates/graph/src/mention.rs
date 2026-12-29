@@ -37,8 +37,7 @@ impl Mention {
         // A file is named by its path.
         let names = graph.declarations.iter().filter(|node| node.syntax.parent.is_some());
         let names: HashSet<&str> = names.map(|node| node.syntax.name.as_str()).collect();
-        let wanted = |file: &File| file.language.is_some() && !file.declarations.is_empty();
-        contents::read(graph, root, wanted, |file, text| within(graph, file, text, &names))
+        contents::read(graph, root, File::has_code, |file, text| within(graph, file, text, &names))
     }
 }
 

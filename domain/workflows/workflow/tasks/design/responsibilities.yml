@@ -1,31 +1,28 @@
-description: Decide which type keeps each promise and which operations belong elsewhere.
-when: A type changes or is added, setup models entities or a review questions ownership.
+description: "Assign each business guarantee to the part that can enforce it."
+when: "A concept, operation or ownership boundary is proposed or disputed."
 skills:
+  - behavior/lifecycle
   - structure/responsibility
-  - structure/removal
+  - structure/models
   - structure/concepts
-  - structure/isolation
+  - structure/removal
   - structure/ownership
-  - structure/components
-  - representation/code
+  - structure/isolation
   - behavior/errors
-  - process/refactoring
-goal: |
-  For each changed boundary, list what would disappear with it and what must survive.
-  Define each entity in one sentence and name the guarantee only it can enforce.
-  Derive public questions from callers and external requirements. Assign operations to the
-  owner of their inputs. Keep state and operations together when they change for the same
-  reason. Explain what a caller can no longer violate.
-  Use domain values for meaningful differences in inputs or outcomes. Where relevant, keep a
-  lookup miss, an unknown with a reason, ambiguous candidates and external resolution distinct.
-  Order owners from independent values to the parts that combine them. For misplaced work,
-  propose a destination and real calls that must keep their answers. Pass general type and
-  signature constraints to policy design. Leave the moves for implementation.
-done: >-
-  For each changed type return its definition, guarantee, a call and result, and a nearby
-  operation owned elsewhere. Trace each public question to a need. Include a preservation
-  check for every move and show how proposed constraints cover future entities.
+  - structure/domains
+  - process/independence
+goal: |-
+  From the brief and domain decisions, name the smallest owner with the needed inputs.
+  Return disputed responsibilities to the user. Redraw the split until no rule has two owners.
+  Separate one model's rules, collection-wide rules, persistence, transaction coordination and presentation.
+  For each guarantee name its first consumer and what can invalidate it.
+  Specify a call, its result and a nearby operation owned elsewhere. Distinguish absence,
+  ambiguity, uncertainty and external resolution when the caller must act differently.
+  For each move identify what would disappear and what independent behavior must survive.
+done: |-
+  - **Deliverable** An owner, guarantee, real call, counterexample and preservation check for each disputed operation.
+  - **Check** Each call answers a caller's question. Removing a transport or storage adapter leaves the model's in-memory rules usable.
 example: |-
-  - **Input** The web handler and the box office import both check whether A7 is occupied.
-  - **Action** Compare the two refusals. Both need the evening seating plan. Only the handler needs an HTTP status.
-  - **Result** “The plan owns occupancy. For a second claim, `evening.reserve(A7)` returns `Taken`. The handler still sends 409 and the import still rejects the row.”
+  - **Input** `src/models/user.rs` is proposed to handle empty names, duplicate batch IDs and failed inserts in one constructor.
+  - **Action** Trace an empty name on one record, two records with ID 7, and a disconnected database.
+  - **Result** `User.rename` rejects the name, `Users.new` rejects the duplicate and `users::db::insert` reports the write failure. The first two need no connection.

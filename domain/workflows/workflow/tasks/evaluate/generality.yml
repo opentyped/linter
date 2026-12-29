@@ -1,25 +1,16 @@
-description: "Separate portable operations from product rules and provider contracts."
-when: "A broad review or focused assessment covers reuse, placement or extraction."
-skills:
-  - structure/packages
-  - process/review
-  - process/selection
-  - structure/architecture
-  - representation/naming
-goal: |
-  Inspect operations outside shared packages. Trace inputs, guarantees, dependencies and actual
-  callers. Classify each part as product policy, provider behavior or portable work using
-  `structure/packages`. Check the layer rules.
-  Read prior reviews for each file with `annotations_read(path=...)`. Pass `next` as `offset`
-  for more pages. Recheck stale evidence against current source. Group portable operations by
-  subject. Compare existing packages and libraries. Show a call and the policy that stays local.
-  Record each candidate’s source range and reasoning in the run, including single uses awaiting a
-  second example. Leave source annotations to `change/annotations` and code moves to
-  implementation.
-done: >-
-  For each candidate, give source locations, evidence of use and the closest package or library
-  contract. Explain what can be shared and why to reuse, extract or defer.
+description: Decide who owns every signature and the operations inside it.
+when: A package review covers the whole project or a refactor covers a defined set of files.
+skills: [representation/examples, structure/simplicity, structure/packages, structure/architecture, process/review, representation/naming]
+goal: |-
+  1. Work through every inventoried signature in the requested scope. For a package review include every domain and package. Trace actual inputs, results, errors, side effects, dependencies and callers. Check existing shared packages for product decisions too.
+  2. Separate operations with different owners. For file access or third-party calls, distinguish reusable mechanics, field rules, product decisions and transport. Test each proposed boundary with a second product.
+  3. Record one verdict per signature. Give each misplaced `std` or `external` operation its own span, containing symbol, concept and proposed package or domain. If two operations share a line, distinguish their expressions and exclusions. Keep single uses visible. Leave unresolved ownership explicit.
+  4. Locate a runnable example for each std and external package. Flag any missing or private-only examples.
+  5. Reconcile each package's signature count against the inventory. Count candidate spans separately. Leave source and annotations unchanged.
+done: |-
+  - **Deliverable** A signature ledger with current owner, layer, proposed owner, caller evidence and local policy. Mark mixed signatures with their separate operations.
+  - **Check** Each signature occurs once. Every proposed move names a second product, the contract it can reuse and what it cannot take. Report unclassified signatures and unexamined ranges.
 example: |-
-  - **Input** Docs and search locate lines at `docs/links.rs:18–22` and `search/hits.rs:41–49`.
-  - **Action** Trace byte offset 3 in UTF-8 `é\nx` through both callers. Compare their lookup with `str::lines()` and identify what depends on each caller.
-  - **Result** Both locate `x` on line 2. `str::lines()` yields lines without mapping offsets. Propose `line_at(bytes, 3) → 2` in `packages/position`. Keep anchors in Docs and ranking in Search.
+  - **Input** `domain/orders/quote.rs` lines 8–26 load a rate file, calculate chargeable weight and waive shipping for members.
+  - **Action** Try a photo importer with the same byte limit and a second shop with the same carrier but no membership program. Trace the quote caller.
+  - **Result** One mixed signature. Lines 9–12 fit `std/io` in `packages/io`. Lines 13–19 fit `external/shipping` in `domain/external/shipping`. Orders keeps the limit, carrier choice and waiver.

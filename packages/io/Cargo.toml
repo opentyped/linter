@@ -5,9 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Bounded reads beneath a directory and writes to a reader that may go away"
 
-[lib]
-doctest = false
-
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs"] }
 

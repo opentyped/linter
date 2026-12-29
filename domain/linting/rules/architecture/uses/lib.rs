@@ -1,15 +1,17 @@
-//! `uses`: the layers this one may depend on, itself when its instances may use each other.
+//! `uses`: restrict dependencies between sibling layers and between instances of the same layer.
 //!
 //! ```kdl
 //! layer "sdk" "sdk/*" { uses "sdk" "packages" }
 //! layer "rules" "rules/*" { uses "runtime/kit" }
 //! ```
 //!
-//! `runtime/kit` is the layer `kit` inside `runtime`, and nothing else in it: what `runtime`
-//! is for others.
+//! List allowed siblings declared earlier in the spec. `runtime` allows the entire layer, while
+//! `runtime/kit` allows only that sublayer and its descendants. Include the current layer’s name to
+//! let its instances use each other. With no arguments, `uses` blocks both kinds of dependency.
 //!
-//! Two files are judged where their layers part: inside `apps/server`, `api` may not use
-//! what `server` may not, but that is for `server`'s own `uses` to say.
+//! The rule checks code and manifest references where the two layer paths first diverge. For
+//! example, `apps` controls access from `apps/server/api` to `packages`. The nested `api` layer
+//! controls access to its siblings inside `server`.
 
 use std::collections::BTreeSet;
 

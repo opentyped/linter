@@ -1,7 +1,30 @@
 import { sourceText, sourceWindow } from '@/api/code';
-import { createSelection } from '@/api/http';
+import { ApiError, createSelection, getAnnotationTarget } from '@/api/http';
 
 const radius = 30;
+
+export function sourceRevision(value: unknown) {
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+export async function verifyTarget(path: string, scope: 'file' | 'directory', signal: AbortSignal) {
+  try {
+    const target = await getAnnotationTarget(path, scope, signal);
+    const revision = sourceRevision(target.source_revision);
+    if (!revision || target.path !== path || target.scope !== scope)
+      throw new Error('No verified revision for this target.');
+    return { revision };
+  } catch (error) {
+    // Invalid input needs a correction. Unavailable targets can be retried in place.
+    if (!(error instanceof ApiError)) throw error;
+    if (error.kind === 'invalid_argument') return { issue: error.toString() };
+    // The target label already shows this path. Keep other field diagnostics.
+    const { kind, message, reason, details, status } = error;
+    if (!details.fields) throw error;
+    const fields = details.fields.filter((item) => item.field !== 'path' || item.message !== path);
+    throw new ApiError({ kind, message, reason, details: { ...details, fields } }, status);
+  }
+}
 
 async function excerpt(path: string, focus: number, signal: AbortSignal, context = radius) {
   const target = `${path}:${focus}`;

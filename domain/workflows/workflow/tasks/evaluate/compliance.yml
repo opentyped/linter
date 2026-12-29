@@ -1,24 +1,24 @@
-description: "Verify which rules are enforced and whether the project passes them."
-when: "Setup, policy work or an implementation increment is ready for verification."
+description: Verify rule coverage and whether the project passes its checks.
+when: Setup, a policy change or an implementation increment needs verification.
 skills: [process/conventions, process/compliance, process/testing, structure/modules]
-goal: |
-  Run applicable builds, tests, language tools and architecture checks. Check spec formatting
-  without rewriting, lock validity, coverage, CI and exclusions where relevant. Test every new
-  convention with a passing fixture and a failing one. Report unenforced conventions, unjustified
-  exceptions and unused suppressions.
-  For each applicable `process/compliance` group, inspect the effective invocations and results.
-  For decomposition check `whole`, `cycles` and `slim` on all affected parts, including internal
-  ones. When edits are out of scope, propose the exact changes only.
-  Call `docs_read(stale=true)` without path or folder filters. List every stale ID and its changed
-  paths. Any stale document blocks full completion. Leave corrections to a change task.
-  For setup, verify `docs_read(id="goal")` returns the agreed goal with `stale=false`. Verify
-  `stopslop/stopslop.spec`, the lock in `stopslop/stopslop.db`, the effective limit on untracked
-  files, source and test coverage and CI where present.
-done: >-
-  Report commands, results and gaps by required group. Separate active enforcement from clean
-  code. Distinguish baseline findings, new violations, skipped or unavailable checks and tool
-  errors. Missing policies or checks cannot pass. Outstanding findings prevent a clean verdict.
+goal: |-
+  1. Run applicable builds, tests, language and architecture checks. Verify which rules ran, their
+     settings, scope and results. Check spec formatting without rewriting, lock validity, exclusions
+     and CI coverage.
+  2. Test each new convention with a passing and a failing fixture. Report unenforced rules,
+     unjustified exceptions and unused suppressions. For every extracted part, including internal
+     ones, check where methods are defined, dependency cycles and limits on function size and
+     branching.
+  3. Check all project documents for staleness and template violations. List each affected ID,
+     changed paths and cause. Leave repairs to change tasks. If edits are out of scope, propose exact
+     corrections only.
+  4. For setup, verify the agreed goal is current, `stopslop/stopslop.spec` matches the approved
+     proposal and its lock is valid in `stopslop/stopslop.db`. Check the effective untracked file
+     limit and coverage of source, tests and existing CI jobs.
+done: |-
+  - **Deliverable** Report checks, scope, results and gaps by required group. Separate baseline findings, new violations, skipped or unavailable checks and execution errors.
+  - **Check** Distinguish active enforcement from clean code. Missing policies or checks cannot pass. Outstanding findings prevent a clean verdict. Block full completion on any stale document or template violation.
 example: |-
-  - **Input** A setup fixture confines `fetch` to `api/`. The check reports no violations.
-  - **Action** Run the check with `fetch` in `api/pay.ts`, then in `ui/pay.ts`. Inspect exclusions and call `docs_read(stale=true)`.
-  - **Result** Blocked. Both calls pass because checks skip `ui/`. Include it in coverage. `billing` is stale after the change to `api/pay.ts` and needs review.
+  - **Input** `stopslop/stopslop.spec` permits HTTP requests only in `api/`. A setup check reports zero violations.
+  - **Action** Compare the same request in `api/pay.ts` and `ui/pay.ts`. Inspect which files the rule covers and review document freshness across the project.
+  - **Result** Both files report zero violations. The expected violation in `ui/pay.ts` is missing because the rule skips `ui/`. The change to `api/pay.ts` also left `billing` stale. Full completion is blocked.

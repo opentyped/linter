@@ -11,7 +11,10 @@ mod database;
 pub mod docs;
 mod document;
 mod embedding;
+mod folders;
 pub mod local;
+pub mod logs;
+pub mod ranking;
 mod schema;
 mod search;
 mod snapshot;
@@ -23,7 +26,7 @@ pub use code::{
     Declaration, Declarations, Dependents, Directory, File, Files, Fingerprint, Mention, Mentions,
     Reference, References, declaration, dependents, reference,
 };
-pub use database::{WORKFLOW_DEFINITION, check_database, database_error};
+pub use database::{WORKFLOW_DEFINITION, WORKFLOW_ID, check_database, database_error};
 pub use document::Document;
 pub use embedding::Encoder;
 pub use local::init;

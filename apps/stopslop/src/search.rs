@@ -5,17 +5,17 @@ use std::{io::stdout, path::Path};
 use anyhow::Result;
 use clap::Subcommand;
 use download::Cache;
-use index::{Index, Question, Watcher};
+use index::{Index, Watcher, search::Query};
 
 #[derive(Subcommand)]
 pub(super) enum Search {
-    /// Keep the index in the repository, in `stopslop/`, and get the model that finds code by what a question means.
-    /// Without it the index is in your cache, and code is found by its words.
+    /// Store the index in the project. Download the local search models for code,
+    /// documents, annotations and workflows once per machine (about 95 MB).
     Init,
     /// Keep the index as the code is for as long as this runs: every answer is quick then.
     Watch,
     #[command(flatten)]
-    Question(Question),
+    Query(Query),
 }
 
 impl Search {
@@ -35,11 +35,11 @@ impl Search {
                 let changed = || Ok(io::line(&mut stdout(), "the code changed, and is indexed")?);
                 watcher.run(changed)?;
             }
-            Self::Question(question) => {
-                let answer = question.answer(&Index::open(directory, &cache)?)?;
+            Self::Query(query) => {
+                let result = query.run(&Index::open(directory, &cache)?)?;
                 io::line(
                     &mut stdout(),
-                    &if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() },
+                    &if json { serde_json::to_string_pretty(&result)? } else { result.to_string() },
                 )?;
             }
         }

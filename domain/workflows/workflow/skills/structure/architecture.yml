@@ -1,10 +1,13 @@
 body: |
-  # Assigning layers in stopslop.spec
+  # Trace a feature from the entry point to its owners
 
-  - **entrypoint** — Choose implementations at startup. Translate requests in transport handlers.
-  - **domain** — Coordinate operations in use cases. Enforce product rules in domain objects.
-    Cross domains through public interfaces.
-  - **external** and **std** — Keep reusable code free of imports from product domains.
-  - Check cycles separately between layers, packages, modules and types. Break a cycle by merging
-    inseparable parts, extracting a shared concept or passing a dependency from the caller.
-  - Test path patterns against a hypothetical new sibling file.
+  - Start at `main`. Choose configuration, connections and implementations there. A handler
+    translates one request into a call and maps the answer back to its transport.
+  - Follow one user goal inward. A use case orders the work. A model or collection enforces
+    each business rule. The model's storage functions know how to persist it.
+  - Classify each operation by who can reuse its contract. Draw imports in this order
+    `entrypoint → domain → external → std`. A layer may skip levels. Allow peers explicitly.
+  - Keep knowledge of concrete drivers at startup. Break cycles by supplying a dependency,
+    extracting a shared concept or merging inseparable parts. Check types, modules and packages.
+  - Give every new file one owner and a permitted import direction. Test the same rule with a
+    second feature before adopting it.

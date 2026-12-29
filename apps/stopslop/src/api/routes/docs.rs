@@ -1,14 +1,14 @@
 use crate::api::{
     error::Error,
     extract::Payload,
-    reply::{Reply, json},
+    reply::{Reply, change, json},
     state::{AppState, Resources, Work},
 };
 use ::error::Error as Failure;
 use axum::extract::{Path, State, rejection::PathRejection};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use store::docs::{self, DocumentList, Input, Markdown};
+use store::docs::{DocumentList, Input, Markdown};
 use utoipa::ToSchema;
 use utoipa_axum::routes;
 
@@ -88,9 +88,9 @@ struct PutResponse(Markdown);
 )]
 async fn put(State(state): State<Arc<AppState>>, path: Id, body: Payload) -> Reply<PutResponse> {
     let key = id(path)?;
-    json(state, Work::Serial, move |state| {
+    change(state, "docs_save", move |state, _| {
         let input = body.decode::<PutRequest>()?.validate(&key)?;
-        docs::save(&workflow::root(&state.directory)?, input).map(PutResponse)
+        workflow::goal::save(&workflow::root(&state.directory)?, input).map(PutResponse)
     })
     .await
 }

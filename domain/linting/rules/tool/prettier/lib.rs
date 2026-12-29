@@ -1,9 +1,13 @@
-//! `prettier`: these files or directories are as the Prettier installed here writes them.
+//! `prettier`: find files that the project’s Prettier configuration would reformat.
 //!
 //! ```kdl
 //! rule "prettier" "…/prettier.wasm" { run "node_modules/.bin/prettier" }
 //! layer "page" "ui" { prettier "src" }
 //! ```
+//!
+//! Give at least one file or directory relative to the repository root or each matched layer
+//! directory. The local Prettier installation checks these paths with `--list-different`. Run
+//! Prettier with `--write` on the reported files to format them.
 
 use sdk::{Context, Verdict, programs::Command};
 

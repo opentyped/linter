@@ -6,12 +6,18 @@ use std::{
 };
 use toolbox::Docs;
 
-pub(super) fn run(mut action: Docs, directory: &Path, json: bool) -> Result<()> {
+pub(super) fn run(
+    mut action: Docs,
+    directory: &Path,
+    json: bool,
+    link: &mut toolbox::activity::Target,
+) -> Result<()> {
     let root = workflow::root(directory)?;
     if let Docs::Save(input) = &mut action {
         input.body = store::docs::read_body(&root, &input.template, stdin().lock())?;
     }
     let answer = action.answer(&root)?;
+    link.link(&answer);
     let mut out = stdout().lock();
     if !json && let Some(body) = answer["body"].as_str() {
         io::written(markdown(&mut out, body))?;

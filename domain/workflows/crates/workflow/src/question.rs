@@ -1,5 +1,5 @@
 //! Tool contracts shared by MCP and the tool explorer.
-use crate::{Apply, Definition, Project, Start};
+use crate::{Apply, Project, Start};
 use anyhow::Result;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -10,15 +10,15 @@ use std::path::Path;
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Question {
-    /// Start a checklist. Choose `start_new` or `start_existing` for setup, `design` for features or fixes, `refactor` for behavior-preserving changes, `packages` for shared code or `docs` to audit and trim documents. Use `plan` for a read-only proposal. Start a separate `full` run to apply it.
+    /// Start a workflow the user selected. To present choices, call `catalog_read` with kind workflow and explain each purpose first. Wait for the user's choice. Use plan for a proposal or refactor in review mode for read-only architectural criticism. A run returns its first assignment and guidance. Use `workflow_status` to resume an existing run.
     WorkflowStart(Start),
-    /// Resume by run number. Returns the request, prior results, blockers, current assignment, delegation guidance and frozen lessons. Omit run for latest.
+    /// Resume by run number. Returns the request, `document_id`, prior results, ready positions, current assignment and any parallel assignments. Delegate only the ready positions. Omit run for latest.
     WorkflowStatus {
         /// Positive run number.
         #[schemars(range(min = 1))]
         run: Option<i64>,
     },
-    /// Update only the current position and receive the next assignment. Never mark unsupported work done. Approval is for the person.
+    /// Mark a ready position. Completion also writes the run document. Do not resubmit evidence already sent with `docs_append`. Resolve every task before consolidating the stage. Approval is for the person.
     WorkflowMark {
         /// Positive run number.
         #[schemars(range(min = 1))]
@@ -33,18 +33,6 @@ pub enum Question {
     },
     /// Write the user-approved stopslop/stopslop.spec and lock it at change/specification. Never pass replacement text. Verify coverage before marking done.
     WorkflowApply(Apply),
-    /// List definitions or read one complete definition before editing. Skill and task IDs include a group, e.g. structure/api.
-    CatalogRead {
-        /// skill, task or workflow. Omit both fields to list all.
-        kind: Option<String>,
-        /// Exact ID. Supply kind too.
-        id: Option<String>,
-    },
-    /// Create or replace a complete definition. Use group/name for skills and tasks, name for workflows. Each task needs three worked example lines starting with `- **Input**`, `- **Action**`, `- **Result**` in order. Edits apply to future runs.
-    CatalogSave {
-        /// The complete skill, task or workflow object returned by `catalog_read`, without a kind wrapper.
-        item: Definition,
-    },
 }
 
 impl Question {
@@ -63,13 +51,6 @@ impl Question {
             Self::WorkflowApply(apply) => {
                 let run = apply.execute(&project)?;
                 json!({"run":run,"locked":true,"next":"Verify coverage with arch_overview and run arch_check before workflow_mark."})
-            }
-            Self::CatalogRead { kind, id } => {
-                project.catalog()?.inspect(kind.as_deref(), id.as_deref())?
-            }
-            Self::CatalogSave { item } => {
-                project.save(&item)?;
-                serde_json::to_value(item)?
             }
         })
     }

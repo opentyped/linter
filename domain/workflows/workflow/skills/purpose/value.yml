@@ -1,0 +1,24 @@
+body: |
+  # Is this work worth keeping?
+
+  Start with the approved Goal and the current stage. For each capability finish the sentence
+  “Without this, this person loses this outcome.” Ask the same question about each option,
+  validation, fallback, dependency and branch. Trace indirect callers and public contracts.
+
+  - **Keep** a demonstrated outcome, a shared dependency or a guard against a real failure.
+    For a check, name the invalid input, harm and every entry path it protects.
+  - **Simplify** when a smaller implementation preserves the result. A repeated check can
+    go only if every path already guarantees it. One unchecked import can justify keeping it.
+  - **Propose removal** when no present promise depends on it. Prefer reintroducing a cheap
+    option when demand appears. Give the trigger and cost of rebuilding it.
+  - **Investigate** missing evidence. Absence of observed use cannot rule out external clients,
+    rare recovery paths or contractual obligations. Keep uncertain behavior until resolved.
+
+  Count removable handwritten lines, files, tests, dependencies and operating costs. Give each
+  share a denominator. Count shared work once and charge it only if its last caller leaves.
+  Separate generated output. Rank reversible savings by effort avoided and harm risk.
+
+  Ten PDF files contain 800 of 1,000 handwritten export lines. If the buyer only needs CSV,
+  first check contractual PDF delivery. A shared formatter occupies 100 lines in those files.
+  The PDF ceiling is 700 lines. A large share warrants investigation. Only the owner can
+  retire the promise.

@@ -1,11 +1,13 @@
-//! `unsaid`: words that are in no text and no comment here: what this code has no business
-//! knowing. An import shows what code uses; this shows what it only knows of.
+//! `unsaid`: forbid specific terms in literals, comments and plain text.
 //!
 //! ```kdl
 //! unsaid "npm" "go.mod" path="sdk/**" hint="a language's file says it"
 //! ```
 //!
-//! Of a file in no language of the spec, it is all there is. A word counts by itself: `npm` is in `run npm ci`, and not in `npmrc`.
+//! Use `path` to select files. In recognized languages the check scans literals and comments
+//! outside tests. In other text files it scans every line. Matching is case-sensitive. Letters,
+//! digits and underscores cannot touch either end of a term, so `npm` matches `run npm ci` but
+//! skips `npmrc` and `my_npm`.
 
 use std::collections::BTreeSet;
 

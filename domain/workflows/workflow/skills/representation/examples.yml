@@ -1,0 +1,17 @@
+body: |
+  # Give every reusable package a runnable example
+
+  Every std and external package needs an example a new caller can find and run.
+
+  - Start with a real caller’s problem. Import the public package, make the smallest
+    useful call and show the expected result. Include the failure that changes what
+    the caller should do. Use local sample data and no application internals.
+  - Use the language’s usual home. Rust uses a crate-level rustdoc example or
+    `examples/` for a complete program. Go uses an `Example` function with checked
+    output in `example_test.go`. Python can run a docstring with `doctest`. For
+    TypeScript, type-check and run an `examples/` consumer with the project’s runner.
+  - Run the example in the normal build checks. Compiling a snippet alone cannot
+    verify its output. Revise or remove the example with its API.
+
+  **Path matching.** Show whether `src/*.rs` matches `src/lib.rs` and
+  `src/db/row.rs`. The two results explain how far the wildcard reaches.

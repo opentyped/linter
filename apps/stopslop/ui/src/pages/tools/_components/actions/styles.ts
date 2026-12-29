@@ -7,6 +7,14 @@ export const Layout = styled.div`
   align-items: start;
   @media (min-width: 1000px) {
     grid-template-columns: minmax(305px, 2fr) minmax(0, 3fr);
+    &:has([data-kind], [data-compact]) {
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+    }
+  }
+  @media (max-width: 999px) {
+    &:has([data-kind], [data-compact]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   @media (max-width: 760px) {
     grid-template-columns: minmax(0, 1fr);
@@ -26,6 +34,7 @@ export const Layout = styled.div`
 `;
 
 export const Runner = styled.div`
+  --md-body: clamp(150px, 30vh, 360px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
@@ -107,5 +116,32 @@ export const List = styled.div`
   }
   strong {
     color: var(--accent);
+  }
+`;
+
+export const Editing = styled.div`
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 10px;
+  && > [data-kind] {
+    padding: 0;
+    min-height: 0;
+    height: auto;
+    gap: 12px;
+    --md-fill: auto;
+    --md-pane: auto;
+    --md-body: clamp(150px, 30vh, 360px);
+  }
+  && > [data-kind='workflow']:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  > [data-kind='workflow'] + div {
+    flex-wrap: wrap;
+    padding: 4px 0 10px;
+  }
+  > div:has(> .react-flow) {
+    flex: none;
+    height: clamp(355px, 46vh, 640px);
   }
 `;

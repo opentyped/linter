@@ -475,6 +475,7 @@ fn json_failure(args: &[&str]) -> Result<Value> {
 fn unknown_arguments_stay_out_of_json() -> Result<()> {
     for args in [
         ["--json", "--private-example"],
+        ["--json", "--private-example=value"],
         ["--private-example", "--json"],
         ["private-example", "--json"],
     ] {
@@ -492,6 +493,9 @@ fn json_keeps_declared_fields_and_choices() -> Result<()> {
     ensure!(field["message"] == "Expected active, done, skipped, blocked");
     let error = json_failure(&["--json", "ui", "--port", "private-example"])?;
     ensure!(error["details"]["fields"][0]["field"] == "--port <PORT>");
+    let missing = json_failure(&["--json", "ui", "--port"])?;
+    ensure!(missing["message"] == "--port <PORT>: Expected a value", "{missing}");
+    ensure!(missing["details"]["fields"][0]["message"] == "Expected a value");
     Ok(())
 }
 

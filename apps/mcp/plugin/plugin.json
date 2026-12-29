@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "stopslop",
-  "version": "0.3.1",
-  "description": "Holds what agents write to the repository's stopslop.spec",
+  "version": "0.4.0",
+  "description": "Search source, check architecture, review annotations and follow the user's chosen project workflow.",
   "author": {
     "name": "opentyped"
   },

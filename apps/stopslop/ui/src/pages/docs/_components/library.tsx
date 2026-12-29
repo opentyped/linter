@@ -1,21 +1,27 @@
 import { useState } from 'react';
 
 import {
+  Filters,
   GroupTitle,
   LibrarySidebar,
   NewItem,
   ReviewBadge,
+  RunFilter,
   StatusFilter,
 } from '@/_components/library';
+import { docsSearch, IntentResults, SearchBox, useSearch } from '@/_components/search';
 
-import type { Catalog, Summary, Template } from '../model';
+import { type Catalog, managedRun, type Summary, type Template, workflowTemplate } from '../model';
 
 type Props = Pick<Catalog, 'documents' | 'templates'> & {
   stale?: boolean;
   setStale?: (value: boolean) => void;
+  run?: number;
+  setRun?: (value?: number) => void;
   readOnly: boolean;
   selected?: string;
   busy: boolean;
+  saving?: boolean;
   message: string;
   open: (id: string) => void;
   create: (template: Template) => void;
@@ -26,53 +32,102 @@ export function Library({
   templates,
   selected,
   busy,
+  saving,
   message,
   open,
   create,
   readOnly,
   stale = false,
   setStale,
+  run,
+  setRun,
 }: Props) {
-  const review = documents.filter((doc) => doc.stale);
-  const visible = stale ? review : documents;
-  const choices = documents.some((doc) => doc.id === 'goal')
-    ? templates.filter((item) => item.id !== 'goal')
-    : templates;
+  const scoped = run ? documents.filter((doc) => doc.workflow_id === run) : documents;
+  const review = scoped.filter((doc) => doc.stale);
+  const visible = stale ? review : scoped;
+  const search = useSearch(docsSearch, visible, stale, run, saving);
+  const hasGoal = documents.some((doc) => doc.id === 'goal');
+  const choices = templates.filter(
+    ({ id }) => id !== workflowTemplate && !(hasGoal && id === 'goal'),
+  );
   return (
     <LibrarySidebar label="Documents by template">
       {!readOnly && choices.length > 0 && <NewDocument templates={choices} {...{ busy, create }} />}
-      {setStale && (
-        <StatusFilter
-          all={documents.length}
-          count={review.length}
-          stale={stale}
-          setStale={setStale}
-        />
-      )}
+      <SearchBox state={search} />
+      <Filters>
+        {setRun && <RunFilter rows={documents} {...{ run, setRun }} />}
+        {setStale && (
+          <StatusFilter
+            all={scoped.length}
+            count={review.length}
+            stale={stale}
+            setStale={setStale}
+          />
+        )}
+      </Filters>
       <div className="docs-list">
-        {Array.from(new Set(visible.map((doc) => doc.template)))
-          .sort()
-          .map((name) => (
-            <Group
-              key={name}
-              name={name}
-              docs={visible.filter((doc) => doc.template === name)}
-              {...{ selected, busy, open }}
-            />
-          ))}
-        {!busy && !message && !visible.length && (
-          <small>{documents.length ? 'No stale documents.' : 'No documents yet.'}</small>
+        {search.active ? (
+          <IntentResults state={search} openDocument={open} {...{ selected, busy }} />
+        ) : (
+          <Groups
+            docs={visible}
+            query={search.query}
+            empty={!documents.length}
+            {...{ selected, busy, open, message }}
+          />
         )}
       </div>
     </LibrarySidebar>
   );
 }
 
-type GroupProps = Pick<Props, 'selected' | 'busy' | 'open'> & { name: string; docs: Summary[] };
+function matches(doc: Summary, query: string) {
+  return [doc.title, doc.id, doc.template, doc.location, doc.files, doc.folders, doc.workflow_id]
+    .flat()
+    .join(' ')
+    .toLowerCase()
+    .includes(query);
+}
 
-function Group({ name, docs, selected, busy, open }: GroupProps) {
+type GroupProps = Pick<Props, 'selected' | 'busy' | 'open'> & { docs: Summary[] };
+
+function Groups({
+  docs: visible,
+  query,
+  empty,
+  message,
+  ...controls
+}: GroupProps & { query: string; empty: boolean; message: string }) {
+  const docs = query ? visible.filter((doc) => matches(doc, query)) : visible;
+  if (!docs.length && !controls.busy && !message)
+    return <small>{empty ? 'No documents yet.' : 'No matching documents.'}</small>;
+  const authored = docs.filter((doc) => !managedRun(doc));
+  const runs = docs.filter((doc) => managedRun(doc));
+  const groups = Map.groupBy(authored, (doc) => doc.template);
   return (
-    <details open>
+    <>
+      {[...groups]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, items]) => (
+          <Group key={name} name={name} docs={items} {...controls} />
+        ))}
+      {runs.length > 0 && (
+        <Group name="Workflow runs" docs={runs} {...controls} collapsed={!query} />
+      )}
+    </>
+  );
+}
+
+function Group({
+  name,
+  docs,
+  selected,
+  busy,
+  open,
+  collapsed,
+}: GroupProps & { name: string; collapsed?: boolean }) {
+  return (
+    <details open={!collapsed || docs.some((doc) => doc.id === selected)}>
       <GroupTitle name={name} count={docs.length} />
       {docs.map((doc) => (
         <button
@@ -89,9 +144,6 @@ function Group({ name, docs, selected, busy, open }: GroupProps) {
             {doc.stale && <ReviewBadge />}
           </span>
           {doc.title && doc.title.toLowerCase() !== doc.id.toLowerCase() && <small>{doc.id}</small>}
-          {doc.template_violation && (
-            <small title={doc.template_violation}>{doc.template_violation}</small>
-          )}
         </button>
       ))}
     </details>

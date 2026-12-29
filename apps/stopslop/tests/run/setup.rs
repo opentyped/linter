@@ -9,6 +9,16 @@ use std::{
     process::{Command, Stdio},
 };
 
+const GOAL: &str = "# Goal\n\
+    ## Business case\nBilling teams copy parsers that drop quoted fields.\n\
+    ## Essential now\nThe library must read every invoice field intact.\n\
+    ## Exclusions\nNo CLI.\n\
+    ## Economics\nThe billing team funds development.\n\
+    ## Growth\nWhen a second team adopts it, publish versioned releases.\n\
+    ## Vision\nEvery team imports invoices without manual fixes.";
+const PRIORITIES: &str = "Keep CSV imports. Require quoted fields in the delivery instructions.";
+const SPEC: &str = "layer \"core\" \"src\" { describe std \"Library\" }\n";
+
 #[derive(Clone, Copy)]
 enum Approval {
     Ui,
@@ -16,8 +26,15 @@ enum Approval {
 }
 
 pub(super) fn verify(api: &Api<'_>, root: &Path) -> Result<()> {
-    interview(api, root, Approval::Ui)?;
-    interview(api, root, Approval::Cli)
+    // A later proposal must not turn a scope decision into specification approval.
+    let mut scope =
+        workflow::Project::open(root)?.catalog()?.inspect(Some("workflow"), Some("scope"))?;
+    let steps = scope["steps"].as_array_mut().context("missing scope stages")?;
+    steps.push(json!({"name":"draft","tasks":["design/specification"]}));
+    api.ask("PUT", "catalog/workflow/scope", &scope, 200)?;
+    interview(api, root, "scope", Approval::Cli)?;
+    interview(api, root, "start_new", Approval::Ui)?;
+    interview(api, root, "start_new", Approval::Cli)
 }
 
 fn require_human(api: &Api<'_>, id: i64, mark: &Value) -> Result<()> {
@@ -65,13 +82,20 @@ fn approve_cli(api: &Api<'_>, root: &Path, id: i64, position: u64) -> Result<()>
     assert_eq!(api.ask("GET", &path, &Value::Null, 200)?, before);
     let cancelled = confirmation(root, id, position, &[], b"no\n")?;
     let review = String::from_utf8(cancelled.stdout)?;
-    assert!(review.contains(r#"layer "core" "src" { describe std "Library" }"#));
-    assert!(review.contains("Type approve to confirm."));
+    let (evidence, subject) = if before["name"] == "scope" {
+        (PRIORITIES, "guidance update only, with no code changes")
+    } else {
+        (SPEC, "exact proposal")
+    };
+    assert!(review.contains(GOAL) && review.contains(evidence));
+    assert!(review.ends_with(&format!("Approve this {subject}? Type approve to confirm.\n")));
     assert_eq!(cancelled.status.code(), Some(2));
     assert!(String::from_utf8(cancelled.stderr)?.contains("approval cancelled"));
     assert_eq!(api.ask("GET", &path, &Value::Null, 200)?, before);
     let output = confirmation(root, id, position, &[], b"approve\n")?;
     ensure!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let note = format!("User approved the {subject} via CLI");
+    assert!(String::from_utf8(output.stdout)?.contains(&note));
     Ok(())
 }
 
@@ -88,9 +112,8 @@ fn verify_approval(api: &Api<'_>, id: i64, position: u64) -> Result<()> {
     Ok(())
 }
 
-fn interview(api: &Api<'_>, root: &Path, approval: Approval) -> Result<()> {
-    let spec = "layer \"core\" \"src\" { describe std \"Library\" }\n";
-    let start = json!({"name":"start_new","request":"Set up a library"});
+fn interview(api: &Api<'_>, root: &Path, name: &str, approval: Approval) -> Result<()> {
+    let start = json!({"name":name,"request":"Review the billing library"});
     let run = api.ask("POST", "run/start", &start, 200)?;
     let id = run["id"].as_i64().context("missing run id")?;
     let items = run["items"].as_array().context("missing checklist")?;
@@ -98,7 +121,15 @@ fn interview(api: &Api<'_>, root: &Path, approval: Approval) -> Result<()> {
     for item in items {
         let task = item["task"]["id"].as_str().context("missing task")?;
         let position = item["position"].as_u64().context("missing position")?;
-        let note = if task == "design/specification" { spec } else { "Reviewed the fixture" };
+        let note = match task {
+            "design/goal" => GOAL,
+            "design/priorities" => PRIORITIES,
+            "design/specification" => SPEC,
+            "evaluate/consolidation" => {
+                "Decision: Keep the agreed scope.\nAction: Checked the setup artifacts.\nNext: Present the next assignment."
+            }
+            _ => "Reviewed the fixture",
+        };
         let mark = json!({"run":id,"position":position,"status":"done","note":note});
         match task {
             "design/approval" => {
@@ -107,23 +138,25 @@ fn interview(api: &Api<'_>, root: &Path, approval: Approval) -> Result<()> {
                     let response = api.ask("POST", "run/mark", &mark, 200)?;
                     assert_eq!(response["id"], id);
                     assert!(response["items"].is_array());
-                    verify_approval(api, id, position)?;
-                    return Ok(());
+                    return verify_approval(api, id, position);
                 }
                 approve_cli(api, root, id, position)?;
                 verify_approval(api, id, position)?;
+                if name == "scope" {
+                    return Ok(());
+                }
                 approved = true;
             }
             "change/goal" => {
                 api.ask("POST", "run/mark", &mark, 422)?;
-                let body = "# Goal\nA library.\n## Principles\nStable API.\n## Not doing\nNo CLI.";
-                let goal = json!({"id":"goal","template":"goal","files":[],"body":body});
+                let goal = json!({"id":"goal","template":"goal","files":[],"body":GOAL});
                 api.ask("POST", "tools/docs_save", &goal, 200)?;
+                assert_eq!(api.ask("GET", "docs/goal", &Value::Null, 200)?["body"], GOAL);
                 api.ask("POST", "run/mark", &mark, 200)?;
             }
             "change/specification" => {
                 ensure!(approved, "reached application without CLI approval");
-                apply_spec(api, root, id, spec)?;
+                apply_spec(api, root, id)?;
                 api.ask("POST", "run/mark", &mark, 200)?;
                 return Ok(());
             }
@@ -135,7 +168,7 @@ fn interview(api: &Api<'_>, root: &Path, approval: Approval) -> Result<()> {
     anyhow::bail!("setup never reached change/specification")
 }
 
-fn apply_spec(api: &Api<'_>, root: &Path, id: i64, spec: &str) -> Result<()> {
+fn apply_spec(api: &Api<'_>, root: &Path, id: i64) -> Result<()> {
     assert!(!root.join("stopslop/stopslop.spec").exists());
     let before = api.ask("GET", "architecture", &Value::Null, 200)?;
     assert_eq!(before["locked"], false);
@@ -144,9 +177,9 @@ fn apply_spec(api: &Api<'_>, root: &Path, id: i64, spec: &str) -> Result<()> {
     let applied = api.ask("POST", "run/apply", &json!({"run":id}), 200)?;
     assert_eq!(applied["id"], id);
     assert!(applied["items"].is_array());
-    assert_eq!(fs::read_to_string(root.join("stopslop/stopslop.spec"))?, spec);
+    assert_eq!(fs::read_to_string(root.join("stopslop/stopslop.spec"))?, SPEC);
     let architecture = api.ask("GET", "architecture", &Value::Null, 200)?;
-    assert_eq!(architecture["spec"], spec);
+    assert_eq!(architecture["spec"], SPEC);
     assert_eq!(architecture["locked"], true);
     assert!(architecture.get("setup").is_none());
     Ok(())

@@ -7,7 +7,9 @@ pub(crate) const APPLY: &str = "change/specification";
 pub(crate) const INDEPENDENT: &str = "design/independent";
 pub(crate) const REPORT: &str = "evaluate/report";
 
-pub(super) const NAMES: [&str; 2] = ["start_new", "start_existing"];
+pub(super) const NEW: &str = "start_new";
+pub(super) const EXISTING: &str = "start_existing";
+pub(super) const NAMES: [&str; 2] = [NEW, EXISTING];
 
 pub(crate) fn is_setup(name: &str) -> bool {
     NAMES.contains(&name)

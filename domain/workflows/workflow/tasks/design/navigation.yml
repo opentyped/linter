@@ -1,0 +1,18 @@
+description: Decide how users find a job, see its answer and act on it.
+when: The current screen map and the user's priorities are available.
+skills: [representation/bearing, representation/interface, representation/layout, structure/concepts]
+goal: |-
+  Group real jobs by the objects users recognize. Compare two plausible homes for an
+  ambiguous action. Choose labels by predicting a first click without implementation names.
+
+  For every page, specify the question, primary information, next action, secondary details
+  and what to omit. Assign each action an inline change, linked page, panel or short dialog.
+  Define cancel, success, failure and Back. Reuse an established interaction and explain
+  one comparable case. Sketch the same job on wide and phone layouts.
+done: |-
+  - **Deliverable** A labeled navigation tree and a page plan with information priority, action destinations, return behavior and responsive order.
+  - **Check** Walk each user job through the plan. Every action has a predictable destination and recovery path. Explain exceptions to a repeated pattern.
+example: |-
+  - **Input** `ui/orders/list.tsx` and `ui/payments/list.tsx` both offer refunds. Staff search by order number.
+  - **Action** Compare starting from Payments and Orders. Trace order 42 from a filtered list through refund cancellation and back on a phone.
+  - **Result** Orders opens `/orders/42`. Refund opens a confirmation dialog. Cancel restores the button and Back restores the filtered list. Payments links to that same order.

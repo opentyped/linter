@@ -56,6 +56,12 @@ impl Definition {
         self.family.as_deref().unwrap_or(&self.name)
     }
 
+    /// Grammar and package reader locations relative to this definition.
+    pub fn readers(&self) -> impl Iterator<Item = &str> {
+        let grammars = self.grammars.iter().map(|grammar| grammar.module.as_str());
+        grammars.chain(self.package.iter().map(|pack| pack.module.as_str()))
+    }
+
     /// Whether it is the language of the file at `path`, by what that ends in.
     #[must_use]
     pub fn reads(&self, path: &str) -> bool {

@@ -1,11 +1,12 @@
-//! `versions`: every manifest that needs a package asks for the same version of it.
+//! `versions`: keep version requirements for each registry package consistent across manifests.
 //!
 //! ```kdl
 //! versions
 //! ```
 //!
-//! Versions are compared as they are written: `1` and `^1` may be the same to a package manager,
-//! but two ways to say it are one too many.
+//! Only manifests with the same filename are compared. Version strings must match exactly, so `1`
+//! and `^1` differ even if both select the same release. The check includes inherited versions and
+//! development dependencies. It skips peer dependencies and missing or unresolved versions.
 
 use std::collections::BTreeMap;
 

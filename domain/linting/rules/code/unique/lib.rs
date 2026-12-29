@@ -1,10 +1,12 @@
-//! `unique`: in one package, one name is one type: who reads `Package` need not ask which.
+//! `unique`: require distinct names across the selected declaration kinds in each package.
 //!
 //! ```kdl
 //! unique "struct|enum|class" { local "*Request" "*Response" path="src/routes/**/*.rs" }
 //! ```
 //!
-//! `local` checks matching private names per file. Public names stay package-wide.
+//! Separate kinds with `|`. The check skips tests and groups files without a manifest together. Use
+//! `local` with name patterns and a `path` glob to check matching private names per file. Public
+//! names stay package-wide. Rename conflicting declarations or combine them.
 
 use std::collections::BTreeMap;
 

@@ -1,12 +1,16 @@
-//! `markdown`: forbid Markdown except at named paths up to and including `max` bytes.
+//! `markdown`: allow Markdown only at approved paths and limit each file to `max` bytes.
 //!
 //! ```kdl
 //! markdown max=4096 { allow "README.md" "example/**/README.md" }
 //! ```
 //!
-//! Extensions ignore case. Allow globs match the full, case-sensitive path from the repository
-//! root. Omit `allow` to forbid all Markdown. Findings cannot be waived.
-//! The host supplies tracked files and untracked files Git would add, minus spec ignores.
+//! Use `allow` globs to match full, case-sensitive paths from the repository root. Omit `allow` to
+//! forbid all Markdown. Allowed files must be regular files.
+//!
+//! The check matches final extensions `.md`, `.markdown`, `.mdx`, `.mdown`, `.mkdn`, `.mkdown`,
+//! `.mkd`, `.mdwn`, `.mdtxt`, `.mdtext`, `.rmd` and `.qmd` regardless of case. It covers tracked
+//! files and untracked files Git would add, excluding paths ignored by the spec. Findings cannot be
+//! waived.
 
 use std::fs;
 

@@ -6,6 +6,7 @@ rust-version.workspace = true
 
 [dependencies]
 error.workspace = true
+hash.workspace = true
 arch.workspace = true
 download.workspace = true
 source.workspace = true

@@ -17,36 +17,62 @@ pub(crate) struct Definition {
 }
 
 impl Definition {
-    /// The one that is used: no other is offered. It is potion-code-16M, of 64 MB, under MIT
-    /// (<https://huggingface.co/minishlab/potion-code-16M>): it has a vector for each piece of a word, and what a
-    /// text means is the mean of its own, so that it reads ten thousand declarations in a second.
-    ///
-    /// # Errors
-    ///
-    /// When a digest of it is no SHA-256: a test reads it, so none ships.
+    /// Source code and identifiers. Keep the existing vector cache key.
     pub(crate) fn potion() -> Result<Self> {
-        Ok(Self {
-            name: "potion",
-            weights: Download::new(
-                "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/model.safetensors",
+        Self::pinned(
+            "potion",
+            "potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720",
+            [
                 "ca6159081a6e96cebe4ad878e5e8437bfccc761e8db16223370149cd2faa6c0b",
-            )?,
-            tokenizer: Download::new(
-                "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/tokenizer.json",
                 "8e84217af15e70e8127c855435fc3d8a4cd91d7bbe686f72e75f188118ec78ae",
-            )?,
-            config: Download::new(
-                "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/config.json",
                 "edf07552b5d768d556ded176d19f3a34f25360548de3a246d226ce8e28647914",
-            )?,
+            ],
+        )
+    }
+
+    /// Questions about documents, annotations and guidance.
+    pub(crate) fn prose() -> Result<Self> {
+        Self::pinned(
+            "potion-base-8M",
+            "potion-base-8M/resolve/bf8b056651a2c21b8d2565580b8569da283cab23",
+            [
+                "f65d0f325faadc1e121c319e2faa41170d3fa07d8c89abd48ca5358d9a223de2",
+                "e67e803f624fb4d67dea1c730d06e1067e1b14d830e2c2202569e3ef0f70bb50",
+                "2a6ac0e9aaa356a68a5688070db78fc3a464fefe85d2f06a1905ce3718687553",
+            ],
+        )
+    }
+
+    fn pinned(
+        name: &'static str,
+        revision: &str,
+        [weights, tokenizer, config]: [&str; 3],
+    ) -> Result<Self> {
+        let part = |file: &str, digest| {
+            Download::new(format!("https://huggingface.co/minishlab/{revision}/{file}"), digest)
+        };
+        Ok(Self {
+            name,
+            weights: part("model.safetensors", weights)?,
+            tokenizer: part("tokenizer.json", tokenizer)?,
+            config: part("config.json", config)?,
         })
+    }
+
+    pub(crate) fn install(&self, cache: &Cache) -> Result<()> {
+        for part in self.parts() {
+            part.fetch(cache)?;
+        }
+        Ok(())
+    }
+
+    fn parts(&self) -> [&Download; 3] {
+        [&self.weights, &self.tokenizer, &self.config]
     }
 
     /// Whether all its files are in `cache`: then it can be read without fetching anything.
     pub(crate) fn is_kept(&self, cache: &Cache) -> bool {
-        [&self.weights, &self.tokenizer, &self.config]
-            .iter()
-            .all(|download| download.is_kept(cache))
+        self.parts().iter().all(|download| download.is_kept(cache))
     }
 }
 

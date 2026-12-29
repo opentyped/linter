@@ -72,11 +72,7 @@ impl Vectors<'_> {
         if new.is_empty() {
             return Ok(());
         }
-        let vectors = encoder.vectors(&new);
-        anyhow::ensure!(
-            vectors.len() == new.len(),
-            error::Error::internal("unexpected number of search vectors")
-        );
+        let vectors = encoder.batch(&new)?;
         let row = |(digest, vector): (Digest, Vec<f32>)| {
             [digest.into(), model.into(), bytes(&vector).into()]
         };

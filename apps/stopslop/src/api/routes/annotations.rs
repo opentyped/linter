@@ -1,7 +1,7 @@
 use crate::api::{
     error::Error,
     extract::Payload,
-    reply::{Reply, json},
+    reply::{Reply, change, json},
     state::{AppState, Resources, Work},
 };
 use ::error::Error as Failure;
@@ -32,7 +32,7 @@ fn id(path: &Id) -> Result<i64, Error> {
 #[schema(as = AnnotationsListResponse)]
 struct ListResponse(List);
 
-/// Review annotations in file and line order.
+/// Review annotations in path, scope and line order.
 #[utoipa::path(
     get, path = "/api/annotations", operation_id = "listAnnotations",
     responses((status = 200, body = ListResponse), Error)
@@ -84,15 +84,15 @@ impl CreateRequest {
 #[schema(as = AnnotationsCreateResponse)]
 struct CreateResponse(Annotation);
 
-/// Attach a note to the reviewed source lines.
+/// Attach a note to a line range, file or directory.
 #[utoipa::path(
     post, path = "/api/annotations", operation_id = "createAnnotation",
     request_body = CreateRequest, responses((status = 200, body = CreateResponse), Error)
 )]
 async fn create(State(state): State<Arc<AppState>>, body: Payload) -> Reply<CreateResponse> {
-    json(state, Work::Serial, move |state| {
+    change(state, "annotations_create", move |state, _| {
         let input = body.decode::<CreateRequest>()?.validate()?;
-        annotations::save(&workflow::root(&state.directory)?, &input).map(CreateResponse)
+        workflow::annotations::save(&workflow::root(&state.directory)?, &input).map(CreateResponse)
     })
     .await
 }
@@ -124,9 +124,9 @@ struct PutResponse(Annotation);
 )]
 async fn put(State(state): State<Arc<AppState>>, path: Id, body: Payload) -> Reply<PutResponse> {
     let key = id(&path)?;
-    json(state, Work::Serial, move |state| {
+    change(state, "annotations_update", move |state, _| {
         let input = body.decode::<PutRequest>()?.validate(key)?;
-        annotations::save(&workflow::root(&state.directory)?, &input).map(PutResponse)
+        workflow::annotations::save(&workflow::root(&state.directory)?, &input).map(PutResponse)
     })
     .await
 }
@@ -156,7 +156,7 @@ async fn delete(
     body: Payload,
 ) -> Reply<DeleteResponse> {
     let key = id(&path)?;
-    json(state, Work::Serial, move |state| {
+    change(state, "annotations_delete", move |state, _| {
         let input = body.decode::<DeleteRequest>()?;
         annotations::delete(&workflow::root(&state.directory)?, key, &input.revision)
             .map(|()| DeleteResponse { id: key })

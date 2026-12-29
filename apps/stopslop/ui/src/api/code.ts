@@ -93,12 +93,6 @@ export async function read(query: Query, previous?: Page): Promise<Page> {
   return { query, result: data };
 }
 
-export function title(query: Query) {
-  if (query.mode === code.search) return query.query;
-  const [first, ...more] = query.targets;
-  return more.length ? `${first ?? ''} +${more.length}` : first;
-}
-
 export function follow(item: Item): Query {
   return {
     mode: item.role === 'directory' ? code.outline : code.expand,

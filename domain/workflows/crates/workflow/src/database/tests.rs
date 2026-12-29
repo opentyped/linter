@@ -72,7 +72,7 @@ fn examples_are_required_on_edit_without_rewriting_historical_tasks() -> Result<
     assert!(historical.items[0].task.example.is_empty());
     let error = project.save(&Definition::Task(task.clone())).unwrap_err();
     assert_eq!(Error::from(error).kind, Kind::InvalidArgument);
-    task.example = "- **Input** A receipt\n\n- **Action** Trace checkout.\n- **Result** The exporter gets the receipt.".into();
+    task.example = "- **Input** `src/pay.rs` creates a receipt.\n\n- **Action** Trace checkout.\n- **Result** The exporter gets the receipt.".into();
     project.save(&Definition::Task(task))?;
     initialize(&mut project.db)?;
     let seeded = project.start("refactor", "Refreshed".into(), "full".into())?;
@@ -191,29 +191,43 @@ fn foreign_database_is_not_a_seed_target() -> Result<()> {
 }
 
 #[test]
-fn only_completed_changes_prompt_a_package_review() -> Result<()> {
+fn only_completed_changes_prompt_package_and_scope_reviews() -> Result<()> {
     let mut project = Project { db: Connection::open_in_memory()?, directory: PathBuf::new() };
     initialize(&mut project.db)?;
     let mut changes = 0;
-    for mode in ["full", "plan", "skip", "full", "full", "full", "full"] {
-        let mut run = project.start("design", "change".into(), mode.replace("skip", "full"))?;
+    for mode in ["plan", "review", "skip"].into_iter().chain(["full"; 10]) {
+        let mut run = project.start("refactor", "change".into(), mode.replace("skip", "full"))?;
         if mode == "full" {
             changes += 1;
         }
         for item in &mut run.items {
-            item.status = if mode == "skip" { "skipped" } else { "done" }.into();
+            let skip = mode == "skip" && item.task.id == design::IMPLEMENTATION;
+            item.status = if skip { "skipped" } else { "done" }.into();
         }
         let tx = project.db.transaction()?;
         store(&tx, &run)?;
         tx.commit()?;
         let answer = project.status(Some(run.id))?.brief();
-        assert_eq!(answer["next"]["name"] == "packages", changes == 5);
+        let expected = match changes {
+            5 => Some("packages"),
+            10 => Some("scope"),
+            _ => None,
+        };
+        assert_eq!(answer["next"]["name"].as_str(), expected, "after {changes} changes");
+        if changes == 5 {
+            project.start("packages", "review".into(), "plan".into())?;
+            assert_eq!(project.status(Some(run.id))?.next_workflow.as_deref(), expected);
+            let review = project.start("packages", "review".into(), "full".into())?;
+            assert!(review.items.iter().any(|i| i.task.id == "change/annotations"));
+            assert!(project.status(Some(run.id))?.next_workflow.is_none());
+        }
     }
     let last = project.status(None)?.id;
-    project.start("packages", "review".into(), "plan".into())?;
+    project.start("scope", "review".into(), "plan".into())?;
+    assert_eq!(project.status(Some(last))?.next_workflow.as_deref(), Some("scope"));
+    project.start("scope", "review".into(), "full".into())?;
     assert_eq!(project.status(Some(last))?.next_workflow.as_deref(), Some("packages"));
-    let review = project.start("packages", "review".into(), "full".into())?;
-    assert!(review.items.iter().any(|i| i.task.id == "change/annotations"));
+    project.delete("workflow", "packages")?;
     assert!(project.status(Some(last))?.next_workflow.is_none());
     Ok(())
 }

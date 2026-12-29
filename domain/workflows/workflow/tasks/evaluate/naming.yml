@@ -1,17 +1,17 @@
-description: "Find identifiers that mislead readers or give one term conflicting meanings."
-when: "The review covers readability, terminology or the codebase as a whole."
+description: Find names that mislead readers or conflict with domain terms.
+when: A review covers identifiers, terminology or overall readability.
 skills: [representation/naming, process/independence, process/review, structure/concepts]
-goal: |
-  Show a fresh reader only qualified identifiers. Withhold tools, history, bodies, comments and
-  hints. Record each prediction before comparing it with declarations and consumers. Search the
-  repository for synonyms and terms with more than one meaning.
-  If a name hides unrelated work, identify the split or missing owner first. For each mismatch
-  suggest a domain term, check for collisions and flag compatibility effects. Summarize the main
-  vocabulary in at most ten definitions. Leave renames to implementation.
-done: >-
-  Compare every identifier in scope with its prediction. Give a correction or a reason to keep
-  each disputed spelling.
+goal: |-
+  1. Give a fresh reader only qualified identifiers, from package to item. Withhold tools, history,
+     bodies, comments and hints. Block if an isolated reading is unavailable.
+  2. Record every prediction before comparing it with declarations and consumers. Search the
+     repository for synonyms and terms with conflicting meanings.
+  3. Identify mixed responsibilities or missing owners before suggesting names. Check each proposed
+     domain term for collisions, exported uses and compatibility costs. Leave names unchanged.
+done: |-
+  - **Deliverable** Pair each identifier with the prediction and observed meaning. Summarize the main vocabulary in at most ten definitions.
+  - **Check** For each mismatch, cite a caller and justify a correction or the current spelling. Identify any split or migration needed first.
 example: |-
-  - **Input** Review `orders.findByEmail` and `orders.getById`.
-  - **Action** Show a fresh reader only the two names. Record how many orders they expect from each. Check callers, related names and exported uses.
-  - **Result** The reader expected one each. `getById` returns at most one, but callers iterate `findByEmail`. `orders.listByEmail` is available and matches other collections. Renaming the export would break imports.
+  - **Input** `orders/queries.ts` exports `orders.findByEmail` and `orders.getById`. Orders 7 and 9 share the same email address.
+  - **Action** Give a fresh reader only the two qualified names. Record predicted result counts, then trace both lookups, their consumers and exported uses.
+  - **Result** The reader expects one order from each. The email lookup returns `[7, 9]` and the ID lookup returns at most one. `orders.listByEmail` matches other list names and has no collision. A direct rename would break existing imports.

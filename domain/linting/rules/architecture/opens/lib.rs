@@ -1,9 +1,12 @@
-//! `opens`: what everything may be imported of, as `use a::*` and `from a import *` do. Who reads
-//! a name that came so does not see where it is from.
+//! `opens`: allow wildcard imports only from the listed modules.
 //!
 //! ```kdl
 //! opens "react"
 //! ```
+//!
+//! Patterns match the module path before the wildcard in imports such as `use a::*` and
+//! `from a import *`. With no arguments, `opens` forbids all wildcard imports outside tests. Import
+//! the names you use explicitly.
 
 use sdk::{Context, Finding, Verdict, name::Pattern};
 

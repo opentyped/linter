@@ -1,0 +1,21 @@
+body: |
+  # Pass one connection through a business transaction
+
+  - Let the caller that knows which writes must succeed together own the transaction.
+    Borrow a connection once. Pass it to model functions. Never borrow another inside the unit.
+  - Validate inputs first. Inside the transaction reread mutable state, scope each
+    lookup to its owner and enforce concurrent claims with a constraint, conditional write
+    or lock. Starting a transaction alone cannot prevent a competing change.
+  - With `dsql::begin(conn, async |tx| …)` an inner call joins the outer transaction.
+    There is no savepoint. Catching an inner application error can leave its writes in
+    place. A failed SQL statement can abort the transaction. Propagate failures to the
+    outer caller, which alone commits or rolls back. Check the driver's nesting contract before relying on this elsewhere.
+  - Use `dsql::read` for one consistent read snapshot. Nested reads retain the caller's
+    isolation. A nested write cannot upgrade a read-only transaction.
+  - Cancellation before commit may leave an open transaction. Return the connection to
+    a pool that discards it. After commit starts the outcome can be unknown. Reconcile
+    before retrying. Keep irreversible external effects outside the rollback promise.
+
+  `give_up` calls `indexes::forget(tx, …)` inside its transaction, then marks an index
+  abandoned. The nested write joins the outer one. Force the second write to fail.
+  A different connection must still see both original records.

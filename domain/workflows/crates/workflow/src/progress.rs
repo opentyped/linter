@@ -10,6 +10,7 @@ use error::Error;
     PartialEq,
     Eq,
     serde::Serialize,
+    serde::Deserialize,
     schemars::JsonSchema,
     utoipa::ToSchema,
     strum::EnumString,
@@ -39,6 +40,8 @@ impl Progress {
 pub enum Update<'a> {
     /// MCP or ordinary CLI progress. Cannot grant approval.
     Mark(&'a str),
+    /// One final contribution to a run document. Cannot grant approval.
+    Submit,
     /// The trusted local UI may complete the current approval task.
     LocalMark(&'a str),
     /// The CLI explicitly confirmed a proposal. Invalid on ordinary tasks.
@@ -55,7 +58,7 @@ impl Update<'_> {
                         .caused_by(cause)
                 })?
             }
-            Self::Approve => Progress::Done,
+            Self::Approve | Self::Submit => Progress::Done,
         };
         ensure!(
             status == Progress::Active || !note.trim().is_empty(),
@@ -69,6 +72,22 @@ impl Update<'_> {
         );
         Ok(status)
     }
+}
+
+pub(super) fn require_decision(note: &str) -> Result<()> {
+    let mut lines = note.trim().lines();
+    for label in ["Decision:", "Action:", "Next:"] {
+        let detail = lines.next().and_then(|line| line.trim().strip_prefix(label));
+        ensure!(
+            detail.is_some_and(|text| !text.trim().is_empty()),
+            Error::invalid_argument(format!(
+                "missing {label} give three lines starting with Decision:, Action: and Next:"
+            ))
+            .at("note")
+        );
+    }
+    ensure!(lines.next().is_none(), Error::invalid_argument("use one line per entry").at("note"));
+    Ok(())
 }
 
 #[cfg(test)]

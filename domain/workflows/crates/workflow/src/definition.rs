@@ -1,7 +1,8 @@
 //! Editable definitions. A definition may only refer to entries in the layer below it.
+use crate::design;
 use crate::setup::{APPLY, APPROVAL, INDEPENDENT, INTERVIEW, PROPOSAL, is_setup};
 use ::error::Error;
-use anyhow::{Result, ensure};
+use anyhow::{Context as _, Result, ensure};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -24,14 +25,15 @@ pub struct Task {
     pub id: String,
     /// One line describing the result.
     pub description: String,
-    /// Applicability condition.
+    /// Markdown describing when the task applies.
     pub when: String,
-    /// Instructions to carry out.
+    /// Markdown instructions independent of any particular tool.
     pub goal: String,
-    /// Evidence required to finish.
+    /// Two Markdown lines. Start with `- **Deliverable** ` and `- **Check** ` in order.
     pub done: String,
     /// Three Markdown bullets in order, one per line. Start each with `- **Input** `,
-    /// `- **Action** ` or `- **Result** ` and fill in the rest of the line.
+    /// `- **Action** ` or `- **Result** `. Begin Input with one relative file path in
+    /// backticks, a space and the concrete situation.
     #[serde(default)]
     #[schemars(!default, length(min = 1))]
     #[schema(required)]
@@ -42,7 +44,7 @@ pub struct Task {
     pub delegate: bool,
 }
 
-/// A named group of sequential assignments.
+/// A stage of ordered tasks or independent review assignments.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
@@ -50,6 +52,48 @@ pub struct Step {
     pub name: String,
     /// Ordered task IDs. Repetition creates a new occurrence.
     pub tasks: Vec<String>,
+    /// Allow independent delegates to report in any order. Only read-only tasks qualify.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub parallel: bool,
+}
+
+impl Step {
+    fn validate(&self, flow: &str, tasks: &BTreeSet<&str>) -> Result<()> {
+        ensure!(
+            !self.tasks.is_empty(),
+            Error::invalid_argument(format!("{flow} needs nonempty stages"))
+                .field("steps.tasks", "must not be empty")
+        );
+        self.tasks.iter().try_for_each(|id| require_task(id, flow, tasks))
+    }
+
+    // Plans still report review evidence even when source annotations are omitted.
+    pub(super) fn included(&self, flow: &str, mode: &str) -> bool {
+        !(design::annotates(flow) && mode == "plan" && self.tasks == [design::ANNOTATIONS])
+    }
+
+    /// The plan stops at the first write or request for approval, including inside a stage.
+    pub(super) fn scheduled(&self, mode: &str) -> &[String] {
+        let stops = |id: &String| id.starts_with("change/") || id == APPROVAL;
+        let end = if mode == "full" { None } else { self.tasks.iter().position(stops) };
+        &self.tasks[..end.unwrap_or(self.tasks.len())]
+    }
+}
+
+fn require_task(id: &str, flow: &str, tasks: &BTreeSet<&str>) -> Result<()> {
+    identifier("steps.tasks", id, 2)?;
+    ensure!(
+        id != design::CONSOLIDATE,
+        Error::invalid_argument(
+            "the coordinator task is added automatically at the end of each stage"
+        )
+        .at("steps.tasks")
+    );
+    ensure!(
+        tasks.contains(id),
+        Error::failed_precondition(format!("task {id} required by {flow}"))
+    );
+    Ok(())
 }
 
 /// A sequence of stages.
@@ -119,22 +163,56 @@ impl Skill {
     }
 }
 
+// Up to three spaces indent a Markdown bullet. Four spaces or a tab start a code block.
+fn bullets<'a, const N: usize>(text: &'a str, labels: [&str; N]) -> Option<[&'a str; N]> {
+    let mut lines = text.lines().map(str::trim_end).filter(|line| !line.is_empty());
+    let mut values = [""; N];
+    for (value, label) in values.iter_mut().zip(labels) {
+        let line = lines.next()?;
+        let bullet = line.trim_start_matches(' ');
+        if line.len() - bullet.len() > 3 {
+            return None;
+        }
+        *value = bullet.strip_prefix(label)?;
+    }
+    lines.next().is_none().then_some(values)
+}
+
+fn example_file(input: &str) -> bool {
+    let Some((file, _)) = input.strip_prefix('`').and_then(|s| s.split_once("` ")) else {
+        return false;
+    };
+    file.split('/').all(|part| !matches!(part, "" | "." | ".."))
+        && !file.contains("...")
+        && !file.contains(|c: char| {
+            c.is_whitespace() || c.is_control() || "\\:*?#[]{},<>|…`".contains(c)
+        })
+}
+
 impl Task {
     // Check writes separately so older catalogs and frozen runs remain readable.
-    pub(crate) fn require_example(&self) -> Result<()> {
-        let mut lines = self.example.lines().map(str::trim_end).filter(|line| !line.is_empty());
-        let complete =
-            ["- **Input** ", "- **Action** ", "- **Result** "].into_iter().all(|prefix| {
-                lines.next().is_some_and(|line| {
-                    // A tab or four spaces open a Markdown code block.
-                    let bullet = line.trim_start_matches(' ');
-                    line.len() - bullet.len() <= 3 && bullet.starts_with(prefix)
-                })
-            });
+    pub(crate) fn require_evidence(&self) -> Result<()> {
         ensure!(
-            complete && lines.next().is_none(),
+            self.id != design::CONSOLIDATE || !self.delegate,
+            Error::invalid_argument("the coordinator must consolidate each stage").at("delegate")
+        );
+        ensure!(
+            self.id != design::CONCEPTS || self.delegate,
+            Error::invalid_argument("the primary concept model requires a fresh agent")
+                .field("delegate", "required for independent concepts")
+        );
+        ensure!(
+            bullets(&self.done, ["- **Deliverable** ", "- **Check** "]).is_some(),
+            Error::invalid_argument(format!("{} needs a deliverable and a check", self.id)).field(
+                "done",
+                "write - **Deliverable** and - **Check** on separate Markdown lines"
+            )
+        );
+        let example = bullets(&self.example, ["- **Input** ", "- **Action** ", "- **Result** "]);
+        ensure!(
+            example.is_some_and(|[input, _, _]| example_file(input)),
             Error::invalid_argument(format!("{} needs a worked example", self.id))
-                .field("example", "use three unindented Markdown lines beginning with - **Input**, - **Action**, - **Result** in order")
+                .field("example", "write - **Input**, - **Action**, - **Result** on separate Markdown lines. Begin Input with a relative file in backticks and describe the case")
         );
         Ok(())
     }
@@ -169,6 +247,32 @@ impl Task {
 }
 
 impl Workflow {
+    pub(super) fn validate_design(&self) -> Result<()> {
+        let tasks = self.steps.iter().flat_map(|s| s.tasks.iter().map(String::as_str));
+        design::validate(&self.id, &tasks.collect::<Vec<_>>())?;
+        if design::annotates(&self.id) {
+            ensure!(
+                self.steps.iter().any(|s| s.tasks == [design::ANNOTATIONS]),
+                Error::invalid_argument("put change/annotations in its own stage").at("steps")
+            );
+        }
+        if self.id == "refactor" {
+            let stages = self.review_stages()?;
+            let review = stages.iter().flat_map(|s| s.tasks.iter().map(String::as_str));
+            design::require_review(review)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn review_stages(&self) -> Result<&[Step]> {
+        let end = self
+            .steps
+            .iter()
+            .position(|s| s.name == design::ASSESSMENT)
+            .context(Error::failed_precondition("review needs an assessment stage"))?;
+        Ok(&self.steps[..=end])
+    }
+
     pub(crate) fn validate(&self, tasks: &BTreeSet<&str>) -> Result<()> {
         identifier("id", &self.id, 1)?;
         ensure!(
@@ -191,18 +295,7 @@ impl Workflow {
                 Error::invalid_argument(format!("duplicate stage {}", step.name))
                     .field("steps.name", "duplicate stage")
             );
-            ensure!(
-                !step.tasks.is_empty(),
-                Error::invalid_argument(format!("{} needs nonempty stages", self.id))
-                    .field("steps.tasks", "must not be empty")
-            );
-            for id in &step.tasks {
-                identifier("steps.tasks", id, 2)?;
-                ensure!(
-                    tasks.contains(id.as_str()),
-                    Error::failed_precondition(format!("task {id} required by {}", self.id))
-                );
-            }
+            step.validate(&self.id, tasks)?;
         }
         Ok(())
     }

@@ -74,9 +74,9 @@ const review = {
   delegate: true,
   when: 'Reviewing a package.',
   goal: 'Trace actual callers.',
-  done: 'Candidates have evidence.',
+  done: '- **Deliverable** A caller map.\n- **Check** Every caller has a file and line.',
   example:
-    '- **Input** Two callers.\n- **Action** Trace their reads.\n- **Result** Both need line numbers.',
+    '- **Input** `src/line.ts` exports read.\n- **Action** Trace reads from the editor.\n- **Result** Only `src/editor.ts:24` calls read.',
   skills: lessons.map((lesson) => lesson.id),
 };
 const design = {
@@ -184,9 +184,10 @@ test('stage opens the first assignment with rendered lessons and copies its exac
     [...dialog.querySelectorAll('h3')].map((h) => h.textContent),
     review.skills,
   );
-  assert.equal(find('dialog ol li strong').textContent, 'Domain.');
+  const firstRule = /^1\. \*\*(.+?)\*\*/m.exec(lessons[0].body)[1];
+  assert.equal(find('dialog ol li strong').textContent, firstRule);
   assert.match(dialog.textContent, /Worked example/);
-  assert.match(dialog.textContent, /Both need line numbers/);
+  assert.match(dialog.textContent, /Only src\/editor\.ts:24 calls read/);
   await click('Copy Markdown');
   assert.equal(find('dialog [role=status]').textContent, 'Copied');
   await click('Markdown');
@@ -216,7 +217,11 @@ test('stage opens the first assignment with rendered lessons and copies its exac
   assert.equal(find('dialog h1').textContent, design.id);
   assert.match(dialog.textContent, /Handle this assignment yourself/);
   assert.ok(dialog.textContent.includes(design.goal));
-  assert.doesNotMatch(dialog.textContent, /Domain\.|Copied|Worked example|Both need line numbers/);
+  assert.equal(find('dialog ol li strong'), null);
+  assert.doesNotMatch(
+    dialog.textContent,
+    /Copied|Worked example|Only src\/editor\.ts:24 calls read/,
+  );
   await click('Copy Markdown');
   assert.ok((await navigator.clipboard.readText()).includes(design.goal));
   assert.ok((await navigator.clipboard.readText()).includes('Stage review · Task 3 · Coordinator'));

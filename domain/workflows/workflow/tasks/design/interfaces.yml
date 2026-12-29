@@ -1,6 +1,10 @@
-description: Define the smallest public contract that answers each caller's question.
-when: Setup defines capabilities, an operation needs a contract or callers could share one.
+description: "Define the smallest public contract that answers each caller's question."
+when: "Before source inspection, after the extension and removal checks pass."
 skills:
+  - representation/examples
+  - behavior/lifecycle
+  - structure/auditability
+  - structure/services
   - structure/responsibility
   - process/conventions
   - structure/interfaces
@@ -12,20 +16,22 @@ skills:
   - representation/code
   - structure/simplicity
   - structure/modules
-goal: |
-  Write realistic calls first. For setup, limit them to questions the requirements justify.
-  Specify inputs, successes and refusals. Check existing contracts before adding one. Explain
-  compatibility and any changes to public examples.
-  Use findings about shared capabilities. For each member, show the signature change, conversions
-  and implementation needed. Identify caller branches or repeated calls that disappear.
-  Where relevant, distinguish a local lookup miss, an unknown with its reason, ambiguous matches
-  and external resolution. For transports show the shared operation, client contract and how
-  each failure category maps across the boundary. Propose the contract without implementing it.
-done: >-
-  Return calls and expected answers that a reader can use without private details. Every
-  operation has a consumer. Preserve each member's outcomes and refusals. Give public failures
-  the same meaning across callers and transports.
+  - structure/ports
+  - structure/flow
+  - process/independence
+goal: |-
+  Sketch the proposed tree without bodies. For every file list its concept, exported
+  signatures, allowed imports and private decisions. Trace one real request end to end
+  as calls. Specify inputs, results, side effects, failures, retries and invariants.
+  Record which inputs arrive validated and which changes can invalidate them.
+  Sketch a runnable public example for each std and external package. Show a second caller. Keep startup wiring separate.
+  Distinguish absence, unknown results with reasons, ambiguity and outside resolution where
+  relevant. List direct exports and network operations separately. For each, name the
+  supported callers, use case, version, replacement and retirement condition if applicable.
+done: |-
+  - **Deliverable** A body-free outline by path and a contract per operation with example calls, result types, failure mapping and affected consumers.
+  - **Check** A reader can predict the result or refusal for each case without reading private code. The proposed calls cover every promised outcome.
 example: |-
-  - **Input** A desk needs to distinguish a new reservation from a retry in one call.
-  - **Action** Compare `reserve(evening, A7, K9)` with its replay and a competing claim using `K10`.
-  - **Result** `Created(R4)` maps to HTTP 201, `Existing(R4)` to 200 and `Taken` to 409. No separate availability lookup is needed.
+  - **Input** `src/api/routes/reservations.rs` needs one call that distinguishes a new booking, a replay and a competing claim.
+  - **Action** Trace `reserve(evening, A7, K9)` twice, then change the key to K10.
+  - **Result** `Created(R4)` maps to 201, `Existing(R4)` to 200 and `Taken` to 409. All three are decided without a separate availability read.

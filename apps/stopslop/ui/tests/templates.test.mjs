@@ -29,7 +29,7 @@ const button = (label) =>
   [...document.querySelectorAll('button')].find((el) => el.textContent === label);
 const click = (label) => act(async () => button(label).click());
 Object.assign(globalThis, { FormData: window.FormData, location: window.location });
-const { MemoryRouter } = await import('react-router');
+const { createMemoryRouter, RouterProvider } = await import('react-router');
 const { EditorView } = await import('@codemirror/view');
 
 async function until(find) {
@@ -40,7 +40,7 @@ async function until(find) {
   assert.ok(find(), document.body.textContent.slice(-250));
 }
 
-async function mount(t, mode) {
+async function mount(t, mode, initial = '/') {
   const {
     module: { Docs },
   } = await runnerImport('./src/pages/docs/page.tsx', {
@@ -56,22 +56,28 @@ async function mount(t, mode) {
     resolve: { alias: { '@': process.cwd() + '/src' } },
   });
   const root = createRoot(document.body);
+  const router = createMemoryRouter([{ path: '*', element: createElement(Docs, { mode }) }], {
+    initialEntries: [initial],
+  });
   t.after(async () => {
     await act(() => root.unmount());
+    router.dispose();
   });
-  await act(async () =>
-    root.render(createElement(MemoryRouter, null, createElement(Docs, { mode }))),
-  );
+  await act(async () => root.render(createElement(RouterProvider, { router })));
+  return (path) => act(async () => router.navigate(path));
 }
 
 test('create from an empty catalog, preview and reuse ordered starter headings', async (t) => {
-  let posted;
+  let posted, outline;
   const create = Promise.withResolvers();
   const save = Promise.withResolvers();
   const files = Promise.withResolvers();
   t.mock.method(globalThis, 'fetch', async (request) => {
     const path = new URL(request.url).pathname;
-    if (path === '/api/selections') return files.promise;
+    if (path === '/api/selections') {
+      outline = await request.json();
+      return files.promise;
+    }
     if (path === '/api/docs/release-plan') return save.promise;
     if (path === '/api/docs') return Response.json({ documents: [], folders: [] });
     assert.equal(path, '/api/templates');
@@ -81,9 +87,8 @@ test('create from an empty catalog, preview and reuse ordered starter headings',
     await create.promise;
     return Response.json({ ...posted, min_files: 0, max_files: 10, folder_allowed: true });
   });
-  await mount(t);
-  await until(() => button('Templates'));
-  await click('Templates');
+  const visit = await mount(t, 'workspace', '/docs/templates');
+  await until(() => button('New template'));
   await click('New template');
   await until(() => document.querySelector('dialog .cm-content'));
   const form = document.querySelector('form');
@@ -118,7 +123,7 @@ test('create from an empty catalog, preview and reuse ordered starter headings',
   assert.match(document.body.textContent, /Optional files and directories/);
   assert.equal(document.querySelector('dd').textContent, 'Markdown sections');
   assert.equal(document.querySelector('.docs-work details'), null);
-  await click('Documents');
+  await visit('/docs/documents');
   await until(() => button('+ New document')?.disabled === false);
   await click('+ New document');
   assert.equal(document.querySelector('.docs-options b').textContent, 'release');
@@ -127,16 +132,22 @@ test('create from an empty catalog, preview and reuse ordered starter headings',
   assert.match(document.body.textContent, /Depends onNone/);
   await click('Edit links');
   await until(() => document.querySelector('[role="dialog"]'));
-  assert.equal(document.querySelector('[role="dialog"] input[required]').value, 'Repository root');
+  const links = document.querySelector('[role="dialog"]');
+  assert.equal(links.querySelector('input[required]').value, '.');
+  assert.match(links.textContent, /Repository root/);
   assert.doesNotMatch(document.body.textContent, /Files 0\/10/);
-  await click('Browse');
-  assert.equal(
-    document.querySelector('.docs-browser [role="status"]').textContent,
-    'Loading files…',
-  );
+  await act(async () => links.querySelector('[aria-label="Browse file path"]').click());
+  const picker = [...document.querySelectorAll('[role="dialog"]')].find((item) => item !== links);
+  assert.equal(picker.querySelector('[role="status"]').textContent, 'Loading files…');
+  await until(() => outline);
+  assert.deepEqual(outline, { code_outline: { targets: ['.'], offset: 0 } });
   await act(async () => files.reject(new Error('offline')));
-  assert.equal(document.querySelector('.docs-browser [role="status"]'), null);
-  assert.match(document.querySelector('.docs-browser [role="alert"]').textContent, /offline/);
+  assert.equal(picker.querySelector('[role="status"]'), null);
+  assert.match(picker.querySelector('[role="alert"]').textContent, /offline/);
+  await act(async () =>
+    [...picker.querySelectorAll('button')].find((el) => el.textContent === 'Cancel').click(),
+  );
+  assert.equal(document.querySelector('[role="dialog"]'), links);
   await click('Cancel');
   assert.equal(document.querySelector('[role="dialog"]'), null);
   const input = document.querySelector('.docs-meta input');
@@ -291,11 +302,11 @@ test('a saved essay stays readable with its template violation and no fictitious
   serveDocument(t, legacy);
   await mount(t, 'read');
   await until(() => document.querySelector('.docs-work a[href="src/line.rs#L1"]'));
-  assert.ok(document.querySelector('.docs-list').textContent.includes(legacy.template_violation));
+  assert.ok(!document.querySelector('.docs-list').textContent.includes(legacy.template_violation));
   assert.ok(
     document.querySelector('.docs-warning').textContent.includes(legacy.template_violation),
   );
-  assert.doesNotMatch(document.body.textContent, /Added, changed or deleted/);
+  assert.equal(document.querySelector('.docs-warning details'), null);
   assert.ok(document.querySelector('a[href="#/docs/documents/source/files"]'));
 });
 
@@ -311,7 +322,10 @@ test('the editor guides an entities rewrite and preserves the Markdown and sourc
   );
   assert.doesNotMatch(work.textContent, /reflect the file changes/);
   assert.ok(button('Save document').disabled);
-  const guide = work.querySelector('details');
+  const changes = work.querySelector('.docs-warning details');
+  assert.equal(changes.open, false);
+  assert.match(changes.querySelector('summary').textContent, /Review 1 changed file/);
+  const guide = work.querySelector('details:has(pre)');
   assert.equal(guide.open, false);
   assert.equal(guide.querySelector('pre').textContent, entities.example);
   assert.deepEqual(

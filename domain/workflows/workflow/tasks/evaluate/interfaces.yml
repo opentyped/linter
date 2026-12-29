@@ -1,6 +1,10 @@
-description: "Check whether a fresh reader can use each part and explain every exit."
-when: "A public boundary is under review or changing, or a part or composition at any visibility is being extracted or revised."
+description: Check whether fresh readers can use each part and explain every exit.
+when: A public contract is under review or any part or composition is extracted or revised.
 skills:
+  - representation/examples
+  - structure/simplicity
+  - structure/auditability
+  - structure/services
   - structure/interfaces
   - structure/api
   - structure/middleware
@@ -9,21 +13,22 @@ skills:
   - process/independence
   - representation/documentation
   - process/testing
-goal: |
-  Give a fresh reader only the public surface, descriptions, an example and a realistic request.
-  Withhold tools, history and expected answers. Record predicted calls, results, refusals and
-  guesses. For a composition, show only its code and public contracts. Ask for all exits in order
-  and what causes each.
-  For a decomposition, review every implemented part and the actual composition even if the
-  external API is unchanged. Compare predictions with requirements, callers and tests. Classify
-  each discrepancy as an ambiguous contract, missing test or behavior defect. Record what each
-  reader misunderstood and the revision or test it prompted. Use a new reader after each revision.
-done: >-
-  Give reader counts, predictions and verdicts per part and composition. Report unavailable
-  readers separately. Claim independent verification only when readers can use each part and
-  explain every exit without guessing, with a fresh successful reading for each revised part and
-  exit.
+goal: |-
+  1. Review every implemented part and the actual composition, including internal parts behind an
+     unchanged public API. Use a separate fresh reader for each reading, without tools, prior context
+     or expected answers.
+  2. For each part, show signatures alone. Record predicted purpose, result, lasting effects,
+     failures and guesses. Reveal the contract, example and request. Record the caller's choices.
+     Give a different reader the composition and public contracts. Record every exit and trigger.
+  3. Compare recorded predictions with requirements, callers and tests. Classify each discrepancy as
+     an ambiguous contract, missing test or behavior defect. Record what the reader misunderstood and
+     the revision or test it prompted.
+  4. Repeat each revised reading with a new reader. Report unavailable readers separately and block
+     if delegation or isolation is unavailable.
+done: |-
+  - **Deliverable** Give reader counts, unaided predictions, later corrections, discrepancies and verdicts for every part and the composition, including revisions and repeat readings.
+  - **Check** Claim independent verification only when readers can use every part and explain every exit without guessing, with fresh successful readings after each revision.
 example: |-
-  - **Input** A protected wallet route gets an invalid body without a session.
-  - **Action** Show a fresh reader only the composition and public contracts. Ask which check stops the request and why. Record the prediction before reading the test.
-  - **Result** One reader guessed 400. The test expects authentication to stop validation with 401. The contract omits check order. A fresh reading of both exits is pending after clarification.
+  - **Input** `api/routes/wallets.rs` receives a wallet request with no session and a negative opening balance. Authentication and amount validation can both reject it.
+  - **Action** Show a fresh reader only the composition and public contracts. Record the predicted order and both exits before checking the request tests.
+  - **Result** The reader guessed 400 first. Tests show 401 without a session and 400 for the same body with a session. The contract omits check order. Both exits need a fresh reading after clarification.

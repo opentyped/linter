@@ -1,13 +1,13 @@
 //! Real loopback UI with separate connection, Host and Origin controls.
 use super::{STOPSLOP, background::Background};
 use anyhow::{Context as _, Result, ensure};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{
     fs,
     io::{BufRead as _, BufReader, Write as _},
     path::Path,
     process::Command,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 fn launch(root: &Path, args: &[&str]) -> Result<Background> {
@@ -101,6 +101,77 @@ impl Api<'_> {
         }
         Ok(value)
     }
+}
+
+#[test]
+fn activity_logs_share_only_cli_and_ui_operation_metadata() -> Result<()> {
+    let directory = super::repository("activity")?;
+    let root = directory.path();
+    workflow::Project::init(root)?;
+    workflow::Project::seed(root)?;
+    let server = Server::start(root)?;
+    let api = server.api();
+    let logs = || api.ask("GET", "logs", &Value::Null, 200);
+    assert_eq!(logs()?, json!([]));
+
+    let cli = Command::new(STOPSLOP)
+        .current_dir(root)
+        .args(["--json", "workflow", "start", "refactor", "Private CLI request"])
+        .output()?;
+    ensure!(cli.status.success(), "{}", String::from_utf8_lossy(&cli.stderr));
+    let brief: Value = serde_json::from_slice(&cli.stdout)?;
+    let cli_id = brief["run"].as_i64().context("missing CLI run id")?;
+    let rejected = Command::new(STOPSLOP)
+        .current_dir(root)
+        .args(["--json", "workflow", "apply", &cli_id.to_string()])
+        .output()?;
+    assert_eq!(rejected.status.code(), Some(2));
+    assert_eq!(serde_json::from_slice::<Value>(&rejected.stderr)?["kind"], "failed_precondition");
+    let start = json!({"name":"refactor","request":"Private UI request"});
+    let run = api.ask("POST", "run/start", &start, 200)?;
+    let ui_id = run["id"].as_i64().context("missing UI run id")?;
+    assert_ne!(cli_id, ui_id);
+    let rejected = api.ask("POST", "run/apply", &json!({"run":ui_id}), 422)?;
+    assert_eq!(rejected["kind"], "failed_precondition");
+    let stale = json!({"run":cli_id,"position":2,"status":"active","note":"Private note"});
+    assert_eq!(api.ask("POST", "run/mark", &stale, 409)?["kind"], "aborted");
+
+    // The UI writes follow the initial GET in the queue, so any self-logging is visible too.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut events = logs()?;
+    while events[0]["operation"] != "workflow_mark" {
+        ensure!(Instant::now() < deadline, "timed out waiting for activity: {events}");
+        std::thread::sleep(Duration::from_millis(10));
+        events = logs()?;
+    }
+    assert_eq!(logs()?, events);
+    assert_eq!(
+        activity_metadata(events)?,
+        json!([
+            {"origin":"ui","operation":"workflow_mark","workflow_id":cli_id,
+             "position":2,"error_kind":"aborted"},
+            {"origin":"ui","operation":"workflow_apply","workflow_id":ui_id,
+             "position":null,"error_kind":"failed_precondition"},
+            {"origin":"ui","operation":"workflow_start","workflow_id":ui_id,
+             "position":null,"error_kind":null},
+            {"origin":"cli","operation":"workflow apply","workflow_id":cli_id,
+             "position":null,"error_kind":"failed_precondition"},
+            {"origin":"cli","operation":"workflow start","workflow_id":cli_id,
+             "position":null,"error_kind":null}
+        ])
+    );
+    Ok(())
+}
+
+// Only numeric cursors and timings vary. Keep every other field so a leaked payload fails equality.
+fn activity_metadata(mut events: Value) -> Result<Value> {
+    for event in events.as_array_mut().context("expected activity list")? {
+        let fields = event.as_object_mut().context("expected activity entry")?;
+        for key in ["id", "timestamp_ms", "duration_ms"] {
+            ensure!(fields.remove(key).is_some_and(|v| v.is_u64()), "invalid {key}");
+        }
+    }
+    Ok(events)
 }
 
 #[test]

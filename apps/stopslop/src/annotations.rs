@@ -1,10 +1,10 @@
 //! Terminal output for project annotations.
 use anyhow::Result;
 use std::{
-    io::{Write, stdout},
+    io::{ErrorKind, Write, stdout},
     path::Path,
 };
-use store::annotations::Annotation;
+use store::annotations::{Annotation, Scope};
 use toolbox::{AnnotationReply, Annotations};
 
 pub(super) fn run(action: Annotations, directory: &Path, json: bool) -> Result<()> {
@@ -37,6 +37,7 @@ fn show(out: &mut impl Write, answer: &AnnotationReply) -> std::io::Result<()> {
             Ok(())
         }
         AnnotationReply::Item(item) => note(out, item),
+        AnnotationReply::Target(target) => writeln!(out, "{}", target.source_revision),
         AnnotationReply::Deleted { id } => writeln!(out, "Deleted annotation #{id}."),
     }
 }
@@ -45,27 +46,24 @@ fn note(out: &mut impl Write, item: &Annotation) -> std::io::Result<()> {
     let content = &item.content;
     let range = &content.range;
     let stale = if item.stale { " (stale)" } else { "" };
-    write!(out, "#{}  {}:{}", content.id, range.path, range.start_line)?;
-    if range.start_line != range.end_line {
-        write!(out, "-{}", range.end_line)?;
+    write!(out, "#{}  {}", content.id, range.path)?;
+    match range.scope {
+        Scope::Lines => {
+            let start = range.start_line.ok_or(ErrorKind::InvalidData)?;
+            write!(out, ":{start}")?;
+            if let Some(end) = range.end_line
+                && end != start
+            {
+                write!(out, "-{end}")?;
+            }
+        }
+        Scope::File => {}
+        Scope::Directory => write!(out, "/")?,
     }
     write!(out, "  [{}]{stale}", content.group)?;
     if let Some(run) = content.workflow_id {
         write!(out, "  workflow #{run}")?;
     }
-    writeln!(out, "\n{}", terminal_note(&content.note))?;
+    writeln!(out, "\n{}", io::terminal_text(&content.note))?;
     writeln!(out, "Revision {}", item.revision)
-}
-
-// Notes may come from another client. Preserve layout without sending terminal commands.
-fn terminal_note(note: &str) -> String {
-    let mut text = String::with_capacity(note.len());
-    for ch in note.chars() {
-        if ch.is_control() && !matches!(ch, '\n' | '\t') {
-            text.extend(ch.escape_default());
-        } else {
-            text.push(ch);
-        }
-    }
-    text
 }

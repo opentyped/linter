@@ -1,18 +1,29 @@
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
-import { Markdown } from '@/_components/markdown';
-import { validId, workflowsLink } from '@/_components/studio/model';
-import { draftGuard } from '@/route';
+import { linkedRun, reviewLabel } from '@/_components/library';
+import { progress } from '@/_components/loading';
+import { trimWhitespace } from '@/_components/markdown/whitespace';
+import { PathInput } from '@/_components/path';
+import { toolIssue, toolPaths } from '@/_components/path/model';
+import { Status } from '@/_components/status';
+import { useRead } from '@/_components/studio/history';
+import { catalogSearch, searchByIntent } from '@/_components/studio/model';
+import { listRuns } from '@/api/http';
+import { checkTool, rulesTool, showDependencies, toolLabel } from '@/api/tools';
 
-import type { FormProps } from './model';
-import * as S from './styles';
+import type { Controls, FormProps } from './model';
+import { RunSelect } from './start';
 
 const scopes = {
-  arch_overview: ['Path', 'Leave blank for the project architecture.', 'View architecture'],
-  arch_rules: [
+  arch_overview: [
+    'Path',
+    'Enter an existing or proposed file. Leave blank for the project architecture.',
+    'View architecture',
+  ],
+  [rulesTool]: [
     'Rule names',
     'One name per line or separated by commas. Leave blank for all rules.',
     'Show rules',
@@ -20,14 +31,14 @@ const scopes = {
   arch_dependencies: [
     'Path',
     'Optional file or directory. Shows dependencies in both directions and order violations.',
-    'Show dependencies',
+    showDependencies,
   ],
-  arch_check: [
+  [checkTool]: [
     'Project paths',
     'One path per line. Leave blank to check the whole project.',
     'Check project',
   ],
-};
+} as const;
 
 export function isInspection(name: string): name is keyof typeof scopes {
   return Object.hasOwn(scopes, name);
@@ -36,164 +47,142 @@ export function isInspection(name: string): name is keyof typeof scopes {
 export function Inspect({ name, submit }: FormProps & { name: keyof typeof scopes }) {
   const [value, set] = useState('');
   const [label, helperText, action] = scopes[name];
-  const singlePath = name === 'arch_overview' || name === 'arch_dependencies';
+  const rules = name === rulesTool;
+  const multiple = name === checkTool;
+  const entries = toolPaths(value, rules);
+  const issue = rules ? undefined : toolIssue(entries, 'either');
 
   function run() {
-    const entries = value
-      .split(name === 'arch_rules' ? /[,\n]/ : /\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    if (issue) return;
     if (!entries.length) submit({});
-    else if (singlePath) submit({ path: value.trim() });
-    else if (name === 'arch_rules') submit({ names: entries });
-    else submit({ paths: entries });
+    else if (rules) submit({ names: entries });
+    else if (multiple) submit({ paths: entries });
+    else submit({ path: entries[0] });
   }
 
   return (
     <>
-      <TextField
-        {...{ label, helperText, value }}
-        multiline={!singlePath}
-        minRows={singlePath ? undefined : 3}
-        onChange={(e) => {
-          set(e.target.value);
-        }}
-      />
-      <Button variant="contained" onClick={run}>
+      {rules ? (
+        <TextField
+          {...{ label, helperText, value }}
+          multiline
+          minRows={3}
+          onChange={(e) => {
+            set(e.target.value);
+          }}
+        />
+      ) : (
+        <PathInput
+          {...{ label, helperText, value, issue, multiple }}
+          kind="either"
+          onChange={set}
+        />
+      )}
+      <Button variant="contained" disabled={!!issue} onClick={run}>
         {action}
       </Button>
     </>
   );
 }
 
-function Editors() {
-  return (
-    <S.Links>
-      <Button href="#/skills">Edit skills and tasks</Button>
-      <Button href={workflowsLink}>Edit workflows</Button>
-    </S.Links>
-  );
+function searchIssue(query: string) {
+  if (Array.from(query).length > 1024) return 'Use up to 1,024 characters.';
+  if (!/[\p{Alphabetic}\p{Number}]/u.test(query)) return 'Include at least one word or number.';
 }
 
-export function Lookup({ submit }: FormProps) {
-  const [kind, choose] = useState('');
-  const [id, set] = useState('');
+type SearchProps = {
+  name: string;
+  clear: () => void;
+  onSearch: (query: string) => void;
+  children: ReactNode;
+};
+
+export function SearchForm({ name, clear, onSearch, children }: SearchProps) {
+  const [text, set] = useState('');
+  const query = trimWhitespace(text);
+  const issue = searchIssue(query);
+
+  function search() {
+    if (!issue) onSearch(query);
+  }
+
   return (
     <>
       <TextField
-        label={kind ? 'Definition type' : 'All definitions'}
-        value={kind}
-        select
-        onChange={(e) => {
-          choose(e.target.value);
-          set('');
+        type="search"
+        label={searchByIntent}
+        placeholder={
+          name === catalogSearch ? 'Describe what you want to do' : 'Words or a question'
+        }
+        value={text}
+        required
+        error={!!text && !!issue}
+        helperText={text && issue}
+        onChange={(event) => {
+          clear();
+          set(event.target.value);
         }}
-      >
-        <MenuItem value="">All definitions</MenuItem>
-        <MenuItem value="skill">Skills</MenuItem>
-        <MenuItem value="task">Tasks</MenuItem>
-        <MenuItem value="workflow">Workflows</MenuItem>
-      </TextField>
-      {kind && (
-        <TextField
-          label={kind === 'workflow' ? 'Workflow ID' : 'ID (group/name)'}
-          helperText="Leave blank to list all entries of this type."
-          value={id}
-          onChange={(e) => {
-            set(e.target.value);
-          }}
-        />
-      )}
-      <Button
-        variant="contained"
-        onClick={() => {
-          submit(kind ? { kind, id: id.trim() || undefined } : {});
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) search();
         }}
-      >
-        {id.trim() ? 'Read definition' : 'List definitions'}
+      />
+      {children}
+      <Button variant="contained" disabled={!!issue} onClick={search}>
+        {toolLabel(name)}
       </Button>
-      <Editors />
     </>
   );
 }
 
-function parse(text: string) {
-  try {
-    const item: unknown = JSON.parse(text);
-    if (item && typeof item === 'object' && 'id' in item && typeof item.id === 'string')
-      return item;
-  } catch {
-    return undefined;
-  }
-}
+export function LibrarySearch({ name, clear, submit }: Controls & { name: string }) {
+  const [status, setStatus] = useState('all');
+  const [id, select] = useState<number>();
+  const [attempt, retry] = useState(0);
+  const runs = useRead(listRuns, attempt);
 
-export function Definition({ submit, saving }: FormProps & { saving: boolean }) {
-  const [raw, toggle] = useState(false);
-  const [text, set] = useState('');
-  const [id, identify] = useState('');
-  const [body, write] = useState('');
-  const [saved, remember] = useState({ id: '', body: '', text: '' });
-  const dirty = id !== saved.id || body !== saved.body || text !== saved.text;
-  const item = raw ? parse(text) : { id, body };
-  const valid = raw ? !!item : validId(id, 'skill') && !!body.trim();
-
-  function save() {
-    if (saving || !valid || !item) return;
-    const message =
-      'Save ' + String(item.id) + '? This replaces any existing definition for future runs.';
-    if (!confirm(message)) return;
-    const next = raw ? { ...saved, text } : { ...saved, id, body };
-    submit({ item }, () => {
-      remember(next);
+  function search(query: string) {
+    submit({
+      query,
+      ...(status !== 'all' && { stale: status === 'stale' }),
+      ...(id !== undefined && { workflow_id: id }),
     });
   }
 
   return (
-    <>
-      <draftGuard.UnsavedChanges dirty={dirty} saving={saving} />
-      <Editors />
+    <SearchForm name={name} clear={clear} onSearch={search}>
       <TextField
-        label="Editor"
         select
-        value={raw ? 'raw' : 'skill'}
-        onChange={(e) => {
-          toggle(e.target.value === 'raw');
+        label="Review status"
+        value={status}
+        onChange={(event) => {
+          clear();
+          setStatus(event.target.value);
         }}
       >
-        <MenuItem value="skill">Skill</MenuItem>
-        <MenuItem value="raw">Complete definition · JSON</MenuItem>
+        <MenuItem value="all">All</MenuItem>
+        <MenuItem value="current">Current</MenuItem>
+        <MenuItem value="stale">{reviewLabel}</MenuItem>
       </TextField>
-      {raw ? (
-        <TextField
-          label="Skill, task or workflow object"
-          slotProps={{
-            input: { sx: { fontFamily: 'var(--editor)', fontSize: 'var(--editor-size)' } },
-          }}
-          multiline
-          minRows={7}
-          value={text}
-          error={!!text && !item}
-          helperText="Paste one object with an id, without the item wrapper."
-          onChange={(e) => {
-            set(e.target.value);
+      {runs.data ? (
+        <RunSelect
+          runs={runs.data.filter((run) => Number.isSafeInteger(run.id) && run.id > 0)}
+          id={id}
+          label={linkedRun}
+          empty="All runs"
+          select={(next) => {
+            clear();
+            select(next);
           }}
         />
       ) : (
-        <>
-          <TextField
-            label="ID (group/name)"
-            value={id}
-            helperText="Use lowercase letters, digits, - or _ in each part."
-            onChange={(e) => {
-              identify(e.target.value);
-            }}
-          />
-          <Markdown label="Instructions (Markdown)" value={body} onChange={write} />
-        </>
+        <Status
+          label={progress.runs}
+          error={runs.error}
+          retry={() => {
+            retry((n) => n + 1);
+          }}
+        />
       )}
-      <Button disabled={saving || !valid} variant="contained" onClick={save}>
-        Save definition
-      </Button>
-    </>
+    </SearchForm>
   );
 }

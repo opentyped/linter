@@ -1,14 +1,21 @@
-description: "Add a test for an uncovered public outcome."
-when: "The test plan identifies a missing executable case."
-skills: [process/testing]
-goal: |
-  Add the smallest test that distinguishes the public outcomes. Follow project conventions.
-  Where feasible, reproduce the failure before a fix or capture the current result before a
-  refactor. Leave production edits to implementation.
-done: >-
-  Record expected and observed results, or explain why the test could not run. Hand the
-  failing case to `change/implementation` with the command that reproduces it.
+description: "Exercise an uncovered user outcome from request to persisted effects."
+when: "An authorized change needs a check that existing scenarios cannot prove."
+skills:
+  - process/testing
+  - structure/transactions
+goal: |-
+  1. Extend a public scenario or add one that crosses real application boundaries. For a
+     database endpoint use the actual router, middleware, use case and driver. Give the
+     test its own storage. Seed only required records with model operations or queries.
+  2. Execute success, refusal and retry cases as needed. Check status, body, rows and
+     external effects. Capture the baseline or reproduce the defect before implementation.
+  3. Roll back or dispose of test data even on failure. Repeat in isolation. Keep production
+     code unchanged. Run narrow diagnostics outside the suite and remove them after use.
+     Keep a unit test only if the user explicitly agreed.
+done: |-
+  - **Deliverable** A public scenario with setup, observed and expected outcomes, cleanup and any blocked checks. Record temporary findings separately.
+  - **Check** The scenario distinguishes a real defect from a passing case. A repeat starts clean. No temporary probe or unapproved unit test remains.
 example: |-
-  - **Input** A 10% discount starts at ten units. The only test buys eleven.
-  - **Action** Add checkout cases for nine and ten units at $2 each, checking the discount on the receipt.
-  - **Result** Expected discounts — `9 → $0` and `10 → $2`. The faulty `count > 10` gives $0 at ten yet passes the eleven-unit test.
+  - **Input** `tests/checkout.ts` exercises checkout. The offer discounts ten or more $2 items by 10%.
+  - **Action** Seed the offer and stock in a disposable database. Submit baskets of nine and ten items through checkout. Compare receipts and stored totals before disposal.
+  - **Result** Nine items cost $18. Ten cost $20 instead of $18 in both receipt and storage. The test exposes the threshold defect. A second run reproduces it with fresh stock.

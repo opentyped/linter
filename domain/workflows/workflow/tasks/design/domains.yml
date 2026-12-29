@@ -1,0 +1,31 @@
+description: "Agree with the user on where each responsibility belongs."
+when: "Before modeling a feature, correction or refactor, including a request to remove something."
+skills:
+  - structure/auditability
+  - representation/bearing
+  - structure/services
+  - structure/domains
+  - process/asking
+  - purpose/requirements
+  - process/independence
+goal: |-
+  Use the brief without opening the independent proposal. Group outcomes that change for
+  the same reason. Compare one broad owner with a narrower split. For each name list required operations, a shared invariant,
+  one exclusion and who would have to coordinate a change. Merge empty or inseparable
+  groups. Split unrelated decisions even when the code would be short.
+
+  Separate business ownership from deployment. Explain whether a second binary or more
+  instances meet the scaling need without a new service.
+
+  Show the user the competing splits and recommend one with a concrete consequence.
+  Ask which outcome belongs where and what must survive removal. Revise and repeat until
+  the user settles ownership. Cite prior explicit answers where they already decide it.
+  Keep implementation details and the independent proposal private. If the required outcome
+  changes, start again with the revised brief and a fresh designer.
+done: |-
+  - **Deliverable** The chosen domains, included and excluded responsibilities, reason for each split or merger and the user's decision.
+  - **Check** Each obligation has one owner with enough real work to justify the boundary. All disputes are settled before detailed concepts.
+example: |-
+  - **Input** `requirements/uploads.txt` requires one checksum and signed delivery receipts. The user asks whether checksums need their own domain.
+  - **Action** Compare `hash` plus `crypto` with a single `crypto` owner. Ask whether any other feature needs a distinct family of digest operations.
+  - **Result** The user confirms one checksum. Keep digest and signing operations in `crypto`. Delivery owns when receipts must be signed. No separate `hash` domain.

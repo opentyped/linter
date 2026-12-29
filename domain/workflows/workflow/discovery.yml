@@ -1,0 +1,31 @@
+description: Find problems in an unfamiliar codebase. Review every folder and package against the Goal and relevant skills.
+steps:
+  - interview:
+      - design/interview
+  - blind:
+      - describe/requirements
+      - design/independent
+      - design/domains
+      - design/concepts
+  - structure:
+      - design/responsibilities
+      - design/architecture
+      - evaluate/alternatives
+      - design/solution
+  - contracts:
+      - design/interfaces
+      - evaluate/outline
+  - inventory:
+      - describe/inventory
+      - describe/dependencies
+  - review:
+      parallel:
+        - evaluate/architecture
+        - evaluate/concepts
+        - evaluate/problems
+  - challenge:
+      - evaluate/evidence
+  - evidence:
+      - change/annotations
+  - verification:
+      - evaluate/report

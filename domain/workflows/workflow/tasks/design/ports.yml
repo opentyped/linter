@@ -1,31 +1,29 @@
-description: Choose how callers use external resources and how to swap drivers.
-when: >-
-  Setup, a general assessment, a ports review or a change concerns access to outside
-  resources.
+description: "Define the boundary between a use case and its external resources."
+when: "A program reads configuration, opens resources or selects a driver or wrapper."
 skills:
   - structure/ports
+  - process/configuration
   - process/selection
   - behavior/reliability
   - structure/ownership
   - process/review
   - structure/packages
   - structure/architecture
-goal: |
-  Inventory wrappers, channels, environment, clocks, files, network and storage. Group by
-  capability. List callers, actual operations, standard contracts and known test gaps.
-  Start with the most tightly coupled callers.
-  Inspect the library's source to verify its interface and supported drivers before recommending
-  it. Compare the work each option removes, its cost and the user impact of missing features.
-  Keep tested code that already meets the need.
-  Specify the narrow contract, adapter owner and layer, startup selection, wrapper order and
-  test driver or real SQL test strategy. Show how to add or remove a backend and a behavior
-  without domain edits. Propose a `confine` boundary and order the transition with checks.
-  During review, return proposals only.
-done: >-
-  For each capability return consumers, contract, wiring, evidence of substitution and a tested
-  or proposed transition. List feature losses, missing evidence and open choices. For an empty
-  inventory, name the scope examined.
+  - structure/transactions
+goal: |-
+  Trace each external read or write to its caller. Include flags, environment, clocks, files,
+  network, storage and wrappers. Compare existing libraries against the required operations,
+  driver support and failure cases. Keep working implementations that meet the contract.
+  Check whether a model's storage functions are enough. Reject a repository that only
+  forwards calls. For grouped writes identify the transaction owner, nested behavior,
+  concurrent updates and the result if the second write fails.
+  Select configuration and drivers at startup. Specify precedence, validation, wrapper order,
+  resource lifetime, access restrictions and the test strategy. Trace a driver substitution
+  and the removal of one wrapper. Keep product rules with their owner.
+done: |-
+  - **Deliverable** A map of capabilities, callers, contracts, startup choices, failures and substitution checks.
+  - **Check** Each external dependency has one owner. Bad configuration stops before opening resources. Replacing a driver preserves domain calls and results.
 example: |-
-  - **Input** One venue keeps seating charts on disk. Another uses object storage.
-  - **Action** Compare missing charts and outages for each driver. Put access checks before any cache lookup.
-  - **Result** “Startup chooses disk or bucket behind `charts.get(venue)`. Both return `Missing` for absence and `Unavailable` for outages. Removing the cache changes only startup.”
+  - **Input** `src/config.rs` selects a chart store. Both the environment and an explicit flag supply the port.
+  - **Action** Set the environment to 9000 and the flag to 0. Trace a missing chart on disk and in a bucket. Repeat with an invalid port.
+  - **Result** Startup keeps the explicit zero. Both stores return `Missing` for the absent chart. An invalid port stops startup before either store opens.

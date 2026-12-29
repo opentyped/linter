@@ -3,10 +3,8 @@
   "mcpServers": {
     "stopslop": {
       "type": "stdio",
-      "command": "./bin/mcp",
-      "args": [
-        "--anywhere"
-      ]
+      "command": "mcp",
+      "args": ["--anywhere"]
     }
   }
 }

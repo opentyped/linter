@@ -17,55 +17,51 @@ pub struct RunSummary {
     pub status: String,
 }
 
-const REVIEW_INTERVAL: i64 = 5;
-
 /// Suggest a review only after completed implementation work. Compute it after
 /// freezing the run so a later review can clear the suggestion without a rewrite.
 pub(super) fn suggest(db: &Connection, run: &mut Run) -> Result<()> {
-    let implemented = run
-        .items
-        .iter()
-        .any(|item| item.task.id == "change/implementation" && item.status == "done");
-    if run.mode != "full" || run.current().is_some() || !implemented {
+    if run.mode != "full"
+        || run.current().is_some()
+        || run.links.superseded_by.is_some()
+        || !run.items.iter().any(crate::Item::implemented)
+    {
         return Ok(());
     }
-    if schema::initialized(db)? && schema::indexed(db)? && review_due(db, run.id)? {
-        run.next_workflow = Some("packages".into());
+    if schema::initialized(db)? && schema::indexed(db)? {
+        run.next_workflow = next_review(db, run.id)?;
     }
     Ok(())
 }
 
-fn review_due(db: &Connection, through: i64) -> Result<bool> {
-    let available = db.query_row(
-        "SELECT EXISTS (SELECT 1 FROM workflow_definition WHERE kind='workflow' AND id='packages')",
-        [], |row| row.get::<_, bool>(0),
-    ).map_err(storage)?;
-    if !available {
-        return Ok(false);
-    }
-    // An active review already covers the preceding changes. Plans and skipped
-    // implementation steps do not count toward the next review.
-    let mut recent = db
-        .prepare(
-            "SELECT p.name FROM workflow_progress p JOIN workflow_run r ON p.id = r.id
-         WHERE (p.name = 'packages' OR (p.status = 'complete' AND p.id <= ?1))
-           AND json_extract(r.content, '$.mode') = 'full'
-           AND (p.name = 'packages' OR EXISTS (
-             SELECT 1 FROM json_each(r.content, '$.items') i
-             WHERE json_extract(i.value, '$.task.id') = 'change/implementation'
-               AND json_extract(i.value, '$.status') = 'done'
-           ))
-         ORDER BY p.id DESC LIMIT ?2",
-        )
-        .map_err(storage)?;
-    let mut rows = recent.query(params![through, REVIEW_INTERVAL]).map_err(storage)?;
-    for _ in 0..REVIEW_INTERVAL {
-        let Some(row) = rows.next().map_err(storage)? else { return Ok(false) };
-        if row.get::<_, String>(0).map_err(storage)? == "packages" {
-            return Ok(false);
+// A later review covers earlier changes, even when reading an old run.
+// An open scope review also blocks a duplicate across another full interval.
+const REVIEW_DUE: &str = "WITH reviews AS (
+    SELECT p.id, p.status FROM workflow_progress p JOIN workflow_run r USING (id)
+    WHERE p.name=?1 AND p.status!='superseded' AND json_extract(r.content, '$.mode')='full'
+)
+SELECT EXISTS(SELECT 1 FROM workflow_definition WHERE kind='workflow' AND id=?1)
+   AND (?1!='scope' OR NOT EXISTS(SELECT 1 FROM reviews WHERE status!='complete'))
+   AND COUNT(*) = ?2
+FROM (
+    SELECT p.id FROM workflow_progress p JOIN workflow_run r USING (id)
+    WHERE p.id > (SELECT coalesce(max(id), 0) FROM reviews) AND p.id<=?3
+      AND p.status='complete' AND json_extract(r.content, '$.mode')='full'
+      AND EXISTS (
+          SELECT 1 FROM json_each(r.content, '$.items') i
+          WHERE json_extract(i.value, '$.task.id')=?4 AND json_extract(i.value, '$.status')='done'
+      )
+    ORDER BY p.id DESC LIMIT ?2
+)";
+
+fn next_review(db: &Connection, through: i64) -> Result<Option<String>> {
+    let mut query = db.prepare(REVIEW_DUE).map_err(storage)?;
+    for (name, interval) in [(crate::design::SCOPE, 10), (crate::design::PACKAGES, 5)] {
+        let args = params![name, interval, through, crate::design::IMPLEMENTATION];
+        if query.query_row(args, |row| row.get(0)).map_err(storage)? {
+            return Ok(Some(name.into()));
         }
     }
-    Ok(true)
+    Ok(None)
 }
 
 pub(super) fn read_run(db: &Connection, id: Option<i64>) -> Result<Run> {
@@ -101,8 +97,26 @@ fn decode_run(key: i64, text: &str) -> Result<Run> {
         run.id == key && run.items.iter().enumerate().all(|(i, item)| item.position == i + 1),
         Error::internal("invalid stored workflow run")
     );
-    run.restore_operations();
+    // Restore labels absent from older snapshots using only frozen instructions.
+    for item in &mut run.items {
+        item.operation = crate::instruction::operation(&run.name, &item.task.id).map(str::to_owned);
+    }
     Ok(run)
+}
+
+/// Reserve a run ID and link its evidence and predecessor atomically.
+pub(super) fn insert(db: &Transaction<'_>, run: &mut Run, prior: Option<Run>) -> Result<()> {
+    db.execute("INSERT INTO workflow_run(content) VALUES('')", []).map_err(storage)?;
+    run.id = db.last_insert_rowid();
+    run.links.document_id = Some(store::docs::workflow_document(run.id));
+    if let Some(mut earlier) = prior {
+        run.links.previous_run = Some(earlier.id);
+        if earlier.current().is_some() {
+            earlier.links.superseded_by = Some(run.id);
+            store(db, &earlier)?;
+        }
+    }
+    store(db, run)
 }
 
 pub(super) fn store(db: &Transaction<'_>, run: &Run) -> Result<()> {
@@ -116,11 +130,18 @@ pub(super) fn store(db: &Transaction<'_>, run: &Run) -> Result<()> {
     if !schema::indexed(db)? {
         schema::install(db)?;
     }
+    if run.links.document_id.is_some() {
+        store::docs::record_workflow(db, run.id, &crate::document::Document(run).to_string())?;
+    }
     record(db, run)
 }
 
 fn record(tx: &Transaction<'_>, run: &Run) -> Result<()> {
-    let status = run.current().map_or("complete", |item| item.status.as_str());
+    let status = if run.links.superseded_by.is_some() {
+        "superseded"
+    } else {
+        run.current().map_or("complete", |item| item.status.as_str())
+    };
     tx.execute(
         "INSERT INTO workflow_progress(id,name,status) VALUES(?1,?2,?3)",
         params![run.id, run.name, status],
@@ -177,26 +198,31 @@ fn cached(db: &Connection) -> Result<Option<Vec<RunSummary>>> {
     Ok(Some(result))
 }
 
-// A diagnostic must not repair summaries or require write access to old databases.
-pub(super) fn pending_setup(db: &Connection) -> Result<Option<i64>> {
-    let sql = if schema::indexed(db)? {
-        "SELECT r.id, p.name FROM workflow_run r LEFT JOIN workflow_progress p ON p.id=r.id
-         WHERE p.id IS NULL OR p.status!='complete'
-         ORDER BY r.id DESC"
-    } else {
-        "SELECT id, NULL FROM workflow_run ORDER BY id DESC"
-    };
+// A missing progress row must fall back to the snapshot, even on a read-only database.
+const PENDING: &str = "SELECT r.id FROM workflow_run r LEFT JOIN workflow_progress p ON p.id=r.id
+     WHERE (p.id IS NULL OR (p.status NOT IN ('complete','superseded') AND p.name IN (SELECT value FROM json_each(?1))))
+       AND json_valid(r.content) AND json_extract(r.content,'$.name') IN (SELECT value FROM json_each(?1))
+     ORDER BY r.id DESC";
+const ALL: &str = "SELECT id FROM workflow_run WHERE json_valid(content)
+    AND json_extract(content,'$.name') IN (SELECT value FROM json_each(?1)) ORDER BY id DESC";
+
+/// Live, writable checklists in reverse order. Never rebuild summaries from a diagnostic.
+pub(super) fn active(db: &Connection, names: &[&str]) -> Result<Vec<Run>> {
+    let sql = if schema::indexed(db)? { PENDING } else { ALL };
     let mut query = db.prepare(sql).map_err(storage)?;
-    let mut rows = query.query([]).map_err(storage)?;
-    while let Some(row) = rows.next().map_err(storage)? {
-        let name: Option<String> = row.get(1).map_err(storage)?;
-        if name.is_some_and(|name| !crate::setup::is_setup(&name)) {
-            continue;
-        }
-        let run = read_run(db, Some(row.get(0).map_err(storage)?))?;
-        if run.can_create_spec() {
-            return Ok(Some(run.id));
+    let names = serde_json::to_string(names)?;
+    let ids = query.query_map([names], |row| row.get(0)).map_err(storage)?;
+    let mut runs = Vec::new();
+    for id in ids {
+        let run = read_run(db, Some(id.map_err(storage)?))?;
+        if run.mode == "full" && run.current().is_some() {
+            runs.push(run);
         }
     }
-    Ok(None)
+    Ok(runs)
+}
+
+pub(super) fn pending_setup(db: &Connection) -> Result<Option<i64>> {
+    let active = active(db, &crate::setup::NAMES)?;
+    Ok(active.iter().find(|run| run.can_create_spec()).map(|run| run.id))
 }

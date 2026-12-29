@@ -1,16 +1,16 @@
-//! `unused`: every dependency a package's manifest names is named by its code too, or written
-//! in a text there, as what loads plugins has it. One that is there for another reason, to be
-//! linked or turned on, is an `except`. What only tests name is needed for tests, and most
-//! manifests have a place for that.
+//! `unused`: find dependencies that a package declares but never uses outside tests.
 //!
 //! ```kdl
 //! unused
 //! ```
 //!
-//! A package may call its library something else, and only it says so: give it that name where
-//! it is needed, as in `md5 = { package = "md-5" }`.
+//! References in the same package count, as do string literals naming the dependency or a subpath
+//! such as `loaded/plugin`. The check skips development and indirect dependencies, and packages
+//! whose manifests cannot identify import names, as in Python.
 //!
-//! Where code does not call packages what manifests do, as in Python, nothing is said.
+//! Remove unused dependencies, move test-only ones to development dependencies or declare the name
+//! the code imports, as in `md5 = { package = "md-5" }`. Use `except` for dependencies needed only
+//! for linking or enabling features.
 
 use std::collections::{BTreeMap, BTreeSet};
 

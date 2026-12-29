@@ -15,6 +15,7 @@ use serde_json::Value;
 /// If storage or serialization fails.
 pub fn seed_in(tx: &Transaction<'_>) -> Result<Vec<String>> {
     crate::check_database(tx)?;
+    super::storage::install(tx)?;
     tx.execute_batch(crate::Schema::Templates.sql()?).map_err(database_error)?;
     install_defaults(tx)
 }
@@ -48,13 +49,18 @@ fn replaces_original(db: &Connection, template: &Template) -> Result<bool> {
         })
         .map_err(database_error)?;
     let mut stored: Value = serde_json::from_str(&text)?;
-    normalize_folder(&mut stored);
     let mut previous = match template.id.as_str() {
+        "goal" => serde_json::to_value(Template::from_input(CreateTemplate::legacy_goal()))?,
         "concepts" => {
             serde_json::to_value(Template::from_input(CreateTemplate::legacy_concepts()))?
         }
         _ => serde_json::to_value(template)?,
     };
+    // The last bundled goal already had rules and a shape. Older outlines had neither.
+    if template.id == "goal" && stored == previous {
+        return Ok(true);
+    }
+    normalize_folder(&mut stored);
     let fields = previous.as_object_mut().context("expected a document template")?;
     for key in ["shape", "rules", "example"] {
         fields.remove(key);

@@ -1,18 +1,17 @@
-description: "Write a self-contained behavior brief for a designer working blind."
-when: "The project needs setup, acceptance criteria, a baseline or a blind design."
-skills: [purpose/requirements, process/review, process/asking]
-goal: |
-  Trace public operations to their callers. Check inputs from dependencies and outside systems,
-  outputs, side effects, tests, explanatory comments and reachable branches. For new work, use
-  the user's examples. Preserve public promises even without local callers.
-  Give a domain example for each case. Mark it required, observed only, a requested change or
-  unreachable. Resolve material conflicts or state them explicitly.
-  Keep the evidence links for each classification separate for the coordinator. Omit internal
-  names, paths, algorithms and proposed solutions from the brief.
-done: >-
-  The brief alone explains every input, outcome, reachable case and open question. The
-  coordinator can verify each claim without passing implementation details to the designer.
+description: Write the requirements for a blind design.
+when: A project or change needs a brief before blind design and concept work.
+skills: [representation/requirements, purpose/perspective, representation/bearing, purpose/requirements, purpose/value, process/asking, process/independence]
+goal: |-
+  1. Read the current project Goal when available. Compare the request with its essential outcomes and exclusions. Ask about conflicts. Use only confirmed goals, public obligations and examples. Keep source and history closed through the blind design, concept model and contract review.
+  2. Identify who decides whether to proceed, who does the work and who verifies or recovers it. For each distinct decision, record what that person knows at the time. Describe each user's inputs, outcomes, side effects, failures, exclusions and unavoidable constraints in domain terms. Give examples on both sides of each boundary.
+     Draft What, How and Why for each distinct outcome in the run. Keep open questions separate.
+  3. A removal note challenges a responsibility. Ask which outcome can disappear and what must survive. Keep its target and revision with the coordinator. Do not infer consent to retire behavior.
+  4. Ask about gaps or conflicts. For undocumented gaps, an isolated reader may extract only observable obligations. Block if material questions remain or isolation is unavailable.
+  5. Keep evidence with the coordinator. Give each designer the same sanitized brief separately. Exclude filenames, internal names, code, architecture, algorithms and proposed solutions.
+done: |-
+  - **Deliverable** A self-contained brief covering each person’s decision and observable success case for blind design and a separate record of evidence and open questions for the coordinator.
+  - **Check** Each obligation has a concrete case and a source. The brief stands alone and all questions that could change the design are settled.
 example: |-
-  - **Input** Tickets promise free cancellation through 18:00. One customer received a full refund at 18:01.
-  - **Action** Compare the public terms with both cancellation times. Keep the receipt with the coordinator.
-  - **Result** Cancellation at 18:00 requires a full refund. The 18:01 refund is observed only. Is there a grace period?
+  - **Input** `docs/cancellation.md` promises full refunds through 6 pm. A customer reports a $45 refund one minute later.
+  - **Action** Compare cancellation of a $45 ticket at the cutoff and a minute later. Keep the terms and receipt with the coordinator.
+  - **Result** The brief requires a $45 refund at 6 pm. The later refund is an observation only. Design waits for a decision on the grace period.

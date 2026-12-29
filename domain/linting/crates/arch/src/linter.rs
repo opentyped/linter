@@ -26,11 +26,11 @@ const LISTED: usize = 10;
 /// the repository, says what a rule or language of the spec is, and how its languages see a file.
 pub struct Linter<'a> {
     /// What is kept of the repository it lints.
-    arch: &'a Arch,
+    pub(crate) arch: &'a Arch,
     /// Its spec, read strictly.
-    spec: Spec,
+    pub(crate) spec: Spec,
     /// What the modules the spec names at an address must be.
-    pins: PinMap,
+    pub(crate) pins: PinMap,
     /// What every module runs in.
     runtime: Engine,
 }
@@ -86,32 +86,14 @@ impl<'a> Linter<'a> {
     ///
     /// When the repository cannot be read, or a rule's module cannot be had.
     pub fn lint(&self, trust: Trust) -> Result<Report> {
+        with_documents(self.arch, self.rules(trust)?)
+    }
+
+    pub(crate) fn rules(&self, trust: Trust) -> Result<Report> {
         let repository = Arc::new(self.repository()?);
         let load = |rule: &Rule| module(self.arch, &self.pins, rule.address().as_str());
         let rules = ModuleMap::load(&self.runtime, repository.spec.rules(), load)?;
-        let mut report = host::lint(&repository, &rules, trust)?;
-        for doc in store::docs::stale(&repository.root)? {
-            if let Some(violation) = doc.template_violation {
-                let message = format!("Document '{}' fails its template. {violation}", doc.id);
-                let mut finding = Finding::new("docs", crate::DATABASE, None, message)
-                    .hint("Read the template in Docs and correct the saved Markdown.");
-                finding.document = Some(doc.id.clone());
-                finding.firm = true;
-                report.findings.push(finding);
-            }
-            for path in doc.changed {
-                let message = format!(
-                    "Document '{}' needs review because this file changed or was deleted.",
-                    doc.id
-                );
-                let mut finding = Finding::new("docs", &path, None, message)
-                    .hint("Review the changes and save the document in Docs.");
-                finding.document = Some(doc.id.clone());
-                finding.firm = true;
-                report.findings.push(finding);
-            }
-        }
-        Ok(report)
+        host::lint(&repository, &rules, trust)
     }
 
     /// Read the graph and judge selected rules on that same snapshot, without running programs.
@@ -135,14 +117,7 @@ impl<'a> Linter<'a> {
     ///
     /// When a check fails to run or the spec cannot be formatted.
     pub fn check(&self, trust: Trust) -> Result<Report> {
-        let mut report = self.lint(trust)?;
-        let text = self.arch.text();
-        if spec::format(text).map_err(invalid_spec)? != text {
-            let message = "is not written as `stopslop fmt` writes it".to_owned();
-            let finding = Finding::new("spec", Spec::FILE, None, message).hint("stopslop fmt");
-            report.findings.push(finding);
-        }
-        Ok(report)
+        finish(self.arch, self.rules(trust)?)
     }
 
     /// Describe a declared rule or language. Rules take precedence on a name collision.
@@ -246,4 +221,40 @@ fn refuse(found: &[Installation]) -> Result<()> {
         ))
     );
     Ok(())
+}
+
+fn with_documents(arch: &Arch, mut report: Report) -> Result<Report> {
+    for doc in store::docs::stale(&arch.root.directory)? {
+        if let Some(violation) = doc.template_violation {
+            let message = format!("Document '{}' fails its template. {violation}", doc.id);
+            let mut finding = Finding::new("docs", crate::DATABASE, None, message)
+                .hint("Read the template in Docs and correct the saved Markdown.");
+            finding.document = Some(doc.id.clone());
+            finding.firm = true;
+            report.findings.push(finding);
+        }
+        for path in doc.changed {
+            let message = format!(
+                "Document '{}' needs review because this file changed or was deleted.",
+                doc.id
+            );
+            let mut finding = Finding::new("docs", &path, None, message)
+                .hint("Review the changes and save the document in Docs.");
+            finding.document = Some(doc.id.clone());
+            finding.firm = true;
+            report.findings.push(finding);
+        }
+    }
+    Ok(report)
+}
+
+pub(crate) fn finish(arch: &Arch, report: Report) -> Result<Report> {
+    let mut report = with_documents(arch, report)?;
+    let text = arch.text();
+    if spec::format(text).map_err(invalid_spec)? != text {
+        let message = "is not written as `stopslop fmt` writes it".to_owned();
+        let finding = Finding::new("spec", Spec::FILE, None, message).hint("stopslop fmt");
+        report.findings.push(finding);
+    }
+    Ok(report)
 }

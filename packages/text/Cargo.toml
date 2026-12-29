@@ -5,9 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Text as code writes it: the words of a name, its case, a term said by itself, a name inside another, a text shortened"
 
-[lib]
-doctest = false
-
 [dependencies]
 serde.workspace = true
 strum.workspace = true

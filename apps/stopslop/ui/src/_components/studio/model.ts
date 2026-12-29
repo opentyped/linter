@@ -1,13 +1,17 @@
+import { trimWhitespace } from '@/_components/markdown/whitespace';
 import {
   applyRun,
   deleteCatalogItem,
   getCatalog,
   type Kind,
   markRun,
+  rawTool,
   saveCatalogItem,
   type Schema,
   startRun,
 } from '@/api/http';
+
+import { doneStub, exampleStub, taskSections } from './task';
 
 export type Skill = Schema['Skill'];
 
@@ -35,11 +39,9 @@ export const completedAssignments = 'Completed assignments';
 
 export const runAnnotationsLabel = 'Run annotations';
 
+export const reviewTasks = { goal: 'design/goal', priorities: 'design/priorities' } as const;
+
 export type Mark = Progress['status'];
-
-export const exampleLabels = ['- **Input**', '- **Action**', '- **Result**'] as const;
-
-export const exampleStub = exampleLabels.map((label) => label + ' ').join('\n');
 
 export function blank(kind: Kind, group = ''): Document {
   const id = group ? group + '/' : '';
@@ -50,7 +52,7 @@ export function blank(kind: Kind, group = ''): Document {
       description: '',
       when: '',
       goal: '',
-      done: '',
+      done: doneStub,
       example: exampleStub,
       skills: [],
       delegate: false,
@@ -68,21 +70,101 @@ export function validId(id: string, kind: Kind) {
 }
 
 export function taskInstructions(task: Task) {
-  const parts = ['## When', task.when, '## Instructions', task.goal, '## Done when', task.done];
-  if (task.example) parts.push('## Worked example', task.example);
-  return parts.join('\n\n');
+  return taskSections
+    .filter(({ key }) => key !== 'example' || task.example)
+    .map(({ key, label }) => '## ' + label + '\n\n' + task[key])
+    .join('\n\n');
+}
+
+export function finished(item: Pick<Item, 'status'>) {
+  return item.status === 'done' || item.status === 'skipped';
 }
 
 export function current(run: Run) {
-  return run.items.find((item) => item.status !== 'done' && item.status !== 'skipped');
+  return run.items.find((item) => !finished(item));
+}
+
+export function readyTasks(run: Run) {
+  if (run.superseded_by !== undefined) return [];
+  const { ready } = run;
+  if (ready) return run.items.filter((item) => ready.includes(item.position) && !finished(item));
+  const next = current(run);
+  return next ? [next] : [];
 }
 
 export { getCatalog as readCatalog };
+
+export const catalogSearch = 'catalog_search';
+
+export const catalogPlaceholder = 'Search by ID or description';
+
+export const previousRunLabel = 'Previous run #';
+
+export const searchByIntent = 'Search by intent';
+
+type Match = {
+  kind: Kind;
+  id: string;
+  description: string;
+  excerpt?: string;
+  skills?: string[];
+};
+
+export type CatalogResults = { ranking: 'hybrid' | 'text'; matches: Match[] };
+
+function isMatch(value: unknown): value is Match {
+  if (!value || typeof value !== 'object') return false;
+  const { kind, id, description, excerpt, skills } = value as Partial<Match>;
+  return (
+    (kind === 'skill' || kind === 'task' || kind === 'workflow') &&
+    typeof id === 'string' &&
+    typeof description === 'string' &&
+    (excerpt === undefined || typeof excerpt === 'string') &&
+    (skills === undefined ||
+      (Array.isArray(skills) && skills.every((id) => typeof id === 'string')))
+  );
+}
+
+export function isCatalogResults(value: unknown): value is CatalogResults {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    'ranking' in value &&
+    (value.ranking === 'hybrid' || value.ranking === 'text') &&
+    'matches' in value &&
+    Array.isArray(value.matches) &&
+    value.matches.every(isMatch)
+  );
+}
+
+export async function searchCatalog(kind: Kind, query: string, signal: AbortSignal) {
+  const result: unknown = JSON.parse(await rawTool(catalogSearch, { kind, query }, signal));
+  if (!isCatalogResults(result)) throw new Error('Invalid catalog search results');
+  return result;
+}
+
+export function matchSummary({
+  matches,
+  ranking,
+}: {
+  matches: unknown[];
+  ranking: CatalogResults['ranking'];
+}) {
+  const count = matches.length;
+  const label = count === 1 ? '1 match' : `${count || 'No'} matches`;
+  return label + ' · ' + ranking + ' ranking';
+}
 
 const collection = { skill: 'skills', task: 'tasks', workflow: 'workflows' } as const;
 
 export function records(catalog: Catalog, kind: Kind) {
   return catalog[collection[kind]];
+}
+
+export function description(item: Document) {
+  if ('description' in item) return item.description;
+  const [heading = ''] = item.body.trimStart().split(/[\r\n]/, 1);
+  return heading.replace(/^#{1,6}\s+/, '').trimEnd();
 }
 
 type DefinitionChange = { save: Document } | { remove: string };
@@ -109,6 +191,28 @@ export function proposalFor(run: Run, item: Item) {
       (i) => i.operation === 'approval' && i.position > proposal.position && i.note.trim(),
     );
   return { text: proposal?.note, approved };
+}
+
+export function approvalFor(run: Run, item: Item) {
+  if (item.operation !== 'approval') return;
+
+  function completedNote(id: string) {
+    const note = run.items.findLast(
+      (step) => step.position < item.position && step.status === 'done' && step.task.id === id,
+    )?.note;
+    return note && trimWhitespace(note) ? note : undefined;
+  }
+
+  const goal = completedNote(reviewTasks.goal);
+  if (run.name === 'scope' && run.items.some((step) => step.task.id === reviewTasks.priorities)) {
+    const priorities = completedNote(reviewTasks.priorities);
+    return { kind: 'scope', goal, priorities, ready: !!goal && !!priorities } as const;
+  }
+  if (run.items.some((step) => step.operation === 'proposal')) {
+    const { text } = proposalFor(run, item);
+    return { kind: 'setup', goal, specification: text, ready: !!text?.trim() } as const;
+  }
+  return { kind: 'task', ready: true } as const;
 }
 
 export type RunCommand =

@@ -19,6 +19,11 @@ export const Editor = styled.div`
   border-radius: 8px;
   overflow: hidden;
   min-width: 0;
+  &[data-compact='true'] {
+    --md-body: auto;
+    --md-limit: clamp(150px, 30vh, 320px);
+    overflow: clip;
+  }
   & :is(button, [role='region']):focus-visible,
   .cm-editor.cm-focused {
     outline: 2px solid var(--md-blue);
@@ -40,6 +45,30 @@ export const Bar = styled.div`
   min-height: 40px;
   font-size: 13px;
   font-weight: 600;
+  [data-compact='true'] > & {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
+    gap: 4px;
+    > span {
+      min-width: 110px;
+    }
+    @container (max-width: 620px) {
+      padding: 5px 8px;
+      > span {
+        min-width: 0;
+      }
+      > div:not(.modes) {
+        order: 1;
+        flex-basis: 100%;
+      }
+      button {
+        width: 26px;
+        height: 26px;
+      }
+    }
+  }
   button {
     display: grid;
     place-items: center;
@@ -81,10 +110,14 @@ export const Panes = styled.div`
   flex: 1 1 auto;
   min-height: 0;
   grid-auto-rows: var(--md-pane, auto);
+  [data-compact='true'] > & {
+    flex: none;
+  }
   > div {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
+    min-width: 0;
   }
   > div + div {
     border-left: 1px solid var(--line);
@@ -103,8 +136,7 @@ export const Panes = styled.div`
       border: none;
     }
   }
-  &[data-view='Write'] > div:last-child,
-  &[data-view='Preview'] > div:first-child {
+  > div[hidden] {
     display: none;
   }
 `;
@@ -116,12 +148,31 @@ export const Caption = styled.div`
   color: var(--md-blue);
   background: var(--md-tint);
   border-block: 1px solid var(--line);
+  [data-compact='true'] & {
+    padding-block: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  button {
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+    font: inherit;
+    padding: 0;
+  }
 `;
 
 export const Source = styled.div`
   min-height: 0;
+  min-width: 0;
   .cm-editor {
     height: var(--md-height);
+    max-height: var(--md-limit, none);
   }
   .cm-editor .cm-scroller {
     overflow: auto;
@@ -131,12 +182,29 @@ export const Source = styled.div`
     padding: 12px 10px;
     caret-color: var(--md-blue);
   }
+  [data-compact='true'] & {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    .cm-editor .cm-content {
+      padding-block: 7px;
+      scroll-margin-top: 80px;
+    }
+  }
 `;
 
 export const Preview = styled.div`
   height: var(--md-height);
+  max-height: var(--md-limit, none);
   padding: 12px 16px;
   overflow: auto;
+  [data-compact='true'] & {
+    min-height: 36px;
+    padding: 7px 14px;
+    scroll-margin-top: 80px;
+    > div > :last-child {
+      margin-bottom: 0;
+    }
+  }
 `;
 
 export const Render = styled.div`

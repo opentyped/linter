@@ -1,8 +1,8 @@
 //! Source reviews over the public MCP boundary.
-use super::{Agent, item, made};
+use super::{Agent, DECISION, item, made};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
-use std::fs::write;
+use std::fs::{create_dir_all, remove_dir_all, write};
 
 pub(super) const READ: &str = "annotations_read";
 pub(super) const SAVE: &str = "annotations_save";
@@ -12,12 +12,20 @@ fn input() -> Value {
     json!({"path":"bank.py","start_line":2,"group":"payments","note":"Check the return value."})
 }
 
+fn target(scope: &str, path: &str, note: &str) -> Value {
+    json!({"scope":scope, "path":path, "group":"payments", "note":note})
+}
+
+fn copy_identity(draft: &mut Value, current: &Value) {
+    for field in ["id", "revision", "workflow_id"] {
+        draft[field].clone_from(&current[field]);
+    }
+}
+
 fn check_schema(agent: &mut Agent) -> Result<()> {
     let list = agent.ask("tools/list", &json!({}))?;
     let tools = list["tools"].as_array().context("no tools")?;
-    for (name, required) in
-        [(READ, ""), (SAVE, "group note path start_line"), (DELETE, "id revision")]
-    {
+    for (name, required) in [(READ, ""), (SAVE, "group note path"), (DELETE, "id revision")] {
         let tool = tools.iter().find(|tool| tool["name"] == name).context("missing tool")?;
         let schema = &tool["inputSchema"];
         assert_eq!(schema["additionalProperties"], false, "{name}");
@@ -27,6 +35,19 @@ fn check_schema(agent: &mut Agent) -> Result<()> {
         };
         fields.sort_unstable();
         assert_eq!(fields.join(" "), required, "{name}");
+        if name == SAVE {
+            let properties = &schema["properties"];
+            let scope = &properties["scope"];
+            assert_eq!(scope["default"], "lines");
+            let choices = scope["oneOf"].as_array().context("missing scope choices")?;
+            assert_eq!(choices.len(), 3);
+            for name in ["lines", "file", "directory"] {
+                assert!(choices.iter().any(|choice| choice["const"] == name), "{scope}");
+            }
+            for line in ["start_line", "end_line"] {
+                assert!(properties[line].is_object(), "{schema}");
+            }
+        }
     }
     Ok(())
 }
@@ -49,6 +70,8 @@ fn annotation_edits_and_deletes_require_the_latest_revision() -> Result<()> {
     let mut agent = Agent::at(&made("annotation-edits")?)?;
     let mut note = input();
     let first = agent.reply(SAVE, &note)?;
+    assert_eq!(first["scope"], "lines");
+    assert_eq!(first["start_line"], 2);
     assert_eq!(first["end_line"], 2);
     assert_eq!(first["stale"], false);
     let id = json!({"id":first["id"]});
@@ -57,7 +80,7 @@ fn annotation_edits_and_deletes_require_the_latest_revision() -> Result<()> {
     note["note"] = json!("Keep the original amount.");
     agent.refused(SAVE, &note, "revision")?;
     agent.refused(DELETE, &id, "revision")?;
-    note["revision"].clone_from(&first["revision"]);
+    copy_identity(&mut note, &first);
     let changed = agent.reply(SAVE, &note)?;
     assert_eq!(changed["note"], note["note"]);
     assert_ne!(changed["revision"], first["revision"]);
@@ -86,18 +109,160 @@ fn code_expand_guards_creation_and_review_of_changed_lines() -> Result<()> {
     assert_eq!(stale["stale"], true);
     assert_eq!(agent.reply(READ, &json!({"stale":true}))?, json!({"annotations":[stale]}));
     let mut edit = input();
-    edit["id"].clone_from(&stale["id"]);
-    edit["revision"].clone_from(&stale["revision"]);
+    edit["scope"] = json!("lines");
+    copy_identity(&mut edit, &stale);
     agent.refused(SAVE, &edit, "missing_source_revision")?;
     edit["source_revision"].clone_from(&reviewed(&mut agent)?["source_revision"]);
     let updated = agent.reply(SAVE, &edit)?;
     assert_eq!(updated["stale"], false);
     assert_eq!(agent.reply(READ, &id)?, updated);
-    edit["revision"].clone_from(&updated["revision"]);
+    copy_identity(&mut edit, &updated);
     edit["start_line"] = json!(1);
     edit["source_revision"] = Value::Null;
     agent.refused(SAVE, &edit, "missing_source_revision")?;
     assert_eq!(agent.reply(READ, &id)?, updated);
+    Ok(())
+}
+
+#[test]
+fn only_lines_take_line_numbers() -> Result<()> {
+    let mut agent = Agent::at(&made("annotation-scope-arguments")?)?;
+    let missing = json!({"path":"bank.py","group":"payments","note":"Check fees."});
+    agent.refused(SAVE, &missing, "invalid_argument")?;
+    agent.refused(SAVE, &target("lines", "bank.py", "Missing start."), "invalid_argument")?;
+    agent.refused(SAVE, &target("project", ".", "Unknown scope."), "invalid_argument")?;
+    for (scope, path) in [("file", "bank.py"), ("directory", ".")] {
+        for field in ["start_line", "end_line"] {
+            let mut bad = target(scope, path, "Unexpected line.");
+            bad[field] = json!(1);
+            agent.refused(SAVE, &bad, "invalid_argument")?;
+        }
+    }
+    assert_eq!(agent.reply(READ, &json!({}))?, json!({"annotations":[]}));
+    Ok(())
+}
+
+fn check_expansion(agent: &mut Agent, request: &Value, expected: &[&str]) -> Result<()> {
+    let page = agent.reply("code_expand", request)?;
+    let selected = item(&page, "selected")?;
+    let notes = selected["annotations"].as_array().context("missing annotations")?;
+    assert_eq!(notes.len(), expected.len(), "{selected}");
+    for &note in expected {
+        assert!(notes.iter().any(|entry| entry == note), "{selected}");
+    }
+    Ok(())
+}
+
+#[test]
+fn code_expand_inherits_notes_but_path_filters_are_exact() -> Result<()> {
+    let place = made("annotation-inheritance")?;
+    create_dir_all(place.join("ledger/src"))?;
+    let path = "ledger/src/fee.py";
+    write(place.join(path), "def fee():\n    return 2\n")?;
+    write(place.join("ledger/other.py"), "total = 3\n")?;
+    let mut agent = Agent::at(&place)?;
+    let root = agent.reply(SAVE, &target("directory", ".", "Project note."))?;
+    let folder = agent.reply(SAVE, &target("directory", "ledger", "Ledger note."))?;
+    let file = agent.reply(SAVE, &target("file", path, "Fee note."))?;
+    for saved in [&root, &folder, &file] {
+        assert!(saved.get("start_line").is_none());
+        assert!(saved.get("end_line").is_none());
+        assert_eq!(saved["group"], "payments");
+        let page = agent.reply(READ, &json!({"path":saved["path"]}))?;
+        assert_eq!(page, json!({"annotations":[saved]}));
+    }
+    let mut line = target("lines", path, "Return note.");
+    line["start_line"] = json!(2);
+    let saved = agent.reply(SAVE, &line)?;
+    assert_eq!(saved["scope"], "lines");
+    assert_eq!(saved["end_line"], 2);
+    let notes = [
+        "payments at ./: Project note.",
+        "payments at ledger/: Ledger note.",
+        "payments at ledger/src/fee.py: Fee note.",
+        "payments at 2–2: Return note.",
+    ];
+    check_expansion(&mut agent, &json!({"targets":["ledger/src/fee.py:1"]}), &notes)?;
+    check_expansion(
+        &mut agent,
+        &json!({"targets":["ledger/src/fee.py:1"],"context":0}),
+        &notes[..3],
+    )?;
+    check_expansion(
+        &mut agent,
+        &json!({"targets":["ledger/other.py:1"],"context":0}),
+        &notes[..2],
+    )?;
+    check_expansion(&mut agent, &json!({"targets":["bank.py:2"],"context":0}), &notes[..1])
+}
+
+#[test]
+fn file_and_directory_reviews_use_the_current_source_revision() -> Result<()> {
+    let place = made("annotation-target-review")?;
+    create_dir_all(place.join("ledger"))?;
+    let file = place.join("ledger/fee.py");
+    write(&file, "fee = 1\n")?;
+    let mut agent = Agent::at(&place)?;
+    let run = agent.reply("workflow_start", &json!({"name":"design","request":"Review fees."}))?;
+    let mut saved = Vec::new();
+    for (scope, path) in [("file", "ledger/fee.py"), ("directory", "ledger")] {
+        let mut draft = target(scope, path, "Review fees.");
+        draft["workflow_id"].clone_from(&run["run"]);
+        let first = agent.reply(SAVE, &draft)?;
+        assert_eq!(first["scope"], scope);
+        assert_eq!(first["path"], path);
+        assert!(first["source_revision"].is_string());
+        saved.push((draft, first));
+    }
+    write(&file, "fee = 2\n")?;
+    write(place.join("ledger/new.py"), "tax = 1\n")?;
+    for (draft, first) in &mut saved {
+        let stale = agent.reply(READ, &json!({"id":first["id"]}))?;
+        assert_eq!(stale["stale"], true);
+        assert!(stale["source_revision"].is_string());
+        assert_ne!(stale["source_revision"], first["source_revision"]);
+        copy_identity(draft, &stale);
+        agent.refused(SAVE, draft, "missing_source_revision")?;
+        draft["source_revision"].clone_from(&first["source_revision"]);
+        agent.refused(SAVE, draft, "stale_source")?;
+        draft["source_revision"].clone_from(&stale["source_revision"]);
+        let reviewed = agent.reply(SAVE, draft)?;
+        assert_eq!(reviewed["stale"], false);
+        assert_eq!(reviewed["workflow_id"], run["run"]);
+    }
+    remove_dir_all(place.join("ledger"))?;
+    for (_, first) in saved {
+        let missing = agent.reply(READ, &json!({"id":first["id"]}))?;
+        assert_eq!(missing["stale"], true);
+        assert!(missing.get("source_revision").is_none());
+    }
+    Ok(())
+}
+
+#[test]
+fn renamed_directory_keeps_its_note_after_review_of_the_destination() -> Result<()> {
+    let place = made("annotation-move")?;
+    create_dir_all(place.join("src"))?;
+    write(place.join("src/fee.py"), "fee = 1\n")?;
+    let mut agent = Agent::at(&place)?;
+    let mut draft = target("directory", "src", "Review fees.");
+    let first = agent.reply(SAVE, &draft)?;
+    std::fs::rename(place.join("src"), place.join("lib"))?;
+    let current = agent.reply(READ, &json!({"id":first["id"]}))?;
+    assert_eq!(current["stale"], true);
+    copy_identity(&mut draft, &current);
+    draft["path"] = json!("lib");
+    agent.refused(SAVE, &draft, "missing_source_revision")?;
+    let destination = json!({"path":"lib", "scope":"directory"});
+    let preview = agent.reply(READ, &destination)?;
+    draft["source_revision"].clone_from(&preview["source_revision"]);
+    write(place.join("lib/fee.py"), "fee = 2\n")?;
+    agent.refused(SAVE, &draft, "stale_source")?;
+    draft["source_revision"].clone_from(&agent.reply(READ, &destination)?["source_revision"]);
+    let moved = agent.reply(SAVE, &draft)?;
+    assert_eq!(moved["id"], first["id"]);
+    assert_eq!(moved["path"], "lib");
+    assert_eq!(moved["stale"], false);
     Ok(())
 }
 
@@ -122,6 +287,58 @@ fn filters_select_exact_files_groups_and_workflows() -> Result<()> {
         assert_eq!(agent.reply(READ, &filters)?, json!({"annotations":[]}));
         filters[field] = previous;
     }
+    Ok(())
+}
+
+#[test]
+fn read_only_runs_reject_new_and_reassigned_notes() -> Result<()> {
+    let mut agent = Agent::at(&made("annotation-read-only")?)?;
+    let original = agent.reply(SAVE, &input())?;
+    for (name, mode) in [("packages", "plan"), ("refactor", "review")] {
+        let start = json!({"name":name,"mode":mode,"request":"Inspect fees."});
+        let run = agent.reply("workflow_start", &start)?;
+        let mut note = input();
+        note["workflow_id"].clone_from(&run["run"]);
+        agent.refused(SAVE, &note, "read-only")?;
+        note["id"].clone_from(&original["id"]);
+        note["revision"].clone_from(&original["revision"]);
+        agent.refused(SAVE, &note, "read-only")?;
+        assert_eq!(agent.reply(READ, &json!({}))?, json!({"annotations":[original]}));
+    }
+    Ok(())
+}
+
+#[test]
+fn package_notes_keep_their_link_after_the_evidence_stage() -> Result<()> {
+    let mut agent = Agent::at(&made("annotation-package")?)?;
+    let start = json!({"name":"packages","request":"Find reusable operations."});
+    let mut run = agent.reply("workflow_start", &start)?;
+    let id = run["run"].as_i64().context("missing run")?;
+    let mut note = input();
+    note["workflow_id"] = json!(id);
+    let task = "change/annotations";
+    agent.refused(SAVE, &note, task)?;
+    let mark = |position: &Value, status: &str| json!({"run":id,"position":position,"status":status,"note":DECISION});
+    while run["current"]["task"]["id"] != task {
+        run = agent.reply("workflow_mark", &mark(&run["current"]["position"], "done"))?;
+    }
+    let position = &run["current"]["position"];
+    agent.reply("workflow_mark", &mark(position, "blocked"))?;
+    agent.refused(SAVE, &note, task)?;
+    agent.reply("workflow_mark", &mark(position, "active"))?;
+    agent.refused(SAVE, &note, "missing_source_revision")?;
+    note["source_revision"].clone_from(&reviewed(&mut agent)?["source_revision"]);
+    agent.refused(SAVE, &note, "std/<concept>")?;
+    note["group"] = json!("std/io");
+    let saved = agent.reply(SAVE, &note)?;
+    agent.reply("workflow_mark", &mark(position, "done"))?;
+    agent.refused(SAVE, &note, task)?;
+    copy_identity(&mut note, &saved);
+    note["source_revision"] = Value::Null;
+    note["note"] = json!("Keep the file operation in io.");
+    let edited = agent.reply(SAVE, &note)?;
+    assert_eq!(edited["id"], saved["id"]);
+    assert_eq!(agent.reply(READ, &json!({}))?, json!({"annotations":[edited]}));
     Ok(())
 }
 

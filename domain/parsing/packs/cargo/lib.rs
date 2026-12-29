@@ -34,7 +34,8 @@ fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let all = listed(document, table).chain(some);
         all.map(|one| Dependency { purpose: Some(purpose(*of)), ..one }).collect::<Vec<_>>()
     });
-    let name = text_at(&["package", "name"]).map(written);
+    // Cargo exposes hyphenated package names as underscore-separated identifiers.
+    let name = text_at(&["package", "name"]).map(|name| name.replace('-', "_"));
     let library = text_at(&["lib", "name"]).map(str::to_owned);
     let workspace = document.at(&["workspace"]);
     let inherits = match text_at(&["package", "workspace"]) {
@@ -79,8 +80,10 @@ fn together(workspace: Item) -> Workspace {
     let patterns = std::iter::once(Pattern::Include("**".to_owned()));
     let patterns = patterns.chain(out.map(Pattern::Exclude)).chain(members);
     let offers = workspace.at(&[TABLES[0].0]).into_iter().flat_map(Item::entries);
-    let offers = offers
-        .map(|(key, how)| Offer { name: written(key.name), dependency: dependency(key, how) });
+    let offers = offers.map(|(key, how)| Offer {
+        name: key.name.replace('-', "_"),
+        dependency: dependency(key, how),
+    });
     Workspace { offers: Offers::Known(offers.collect()), ..Workspace::of(Members::of(patterns)) }
 }
 
@@ -96,11 +99,6 @@ fn patched(document: Item) -> impl Iterator<Item = Replacement> {
             by: dependency(key, how),
         })
     })
-}
-
-/// `-` and `_` are one to Cargo, and only `_` can be in code.
-fn written(name: &str) -> String {
-    name.replace('-', "_")
 }
 
 /// `src`, and wherever else a library or program is said to start; the library's file, when it
@@ -128,8 +126,9 @@ fn listed<'a>(value: Item<'a>, table: &str) -> impl Iterator<Item = Dependency> 
 fn dependency(key: Key, how: Item) -> Dependency {
     let said = |name: &str| how.at(&[name]).and_then(Item::text);
     let inherits = how.at(&["workspace"]).and_then(Item::boolean) == Some(true);
+    let name = key.name.replace('-', "_");
     let source = match (said("git"), said("path")) {
-        _ if inherits => Source::Inherited(written(key.name)),
+        _ if inherits => Source::Inherited(name.clone()),
         (Some(address), _) => Source::Address(address.to_owned()),
         (_, Some(path)) => Source::Local(path.into()),
         _ => Source::Registry,
@@ -137,8 +136,8 @@ fn dependency(key: Key, how: Item) -> Dependency {
     let other = said("package");
     Dependency {
         called: match other {
-            Some(_) => Name::Given(written(key.name)),
-            None => Name::Own(written(key.name)),
+            Some(_) => Name::Given(name),
+            None => Name::Own(name),
         },
         requirement: match Requirement::written(how.text().or_else(|| said("version"))) {
             // Any: only what is inherited has it from above.

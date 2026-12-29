@@ -24,7 +24,7 @@ fn seed_installs_portable_defaults_once() -> Result<()> {
     let first: Value = serde_json::from_str(&run(&sub, &["--json", "seed"])?)?;
     assert_eq!(
         first["added_templates"],
-        json!(["note", "goal", "objective", "requirements", "concepts", "process"])
+        json!(["note", "goal", "use-case", "objective", "requirements", "concepts", "process"])
     );
     let second: Value = serde_json::from_str(&run(root, &["--json", "seed"])?)?;
     assert_eq!(second["added_templates"], json!([]));

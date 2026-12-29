@@ -1,4 +1,4 @@
-//! `rest`: enforce handler and body names on Rust `#[utoipa::path]` operations.
+//! `rest`: check handler names and body types for Rust `#[utoipa::path]` operations.
 //!
 //! ```kdl
 //! rest path="src/api/routes/**/*.rs" {
@@ -11,18 +11,18 @@
 //! }
 //! ```
 //!
-//! Each method lists allowed handler names. Unlisted methods fail. A handler named
-//! `create` uses `CreateRequest` and `CreateResponse` for declared request and 2xx bodies.
-//! Set request="RequestBody" response="ResponseBody" for different suffixes.
-//! Inside the block, `request` and `response` add shared names to the derived `PascalCase` names.
-//! Error responses and operations without bodies need no placeholder types.
+//! Each file matched by `path` needs an operation. List allowed handler names once per HTTP method.
+//! Unlisted methods fail. For `create`, name declared request and 2xx bodies `CreateRequest` and
+//! `CreateResponse`. Errors and absent bodies need no placeholder types.
 //!
-//! Add `reply="Reply"` beside `path` to compare handlers returning `Reply<T>` with
-//! every explicit 2xx body. Qualified `api::Reply<T>` counts. Require at least one
-//! success and reject any bodyless success, including 204. `Vec<T>` matches `[T]`.
-//! Preserve nesting and Option. Ignore references, Box, inline and module prefixes.
-//! Aliases compare by written name. Other generic payloads fail the comparison.
-//! Other return types get naming checks only, including generic body names.
+//! Set `request="RequestBody"` and `response="ResponseBody"` beside `path` to change suffixes.
+//! Inside the block, `request` and `response` add shared names to the derived `PascalCase` names.
+//!
+//! With `reply="Reply"`, handlers returning `Reply<T>` or `api::Reply<T>` need at least one 2xx
+//! response. Each 2xx response, even 204, needs a body matching `T`. `Vec<T>` matches `[T]`.
+//! Nesting and `Option` must match. The check ignores references, `Box`, `inline` and module
+//! prefixes. Aliases match by written name. Other generic payloads fail. Other return types get
+//! naming checks only, including generic body names.
 
 mod body;
 mod operation;

@@ -1,17 +1,23 @@
-description: Plan the smallest changes that each have an independent check.
-when: Implementation is requested or the user wants a plan only.
-skills: [process/refactoring, process/asking, structure/architecture]
-goal: |
-  Start with the selected solution or a direct local fix. Resolve material tradeoffs before
-  editing. Order work by dependency, including prerequisites, migration, callers, tests and
-  removal. Name the scope and check for every step. A trivial fix may need just one step.
-  For a decomposition, include each part and its runnable example, the composed flow and a
-  fresh independent reading of each part and the composition. Repeat after revisions.
-  Keep behavior fixes separate from structural changes. Return the plan without editing files.
-done: >-
-  List each step, its prerequisites and expected result, including when to retire old paths
-  and repeat independent checks.
+description: "Order the smallest independently verifiable edits."
+when: "The structure is agreed and an implementation plan is needed."
+skills:
+  - structure/simplicity
+  - structure/auditability
+  - process/refactoring
+  - process/asking
+  - structure/architecture
+  - structure/extension
+  - process/testing
+goal: |-
+  Start from the selected owners and dependency order. Name the files, prerequisite, change
+  and observable check for each step. Include callers, migration, tests and removal.
+  For a split, plan a runnable example per part and the combined flow. Schedule fresh
+  independent readings after each revision. Keep behavior changes separate from moves.
+  Leave the files untouched.
+done: |-
+  - **Deliverable** An ordered list of edits with prerequisites, checks and the condition for retiring each old path.
+  - **Check** Each step can build and be tested on its own. No caller loses its implementation mid-transition. The final step removes obsolete wiring.
 example: |-
-  - **Input** The desk and the import tool duplicate the occupancy check for A7.
-  - **Action** Separate the shared check from the two caller changes. Set aside an unrelated refund bug.
-  - **Result** Plan — first a runnable example for a taken seat, then the desk with its 409 check, then import with its rejected row check. Delete duplicates only after both match.
+  - **Input** `src/desk.rs` and `src/import.rs` each check occupancy of A7.
+  - **Action** Plan the shared check first, then switch the desk and import separately.
+  - **Result** Test `src/booking/availability.rs` with A7 taken. Switch the desk and verify 409. Switch import and verify one rejected row. Delete both old checks.

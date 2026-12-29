@@ -15,8 +15,8 @@ export function canPreview(problem: Problem): problem is Located {
   );
 }
 
-export function locationOf({ path, line }: Located) {
-  return `${path}:${line}`;
+export function locationOf({ path, line }: Pick<Problem, 'line' | 'path'>) {
+  return line ? `${path}:${line}` : path;
 }
 
 const context = 8;

@@ -1,8 +1,21 @@
 body: |
-  # Keeping drivers interchangeable
+  # Keep protocols and drivers outside business decisions
 
-  - Expose only the standard operations callers use. For `images.get(key)`, select disk, bucket
-    or memory at startup. Check libraries that support multiple backends first.
-  - Implement caching, limits and retries behind the same interface. Check that cache hits still
-    require authorization.
-  - Swap drivers or remove a wrapper. Any required domain edit exposes a driver dependency.
+  - **Input.** HTTP, events and CLI adapters decode requests, invoke the same use case
+    and translate its result. Make separate request or response types only where shapes,
+    validation or visibility differ.
+  - **Write.** A use case orders reads, model operations and writes. The entity owns its
+    invariants. A value has no identity. A rule spanning several entities can be a pure
+    domain operation. Supply IO from startup. Keep provider objects out of model signatures.
+  - **Read.** A query can return a projection directly after access checks. A list of names
+    needs neither a full entity graph nor a write path. Retain all visibility and pricing rules.
+  - **Storage.** Start with `user::db::insert(conn, user)`. Pass the same transaction to
+    related writes. Skip a repository that just forwards those calls.
+    An indexer shared across products can instead require `TransactionIndexStore.give_up`.
+    The application knows which organization's pending records to update.
+  - **Ports.** When callers must swap implementations or isolate a provider contract,
+    name the operation the caller needs. Try an existing library first. For `images.get(key)`
+    select disk or bucket at startup. Map provider errors at the edge. Authorization still
+    applies on cache hits. Swapping drivers or removing a wrapper must leave callers intact.
+
+  [Domain-Driven Hexagon](https://user-images.githubusercontent.com/776825/144645528-e30234bd-088d-4066-845c-2e4bb3ed556e.png)

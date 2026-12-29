@@ -1,13 +1,15 @@
-//! `factory`: a function that makes one thing of its own package, out of nothing else of the
-//! project, is how that thing is made: a constructor in it, not a function beside it.
+//! `factory`: flag standalone functions that could be constructors of the type they return.
 //!
 //! ```kdl
 //! factory "struct|enum" path="**/*.rs"
 //! ```
 //!
-//! Its argument is the kinds of types that can have constructors. `T`, one or nothing, and one or
-//! an error are all one `T`. What takes something of the project turns one thing into another, and
-//! which of the two it belongs to is not for a rule to say. Nor is it when a type is not written.
+//! List the kinds of types to check. Use `path` to select files containing the functions. The
+//! function and type must share a package and innermost layer instance when present.
+//!
+//! The check treats `T`, `Option<T>` and `Result<T, E>` as returning one `T`. It skips tests and
+//! functions that return collections, take any project type as input or lack enough type
+//! information. Move the function onto the returned type as a constructor.
 
 use sdk::{
     Context, Declaration, Filter, Finding, Path, Repository, Symbol, Verdict,

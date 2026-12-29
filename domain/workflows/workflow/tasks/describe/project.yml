@@ -1,13 +1,14 @@
-description: "Show a newcomer how the existing programs serve their users."
-when: "Setup is bringing an existing codebase under architecture checks."
+description: Explain how the existing programs serve their users.
+when: An existing project needs an overview for architecture setup.
 skills: [process/review, purpose/requirements]
-goal: |
-  Read the README, build instructions, manifests and program entrypoints. Follow one typical
-  request from input to outcome. Name the users, programs, domain concepts and outside systems
-  it touches. Describe the existing project without proposing changes.
-done: >-
-  Give each program's entrypoint and evidence for its purpose. Label any inferred product intent.
+goal: |-
+  1. Read the project overview, build instructions, manifests and program entrypoints. Identify each program's users and purpose.
+  2. Follow a typical request from input to outcome. Name the domain concepts and outside systems involved. Label inferred intent and leave proposed changes out.
+  3. Keep the program map and source evidence separate from the sanitized blind brief.
+done: |-
+  - **Deliverable** A project overview with each program's entrypoint, purpose and evidence, plus a trace of a typical request.
+  - **Check** A newcomer can follow the same input to its final outcome and distinguish observed behavior from inferred intent.
 example: |-
-  - **Input** A depot repository contains a web app and a nightly export job.
-  - **Action** Trace booking `B17` from the dispatch form described in the README to its row in the carrier manifest.
-  - **Result** Dispatchers book parcels through `web/main.ts`. The nightly `jobs/export.py` sends bookings to the carrier. Same-day dispatch is unconfirmed.
+  - **Input** `web/main.ts` accepts parcel booking `B17` for depot `D4`. Dispatchers expect it on the carrier manifest.
+  - **Action** Follow the dispatch form through the saved booking and the nightly export in `jobs/export.py`. Find the booking in the carrier file.
+  - **Result** The web app stores `B17` for `D4`. The nightly job sends the row `B17,D4` to the carrier. Same-day dispatch remains unconfirmed.

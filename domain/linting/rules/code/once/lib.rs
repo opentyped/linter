@@ -1,8 +1,12 @@
-//! `once`: a literal this long is written in one file, and named elsewhere.
+//! `once`: flag long literals repeated across source files.
 //!
 //! ```kdl
 //! once length=12
 //! ```
+//!
+//! Set `length` to the minimum character count, including quotes. The text must match exactly.
+//! Repeats within one file, attributes and test code are ignored. Replace duplicate literals with a
+//! shared constant or function.
 
 use std::collections::{BTreeMap, BTreeSet};
 

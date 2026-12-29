@@ -1,16 +1,14 @@
-description: "Trace what each entrypoint uses and who depends on it."
-when: >-
-  Setup covers existing code, a general review covers this area, or a dependency or boundary
-  needs investigation.
-skills: [structure/architecture, process/review]
-goal: |
-  Inventory layers, package manifests, modules and types in scope. Trace declared dependencies
-  and actual uses from each entrypoint. Include intermediate steps and outside callers.
-  Draw a separate map for each level. List each unit once with its outgoing links and cite the
-  evidence for each link. Mark name matches as unconfirmed. Do not redesign the dependencies.
-done: >-
-  Include isolated units and unresolved links. A reader can follow every confirmed link to source.
+description: Map what each entrypoint uses and who depends on it.
+when: Setup, review or a proposed change needs a dependency map of existing code.
+skills: [structure/flow, structure/architecture, structure/packages, structure/modules, process/review]
+goal: |-
+  1. Inventory layers, packages, modules and types in scope. Compare manifest declarations with actual uses from each entrypoint, including intermediate steps and outside callers.
+  2. Draw a separate map for each level. List each unit once with its outgoing links, including units with none. Cite each link and mark name matches as unconfirmed.
+  3. Keep the maps and source evidence with the coordinator, separate from blind input. Leave redesign for later.
+done: |-
+  - **Deliverable** Dependency maps showing declared and observed links, isolated units and unresolved references.
+  - **Check** Each confirmed link leads to source evidence. A reader can trace each entrypoint through intermediate units and identify outside consumers.
 example: |-
-  - **Input** Checkout and invoicing display tax. A test helper is also named `tax`.
-  - **Action** Resolve both callers of `receipt::total` and follow its call at `receipt.rs:18`.
-  - **Result** `checkout.rs:9` and `invoice_job.rs:21` call `receipt::total`. Its tax call resolves to `pricing.rs:42`. The helper matches by name only.
+  - **Input** `src/receipt.rs` computes a total for checkout and invoicing. Pricing and a test helper both define `tax`.
+  - **Action** Follow checkout line 9 and the invoice job line 21 to `total`. Resolve its call on line 18 through the import.
+  - **Result** `src/checkout.rs` and `src/invoice_job.rs` both reach `total`. Its `tax` call resolves to line 42 of `src/pricing.rs`. The helper matches by name only.

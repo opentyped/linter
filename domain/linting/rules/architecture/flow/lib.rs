@@ -1,4 +1,4 @@
-//! `flow`: what is general uses nothing that is more specific, and every layer says which it is.
+//! `flow`: prevent general layers from depending on more specialized layers.
 //!
 //! ```kdl
 //! flow
@@ -6,15 +6,16 @@
 //! layer "apps" "apps/*" { describe entrypoint "what people run" }
 //! ```
 //!
-//! The levels, the most general first; each may use itself and those before it:
+//! Each layer needs a level. Set it with `describe` or inherit it from the parent layer. A layer
+//! may depend on its own level and any earlier level in this list.
 //!
-//! - `std`: it would mean the same in any other project
-//! - `external`: another project of a like domain could use it as it is
-//! - `domain`: what this project is about
-//! - `entrypoint`: where it is started, and all is put together
+//! - `std` is reusable in any project.
+//! - `external` is reusable in projects in the same field.
+//! - `domain` contains logic specific to this project.
+//! - `entrypoint` assembles and starts the application.
 //!
-//! A layer inside another is of its level, unless it has one of its own. Which layers one may use
-//! among those is for `uses` to say.
+//! The `uses` rule can restrict dependencies further. To fix a violation, move shared code to a
+//! more general layer or pass the dependency in.
 
 use std::collections::BTreeSet;
 

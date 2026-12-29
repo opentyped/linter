@@ -1,8 +1,13 @@
 body: |
-  # Separating requirements from current behavior
+  # Separate promised behavior from the current implementation
 
-  - For each observed behavior, identify the user request, public guarantee or caller that depends
-    on it. A passing test alone can preserve an accidental behavior.
-  - Write paired cases that demand different answers. A lookup with no match returns absence.
-    Two equally plausible matches require an ambiguity result.
-  - Record exclusions and unresolved tradeoffs in the user's vocabulary.
+  - Name the user, input, visible result and failure. Give two cases requiring different
+    answers. A lookup can find no match or several equally plausible matches.
+  - Treat “this shouldn't exist” as a question about a responsibility. Ask which outcome
+    can disappear, who relies on it and which guarantees must remain. Distinguish an
+    unwanted wrapper from an unwanted capability. Keep paths and blame out of blind briefs.
+  - After independent design, verify the exact annotation, target and revision. Trace the
+    obligation to a caller or public promise. A test can preserve an accident. If the
+    target moved, identify its current owner before proposing a change.
+  - Preserve required behavior through reassignment. Losing an outcome requires user
+    agreement. Removing a feature grants no permission to delete independently owned data.

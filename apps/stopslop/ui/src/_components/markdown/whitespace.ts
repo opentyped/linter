@@ -8,3 +8,7 @@ export function trimWhitespaceEnd(value: string) {
 export function trimWhitespace(value: string) {
   return trimWhitespaceEnd(value).replace(/^\p{White_Space}+/u, '');
 }
+
+export function withoutWhitespace(value: string) {
+  return value.replace(/\p{White_Space}/gu, '');
+}

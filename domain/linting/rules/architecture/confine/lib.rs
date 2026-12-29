@@ -1,13 +1,15 @@
-//! `confine`: what only some layers may use, and nothing else may: running programs, the network,
-//! the environment.
+//! `confine`: allow only designated layers to use specific packages, APIs or built-in functions.
 //!
 //! ```kdl
 //! confine "std::process::Command" "subprocess" "exec" hint="ask the runtime" { to "runtime/host" }
 //! ```
 //!
-//! It is about every layer but those: a new one starts without. What is confined is named as in
-//! `deny`, or is a function the language has for everyone, by its name: PHP's `exec`, `eval`. In
-//! a layer, it is about what is in that layer, and `to` names layers inside it.
+//! Use names or globs to match references in code and manifests, including aliases, re-exports and
+//! built-ins such as PHP’s `exec`. Test code is skipped.
+//!
+//! Only layers listed in `to` and their descendants have access. Inside a layer, the rule applies
+//! within that layer and `to` names its sublayers. Move restricted operations behind a function in
+//! an allowed layer.
 
 use std::collections::BTreeSet;
 

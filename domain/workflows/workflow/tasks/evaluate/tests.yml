@@ -1,17 +1,23 @@
-description: "Identify which user guarantees the test assertions actually prove."
-when: "Existing test coverage is in scope."
-skills: [process/testing, process/review, structure/ports]
-goal: |
-  Map each entrypoint and requirement to specific assertions. Classify every test as an
-  entrypoint, isolated unit or real driver test. Identify uncontrolled resources and missing
-  boundaries for controlling dependencies.
-  For each uncovered case, give the input, controlled dependencies and expected outcome. Identify
-  important branches needing unit tests. Propose retiring a test only if you can name equivalent
-  coverage. Leave the suite unchanged.
-done: >-
-  Report counts by kind, gaps ranked by impact, missing ports and what to do with each weak test.
-  Preserve every demonstrated guarantee.
+description: "Decide which tests protect distinct outcomes through real application paths."
+when: "Reviewing test coverage, choosing what to retain or checking a proposed suite."
+skills:
+  - process/testing
+  - structure/transactions
+  - process/review
+  - structure/ports
+goal: |-
+  Trace each test from public input to observable assertions. Identify how far it reaches.
+  Check the real driver, seeded records, transaction boundaries, service calls and cleanup
+  after failure. Flag a replaced use case, shared state or a status-only assertion that could
+  hide a missed or duplicate write.
+
+  Map uncovered outcomes to the smallest number of end-to-end scenarios. Identify duplicate
+  checks and temporary probes. Require explicit agreement for new permanent unit tests.
+  Propose retirement only after naming where each guarantee is covered. Leave files unchanged.
+done: |-
+  - **Deliverable** Coverage by user outcome, missing effects, isolation failures and a keep, extend, combine or remove recommendation with reasons.
+  - **Check** Every proposed permanent test detects a distinct failure across real boundaries or has explicit unit-test approval. Each proposed retirement preserves required coverage.
 example: |-
-  - **Input** `POST /charges` promises safe retries. The suite has two router tests and one database test.
-  - **Action** Classify the tests. Look for repeated keys, debit counts and stored charges in their assertions. Check how the handler obtains its bank client.
-  - **Result** Two entrypoint tests check status, one real driver checks a single insert, zero unit tests. No retry is covered. Inject a bank to verify two $12 requests with key `k7` yield one charge ID, one debit and one row.
+  - **Input** `tests/charges.ts` checks only the status from a $12 charge. Retrying key `k7` must be safe.
+  - **Action** Trace the endpoint through payment and storage. Check whether the test would catch two debits. Plan two requests against a disposable store and a sandbox payment account.
+  - **Result** Status alone passes on a double debit. Extend the scenario to assert one charge ID, one persisted row and a single debit after both requests. Discard its records.

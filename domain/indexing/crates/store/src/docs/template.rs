@@ -4,6 +4,41 @@ use error::{Error, Kind};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 
+const GOAL_EXAMPLE: &str = "\
+# Goal
+
+## Business case
+Bakers track phone orders on paper and sometimes promise the same loaf twice.
+
+## Essential now
+Staff can reserve each loaf only once and see who will collect it.
+
+## Exclusions
+Text reminders can wait. Delivery is out of scope.
+
+## Economics
+The bakery funds the pilot. Customers pay for bread at pickup.
+
+## Growth
+At 30 pickups a day, connect the till so each sale updates the stock count.
+
+## Vision
+Bakers plan each batch from preorders and waste less bread.
+";
+
+const USE_CASE_EXAMPLE: &str = "\
+# Reserve the last loaf
+
+## What
+A baker can promise the last loaf to one customer.
+
+## How
+Staff confirm a pickup. The first reservation succeeds. Later callers see that the loaf is taken.
+
+## Why
+The Goal promises reliable pickups. Double booking sends a customer home empty-handed.
+";
+
 /// The Markdown structure checked when a document is saved or reviewed.
 #[derive(Debug, Default, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -108,10 +143,18 @@ impl Template {
     }
 }
 
-pub(super) fn defaults() -> [Template; 6] {
+pub(super) fn defaults() -> [Template; 7] {
     [
         Template::note(),
-        Template::from_input(CreateTemplate::goal()),
+        Template {
+            example: Some(GOAL_EXAMPLE.into()),
+            ..Template::from_input(CreateTemplate::goal())
+        },
+        Template {
+            max_chars: 900,
+            example: Some(USE_CASE_EXAMPLE.into()),
+            ..Template::from_input(CreateTemplate::use_case())
+        },
         Template::from_input(CreateTemplate::objective()),
         Template::from_input(CreateTemplate::requirements()),
         Template::concepts(),
@@ -173,7 +216,7 @@ impl Template {
         })
     }
 
-    fn text(&self, body: &str) -> Result<()> {
+    pub(super) fn text(&self, body: &str) -> Result<()> {
         ensure!(
             body.len() <= self.byte_limit() && body.chars().count() <= self.max_chars,
             self.too_long()
@@ -203,42 +246,30 @@ impl Outline {
         lines: impl Iterator<Item = Line<'a>>,
         require_content: bool,
     ) -> Result<()> {
-        let mut sections = self.sections.iter();
-        let mut pending = false;
-        for line in lines {
-            match line {
-                Line::Title(_) => {
-                    anyhow::bail!(Kind::InvalidArgument.message("expected a single title"))
-                }
-                Line::Section(name) => {
-                    let required = self.section_heading(name, pending, &mut sections)?;
-                    pending = required && require_content;
-                }
-                Line::Content => pending = false,
-                Line::Marker => {}
+        let mut required = self.sections.iter();
+        let mut lines = lines.filter(|line| !matches!(line, Line::Marker)).peekable();
+        while let Some(line) = lines.next() {
+            if let Some(name) = line.section(&self.sections)? {
+                check_order(name, required.next())?;
+                ensure!(
+                    !require_content || matches!(lines.peek(), Some(Line::Content)),
+                    body_error(&format!("Add content under “{name}”."))
+                );
             }
         }
-        ensure!(
-            !pending && sections.next().is_none(),
-            Kind::InvalidArgument.message(format!("fill in sections {:?}", self.sections))
-        );
+        if let Some(missing) = required.next() {
+            anyhow::bail!(body_error(&format!("Add the “{missing}” section.")));
+        }
         Ok(())
     }
+}
 
-    fn section_heading(
-        &self,
-        name: &str,
-        pending: bool,
-        sections: &mut std::slice::Iter<'_, String>,
-    ) -> Result<bool> {
-        ensure!(!pending, Kind::InvalidArgument.message("empty required section"));
-        let required = self.sections.iter().any(|s| s == name);
-        ensure!(
-            !required || sections.next().map(String::as_str) == Some(name),
-            Kind::InvalidArgument.message("unexpected required section order")
-        );
-        Ok(required)
-    }
+fn check_order(name: &str, expected: Option<&String>) -> Result<()> {
+    let Some(next) = expected else {
+        anyhow::bail!(body_error(&format!("Remove the duplicate “{name}” section.")));
+    };
+    ensure!(next == name, body_error(&format!("Place “{next}” before “{name}”.")));
+    Ok(())
 }
 
 enum Line<'a> {
@@ -248,32 +279,52 @@ enum Line<'a> {
     Content,
 }
 
-fn document_lines(body: &str) -> impl Iterator<Item = Line<'_>> {
-    let mut fence = None;
-    body.lines().map(str::trim_end).filter(|line| !line.is_empty()).map(move |raw| {
+#[derive(Default)]
+struct Fence {
+    open: Option<(char, usize)>,
+}
+
+impl Fence {
+    fn line<'a>(&mut self, raw: &'a str) -> Line<'a> {
         let line = raw.trim_start_matches(' ');
         if raw.len() - line.len() > 3 {
             return Line::Content;
         }
-        if let Some((marker, width)) = fence {
+        if let Some((marker, width)) = self.open {
             if line.len() >= width && line.trim_start_matches(marker).is_empty() {
-                fence = None;
+                self.open = None;
                 return Line::Marker;
             }
             return Line::Content;
         }
-        if let Some(marker @ ('`' | '~')) = line.chars().next() {
-            let width = line.len() - line.trim_start_matches(marker).len();
-            if width >= 3 {
-                fence = Some((marker, width));
-                return Line::Marker;
-            }
-        }
-        Line::parse(line)
-    })
+        self.open = Self::opening(line);
+        self.open.map_or_else(|| Line::parse(line), |_| Line::Marker)
+    }
+
+    fn opening(line: &str) -> Option<(char, usize)> {
+        let marker @ ('`' | '~') = line.chars().next()? else { return None };
+        let width = line.len() - line.trim_start_matches(marker).len();
+        (width >= 3).then_some((marker, width))
+    }
+}
+
+fn document_lines(body: &str) -> impl Iterator<Item = Line<'_>> {
+    let mut fence = Fence::default();
+    body.lines()
+        .map(str::trim_end)
+        .filter(|line| !line.is_empty())
+        .map(move |line| fence.line(line))
 }
 
 impl<'a> Line<'a> {
+    fn section(self, required: &[String]) -> Result<Option<&'a str>> {
+        match self {
+            Self::Title(_) => anyhow::bail!(body_error("Use a single title.")),
+            Self::Section(name) if required.iter().any(|s| s == name) => Ok(Some(name)),
+            _ => Ok(None),
+        }
+    }
+
     fn parse(line: &'a str) -> Self {
         let hashes = line.bytes().take_while(|&byte| byte == b'#').count();
         let rest = &line[hashes..];

@@ -24,6 +24,9 @@ pub(super) struct Item {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, nullable = false, pattern = "^[0-9a-f]{64}$")]
     pub(super) revision: Option<Revision>,
+    /// Current notes for selected source, included only on its first chunk.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) annotations: Vec<String>,
 }
 
 /// Keep owners visible when two packages or types expose the same method.
@@ -61,6 +64,7 @@ impl Item {
             end_line: None,
             source: None,
             revision: None,
+            annotations: Vec::new(),
         }
     }
 
@@ -72,6 +76,7 @@ impl Item {
             role: role.into(),
             source: None,
             revision: None,
+            annotations: Vec::new(),
             line: None,
             end_line: None,
         }
@@ -80,11 +85,17 @@ impl Item {
     fn estimated_bytes(&self) -> usize {
         // A revision adds 64 hex digits and 14 bytes of JSON framing.
         let revision = if self.revision.is_some() { 78 } else { 0 };
+        let notes = if self.annotations.is_empty() {
+            0
+        } else {
+            NOTE_FIELD + self.annotations.iter().map(|note| note_bytes(note)).sum::<usize>()
+        };
         self.target.len()
             + self.label.len()
             + self.source.as_ref().map_or(0, String::len)
             + self.path.len()
             + revision
+            + notes
             + 94
     }
 
@@ -102,7 +113,8 @@ impl Item {
         while !rest.is_empty() {
             let cut = boundary(rest);
             let (part, tail) = rest.split_at(cut);
-            chunks.push(Self { source: Some(part.into()), ..self.clone() });
+            let annotations = std::mem::take(&mut self.annotations);
+            chunks.push(Self { source: Some(part.into()), annotations, ..self.clone() });
             self.line = self.line.map(|n| n.saturating_add(part.matches('\n').count() as u32));
             rest = tail;
         }
@@ -111,6 +123,35 @@ impl Item {
 }
 
 const CHUNK: usize = 16000;
+const NOTE_FIELD: usize = r#","annotations":[]"#.len();
+
+/// Count the quotes, separator and JSON escapes as well as the UTF-8 text.
+fn note_bytes(note: &str) -> usize {
+    3 + note
+        .bytes()
+        .map(|byte| match byte {
+            b'"' | b'\\' | b'\n' | b'\r' | b'\t' | 8 | 12 => 2,
+            0..=31 => 6,
+            _ => 1,
+        })
+        .sum::<usize>()
+}
+
+/// Keep notes whole and reserve space for a way to read anything omitted.
+pub(super) fn annotations(notes: impl Iterator<Item = String>) -> Vec<String> {
+    const MORE: &str = "Use annotations_read for more notes.";
+    let mut remaining = 2 * 1024 - NOTE_FIELD - note_bytes(MORE);
+    let mut preview = Vec::new();
+    for note in notes {
+        let Some(left) = remaining.checked_sub(note_bytes(&note)) else {
+            preview.push(MORE.into());
+            break;
+        };
+        preview.push(note);
+        remaining = left;
+    }
+    preview
+}
 
 /// Fit every requested line in one chunk so pagination cannot separate the target from its context.
 pub(super) fn excerpt(lines: &[&str]) -> String {

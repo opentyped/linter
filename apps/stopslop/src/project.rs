@@ -22,7 +22,7 @@ pub(super) fn seed(directory: &Path, json: bool) -> Result<()> {
         serde_json::json!({"added_templates": added}).to_string()
     } else {
         format!(
-            "Refreshed bundled skills, tasks and default templates. Added {} document templates.{}\nNext run `stopslop workflow start start_new` for an empty project or `stopslop workflow start start_existing` for existing code.",
+            "Refreshed bundled skills, tasks and unchanged default workflows and templates. Added {} document templates.{}\nNext run `stopslop workflow start start_new` for an empty project or `stopslop workflow start start_existing` for existing code.",
             added.len(),
             if added.is_empty() { String::new() } else { format!(" {}", added.join(", ")) }
         )

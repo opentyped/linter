@@ -1,15 +1,14 @@
-description: "Find existing ways to meet the required behavior."
-when: "The work may need a new capability, shared abstraction or external dependency."
+description: Compare existing ways to meet a requirement.
+when: A capability may need a shared abstraction or a new dependency.
 skills: [process/selection, process/review]
-goal: |
-  Check the standard library, project code and installed dependencies first. Look outside the
-  project only for unmet needs. Compare the same cases, including the current solution if one
-  exists. Record each option's guarantees, limits, adoption cost and supporting evidence.
-  Do not install anything or commit to a replacement.
-done: >-
-  Give each option's concrete use and a known limit or an explicit gap in the evidence.
-  List any unmet requirements.
+goal: |-
+  1. Check the standard library, project code and installed dependencies. Look outside the project only for unmet needs.
+  2. Compare each option with the current solution on the same cases. Record concrete uses, guarantees, limits, compatibility and adoption costs. Leave installation and selection for later.
+  3. Keep options and evidence with the coordinator. Describe any missing requirement in the blind brief without suggesting a solution.
+done: |-
+  - **Deliverable** A comparison by case, with each option's costs, limits and any unmet requirements.
+  - **Check** Every conclusion cites an observed result or identifies the missing evidence. The dependencies are unchanged.
 example: |-
-  - **Input** A Python importer splits `"Lee, Kim",7` into three fields.
-  - **Action** Compare the current comma split with `csv.reader` on this row and on `Lee,7`.
-  - **Result** Both handle `Lee,7`. Only the built-in `csv.reader` returns `["Lee, Kim", "7"]` for the quoted name. It still needs a column count check.
+  - **Input** `src/importer.py` splits the row `"Lee, Kim",7` at each comma and produces three fields instead of two.
+  - **Action** Compare the current split and the standard CSV reader on that row, `Lee,7` and `Lee,7,9`.
+  - **Result** Both return `["Lee", "7"]` for the plain name. Only the CSV reader returns `["Lee, Kim", "7"]` for the quoted name. Both accept three columns, so the importer must check the count.

@@ -1,15 +1,20 @@
-description: Wait for the user to approve this run's proposal.
-when: A workflow requires the user's decision before proceeding.
-skills: [process/asking]
-goal: |
-  Show the proposed action and the evidence the user needs to decide.
-  For setup, include the reconciled goal, exact `stopslop/stopslop.spec` proposal,
-  allowed dependencies, exclusions and checks.
-  Wait for approval of this run in the UI or CLI. Never grant or skip it yourself.
-  On rejection record the blocker and requested changes. For setup, restart with the
-  feedback. Check `workflow_status` before resuming. Leave edits to change tasks.
-done: The run records the user's approval of this exact proposal.
+description: "Get the person's decision on the exact proposal for this run."
+when: "The workflow requires human approval before changes."
+skills:
+  - representation/bearing
+  - process/asking
+  - structure/extension
+goal: |-
+  Show the proposal, evidence, remaining risks and exclusions. For setup show the reconciled
+  goal, complete proposed specification, permitted dependencies and results of the sibling test.
+  For a scope review show the complete proposed Goal, each cut with its effect, exact
+  instruction changes and what stays. Approval covers guidance only. It never removes code.
+  Wait for the person to approve this exact version. Never approve or skip it yourself.
+  Record rejection and requested changes. A revised setup proposal needs a fresh review.
+done: |-
+  - **Deliverable** The person's recorded decision tied to this run and proposal.
+  - **Check** Proceed only if the approved version is still current. Pending, rejected or changed proposals block edits.
 example: |-
-  - **Input** Run 12 proposes one booking service and excludes generated clients from checks.
-  - **Action** Present the reconciled goal and exact spec. Explain `api → booking` and what the exclusion means.
-  - **Result** “The dependency check would skip generated clients. Run 12 is waiting for your decision in the UI or CLI.”
+  - **Input** `stopslop/stopslop.spec` would exclude generated clients from import checks in setup run 12.
+  - **Action** Show the complete proposal, the excluded paths and a forbidden import it would miss. Wait for the owner's decision.
+  - **Result** The owner rejects the exclusion. Run 12 stays blocked. The existing policy and its lock remain unchanged.

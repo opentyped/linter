@@ -1,10 +1,17 @@
 body: |
-  # Blind design and review
+  # Protect the independence of a blind design
 
-  - Start each review with a fresh reader without tools, prior discussion or expected answers.
-  - **Design** — Provide requirements, unavoidable constraints and design principles. Withhold
-    implementation names, code and prior proposals.
-  - **Naming** — Show only the names. Ask what each means.
-  - **Usability** — Provide the public contract, an example and a realistic request. Ask how to fulfill it.
-  - Record predictions and guesses before comparison. Check disagreements for missing requirements.
-    Use a new reader after each revision.
+  Ask a fresh designer to reconstruct the package from requirements. Require a concept
+  model, composition tree, acyclic dependency order, flows in pseudocode and variants.
+
+  - Keep evidence, internal names, tools, paths, findings and prior designs with the
+    coordinator. Supply only the behavioral brief, constraints and general principles.
+    Withhold worked examples and implementation advice.
+  - Have a separate fresh designer derive the primary concepts. Neither designer sees
+    the other's work until both proposals are fixed. Discard contaminated work.
+    Block when isolation is unavailable.
+  - Until outline review passes, apply other lessons to proposals only. Defer repository
+    inspection, builds, benchmarks and enforcement checks to discovery.
+  - A changed requirement starts another cycle with a fresh brief. Keep previous versions
+    for comparison after the new designs are sealed. A failed test under unchanged
+    requirements calls for a fix and a rerun.

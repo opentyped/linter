@@ -1,21 +1,18 @@
-description: "Link each supported reuse candidate to a current source annotation."
-when: "A source review needs to leave evidence for a later change."
+description: Attach each verified finding or reusable operation to its current source.
+when: A full discovery or extraction review has evidence to preserve.
 skills: [structure/packages, process/review]
-goal: |
-  Write only annotations and checklist notes. For each candidate, use `annotations_read(path=...)`
-  to check notes on the same lines. Follow `next` with `offset` and restart after edits.
-  Expand the method with `code_expand(targets=[...])`.
-  For a smaller selection, use its exact lines.
-  Reuse matching notes. For a new note, set `workflow_id` to this run. For a stale note,
-  reread the code, keep the original workflow link and supply the note's `id` and latest `revision`.
-  Send `annotations_save` the path, one-based `start_line`, inclusive `end_line` and file revision
-  from `code_expand` as `source_revision`. Group by layer and subject. In the note, state the
-  portable contract, callers, policy that stays local and reason to extract or defer.
-done: >-
-  Verify this run's notes with `annotations_read(workflow_id=...)`. Each supported candidate has
-  one current note. Read reused notes by id. Account for existing notes, rejections and
-  uncertain cases in the checklist. Zero candidates is valid.
+goal: |-
+  1. Edit only source annotations and the run document. Check every page for the path, related groups, earlier paths and stale targets. Verify the current symbol, one-based inclusive lines and file revision.
+  2. For discovery, record only confirmed findings in `review/<concept>`. Cite the obligation, trigger, observed consequence and smallest verification. Prefer exact lines. Use a file or directory only when it owns the whole problem. Keep gaps without a target in the report.
+  3. For extraction, mark each portable operation even with one use. Use `std/<concept>` or `external/<domain>`. Give the symbol, concept, destination path, contract, callers and local policy. Quote the exact expression on a shared line.
+  4. Link each new note to this run's ID. Reuse an equivalent current note. Recheck a stale or moved target before updating with both the annotation revision and reviewed source revision. Preserve its original workflow link. On conflict reread both.
+  5. Restart pagination after edits. Check new notes by run and reused notes by ID. Link each finding or candidate to its note in the run document.
+  6. For discovery, count reviewed files against all visible files. List each omitted path and
+     explain why. Reconcile the finding count with this run's notes and each reused ID.
+done: |-
+  - **Deliverable** A map from verified source targets to new or reused note IDs, including groups and any unresolved targets. Report zero findings explicitly.
+  - **Check** Each supported operation or confirmed local problem has one current note. New links point to this run. Reused notes keep their history. Overlapping ranges identify different operations.
 example: |-
-  - **Input** Run 12 finds a byte-to-line lookup at `docs/links.rs:18–22`. Run 9 already recorded note 7.
-  - **Action** Check `annotations_read(id=7)` against those lines and `search/hits.rs:41–49`. Test offset 3 in `é\nx`.
-  - **Result** Both return line 2. Reuse `#7` in `std/position` with its original run link. Docs keeps anchors and Search keeps ranking.
+  - **Input** `domain/orders/quote.rs` has a bounded read on lines 9–12 and carrier weight on 13–19. Run 9 filed note 7 on the read under `orders/price.rs`.
+  - **Action** Recheck both ranges and move note 7 to the verified read. Add note 8 to run 12 in `external/shipping` for `quote` lines 13–19. Reread both notes.
+  - **Result** Run 12 cites 7 and 8. Note 7 stays in `std/io` under run 9. Note 8 proposes `domain/external/shipping` for chargeable weight from mass, dimensions and tariff. Orders keeps the waiver.

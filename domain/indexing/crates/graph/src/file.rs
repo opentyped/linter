@@ -30,6 +30,14 @@ pub struct File {
     pub references: Range<u32>,
 }
 
+impl File {
+    /// Whether a parser produced declarations for this file, including its file declaration.
+    #[must_use]
+    pub fn has_code(&self) -> bool {
+        self.language.is_some() && !self.declarations.is_empty()
+    }
+}
+
 /// A file of the graph, known by its place among the graph's files, which are in path order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FileId(u32);

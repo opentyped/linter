@@ -1,8 +1,13 @@
-//! `deny`: what may not be named here: a package from outside, or any path, as a glob.
+//! `deny`: forbid references to specific packages, modules or symbols in code and manifests.
 //!
 //! ```kdl
 //! deny "diesel" "*::db::*" hint="ask a usecase"
 //! ```
+//!
+//! Use names or globs. `std::fs` also matches `std::fs::read`, while `std::fsync` remains allowed.
+//! The check follows aliases and re-exports and flags external wildcard imports that could include
+//! a banned name. It skips test code and reports each distinct name once per file. Use `hint` to
+//! suggest an alternative.
 
 use std::collections::BTreeSet;
 

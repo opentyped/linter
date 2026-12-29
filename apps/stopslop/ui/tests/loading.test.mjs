@@ -93,29 +93,28 @@ test('Layers waits for its project map without announcing an empty error', async
   assert.equal(onReload.mock.calls.length, 1);
 });
 
-test('overview distinguishes a pending, failed, empty and disabled map', async (t) => {
+test('overview loads activity independently of checks and has no map dependency', async (t) => {
+  const calls = requests(t);
   const { module } = await runnerImport('./src/pages/overview/page.tsx', config);
   const render = mount(t, module.Overview);
-  const props = {
-    arch: { data: { spec: 'project', locked: true } },
-    tools: { data: [] },
-    problems: { data: [] },
-    skipped: [],
-    repo: {},
-  };
+  const props = { arch: { data: { spec: 'project', locked: true } }, problems: {}, skipped: [] };
   await render(props);
-  loading('Loading files…');
-  assert.doesNotMatch(document.body.textContent, /No source files/);
-  await render({ ...props, repo: { error: 'offline' } });
+  const list = document.querySelector('[aria-labelledby="latest-issues"]');
+  loading('Checking issues…', list);
+  assert.equal(calls.length, 1);
+  assert.equal(new URL(calls[0].request.url).pathname, '/api/logs');
+  await act(async () => {
+    calls[0].resolve(Response.json([]));
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+  });
+  assert.match(document.body.textContent, /No activity yet/);
+  await render({ ...props, problems: { error: 'offline' } });
+  assert.match(list.querySelector('[role=alert]').textContent, /offline/);
+  await render({ ...props, problems: { data: [] } });
   loading();
-  assert.match(document.querySelector('[role="alert"]').textContent, /offline/);
-  assert.doesNotMatch(document.body.textContent, /No source files/);
-  await render({ ...props, repo: { data: { files: [], layers: [] } } });
-  loading();
-  assert.match(document.body.textContent, /No source files/);
-  await render({ ...props, arch: { data: { spec: '', locked: false } }, problems: {} });
-  loading();
-  assert.match(document.body.textContent, /No stopslop.spec/);
+  assert.match(list.textContent, /No issues found/);
+  await render({ ...props, arch: { data: { spec: '', locked: false } } });
+  assert.match(list.textContent, /No stopslop.spec/);
 });
 
 test('a search takes over from the initial outline and ignores its late failure', async (t) => {
@@ -125,7 +124,7 @@ test('a search takes over from the initial outline and ignores its late failure'
   await render({ mode: 'code_search' });
   await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)));
   assert.equal(calls.length, 1);
-  loading('Loading packages…');
+  loading('Loading files…');
   const input = document.querySelector('[name="query"]');
   input.value = 'main';
   await act(async () => input.form.requestSubmit());
@@ -135,8 +134,8 @@ test('a search takes over from the initial outline and ignores its late failure'
   await act(async () => calls[1].resolve(Response.json({ files: [] })));
   loading();
   assert.match(document.body.textContent, /No results/);
-  await click('Browse packages');
-  loading('Loading packages…');
+  await click('Browse files');
+  loading('Loading files…');
   assert.doesNotMatch(document.body.textContent, /No results/);
   await act(async () => calls[2].reject(new Error('offline')));
   loading();
@@ -181,10 +180,11 @@ test('Studio exposes saving outside inert controls and keeps a failed draft', as
     description: 'old',
     goal: 'Trace callers',
     when: 'Public API changes',
-    done: 'Show affected calls',
+    done: '- **Deliverable** A caller list.\n- **Check** Each caller has a file and line.',
     example:
-      '- **Input** A draft.\n- **Action** Click Save.\n- **Result** The toolbar calls update().',
+      '- **Input** `src/save.ts` exports save.\n- **Action** Trace the callers of save.\n- **Result** The only caller is `src/menu.ts:12`.',
     skills: [],
+    delegate: false,
   };
   await act(async () =>
     calls[1].resolve(Response.json({ tasks: [task], skills: [], workflows: [] })),

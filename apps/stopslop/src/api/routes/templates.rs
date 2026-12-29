@@ -1,7 +1,7 @@
 use crate::api::{
     error::Error,
     extract::Payload,
-    reply::{Reply, json},
+    reply::{Reply, change, json},
     state::{AppState, Resources, Work},
 };
 use axum::extract::State;
@@ -46,7 +46,7 @@ struct CreateResponse(Template);
     responses((status = 200, body = CreateResponse), Error)
 )]
 async fn create(State(state): State<Arc<AppState>>, body: Payload) -> Reply<CreateResponse> {
-    json(state, Work::Serial, move |state| {
+    change(state, "docs_templates_create", move |state, _| {
         docs::create_template(&workflow::root(&state.directory)?, body.decode::<CreateRequest>()?.0)
             .map(CreateResponse)
     })

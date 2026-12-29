@@ -1,6 +1,11 @@
-//! Slash-separated paths, beside the standard library's `path`: the same on every system, as a
-//! repository writes them: the directory one is in, what it is below another, and the glob that
-//! matches them.
+//! Work with slash-separated repository paths and globs on any system.
+//!
+//! ```
+//! let sources: path::Glob = "src/**/*.rs".parse().unwrap();
+//! let file = path::below("app/src/net/client.rs", "app").unwrap();
+//! assert!(sources.matches(file));
+//! assert_eq!(path::directory(file), "src/net");
+//! ```
 
 mod below;
 mod directory;

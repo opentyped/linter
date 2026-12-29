@@ -33,7 +33,7 @@ const task = {
   skills: [],
   when: 'A dialog opens',
   goal: 'Press Escape',
-  done: 'The dialog closes',
+  done: '- **Deliverable** A keyboard test for Help.\n- **Check** Escape returns focus to Help.',
   example: '',
   delegate: false,
 };
@@ -63,6 +63,8 @@ const button = (name) =>
 const entries = () => [...document.querySelectorAll('button[aria-current]')];
 
 const stub = '- **Input** \n- **Action** \n- **Result** ';
+const source = (label) =>
+  EditorView.findFromDOM(document.querySelector(`.cm-content[aria-label="${label}"]`));
 
 async function exampleView() {
   const editor = () => document.querySelector('.cm-content[aria-label="Worked example"]');
@@ -71,7 +73,7 @@ async function exampleView() {
   return EditorView.findFromDOM(editor());
 }
 
-function replaceExample(view, insert) {
+function replace(view, insert) {
   return act(async () =>
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert } }),
   );
@@ -91,17 +93,18 @@ test('a new task checks the full ID within its own kind and preserves the group 
   assert.ok(button('Save task').disabled);
   await type('ui/write');
   assert.ok(button('Save task').disabled);
-  const fields = document.querySelectorAll('textarea:not([aria-hidden=true])');
-  const values = ['Review keyboard navigation', task.when, task.goal, task.done];
-  for (const [index, value] of values.entries()) await type(value, fields[index]);
+  await type('Review keyboard navigation', document.querySelector('textarea'));
   const view = await exampleView();
   assert.equal(view.state.doc.toString(), stub);
+  await replace(source('When'), task.when);
+  await replace(source('Instructions'), task.goal);
+  await replace(source('Done when'), task.done);
   assert.match(document.body.textContent, /three worked example bullets/);
   assert.match(document.body.textContent, /Indent with 0–3 spaces \(no tabs\)/);
   assert.ok(button('Save task').disabled);
   const example =
-    '  - **Input** Open **Help**.  \n \n   - **Action**  Press Escape.\n - **Result** Focus returns to Help.\n';
-  await replaceExample(view, example);
+    '  - **Input** `src/help.ts` opens **Help**.  \n \n   - **Action**  Press Escape.\n - **Result** Focus returns to Help.\n';
+  await replace(view, example);
   assert.equal(button('Save task').disabled, false);
   const preview = document.querySelector('[aria-label="Worked example preview"]');
   assert.equal(preview.querySelectorAll('li').length, 3);
@@ -136,15 +139,16 @@ test('worked examples treat NEL as whitespace and BOM as content', async (t) => 
   const render = mount(t, Editor);
   await render({ kind: 'task', original: task, dirty: t.mock.fn() });
   const view = await exampleView();
-  const bullets = '- **Input** Help is open.\n- **Action** Press Escape.\n- **Result** ';
+  const bullets =
+    '- **Input** `src/help.ts` opens Help.\n- **Action** Press Escape.\n- **Result** ';
 
-  await replaceExample(view, bullets + 'Help closes.\n\u0085');
+  await replace(view, bullets + 'Help closes.\n\u0085');
   assert.equal(button('Save task').disabled, false, 'a NEL-only line is blank');
-  await replaceExample(view, bullets + 'Help closes.\n\ufeff');
+  await replace(view, bullets + 'Help closes.\n\ufeff');
   assert.ok(button('Save task').disabled, 'a BOM-only line is an extra line');
-  await replaceExample(view, bullets + '\u0085');
+  await replace(view, bullets + '\u0085');
   assert.ok(button('Save task').disabled, 'NEL leaves the result empty');
-  await replaceExample(view, bullets + '\ufeff');
+  await replace(view, bullets + '\ufeff');
   assert.equal(button('Save task').disabled, false, 'BOM counts as result text');
 });
 
@@ -157,7 +161,7 @@ test('legacy Markdown is preserved and malformed worked examples block saving', 
   assert.equal(view.state.doc.toString(), original.example);
   await type('Edited', document.querySelector('textarea'));
   assert.ok(button('Save task').disabled);
-  const input = '- **Input** Help is open.';
+  const input = '- **Input** `src/help.ts` opens Help.';
   const action = '- **Action** Press Escape.';
   const result = '- **Result** Help closes.';
   for (const lines of [
@@ -173,10 +177,10 @@ test('legacy Markdown is preserved and malformed worked examples block saving', 
     [input, action, result, 'Extra'],
   ]) {
     const example = lines.join('\n');
-    await replaceExample(view, example);
+    await replace(view, example);
     assert.ok(button('Save task').disabled, example);
   }
-  await replaceExample(view, [input, action, result].join('\n'));
+  await replace(view, [input, action, result].join('\n'));
   assert.equal(button('Save task').disabled, false);
   await act(async () => button('Reset').click());
   assert.equal(view.state.doc.toString(), original.example);
@@ -218,21 +222,27 @@ test('existing workflows keep their ID and require nonempty stages with valid un
   }
 });
 
-test('library search preserves group and entry order, full IDs and group creation', async (t) => {
+test('library search preserves order, distinguishes full IDs and shows skill headings', async (t) => {
   const render = mount(t, Library);
   const pick = t.mock.fn();
-  await render({ view: 'skill', selected: 'other/write', pick });
+  const skills = catalog.skills.with(0, { id: 'ui/write', body: '# Edit a dialog\n\nUse Escape.' });
+  await render({ view: 'skill', selected: 'other/write', pick, catalog: { ...catalog, skills } });
   assert.deepEqual(
     entries().map((b) => b.textContent),
     ['write', 'read', 'write'],
   );
   assert.equal(entries()[2].getAttribute('aria-current'), 'true');
+  await act(async () => entries()[2].click());
+  assert.equal(pick.mock.callCount(), 0);
   await type('  UI/  ');
   assert.deepEqual(
-    entries().map((b) => b.textContent),
-    ['write', 'read'],
+    entries().map((b) => b.getAttribute('aria-label')),
+    ['ui/write', 'ui/read'],
   );
   assert.equal(document.querySelector('[aria-current=true]'), null);
+  await type('dialog');
+  assert.equal(entries().length, 1);
+  assert.equal(entries()[0].querySelector('small').textContent, 'Edit a dialog');
   await act(async () => entries()[0].click());
   await act(async () => document.querySelector('[title="New skill in ui"]').click());
   await act(async () => button('+ New skill').click());
@@ -242,7 +252,7 @@ test('library search preserves group and entry order, full IDs and group creatio
   );
 });
 
-test('workflow and run rows display details but search only IDs and labels', async (t) => {
+test('workflow and run search includes the stage count and visible status', async (t) => {
   const render = mount(t, Library);
   const runs = [
     { id: 12, name: 'design', status: 'pending' },
@@ -251,9 +261,9 @@ test('workflow and run rows display details but search only IDs and labels', asy
   const pick = t.mock.fn();
   await render({ view: 'workflow', runs, pick });
   assert.equal(entries()[0].firstChild.textContent, 'design');
-  assert.equal(entries()[0].querySelector('small').textContent, '1 stages');
-  await type('stages');
-  assert.ok(!entries().length);
+  assert.equal(entries()[0].querySelector('small').textContent, '1 stage');
+  await type('1 stage');
+  assert.equal(entries().length, 1);
   await render({ key: 'run', view: 'run', runs, selected: '7', pick });
   assert.equal(document.querySelector('[aria-current=true]'), null);
   assert.deepEqual(
@@ -273,7 +283,8 @@ test('workflow and run rows display details but search only IDs and labels', asy
   await type('12');
   assert.equal(entries()[0].firstChild.textContent, '#12 · design');
   await type('complete');
-  assert.equal(document.querySelector('p').textContent, 'No matches');
+  assert.equal(entries().length, 1);
+  assert.equal(entries()[0].firstChild.textContent, '#7 · cleanup');
 });
 
 test('an empty library distinguishes an empty query from a search with no results', async (t) => {

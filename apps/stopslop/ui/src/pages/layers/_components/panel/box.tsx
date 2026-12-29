@@ -1,81 +1,158 @@
-import type { File } from '@/api';
-import type { Neighbor } from '@/api/neighbor';
-import { type Box, neighbors } from '@/pages/layers/_components/map/tree';
+import { useMemo, useState } from 'react';
 
-import { Files } from './file';
-import { Head } from './head';
+import type { File } from '@/api';
+
+import { type Connection, connections, type Direction, type Reference } from '../map/connections';
+import type { Box, Tree } from '../map/tree';
+import type { Unit } from '../map/units';
+import { Files, references } from './file';
+import type { Actions } from './head';
+import { List } from './list';
 import { Swatch } from './swatch';
 
 type Props = {
   box: Box;
-  onSelect: (file: File | null) => void;
-  /** Looks at the package of this neighbor. */
-  onNeighbor: (neighbor: Neighbor) => void;
+  tree: Tree;
+  onSelect: Actions['onSelect'];
 };
 
-/** One package or cluster: what it uses, what uses it, and what is in it. */
-export function Inside({ box, onSelect, onNeighbor }: Props) {
-  const lines = box.files.reduce((sum, file) => sum + file.lines, 0);
+export function Inside({ box, tree, onSelect }: Props) {
+  const files = useMemo(() => box.files.toSorted((a, b) => b.lines - a.lines), [box]);
   return (
     <section>
-      <Head
-        title={box.name}
-        onClose={() => {
-          onSelect(null);
-        }}
-      />
-      <p>
-        {box.layer === null ? '' : `${box.layer}, `}
-        {box.files.length.toLocaleString()} files, {lines.toLocaleString()} lines
-      </p>
-      <Neighbors
-        title="Uses"
-        hue="--ink"
-        neighbors={neighbors(box, 'uses')}
-        onNeighbor={onNeighbor}
-      />
-      <Neighbors
-        title="Used by"
-        hue="--focus"
-        neighbors={neighbors(box, 'usedBy')}
-        onNeighbor={onNeighbor}
-      />
-      <div>
-        <h3>Files {box.files.length}</h3>
-        <Files files={box.files.toSorted((a, b) => b.lines - a.lines)} onSelect={onSelect} />
-      </div>
+      <Neighbors {...{ box, tree, onSelect }} side="uses" />
+      <Neighbors {...{ box, tree, onSelect }} side="usedBy" />
+      {!!box.boxes.length && (
+        <>
+          <h3>
+            Groups inside <span>{box.boxes.length}</span>
+          </h3>
+          <List items={box.boxes} size={34}>
+            {(group) => (
+              <button
+                onClick={() => {
+                  onSelect(group.key);
+                }}
+              >
+                {group.name} <span className="count">{group.files.length}</span>
+              </button>
+            )}
+          </List>
+        </>
+      )}
+      <h3>
+        Files <span>{files.length}</span>
+      </h3>
+      <Files files={files} onSelect={onSelect} />
     </section>
   );
 }
 
-type NeighborsProps = Pick<Props, 'onNeighbor'> & {
-  title: string;
-  hue: string;
-  neighbors: Neighbor[];
-};
+type Links = Pick<Props, 'onSelect'> & { side: Direction };
 
-function Neighbors({ title, hue, neighbors, onNeighbor }: NeighborsProps) {
-  const name = (file: File) => file.path.split('/').at(-1) ?? '';
+function Neighbors({ box, tree, side, onSelect }: Props & Links) {
+  const groups = useMemo(() => connections(tree, box, side), [box, tree, side]);
+  const out = side === 'uses';
   return (
-    <div>
+    <>
       <h3>
-        <Swatch hue={hue} />
-        {title} {neighbors.length}
+        <Swatch hue={out ? '--ink' : '--focus'} />
+        {out ? 'Uses' : 'Used by'} <span>{groups.length}</span>
       </h3>
-      <ul className="rows">
-        {neighbors.map((neighbor) => (
-          <li key={neighbor.name}>
-            <button
-              onClick={() => {
-                onNeighbor(neighbor);
-              }}
-            >
-              <b>{neighbor.name}</b> {neighbor.count}×
-              <p>{neighbor.files.slice(0, 4).map(name).join(', ')}</p>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <List items={groups} size={80}>
+        {(group) => <Group {...group} {...{ side, onSelect }} />}
+      </List>
+    </>
+  );
+}
+
+type GroupProps = Links &
+  Omit<Connection, 'target'> & {
+    target: Connection['target'] | Unit;
+    warning?: string;
+  };
+
+export function Group({ target, count, references: ties, warning, side, onSelect }: GroupProps) {
+  const key = 'path' in target ? target.path : target.key;
+  const unit = 'rank' in target;
+  const name = 'path' in target ? target.path : unit ? target.label : target.name;
+  return (
+    <div className="connection">
+      <button
+        title={unit ? target.layer : undefined}
+        onClick={() => {
+          onSelect(key, unit ? 'levels' : undefined);
+        }}
+      >
+        <strong>{name}</strong>
+        {warning && (
+          <b className="warning" data-flow={warning}>
+            {' '}
+            · {warning}
+          </b>
+        )}
+        {!!count && <> · {references(count)}</>}
+      </button>
+      <Evidence {...{ ties, side, onSelect }} />
+    </div>
+  );
+}
+
+function Evidence({ ties, side, onSelect }: Links & { ties: Reference[] }) {
+  const [first] = ties;
+  const [limit, setLimit] = useState(0);
+  const basename = (file: File) => file.path.split('/').at(-1);
+  if (!first) return null;
+  const [from, to] = endpoints(first, side);
+  return (
+    <details
+      onToggle={(event) => {
+        setLimit(event.currentTarget.open ? 20 : 0);
+      }}
+    >
+      <summary>
+        {`${basename(from) ?? ''} → ${basename(to) ?? ''}${first.sure ? '' : ' (package)'}`}
+        {ties.length > 1 && ` +${ties.length - 1}`}
+      </summary>
+      {ties.slice(0, limit).map((tie, i) => (
+        <Pair key={i} {...{ tie, side, onSelect }} />
+      ))}
+      {limit > 0 && limit < ties.length && (
+        <button
+          onClick={() => {
+            setLimit(limit + 20);
+          }}
+        >
+          Show more references
+        </button>
+      )}
+    </details>
+  );
+}
+
+function endpoints(tie: Reference, side: Direction) {
+  return side === 'uses' ? ([tie.local, tie.file] as const) : ([tie.file, tie.local] as const);
+}
+
+function Pair({ tie, side, onSelect }: Links & { tie: Reference }) {
+  const [from, to] = endpoints(tie, side);
+  return (
+    <div className="pair">
+      <button
+        onClick={() => {
+          onSelect(from.path);
+        }}
+      >
+        {from.path}
+      </button>
+      <p>{references(tie.count, tie.sure ? '' : 'package ')} to</p>
+      <button
+        onClick={() => {
+          onSelect(to.path);
+        }}
+      >
+        {to.path}
+      </button>
     </div>
   );
 }

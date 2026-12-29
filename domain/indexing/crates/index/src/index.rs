@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeMap,
     path::Path,
     sync::{Arc, Mutex, PoisonError},
 };
@@ -8,11 +7,10 @@ use anyhow::Result;
 use download::Cache;
 use graph::{Graph, Mention};
 use source::{Builtins, Entry, Root};
-use store::{Declaration, Directory, Document, Snapshot, Store};
+use store::{Declaration, Document, Snapshot, Store};
 
 use crate::{
-    answer::Status,
-    embedding::{Definition, Model},
+    Embeddings,
     fingerprint::Inputs,
     lock::Lock,
     storage::{Identity, Storage},
@@ -29,22 +27,20 @@ pub struct Index {
     pub(crate) cache: Cache,
     identity: Option<Identity>,
     builtins: Mutex<Builtins>,
-    /// Readers can finish with their own handle after cache eviction.
-    model: Mutex<Option<Arc<Model>>>,
+    embeddings: Embeddings,
 }
 
 impl Index {
-    /// Makes one that is kept in the repository `directory` is in, or finds the one there is. The model it is searched
-    /// with is downloaded to `cache`, once.
+    /// Persist the project index and install the pinned code and prose models in the shared cache.
     ///
     /// # Errors
     ///
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
         let root = Root::repository(directory, Storage::has_arch)?;
-        let model = Model::fetch(&Definition::potion()?, cache)?;
+        let embeddings = Embeddings::fetch(cache)?;
         let storage = Storage::arch(&root.directory);
-        Self::of(root, storage, cache, Some(model)).map(|(index, _)| index)
+        Self::of(root, storage, cache, embeddings).map(|(index, _)| index)
     }
 
     /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
@@ -57,7 +53,7 @@ impl Index {
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let root = Root::repository(directory, Storage::has_arch)?;
         let storage = Storage::of(&root.directory, cache);
-        Self::of(root, storage, cache, None).map(|(index, _)| index)
+        Self::of(root, storage, cache, Embeddings::new()).map(|(index, _)| index)
     }
 
     /// Reuse a connection only while its file is still the active database.
@@ -82,16 +78,16 @@ impl Index {
             let changed = index.refresh()?;
             return Ok((index, changed));
         }
-        Self::of(root, storage, cache, None).map(|(index, changed)| (Arc::new(index), changed))
+        Self::of(root, storage, cache, Embeddings::new())
+            .map(|(index, changed)| (Arc::new(index), changed))
     }
 
-    /// The one of the repository at `root`, kept in `storage`, as its code is now; `model` is the model it is
-    /// searched with, where it was read already.
+    /// Open the index at `root`, reusing the model if initialization already loaded it.
     fn of(
         root: Root,
         storage: Storage,
         cache: &Cache,
-        model: Option<Model>,
+        embeddings: Embeddings,
     ) -> Result<(Self, bool)> {
         storage.prepare()?;
         let previous = matches!(storage, Storage::Arch(_))
@@ -101,9 +97,8 @@ impl Index {
         let identity = Identity::read(&storage)?;
         anyhow::ensure!(identity.is_some() && (before.is_none() || before == identity), replaced());
         let cache = cache.clone();
-        let model = Mutex::new(model.map(Arc::new));
         let index =
-            Self { root, store, storage, cache, model, identity, builtins: Mutex::default() };
+            Self { root, store, storage, cache, embeddings, identity, builtins: Mutex::default() };
         let changed = index.refresh()?;
         Ok((index, changed))
     }
@@ -151,7 +146,8 @@ impl Index {
                     mentions: &mentions,
                 };
                 verify_storage()?;
-                self.store.keep(&snapshot, self.model(inputs.model)?.as_deref())?;
+                let model = self.embeddings.model(&self.cache, inputs.model)?;
+                self.store.keep(&snapshot, model.as_deref())?;
                 verify_storage()?;
                 return Ok(true);
             }
@@ -187,7 +183,8 @@ impl Index {
     ///
     /// When the store cannot be read.
     pub(crate) fn about(&self, question: &str, max: usize) -> Result<Vec<Declaration>> {
-        self.store.about(question, self.model(self.has_model()?)?.as_deref(), max)
+        let model = self.embeddings.model(&self.cache, self.has_model()?)?;
+        self.store.about(question, model.as_deref(), max)
     }
 
     /// Whether the model is in the cache: then it is searched by what a question means, beside its words.
@@ -196,35 +193,7 @@ impl Index {
     ///
     /// When the model offered is not written right.
     pub(crate) fn has_model(&self) -> Result<bool> {
-        Ok(Definition::potion()?.is_kept(&self.cache))
-    }
-
-    /// Use the same availability decision for the fingerprint and its vectors.
-    fn model(&self, available: bool) -> Result<Option<Arc<Model>>> {
-        let mut loaded = self.model.lock().unwrap_or_else(PoisonError::into_inner);
-        if !available {
-            *loaded = None;
-        } else if loaded.is_none() {
-            *loaded = Some(Arc::new(Model::cached(&Definition::potion()?, &self.cache)?));
-        }
-        Ok(loaded.clone())
-    }
-
-    /// What is indexed.
-    pub(crate) fn status(&self) -> Result<Status> {
-        let files = self.store.files().find_under(&Directory::default())?;
-        let mut languages = BTreeMap::new();
-        for language in files.iter().filter_map(|file| file.language.clone()) {
-            *languages.entry(language).or_default() += 1;
-        }
-        Ok(Status {
-            languages,
-            root: self.root.directory.display().to_string(),
-            files: files.len(),
-            tests: files.iter().filter(|file| file.test).count(),
-            declared: self.store.declarations().count()?,
-            model: self.has_model()?,
-        })
+        Embeddings::available(&self.cache)
     }
 }
 
@@ -235,7 +204,7 @@ fn replaced() -> error::Error {
 #[cfg(test)]
 mod tests {
     use super::{Cache, Index, Path, Root, Storage, Store};
-    use crate::{Navigation, Question};
+    use crate::{Navigation, search::Query};
     use anyhow::{Context as _, Result};
     use error::{Error as Failure, Kind};
 
@@ -247,7 +216,7 @@ mod tests {
             root: Root { here: directory.clone(), directory },
             store: Store::open(Path::new(":memory:"))?,
             cache: Cache::locate()?,
-            model: std::sync::Mutex::default(),
+            embeddings: crate::Embeddings::new(),
             builtins: std::sync::Mutex::default(),
         })
     }
@@ -292,12 +261,12 @@ mod tests {
     #[test]
     fn cli_misses_keep_search_guidance() -> Result<()> {
         let index = empty()?;
-        let find = Question::Find { name: "save".into(), max: 10 };
-        let affected = Question::Affected { files: vec!["tow.py".into()] };
-        for (question, guidance) in
+        let find = Query::Find { name: "save".into(), max: 10 };
+        let affected = Query::Affected { files: vec!["tow.py".into()] };
+        for (query, guidance) in
             [(find, "nothing is called `save`: `*` is any text"), (affected, "tow.py")]
         {
-            let failure = rejected(question.answer(&index))?;
+            let failure = rejected(query.run(&index))?;
             assert_eq!(failure.kind, Kind::NotFound);
             assert!(failure.message.contains(guidance));
         }

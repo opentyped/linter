@@ -1,0 +1,13 @@
+body: |
+  # What belongs on a screen
+
+  - Complete “People come here to ___.” Put the answer or action that answers it first.
+    For a failed payment, show whether money moved before the request ID.
+  - Group pages by jobs and familiar objects. Predict where someone will look for a task
+    without knowing the code. Test adjacent labels with one request that could fit either.
+  - A list helps compare. A detail view explains one item. Give durable work a link and
+    a Back path that restores the list, filter and selection.
+  - Reserve a dialog for a short decision in context. Return focus to the trigger.
+    Use the same opening, cancel and save behavior everywhere that decision occurs.
+  - Compare a familiar product that solves the same job. Reuse a pattern only if it preserves
+    the user’s expectation here. Test the first click without coaching.

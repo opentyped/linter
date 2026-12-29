@@ -1,4 +1,11 @@
-use crate::{Tool, architecture::Inquiry, tool::MOST_BYTES};
+use crate::{
+    Tool,
+    activity::{Journal, Origin, Target},
+    architecture::Inquiry,
+    catalog::Operation,
+    search::{Lookup, Search},
+    tool::MOST_BYTES,
+};
 use std::{
     path::{Path, PathBuf},
     sync::LazyLock,
@@ -9,10 +16,14 @@ use download::Cache;
 use error::Kind;
 use index::{CodePage, Navigation, Navigator};
 use serde_json::{Map, Value};
+use workflow::{Definition, Question};
 
 /// What a tool can be told of where it is asked.
 const DIRECTORY: &str = "directory";
 const WHERE: &str = "The repository, or a directory in it: an absolute path";
+
+/// MCP advertises this operation but owns its session and dispatch.
+pub const UI_START: &str = "ui_start";
 
 /// As much of `answer` as an agent has room for, in whole lines, and how much more there is: what comes first
 /// matters most.
@@ -34,6 +45,15 @@ enum Family {
     Docs,
     Annotations,
     Workflow,
+    Catalog,
+    Search,
+}
+
+struct Invocation<'a> {
+    tool: &'a Tool,
+    family: Family,
+    directory: &'a Path,
+    arguments: Map<String, Value>,
 }
 
 // The same allowlist drives discovery and dispatch. CLI commands are never registered implicitly.
@@ -44,12 +64,71 @@ static PUBLIC: LazyLock<Vec<(Tool, Family)>> = LazyLock::new(|| {
         (Family::Spec, Tool::of::<Inquiry>()),
         (Family::Docs, Tool::of::<crate::Docs>()),
         (Family::Annotations, Tool::of::<crate::Annotations>()),
-        (Family::Workflow, Tool::of::<workflow::Question>()),
+        (Family::Workflow, Tool::of::<Question>()),
+        (Family::Catalog, Tool::of::<Operation>()),
+        (Family::Search, Tool::of::<Search>()),
     ] {
         tools.extend(entries.into_iter().map(|tool| (tool, family)));
     }
     tools
 });
+
+fn advertised_names() -> impl Iterator<Item = &'static str> {
+    PUBLIC.iter().map(|(tool, _)| tool.name.as_str()).chain(std::iter::once(UI_START))
+}
+
+/// Keep editable task instructions independent of the tools available to an agent.
+///
+/// # Errors
+/// Identifies the prose field naming a project tool. IDs and other definitions are unrestricted.
+pub fn validate_task_prose(item: &Definition) -> error::Result<()> {
+    let Definition::Task(task) = item else { return Ok(()) };
+    [
+        (Tool::DESCRIPTION, &task.description),
+        ("when", &task.when),
+        ("goal", &task.goal),
+        ("done", &task.done),
+        ("example", &task.example),
+    ]
+    .into_iter()
+    .try_for_each(|(field, prose)| check_prose(field, prose))
+}
+
+fn check_prose(field: &str, prose: &str) -> error::Result<()> {
+    let Some(name) = named_tool(prose) else { return Ok(()) };
+    Err(error::Error::invalid_argument(format!(
+        "Describe the task in {field} without naming the project tool `{name}`"
+    ))
+    .at(field))
+}
+
+fn named_tool(prose: &str) -> Option<&'static str> {
+    // Markdown editors may escape underscores in identifiers outside code spans.
+    let prose = prose.replace("\\_", "_");
+    text::names(&prose).find_map(|(at, word)| {
+        let name = unqualified(word);
+        let tool = advertised_names().find(|tool| name.eq_ignore_ascii_case(tool))?;
+        let file = file_stem(&prose[..at], &prose[at + word.len()..]);
+        (!file).then_some(tool)
+    })
+}
+
+// Markdown emphasis and the MCP client prefix can both contain underscores.
+fn unqualified(word: &str) -> &str {
+    let name =
+        if word.starts_with('_') && word.ends_with('_') { word.trim_matches('_') } else { word };
+    name.strip_prefix("mcp__").and_then(|s| s.rsplit("__").next()).unwrap_or(name)
+}
+
+// A concrete file can have the same stem as a tool. Keep checking dotted calls.
+fn file_stem(before: &str, after: &str) -> bool {
+    let Some(extension) = after.strip_prefix('.') else { return false };
+    if !extension.starts_with(char::is_alphanumeric) {
+        return false;
+    }
+    let rest = extension.trim_start_matches(|c| text::is_letter(c) || matches!(c, '-' | '.'));
+    before.ends_with('/') || (before.ends_with('`') && rest.starts_with('`'))
+}
 
 /// All tools, for one repository or for any.
 pub struct Toolbox {
@@ -57,13 +136,22 @@ pub struct Toolbox {
     directory: Option<PathBuf>,
     cache: Cache,
     navigator: Navigator,
+    search: Lookup,
+    /// All operations from this client share one log queue.
+    pub journal: Journal,
 }
 
 impl Toolbox {
     /// That of the repository `directory` is in, or of any. Downloads are kept in `cache`.
     #[must_use]
     pub const fn new(directory: Option<PathBuf>, cache: Cache) -> Self {
-        Self { directory, cache, navigator: Navigator::new() }
+        Self {
+            directory,
+            cache,
+            navigator: Navigator::new(),
+            search: Lookup::new(),
+            journal: Journal::new(Origin::Mcp),
+        }
     }
 
     /// Every tool.
@@ -102,20 +190,18 @@ impl Toolbox {
         &self,
         name: &str,
     ) -> Option<impl FnOnce(Map<String, Value>) -> error::Result<String> + '_> {
-        let entry = PUBLIC.iter().find(|(tool, _)| tool.name == name)?;
+        let (tool, family) = PUBLIC.iter().find(|(tool, _)| tool.name == name)?;
         Some(move |mut arguments: Map<String, Value>| {
             let directory = self.directory(&mut arguments)?;
-            self.dispatch(entry, &directory, arguments).map_err(error::Error::from)
+            let invocation = Invocation { tool, family: *family, directory: &directory, arguments };
+            self.journal.record(&directory, &tool.name, |target| {
+                self.dispatch(invocation, target).map_err(error::Error::from)
+            })
         })
     }
 
-    fn dispatch(
-        &self,
-        entry: &(Tool, Family),
-        directory: &Path,
-        arguments: Map<String, Value>,
-    ) -> Result<String> {
-        let (tool, family) = entry;
+    fn dispatch(&self, invocation: Invocation<'_>, target: &mut Target) -> Result<String> {
+        let Invocation { tool, family, directory, arguments } = invocation;
         match family {
             Family::Code => {
                 let query: Navigation = tool.decode(arguments)?;
@@ -127,15 +213,34 @@ impl Toolbox {
             }
             Family::Docs => {
                 let query: crate::Docs = tool.decode(arguments)?;
-                Ok(serde_json::to_string(&query.answer(&workflow::root(directory)?)?)?)
+                let answer = query.answer(&workflow::root(directory)?)?;
+                target.link(&answer);
+                Ok(serde_json::to_string(&answer)?)
             }
             Family::Annotations => {
                 let query: crate::Annotations = tool.decode(arguments)?;
                 Ok(serde_json::to_string(&query.answer(&workflow::root(directory)?)?)?)
             }
             Family::Workflow => {
-                let query: workflow::Question = tool.decode(arguments)?;
-                Ok(serde_json::to_string(&query.answer(directory)?)?)
+                let query: Question = tool.decode(arguments)?;
+                if let Question::WorkflowMark { run, position, .. } = &query {
+                    target.run = Some(*run);
+                    target.position = i64::try_from(*position).ok();
+                }
+                let answer = query.answer(directory)?;
+                target.link(&answer);
+                Ok(serde_json::to_string(&answer)?)
+            }
+            Family::Catalog => {
+                let action: Operation = tool.decode(arguments)?;
+                if let Operation::Save { item } = &action {
+                    validate_task_prose(item)?;
+                }
+                Ok(serde_json::to_string(&action.answer(directory)?)?)
+            }
+            Family::Search => {
+                let search = tool.decode(arguments)?;
+                Ok(serde_json::to_string(&self.search.answer(directory, &self.cache, search)?)?)
             }
         }
     }

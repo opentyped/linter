@@ -1,0 +1,19 @@
+[package]
+name = "rule-wrapper"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Private Rust free functions that only forward arguments"
+
+[lib]
+name = "wrapper"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+sdk.workspace = true
+syn = { workspace = true, features = ["full"] }
+
+[lints]
+workspace = true

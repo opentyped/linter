@@ -1,0 +1,15 @@
+body: |
+  # Decide what belongs in one domain
+
+  - Group user outcomes that share a rule and change for the same reason. Name each group
+    in the user's vocabulary. Give it a decision it owns and a nearby decision it must refuse.
+  - Try the narrower and wider names. A lone digest operation can live under `crypto` alongside
+    signing and key handling. Keep `hash` separate when callers need a family of digest
+    operations with its own contract. One function by itself seldom warrants a domain.
+    If only one digest is needed, use the library directly.
+  - Split when one rule can change without consulting the other. Merge parts that always
+    change together. If each needs the other's internals, look for a missing shared concept.
+    A domain may stay inside one process.
+  - Show the user the competing splits, a real request and the effect of each choice.
+    Ask who owns the disputed outcome and what must survive removal. Repeat until every
+    requirement has one accountable owner. Record the answer before naming types.

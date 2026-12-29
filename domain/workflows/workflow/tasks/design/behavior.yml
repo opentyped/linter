@@ -1,15 +1,21 @@
-description: Trace what callers see and what state survives each outcome.
-when: A change requires decisions about outcomes, state transitions or interactions.
-skills: [behavior/reliability, behavior/errors, structure/isolation]
-goal: |
-  Trace representative inputs through the proposed operations. At each decision show what
-  continues, what stops, what changes and what callers see. Explain failures and recovery.
-  Consider overlapping calls or retries only where the contract permits them. Distinguish
-  changed outcomes from guarantees that must hold. Predict behavior without changing code.
-done: >-
-  Return a predicted outcome for every relevant acceptance example, including visible
-  effects, resulting state and recovery after failure.
+description: "Predict the result and final state of each operation."
+when: "An operation may fail, change state or run more than once."
+skills:
+  - behavior/lifecycle
+  - behavior/reliability
+  - behavior/errors
+  - structure/isolation
+  - structure/transactions
+goal: |-
+  Identify the owner of each precondition and when it stops holding.
+  Trace each acceptance case from initial state through the proposed calls. Show the first
+  refusal, any effects that already happened and the result a caller receives.
+  Where retries or concurrent calls are allowed, trace one overlap and one lost response.
+  Separate promised changes from outcomes that must stay the same.
+done: |-
+  - **Deliverable** A trace per case showing input, initial state, decisions, visible result, final state and recovery.
+  - **Check** Every exit has an outcome. Every repair, retry or other effect appears in the caller’s contract. A retry or failure cannot silently duplicate a committed action.
 example: |-
-  - **Input** The server reserves evening seat A7 as `R4` for key `K9`. The reply is lost. Retries are allowed.
-  - **Action** Trace the same request key through a retry, then a different clerk's claim on A7.
-  - **Result** The retry returns `R4`. The other clerk sees `Taken`. Only one reservation exists, and the matinee is unaffected.
+  - **Input** `src/booking/reserve.rs` commits reservation R4 for evening seat A7 under key K9. The reply is lost.
+  - **Action** Trace a retry with K9 and a second clerk claiming the same seat under K10.
+  - **Result** The retry returns R4. K10 returns `Taken`. One reservation exists and A7 remains free for the matinee.

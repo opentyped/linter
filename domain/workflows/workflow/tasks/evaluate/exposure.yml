@@ -1,19 +1,18 @@
-description: "Find useful operations hidden among a module’s private functions."
-when: "The review covers module boundaries or decomposition."
+description: Find capabilities hidden among private functions.
+when: A review covers module boundaries or decomposition.
 skills: [structure/isolation, structure/interfaces, process/review, process/independence]
-goal: |
-  Count all functions per module and the share inaccessible to package users. Rank modules by that
-  share. Investigate every private majority and explain it even when justified.
-  For each private function, record inputs, shared argument groups, branches, callers and a
-  one-sentence purpose. Explain whether it belongs to its caller or provides a distinct
-  capability.
-  Group related helpers. Sketch each proposed owner, its operations, results and refusals. Show
-  how an independent consumer would call it and what information it needs. Leave visibility
-  unchanged.
-done: >-
-  Classify and justify every private function. For each module, list the functions behind each
-  hidden part, give an example use and explain which steps stay private.
+goal: |-
+  1. Count all functions in each module and the share inaccessible to package users. Rank modules by
+     that share. Explain every private majority, including justified ones.
+  2. For every private function, record its purpose, inputs, shared argument groups, branches and
+     callers. Decide whether it serves one caller’s sequence or offers a distinct operation.
+  3. Group related helpers. Sketch each candidate owner, its operations, results and refusals. Show
+     the inputs an independent consumer needs and how it would call the part. Leave visibility
+     unchanged.
+done: |-
+  - **Deliverable** Give the ranked module counts and a justified classification for every private function. List the helpers behind each proposed capability.
+  - **Check** Demonstrate each capability with a caller and a failure case. Explain which steps stay private and why.
 example: |-
-  - **Input** `csv/import` exposes only `importRows` among four functions. Preview needs quoted fields.
-  - **Action** Trace how import handles `"a,b"` and unclosed quotes. Compare the private helpers’ inputs and callers with preview’s needs.
-  - **Result** Three of four are private. `readField` and `skipQuote` share bytes and position. A cursor’s `nextField()` could return `a,b` or reject unclosed quotes for both callers. Only import needs `saveRow`.
+  - **Input** `src/csv/import.ts` exposes only `importRows` among four functions. Preview also needs to read quoted fields.
+  - **Action** Trace `"a,b"` and the unclosed field `"a,b` through the helpers. Compare their inputs and effects with what preview needs.
+  - **Result** Three of four functions are private. `readField` and `skipQuote` share bytes and position. A cursor’s `nextField()` can return `a,b` or `UnclosedQuote` for both callers. Only import needs `saveRow`.

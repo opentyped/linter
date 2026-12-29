@@ -32,6 +32,7 @@ after(() => window.happyDOM.close());
 const sha = 'ab'.repeat(32);
 const first = {
   id: 7,
+  scope: 'lines',
   path: 'src/bank.ts',
   start_line: 4,
   end_line: 6,
@@ -98,7 +99,8 @@ globalThis.fetch = async (req) => {
   if (state.write) return state.write.promise;
   state.rows = state.rows.filter((row) => row.id !== id);
   if (req.method === 'DELETE') return Response.json({ id });
-  const saved = { ...body, id: id || 11, revision: 'saved', stale: false };
+  const saved = { scope: 'lines', ...body, id: id || 11, revision: 'saved', stale: false };
+  delete saved.source_revision;
   state.rows.push(saved);
   return Response.json(saved);
 };
@@ -155,8 +157,8 @@ async function mount(t, hash = '#/annotations', rows = [first, stale]) {
 test('groups, stale filter and explicit review of the exact current lines', async (t) => {
   await mount(t);
   await until(() => find('mark'));
-  assert.equal(find('nav a[title="Docs"]').getAttribute('aria-current'), 'page');
-  assert.equal(find('[role=tab][aria-selected=true]').textContent, 'Annotations');
+  assert.equal(find('nav a[aria-current=page]').textContent, 'Annotations');
+  assert.equal(find('nav a[aria-current=page]').getAttribute('href'), '#/docs/annotations');
   assert.equal(find('mark').dataset.line, '4');
   assert.equal(find('mark').dataset.endLine, '6');
   assert.equal(document.querySelectorAll('aside details').length, 2);
@@ -179,7 +181,7 @@ test('groups, stale filter and explicit review of the exact current lines', asyn
   assert.equal(location.hash, '#/docs/annotations');
   assert.equal(button('Delete'), undefined);
   assert.equal(find('mark'), null);
-  const { stale: ignored, ...expected } = stale;
+  const { stale: ignored, scope, ...expected } = stale;
   assert.deepEqual(state.writes, [
     ['PUT', '/api/annotations/9', { ...expected, source_revision: sha }],
   ]);
@@ -407,23 +409,23 @@ test('group, note and line validation uses trimmed Unicode characters and inclus
   assert.equal(rangeError({ ...first, end_line: null }), undefined);
 });
 
-test('tool modes share the workspace, protect a filtered draft and confirm deletion by revision', async (t) => {
+test('tool modes share the workspace, protect an annotation draft and confirm deletion by revision', async (t) => {
   await mount(t, '#/tools/annotations_read');
   await until(() => find('mark'));
   assert.ok(find('a[href="#/docs/annotations/7"]'));
   assert.equal(button('+ New annotation') ?? button('Edit') ?? button('Delete'), undefined);
-  const tab = (name) => act(async () => find('a[href="#/tools/annotations_' + name + '"]').click());
-  await tab('save');
+  const tool = (name) =>
+    act(async () => find('a[href="#/tools/annotations_' + name + '"]').click());
+  await tool('save');
   await until(() => field('note'));
   assert.equal(button('Delete'), undefined);
   await change(field('note'), 'protected');
-  await change(find('.tool-strip input'), 'annotations_delete');
-  assert.equal(document.querySelectorAll('a[href="#/tools/annotations_save"]').length, 1);
-  await tab('delete');
+  assert.equal(find('nav a[aria-current=page]').getAttribute('href'), '#/tools/annotations_save');
+  await tool('delete');
   assert.equal(field('note').value, 'protected');
   assert.equal(state.prompts.length, 1);
   state.accept = true;
-  await tab('delete');
+  await tool('delete');
   await until(() => button('Delete'));
   assert.equal(button('Edit') ?? button('+ New annotation'), undefined);
   state.accept = false;
@@ -618,34 +620,28 @@ test('a pending create finishes before navigation and leaves a link to the saved
   assert.equal(unload(), false);
 });
 
-test('a refreshed tool list keeps one tab for a pinned name', async (t) => {
+test('a refreshed tool list keeps one selected sidebar link per tool', async (t) => {
   const { MemoryRouter } = await import('react-router');
-  const { Navigation } = await vite.ssrLoadModule('/src/route.ts');
-  const { Tools } = await vite.ssrLoadModule('/src/pages/tools/page.tsx');
+  const { ToolNavigation } = await vite.ssrLoadModule('/src/pages/tools/page.tsx');
   const root = createRoot(document.body);
   t.after(() => act(async () => root.unmount()));
-  const navigation = { active: { current: 'dirty' } };
   const render = () =>
     act(async () =>
       root.render(
         createElement(
           MemoryRouter,
           { initialEntries: ['/tools/code_expand'] },
-          createElement(
-            Navigation,
-            { value: navigation },
-            createElement(Tools, {
-              active: 'code_expand',
-              tools: { data: structuredClone(tools) },
-            }),
-          ),
+          createElement(ToolNavigation, {
+            active: 'code_expand',
+            tools: { data: structuredClone(tools) },
+          }),
         ),
       ),
     );
   await render();
-  await change(find('.tool-strip input'), 'expand');
   await render();
   assert.equal(document.querySelectorAll('a[href="/tools/code_expand"]').length, 1);
+  assert.equal(find('a[aria-current=page]').textContent, 'Read source');
 });
 
 test('failed deletion shows the updated note and requires a second confirmation', async (t) => {

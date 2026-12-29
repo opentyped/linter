@@ -14,8 +14,10 @@ pub enum Schema {
     Runs,
     /// Editable catalog and derived progress.
     Workflows,
-    /// Grouped notes on source ranges.
+    /// Grouped notes on lines, files or directories.
     Annotations,
+    /// Completed operations from all local clients.
+    Logs,
     /// Rebuildable code index and preserved search data.
     Index,
 }
@@ -33,6 +35,7 @@ impl Schema {
             Self::Runs => "runs",
             Self::Workflows => "workflows",
             Self::Annotations => "annotations",
+            Self::Logs => "logs",
             Self::Index => "index",
         };
         include_str!("../../../../../schema.sql")

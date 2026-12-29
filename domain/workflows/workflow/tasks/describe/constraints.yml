@@ -1,13 +1,14 @@
-description: "List the limits a solution must respect and where they apply."
-when: "Policy, compatibility or the operating environment could restrict the solution."
+description: Identify binding limits and where they apply.
+when: Policy, compatibility or operating conditions may restrict a design.
 skills: [purpose/requirements, process/review, process/asking, process/compliance]
-goal: |
-  Read the goal, architecture, supported versions and deployment rules. Identify required
-  data, external services, compatibility promises and cost limits. For a new project, use
-  the request and flag missing decisions. Leave solution choices open.
-done: >-
-  Give the source and scope of every binding limit. List unresolved decisions separately.
+goal: |-
+  1. Compare the brief with the agreed goal, architecture, supported versions and deployment rules. For a new project, use the request and flag missing decisions.
+  2. Trace data needs, external services, compatibility promises and cost limits to their sources. State who or what each limit covers. Leave solution choices open.
+  3. Keep evidence and internal restrictions with the coordinator. Only unavoidable external constraints belong in the sanitized blind brief.
+done: |-
+  - **Deliverable** A list of binding limits with their sources and scope, plus unresolved decisions.
+  - **Check** Each limit names the affected case and what would violate it. Assumptions remain distinct from obligations.
 example: |-
-  - **Input** A stock counter must work at depots with unreliable connections.
-  - **Action** Compare the field manual's offline guarantee with the storage policy for handhelds.
-  - **Result** The manual requires eight hours of offline counting at depots. The policy caps each handheld's queue at 64 MiB. Retention after sync is undecided.
+  - **Input** `docs/depot.md` promises eight hours of offline counting. A handheld queues 9 MiB of counts per hour.
+  - **Action** Compare eight hours of queued counts with the 64 MiB limit in the handheld storage policy. Check what happens after sync.
+  - **Result** Each handheld needs 72 MiB at that rate, 8 MiB over its limit. The policy leaves retention after sync undecided.

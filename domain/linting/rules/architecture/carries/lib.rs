@@ -1,10 +1,14 @@
-//! `carries`: the packages from outside that the manifests here may bring with them, through others
-//! of the project too. What only builds or tests them is not brought. An option of another is
-//! left out: whether it is on, the features of all who take it decide, and they are not followed.
+//! `carries`: restrict the external packages a manifest can pull in directly or through local
+//! dependencies.
 //!
 //! ```kdl
 //! carries "serde" "serde_json"
 //! ```
+//!
+//! List allowed package names or globs. The check follows local dependencies and reports each
+//! unlisted package once per starting manifest. It skips entries marked for builds, development,
+//! peers or indirect use. Optional dependencies count only on the starting manifest because the
+//! check does not evaluate feature flags.
 
 use std::collections::BTreeSet;
 

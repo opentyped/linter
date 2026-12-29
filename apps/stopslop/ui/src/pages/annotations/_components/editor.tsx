@@ -11,26 +11,39 @@ import {
   edit,
   locationOf,
   type Mode,
+  scopeOf,
   type Session,
   textError,
 } from '../model';
-import { Context, usePreview } from './context';
+import { Context, type usePreview } from './context';
 import { Fields } from './fields';
 
-type RefreshProps = { version: number; refresh: () => void };
+type PreviewProps = { source: ReturnType<typeof usePreview>; refresh: () => void };
 
-type ViewProps = RefreshProps & {
+type ViewProps = PreviewProps & {
   item: Annotation;
   mode: Mode;
   onEdit: (item: Annotation) => void;
   remove: (item: Annotation) => void;
 };
 
-function Review() {
+function reviewMessage(draft: Draft, base?: Annotation) {
+  const scope = scopeOf(draft.scope);
+  if (base && (base.path !== draft.path || scopeOf(base.scope) !== scope))
+    return 'Check this note against the new target before confirming.';
+  if (scope === 'lines')
+    return 'The file changed or is missing. Check this note and its range against the current source.';
+  // Unavailable targets have a single recovery message beside their path.
+  if (base && !base.source_revision?.trim()) return;
+  return `The ${scope} changed. Check this note against the current ${scope} before confirming.`;
+}
+
+function Review({ draft, base }: Pick<Session, 'draft' | 'base'>) {
+  const message = reviewMessage(draft, base);
+  if (!message) return null;
   return (
     <Alert severity="warning">
-      <strong>Needs review.</strong> The file changed or is missing. Check this note and its range
-      against the current source.
+      <strong>Needs review.</strong> {message}
     </Alert>
   );
 }
@@ -39,8 +52,7 @@ export function RunLink({ id }: { id?: number | null }) {
   return id ? <a href={runLink(id)}>Workflow run #{id}</a> : null;
 }
 
-export function View({ item, mode, onEdit, remove, version, refresh }: ViewProps) {
-  const source = usePreview(item, version);
+export function View({ item, mode, onEdit, remove, source, refresh }: ViewProps) {
   return (
     <>
       <LibraryHeader>
@@ -71,7 +83,7 @@ export function View({ item, mode, onEdit, remove, version, refresh }: ViewProps
         )}
       </LibraryHeader>
       <main>
-        {item.stale && <Review />}
+        {item.stale && <Review draft={item} base={item} />}
         <p>{item.note}</p>
         <Context {...{ source, refresh }} />
       </main>
@@ -79,7 +91,8 @@ export function View({ item, mode, onEdit, remove, version, refresh }: ViewProps
   );
 }
 
-type Props = RefreshProps & {
+type Props = PreviewProps & {
+  version: number;
   session: Session;
   incoming?: Annotation;
   change: (session: Session) => void;
@@ -92,7 +105,9 @@ type Props = RefreshProps & {
 function Conflict({ item, keep }: { item: Annotation; keep: () => void }) {
   return (
     <Alert severity="warning">
-      <strong>This annotation changed. Compare the latest version with your draft.</strong>
+      <strong>
+        The annotation or its target changed. Compare the latest version with your draft.
+      </strong>
       <p>
         {item.group} · {locationOf(item)} · {item.stale ? reviewLabel : 'Saved'}
       </p>
@@ -108,29 +123,27 @@ function needsReview(session: Session, incoming?: Annotation, revision?: string)
   return !!session.linkedRevision && !!revision && session.linkedRevision !== revision;
 }
 
-function status({ session, incoming, modified }: Props, revision?: string) {
+function status({ session, incoming, modified, source }: Props) {
   const { base, draft } = session;
   const conflict = incoming && base?.revision !== incoming.revision ? incoming : undefined;
-  const review = needsReview(session, incoming, revision);
+  const review = needsReview(session, incoming, source.revision);
   const issue = textError(draft);
   const ready = !base || (incoming && (review || modified));
-  return { conflict, review, issue, disabled: !ready || !!conflict || !revision || !!issue };
+  return { conflict, review, issue, disabled: !ready || !!conflict || !source.ready || !!issue };
 }
 
 export function Editor(props: Props) {
   const { session, change, open, submit, modified } = props;
-  const { version, refresh } = props;
+  const { source, refresh } = props;
   const { draft, base } = session;
-  const source = usePreview(draft, version);
-  const revision = source.data?.first.revision;
-  const { conflict, review, issue, disabled } = status(props, revision);
+  const { conflict, review, issue, disabled } = status(props);
 
   function update(patch: Partial<Draft>) {
     change({ ...session, draft: { ...draft, ...patch } });
   }
 
   function pick(line: number, extend: boolean) {
-    const first = extend ? draft.start_line : line;
+    const first = extend ? (draft.start_line ?? line) : line;
     update({ start_line: Math.min(first, line), end_line: Math.max(first, line) });
   }
 
@@ -150,8 +163,8 @@ export function Editor(props: Props) {
             }}
           />
         )}
-        {review && <Review />}
-        <Fields {...props} {...{ draft, update }} />
+        {review && !conflict && <Review draft={draft} base={base} />}
+        <Fields {...props} {...{ draft, update }} pathIssue={source.pathIssue} />
         <Context {...{ source, refresh, pick }} />
       </main>
       <LibraryFooter>
@@ -167,7 +180,7 @@ export function Editor(props: Props) {
           variant="contained"
           disabled={disabled}
           onClick={() => {
-            if (revision) submit(revision);
+            if (source.revision) submit(source.revision);
           }}
         >
           {review ? 'Confirm review' : 'Save annotation'}

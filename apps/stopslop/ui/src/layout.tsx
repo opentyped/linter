@@ -1,79 +1,159 @@
 import styled from '@emotion/styled';
 import Workflows from '@mui/icons-material/AccountTreeOutlined';
 import Skills from '@mui/icons-material/AutoStoriesOutlined';
-import DocsIcon from '@mui/icons-material/DescriptionOutlined';
+import Tasks from '@mui/icons-material/ChecklistOutlined';
+import Close from '@mui/icons-material/Close';
+import Annotations from '@mui/icons-material/CommentOutlined';
+import Documents from '@mui/icons-material/DescriptionOutlined';
 import Issues from '@mui/icons-material/ErrorOutlineOutlined';
 import GridView from '@mui/icons-material/GridView';
+import Runs from '@mui/icons-material/History';
 import Layers from '@mui/icons-material/LayersOutlined';
+import Menu from '@mui/icons-material/Menu';
+import HideList from '@mui/icons-material/MenuOpen';
 import Rules from '@mui/icons-material/Rule';
-import ToolsIcon from '@mui/icons-material/Terminal';
+import Templates from '@mui/icons-material/TextSnippetOutlined';
+import ShowList from '@mui/icons-material/ViewSidebarOutlined';
 import Button from '@mui/material/Button';
-import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import Drawer from '@mui/material/Drawer';
+import IconButton from '@mui/material/IconButton';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import type { MouseEvent, ReactNode, RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 
+import { libraryId } from './_components/library';
+import type { View } from './_components/studio/library';
+import { annotationsPath, documentsPath, templatesPath } from './api/routes';
+import { toolGroups } from './api/tools';
+import { type ToolList, ToolNavigation } from './pages/tools/page';
 import { useRoute } from './route';
 
-export const pages = [
-  ['overview', 'Overview', GridView],
-  ['layers', 'Layers', Layers],
-  ['rules', 'Rules', Rules],
-  ['issues', 'Issues', Issues],
-  ['tools', 'Tools', ToolsIcon],
-  ['docs', 'Docs', DocsIcon],
-  ['skills', 'Skills', Skills],
-  ['workflows', 'Workflows', Workflows],
+const project = [
+  ['/overview', 'Overview', GridView, 'overview'],
+  ['/layers', 'Layers', Layers, 'layers'],
+  ['/rules', 'Rules', Rules, 'rules'],
+  ['/issues', 'Issues', Issues, 'issues'],
 ] as const;
+
+const knowledge = [
+  [documentsPath, toolGroups.docs, Documents, 'docs'],
+  [annotationsPath, toolGroups.annotations, Annotations, 'docs'],
+  [templatesPath, 'Templates', Templates, 'docs'],
+] as const;
+
+const automation = [
+  ['/skills', 'Skills', Skills, 'skills'],
+  ['/tasks', 'Tasks', Tasks, 'workflows', 'task'],
+  ['/workflows', toolGroups.workflow, Workflows, 'workflows', 'workflow'],
+  ['/runs', 'Runs', Runs, 'workflows', 'run'],
+] as const;
+
+const groups = { Project: project, Knowledge: knowledge, Automation: automation };
+
+export const pages = [...project, ...knowledge, ...automation] as const;
 
 type LayoutProps = {
   page: string;
+  path: string;
   title: string;
   children: ReactNode;
+  tools: ToolList;
+  active?: string;
+  switchView: RefObject<((view: View) => void) | null>;
 };
+
+const narrow = '(max-width: 1000px)';
 
 const Frame = styled.div`
   height: 100dvh;
   display: grid;
-  grid-template-columns: 192px minmax(0, 1fr);
+  grid-template-columns: clamp(196px, 14vw, 216px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-
-  @media (max-width: 1000px) {
-    grid-template-columns: 62px minmax(0, 1fr);
+  @media ${narrow} {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    > header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      padding: 3px 8px;
+      min-height: 42px;
+    }
   }
 `;
 
 const Rail = styled.nav`
   background: var(--surface);
-
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  color: var(--ink);
+  height: 100%;
   border-right: 1px solid var(--line);
-  padding: 12px;
+  padding: 16px 10px;
   overflow: auto;
-  a.MuiButton-root {
-    justify-content: start;
-    gap: 12px;
-    min-height: 37px;
-    color: var(--soft);
-    font-size: 13px;
-    padding: 0 14px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  > button {
+    float: right;
+    margin: -8px 0;
   }
+  > [role='group'] + [role='group'] {
+    margin-top: clamp(12px, 2vh, 23px);
+  }
+  .group {
+    margin: 0 10px 5px;
+    color: var(--soft);
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 16px;
+    letter-spacing: 0.075em;
+    text-transform: uppercase;
+  }
+  .entry {
+    display: flex;
+    align-items: center;
+    border-radius: 7px;
+  }
+  .MuiButton-root {
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: clamp(31px, 4.1vh, 36px);
+    min-width: 0;
+    width: 100%;
+    color: var(--ink);
+    font-weight: 500;
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: left;
+    padding: 4px 9px;
+  }
+  .MuiButton-root:hover {
+    background: var(--plane);
+  }
+  .MuiButton-root svg {
+    font-size: 18px;
+    color: var(--soft);
+  }
+  .entry:has([aria-current]),
   a[aria-current].MuiButton-root {
     background: var(--selected);
+  }
+  a[aria-current].MuiButton-root,
+  a[aria-current] svg {
     color: var(--accent);
+    font-weight: 650;
   }
-  a[href='#/docs'] {
-    margin-top: 12px;
+  .MuiButtonBase-root:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
   }
-
-  @media (max-width: 1000px) {
-    padding: 12px 7px;
-    a.MuiButton-root {
-      min-width: 0;
-      justify-content: center;
-    }
-    span:not(.MuiTouchRipple-root) {
-      display: none;
+  @media ${narrow} {
+    width: min(264px, 88vw);
+  }
+  @media (pointer: coarse) {
+    .MuiButton-root {
+      min-height: 42px;
     }
   }
 `;
@@ -82,7 +162,9 @@ const Rail = styled.nav`
 const Viewport = styled.div`
   overflow: auto;
   min-width: 0;
-
+  &[data-list='hidden'] #${libraryId} {
+    display: none;
+  }
   & :where(.sheet) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -108,7 +190,6 @@ const Viewport = styled.div`
     text-decoration: underline;
   }
   & :where(.sheet) small,
-  & :where(.runner) p,
   & :where(.sheet) summary {
     color: var(--soft);
     font-size: 12px;
@@ -140,12 +221,6 @@ const Viewport = styled.div`
   & :where(.source) span:hover {
     background: var(--selected);
   }
-  & :where(.columns) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    align-items: start;
-  }
   & :where(.card) {
     background: var(--surface);
     border: 1px solid var(--line);
@@ -154,28 +229,10 @@ const Viewport = styled.div`
     overflow-wrap: anywhere;
     box-shadow: 0 2px 4px #14264204;
   }
-  & :where(.row) {
-    border-top: 1px solid var(--line);
-    margin-top: 10px;
-    padding-top: 10px;
-    line-height: 1.75;
-  }
-  & :where(.runner) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  & :where(.runner) .source {
-    max-height: 55vh;
-    background: var(--plane);
-  }
   & :where(.sheet) .MuiTabs-root {
     border-bottom: 1px solid var(--line);
   }
   @media (max-width: 760px) {
-    & :where(.columns) {
-      grid-template-columns: minmax(0, 1fr);
-    }
     & :where(.sheet) {
       padding: 12px;
       gap: 12px;
@@ -186,39 +243,157 @@ const Viewport = styled.div`
   }
 `;
 
-export function Layout({ page, title, children }: LayoutProps) {
+export function Layout({ children, ...props }: LayoutProps) {
+  const { page, title } = props;
+  const { session } = useRoute();
+  const navigate = useNavigate();
+  const [collapsed, hide] = useState<string>();
+  const expanded = collapsed !== session;
+  const label = expanded ? 'Hide list' : 'Show list';
+  const toggle = page === 'docs' && (
+    <IconButton
+      aria-label={label}
+      title={label}
+      size="small"
+      aria-expanded={expanded}
+      aria-controls={libraryId}
+      onClick={() => {
+        hide(expanded ? session : undefined);
+      }}
+    >
+      {expanded ? <HideList fontSize="small" /> : <ShowList fontSize="small" />}
+    </IconButton>
+  );
+
+  function follow(event: MouseEvent) {
+    const link = clickedLink(event);
+    if (!link || link.hash.startsWith('#//')) return;
+    event.preventDefault();
+    if (link.hash !== window.location.hash) void navigate(link.hash.slice(1));
+  }
+
   return (
     <Frame className="workspace">
-      <Sidebar page={page} />
-      <Viewport className="viewport" role="region" aria-label={title} key={page}>
+      <Sidebar {...props}>{toggle}</Sidebar>
+      <Viewport
+        className="viewport"
+        role="region"
+        aria-label={title}
+        key={page}
+        onClick={follow}
+        data-list={expanded ? 'visible' : 'hidden'}
+      >
         {children}
       </Viewport>
     </Frame>
   );
 }
 
-function Sidebar({ page }: Pick<LayoutProps, 'page'>) {
-  const { section, detail } = useRoute();
-  return (
-    <Rail className="rail" aria-label="Workspace">
-      {pages.map(([id, label, Icon]) => (
-        <Button
-          key={id}
-          component={Link}
-          to={`/${id}`}
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            // Replacing the same root would invalidate a pending editor selection.
-            if (section === id && (!detail || id === 'skills')) event.preventDefault();
-          }}
-          title={label}
-          aria-label={label}
-          aria-current={page === id ? 'page' : undefined}
-        >
-          <Icon fontSize="small" />
-          <span>{label}</span>
-        </Button>
+function clickedLink(event: MouseEvent) {
+  const { metaKey, ctrlKey, shiftKey, altKey } = event;
+  if (event.defaultPrevented || event.button !== 0 || metaKey || ctrlKey || shiftKey || altKey)
+    return;
+  if (event.target instanceof Element)
+    return event.target.closest<HTMLAnchorElement>('a[href^="#/"]:not([target]):not([download])');
+}
+
+function useSelect({ page, path, switchView }: LayoutProps, close: () => void) {
+  const { detail } = useRoute();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const paths = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (page !== 'docs') paths.current.clear();
+    else if (path === annotationsPath && pathname.endsWith('/new')) return;
+    else if (pathname.startsWith(path + '/') || pathname === path)
+      paths.current.set(path, pathname);
+  }, [page, path, pathname]);
+
+  const reset = detail && ['layers', 'rules', 'issues'].includes(page);
+  return (event: MouseEvent) => {
+    const link = clickedLink(event);
+    if (!link) return;
+    close();
+    const target = link.hash.slice(1);
+    const view = pages.find(([to]) => to === target)?.[4];
+    const remembered = paths.current.get(target);
+    if (view && switchView.current) {
+      event.preventDefault();
+      switchView.current(view);
+    } else if (link.hasAttribute('aria-current') && !reset) {
+      // Replacing the same root would invalidate a pending editor selection.
+      event.preventDefault();
+    } else if (remembered && remembered !== target) {
+      event.preventDefault();
+      void navigate(remembered);
+    }
+  };
+}
+
+function Sidebar(props: LayoutProps) {
+  const { title, path, children, tools, active } = props;
+  const mobile = useMediaQuery(narrow);
+  const [open, show] = useState(false);
+  const selected = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    selected.current?.scrollIntoView({ block: 'nearest' });
+  }, [path, mobile, open]);
+  const close = () => {
+    show(false);
+  };
+  const select = useSelect(props, close);
+  const rail = (
+    <Rail id="rail" className="rail" aria-label="Workspace" onClickCapture={select}>
+      {mobile && (
+        <IconButton aria-label="Close navigation" onClick={close}>
+          <Close fontSize="small" />
+        </IconButton>
+      )}
+      {Object.entries(groups).map(([group, entries]) => (
+        <div role="group" key={group} aria-label={group}>
+          <div className="group">{group}</div>
+          {entries.map(([to, label, Icon]) => (
+            <div className="entry" key={to}>
+              <Button
+                component={Link}
+                ref={path === to ? selected : undefined}
+                to={to}
+                title={label}
+                aria-current={path === to ? 'page' : undefined}
+              >
+                <Icon />
+                {label}
+              </Button>
+              {!mobile && path === to && children}
+            </div>
+          ))}
+        </div>
       ))}
+      <div role="group" aria-label="Tools">
+        <div className="group">Tools</div>
+        <ToolNavigation tools={tools} active={active} />
+      </div>
     </Rail>
+  );
+  if (!mobile) return rail;
+  return (
+    <>
+      <header>
+        <Button
+          startIcon={<Menu />}
+          aria-label={'Open navigation, ' + title}
+          aria-expanded={open}
+          onClick={() => {
+            show(true);
+          }}
+        >
+          {title}
+        </Button>
+        {children}
+      </header>
+      <Drawer open={open} onClose={close} slotProps={{ paper: { 'aria-labelledby': 'rail' } }}>
+        {rail}
+      </Drawer>
+    </>
   );
 }

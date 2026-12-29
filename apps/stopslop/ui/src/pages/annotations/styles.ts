@@ -86,14 +86,23 @@ export const Fields = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  &[data-range] {
-    grid-template-columns: minmax(0, 1fr) repeat(2, 110px);
+  &[data-scope] {
+    align-items: start;
+    grid-template-columns: 128px minmax(0, 1fr);
   }
-  @media (max-width: 920px) {
+  &[data-scope='lines'] {
+    grid-template-columns: 128px minmax(0, 1fr) repeat(2, 110px);
+  }
+  @container (max-width: 920px) {
     grid-template-columns: minmax(0, 1fr);
-    &[data-range] {
+    &[data-scope] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+  }
+  @container (max-width: 550px) {
+    &[data-scope] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      > :first-child {
+      > :nth-child(-n + 2) {
         grid-column: 1 / -1;
       }
     }

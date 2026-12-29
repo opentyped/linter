@@ -136,7 +136,7 @@ jobs:
       - name: Check the complete release before publishing
         shell: bash
         run: |
-          cp apps/mcp/plugin/install.sh dist/
+          cp install.sh dist/
           python3 apps/mcp/plugin/package.py "$GITHUB_REF_NAME" dist
           cd dist
           python3 - <<'PY'
@@ -157,25 +157,35 @@ jobs:
                   raise SystemExit(f"SHA-256 mismatch for {filename}")
               return data
 
-          languages = {p.name for p in Path(".").glob("*.toml")}
+          domain = Path("../domain")
+          expected = {f"rule-{p.name}.wasm" for p in domain.glob("linting/rules/*/*")}
+          expected.update(f"language-{p.name}" for p in domain.glob("parsing/languages/*.toml"))
+          expected.update(f"pack-{p.name}.wasm" for p in domain.glob("parsing/packs/*"))
+          assets = {p.name for p in Path(".").iterdir() if p.suffix in (".wasm", ".toml")}
+          if assets != expected:
+              raise SystemExit(f"Missing assets: {sorted(expected - assets)}, extra: {sorted(assets - expected)}")
+
           for entry in catalog["entries"]:
               name = entry["name"]
               if entry["subject"] != "language":
-                  verify(entry, "url", f"rule-{name}.wasm")
+                  filename = f"rule-{name}.wasm"
+                  assets.remove(filename)
+                  verify(entry, "url", filename)
                   continue
               filename = f"language-{name}.toml"
-              languages.remove(filename)
+              assets.remove(filename)
               definition = verify(entry, "url", filename).decode()
               if entry["definition"] != definition:
                   raise SystemExit(f"Catalog definition differs for {name}")
-              source = Path(f"../domain/parsing/languages/{name}.toml")
+              source = domain / f"parsing/languages/{name}.toml"
               original = tomllib.loads(source.read_text()).get("package")
               package = tomllib.loads(definition).get("package")
               if original or package:
-                  module = original["module"]
-                  verify(package, "module", "pack-" + Path(module).name)
-          if languages:
-              raise SystemExit(f"Uncatalogued languages: {languages}")
+                  module = "pack-" + Path(original["module"]).name
+                  assets.discard(module)  # Languages can share a pack.
+                  verify(package, "module", module)
+          if assets:
+              raise SystemExit(f"Uncatalogued assets: {sorted(assets)}")
           PY
           for target in {x86_64,aarch64}-{unknown-linux-gnu,apple-darwin}; do
             test -s "stopslop-$target.tar.gz"

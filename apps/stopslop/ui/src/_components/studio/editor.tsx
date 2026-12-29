@@ -1,7 +1,5 @@
 import { Button } from '@mui/material';
-import { useState } from 'react';
-
-import { trimWhitespaceEnd } from '@/_components/markdown/whitespace';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { Fields } from './fields';
 import { Graph } from './graph';
@@ -9,16 +7,15 @@ import {
   blank,
   type Catalog,
   type Document,
-  exampleLabels,
   type Kind,
   part,
   records,
   type Step,
-  type Task,
   validId,
 } from './model';
 import { Start } from './runs';
 import * as S from './styles';
+import { consolidation, needsDesigner, taskIssue } from './task';
 
 type Props = {
   catalog: Catalog;
@@ -41,32 +38,62 @@ function stageIssue(steps: Step[]) {
   return '';
 }
 
-function taskIssue(task: Task) {
-  if (![task.description, task.when, task.goal, task.done].every((text) => text.trim()))
-    return 'Complete the description, when to use the task, instructions and completion criteria';
-  const lines = task.example
-    .split('\n')
-    .map((line) => trimWhitespaceEnd(line).replace(/^ {1,3}/u, ''))
-    .filter(Boolean);
-  if (
-    lines.length !== exampleLabels.length ||
-    !exampleLabels.every((label, i) => lines[i]?.startsWith(label + ' '))
-  )
-    return `Use three worked example bullets in order (${exampleLabels.join(', ')}). Indent with 0–3 spaces (no tabs). Add text after each label.`;
-  return '';
+function useDraft(base: Document, dirty: Props['dirty']) {
+  const [value, set] = useState(base);
+  const [resetVersion, bump] = useState(0);
+  const changed = JSON.stringify(value) !== JSON.stringify(base);
+  const previous = useRef(false);
+  useLayoutEffect(() => {
+    if (previous.current !== changed) {
+      previous.current = changed;
+      dirty(changed);
+    }
+  }, [changed, dirty]);
+
+  return {
+    value,
+    changed,
+    resetVersion,
+    reset: () => {
+      set(base);
+      bump((version) => version + 1);
+    },
+    change: (patch: Partial<Document>) => {
+      // Separate CodeMirror views can report changes in the same render batch.
+      set((current) => ({ ...current, ...patch }));
+    },
+  };
+}
+
+function DeleteDefinition({ original, kind, remove }: Pick<Props, 'original' | 'kind' | 'remove'>) {
+  const hint = useId();
+  if (!original) return null;
+  const reserved = kind === 'task' && original.id === consolidation;
+  return (
+    <>
+      {reserved && <small id={hint}>Required at the end of every stage</small>}
+      <Button
+        color="error"
+        disabled={reserved}
+        aria-describedby={reserved ? hint : undefined}
+        onClick={() => {
+          if (confirm('Delete ' + original.id + '?')) remove(original.id);
+        }}
+      >
+        Delete
+      </Button>
+    </>
+  );
 }
 
 export function Editor({ catalog, kind, original, group, save, remove, start, dirty }: Props) {
-  const base = original ?? blank(kind, group);
-  const [value, set] = useState(base);
-  const changed = JSON.stringify(value) !== JSON.stringify(base);
-  const change = (next: Document) => {
-    set(next);
-    dirty(JSON.stringify(next) !== JSON.stringify(base));
-  };
+  const { value, changed, change, reset, resetVersion } = useDraft(
+    original ?? blank(kind, group),
+    dirty,
+  );
   const workflow = 'steps' in value;
 
-  function validationMessage() {
+  function validate() {
     if (!validId(value.id, kind)) return 'Enter a valid name';
     if (!original && records(catalog, kind).some((item) => item.id === value.id))
       return 'Name already in use';
@@ -74,47 +101,35 @@ export function Editor({ catalog, kind, original, group, save, remove, start, di
     return workflow ? stageIssue(value.steps) : '';
   }
 
-  const issue = validationMessage();
-  const skills = catalog.skills.map((skill) => skill.id);
+  const hint = useId();
+  const issue = validate();
   const Container = workflow ? 'div' : S.Scroll;
   return (
     <S.Editor>
       <S.Bar>
         <h2>{original?.id ?? 'New ' + kind}</h2>
         <S.Actions>
-          {original && (
-            <Button
-              color="error"
-              onClick={() => {
-                if (confirm('Delete ' + original.id + '?')) remove(original.id);
-              }}
-            >
-              Delete
-            </Button>
-          )}
-          {changed && (
-            <Button
-              onClick={() => {
-                change(base);
-              }}
-            >
-              Reset
-            </Button>
-          )}
+          <DeleteDefinition {...{ original, kind, remove }} />
+          {changed && <Button onClick={reset}>Reset</Button>}
           <Button
             variant="contained"
+            aria-describedby={issue ? hint : undefined}
             disabled={!changed || !!issue}
             onClick={() => {
-              save(value);
+              save(
+                'goal' in value && needsDesigner(value.id) ? { ...value, delegate: true } : value,
+              );
             }}
           >
             Save {kind}
           </Button>
         </S.Actions>
       </S.Bar>
-      {issue && <S.Hint>{issue}</S.Hint>}
+      <S.Hint id={hint} aria-live="polite">
+        {issue}
+      </S.Hint>
       <Container>
-        <Fields {...{ kind, value, change, skills }} existing={!!original} />
+        <Fields {...{ kind, value, change, catalog, resetVersion }} existing={!!original} />
       </Container>
       {workflow && (
         <>
@@ -122,7 +137,7 @@ export function Editor({ catalog, kind, original, group, save, remove, start, di
             workflow={value}
             tasks={catalog.tasks}
             change={(steps) => {
-              change({ ...value, steps });
+              change({ steps });
             }}
           />
           {original && !changed ? (

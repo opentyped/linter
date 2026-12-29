@@ -1,29 +1,15 @@
-description: Decide which reusable operations to move, where they belong and which to defer.
-when: A review examines reuse, or a shared capability or duplicate needs an owner.
-skills:
-  - structure/packages
-  - structure/architecture
-  - process/selection
-  - process/refactoring
-  - process/review
-  - representation/naming
-goal: |
-  Group candidates by subject across the repository. Include earlier findings from this run.
-  Read prior notes for each subject with `annotations_read` and its exact `group`. Pass `next`
-  as `offset` for more pages. Recheck each range and caller before combining uses.
-  Prefer an existing owner or a suitable library. Propose a new package only for several useful
-  operations or a repeated need across packages. Otherwise defer and name the missing evidence.
-  For each viable subject, give a publication name and compare the nearest published library.
-  For a new general package, draft its description, give close examples inside and outside its
-  scope, and compare relevant Go and Rust library boundaries. Explain why the nearest library
-  falls short. List five plausible related operations without implementing speculative work.
-  Show concrete calls using the proposed name. Check that every consumer may import it.
-  Rank plans by scope. Show imports and callers after each move and the checks before removing
-  old code. Leave source edits and annotation writes to change tasks.
-done: >-
-  Return evidence and ordered moves for each group, or explain why it must wait. Each step
-  preserves dependency direction and leaves consumers working. A review stops at the plan.
+description: Group candidate operations by domain and concept, then choose a shared owner or defer.
+when: A package review, design or refactor identifies portable operations.
+skills: [representation/examples, structure/simplicity, structure/packages, structure/architecture, structure/modules, process/selection, process/refactoring]
+goal: |-
+  1. In a full package review verify one current note per candidate before grouping. Block on missing evidence. Plans and other workflows may use verified ranges or proposed calls. Group across source packages by destination domain, then concept. Split incompatible contracts within a concept.
+  2. Count distinct callers and independent needs. Compare success, failures, limits and side effects on the same examples. Try the standard library, existing packages and mature libraries first.
+  3. Choose reuse, extend, extract or defer. A new package needs independent demand or a cohesive family with a stable contract. Weigh imports, maintenance and migration against duplication removed. Defer a lone speculative helper.
+  4. Sketch the smallest public call, destination path, exclusions and allowed dependency direction. Order caller moves, duplicate removal and behavior checks for a separate refactor. Change no code.
+done: |-
+  - **Deliverable** A ranked decision per group with evidence IDs or plan ranges, distinct consumers, destination, example call, exclusions, costs and next step.
+  - **Check** Every candidate has one disposition. The proposed owner imports no product policy. Each deferred group names the evidence that would reopen it.
 example: |-
-  - **Input** Docs and Search separately map byte offsets to lines. Both may import `packages/position`.
-  - **Action** Check annotation 7 in `std/position`. Test both copies on `é\nx` and check whether the package already maps offsets.
-  - **Result** Both return line 2 for byte 3. Propose `position::line_at(bytes, 3) → 2`. Switch Docs, then Search. Remove each copy after matching tests. Leave anchors and ranking local.
+  - **Input** `domain/orders/quote.rs` and `domain/invoices/load.rs` independently read bounded files. Only Orders computes carrier weight.
+  - **Action** Compare both readers at 1,024 and 1,025 bytes for a 1,024-byte limit. Check existing libraries and who chooses each limit.
+  - **Result** Both reject overflow. Propose `packages/io::read_bounded(path, limit)` for Orders and Invoices. Keep limits local. Defer shipping until another product needs the same tariff contract.

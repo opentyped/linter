@@ -1,18 +1,19 @@
-description: "Check whether the whole package tree tells readers where each concept belongs."
-when: "The review covers how easily readers can navigate a package or larger tree."
-skills: [representation/naming, structure/concepts, process/compliance]
-goal: |
-  Use recorded path and name predictions. Ask fresh readers for missing predictions using only the
-  paths or qualified names, without tools, history or hints. Read each qualified name from package
-  to item. Group types by concept. Find directories mixing subjects, missing namespaces and
-  responsibilities that a rename alone cannot fix.
-  Propose a corrected tree. Describe each entry in one sentence and list the operations moving
-  with its concept. When available, call `arch_overview` with each
-  proposed file’s repository-relative path. Leave files in place.
-done: >-
-  Account for every flagged item in the tree. Explain how siblings differ and flag any blocked
-  placements.
+description: Check whether the package tree shows where each concept belongs.
+when: A review covers navigation across modules or packages.
+skills: [representation/naming, structure/concepts, structure/modules, process/independence, process/compliance]
+goal: |-
+  1. Reuse recorded path and name predictions. For missing readings, give one fresh reader only paths
+     and another only qualified names from package to item. Withhold tools, history and hints. Block
+     if required readings are unavailable.
+  2. Record predictions before comparing them with public organization. Group types by concept. Trace
+     mixed subjects, missing namespaces and misplaced responsibilities to their consumers.
+  3. Sketch a corrected tree. Describe each entry in one sentence, distinguish siblings and list
+     operations that move together. Check each proposed file against the language layout and any
+     placement rules. Leave files in place.
+done: |-
+  - **Deliverable** Give the proposed tree and a keep, move, split or remove decision for each flagged item, with the predictions and evidence behind it.
+  - **Check** Account for every flagged item, name any blocked placement and show how readers can locate each operation after the change.
 example: |-
-  - **Input** `shop/orders` contains `Address`, `ShippingLabel` and `ContactAddress`.
-  - **Action** Compare readers’ predictions with the addresses used by `printLabel` and `taxRegion`. Sketch a tree that separates their responsibilities.
-  - **Result** Readers expected delivery throughout. A rename leaves tax rules in orders. `shop/shipping/` should own delivery addresses and labels, `shop/billing/` invoice addresses and tax regions. `shop/orders/` links them.
+  - **Input** `shop/orders/address.ts` groups `Address`, `ShippingLabel` and `ContactAddress`. A customer ships to Oregon and receives invoices in Nevada.
+  - **Action** Record separate predictions from paths alone and names alone. Trace which address `printLabel` and `taxRegion` read.
+  - **Result** Both readers expected delivery data. `printLabel` uses Oregon and `taxRegion` uses Nevada. Move delivery addresses and labels to `shop/shipping/` and invoice addresses and tax regions to `shop/billing/`. Orders link the two.

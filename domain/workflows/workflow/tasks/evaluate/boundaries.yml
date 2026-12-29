@@ -1,0 +1,41 @@
+description: "Verify the finished feature against the agreed boundaries and current requirements."
+when: "After behavior checks and before reporting a feature, fix or refactor complete."
+skills:
+  - structure/simplicity
+  - behavior/lifecycle
+  - structure/auditability
+  - structure/services
+  - structure/domains
+  - structure/flow
+  - structure/isolation
+  - structure/removal
+  - structure/extension
+  - process/independence
+  - process/review
+  - process/testing
+goal: |-
+  1. Compare the latest acceptance cases with the original brief. A changed requirement
+     blocks completion. Preserve the current design and evidence. Restart from the revised
+     brief with fresh readers. Compare all versions only after the new designs are sealed.
+  2. Trace the delivered branches from entry point to callers, models, packages and clients.
+     Check every changed file, signature, private helper and import against the chosen map.
+  3. Try another sibling and trace the removal of one real feature. Account for all owned
+     wiring, settings, schemas, tests, clients and documentation. Verify shared callers and
+     data survive. Remove one transport on paper and trace every remaining public call.
+     Record evidence without deleting live functionality as an experiment.
+
+  4. Write the simplicity review in the run document. Compare every changed path and
+     signature with the Goal, including deletions, unrelated edits and comments. Record
+     the outside reading, a shorter name or design tried and what the simpler version loses.
+     List each keep, simplify, separate or remove decision. Recheck the final diff.
+  5. For each changed domain or executable, compare the unaided predictions with the
+     shortest trace to the decision. Verify success and failure against visible output
+     and persistent state. Flag every unexplained effect. Check who owns setup and
+     which later calls repeat it without a requirement.
+done: |-
+  - **Deliverable** An actual-versus-agreed map, a verdict on each changed boundary, added and removed file lists, and the tests supporting each surviving guarantee.
+  - **Check** Every requirement has one owner and a passing check. No unapproved edge, unexplained helper, stranded artifact or unresolved requirement remains. The review covers all changed paths and signatures. A surprising write or external call needs a revised contract and fresh reading.
+example: |-
+  - **Input** `src/receipts/pdf.rs` was removed. Customers still need email receipts. An old format option remains in `src/cli.rs`.
+  - **Action** Trace PDF selection from startup. List its flag, handler and tests. Send one email receipt and check whether the retired option is still advertised.
+  - **Result** Email succeeds but the flag still accepts PDF. Keep the review open until the flag and its exclusive tests are gone and email still works.

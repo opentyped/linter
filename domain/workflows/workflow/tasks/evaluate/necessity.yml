@@ -1,18 +1,41 @@
-description: "Identify options and behavior with no demonstrated user need."
-when: "The review covers excess functionality or maintenance cost."
-skills: [process/migrations, structure/simplicity, process/review, structure/concepts, representation/code]
-goal: |
-  State the minimum requirements. Inventory each file’s options, modes, caches, fallbacks,
-  formats, parameters and special cases. Trace each to a guarantee, measurement or caller serving
-  a user. Preserve uncertain cases for investigation.
-  Count the concepts and state a reader must track across functions. Rank files by that burden.
-  Separate essential domain rules from unsupported features or parameters. For each proposed
-  removal, show the code, tests and branches saved and what users would lose. Do not remove
-  anything.
-done: >-
-  Classify each item as required, unsupported or uncertain. For each difficult file, propose a
-  simpler version or explain why its complexity is essential.
+description: Identify behavior and options with no demonstrated user need.
+when: A review covers excess functionality or maintenance cost.
+skills:
+  - behavior/lifecycle
+  - purpose/perspective
+  - structure/auditability
+  - purpose/value
+  - process/migrations
+  - process/configuration
+  - structure/simplicity
+  - process/review
+  - structure/concepts
+  - representation/code
+  - process/asking
+  - structure/removal
+  - structure/ports
+goal: |-
+  1. For a removal annotation, verify the exact target and its current owner. Compare removing
+     the abstraction with retiring its behavior. Ask which outcome must survive. If uncertain,
+     block the cut. A superseded or missing target still needs a check of its former callers.
+  2. Use the current Goal or confirmed interview. State the minimum for this stage. Inventory each file’s options, modes, formats, parameters,
+     caches, fallbacks and special cases. Include settings supplied at startup.
+  3. Trace each item to a public guarantee, user need, actual caller or measurement.
+     Flag consumers repeating setup or checking a guarantee no intervening event can break. Preserve
+     uncertain cases for investigation. Check external commitments before proposing removal.
+  4. Count the concepts and state values a reader tracks across functions. Rank files by that burden.
+     Separate essential rules from unsupported choices. Estimate the code, tests and branches each
+     removal saves and what users would lose.
+  5. For a scope review, reconcile every inventory row with a promised outcome. Compare
+     handwritten lines and file counts with package totals. Investigate dominant features,
+     duplicate validation, speculative options and unused paths. Subtract shared costs and
+     retain safeguards where removing a check permits a harmful input. Compare actual use,
+     support burden, transition cost and credible future demand. Identify the smallest safe
+     version and the evidence that would justify restoring each proposed cut.
+done: |-
+  - **Deliverable** Classify each item as keep, simplify, propose removal or investigate. Propose a simpler version of each difficult file or explain its essential complexity.
+  - **Check** Cite evidence for each decision, give a preservation test for each proposed cut and list missing evidence. Leave all behavior in place.
 example: |-
-  - **Input** `export.ts` offers CSV and XML and caches output. Only CSV downloads are supported.
-  - **Action** Trace both formats through callers and tests. Look for measurements that justify caching.
-  - **Result** Both callers request CSV. Only a serializer test requests XML. Removing XML saves one encoder, one branch and one test without affecting downloads. Keep the cache pending timing evidence.
+  - **Input** `src/users/repository.rs` has a review note saying “This should not exist”. Registration and import both call its one-line insert.
+  - **Action** Ask whether creating users must remain possible. Trace both writes and their rollback behavior. Compare retaining the wrapper with calling `user::db::insert`.
+  - **Result** The user needs both callers. Propose retiring only the wrapper. Keep the table, model and transaction. A failed profile write must still leave no user row.

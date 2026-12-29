@@ -1,18 +1,25 @@
-description: Draw the corrected dependency graph and plan how to reach it.
-when: A review examines dependencies, a boundary changes or a disputed dependency needs repair.
-skills: [structure/architecture, process/refactoring, process/compliance]
-goal: |
-  Trace the intended dependencies from entrypoints through packages, modules and types.
-  For each wrong edge, propose a move, merge, extracted concept or dependency supplied by
-  the caller. Show how each cycle disappears. If the graph is sound, show which properties
-  hold and why it needs no changes.
-  Even in an assessment, order the steps so each builds and consumers keep working. Name a
-  check for each step. Suggest enforceable `uses`, `flow` and `cycles` rules where supported.
-  Leave policy edits to explicit setup or policy work.
-done: >-
-  Return the target graph and a check for each move. Justify each exception. Show that
-  the target has no cycles at any affected level and account for every disputed edge.
+description: "Propose an acyclic import graph and a safe order for correcting wrong edges."
+when: "A dependency crosses a boundary or the architecture needs an import policy."
+skills:
+  - structure/services
+  - structure/architecture
+  - structure/packages
+  - structure/modules
+  - process/refactoring
+  - process/compliance
+  - structure/flow
+goal: |-
+  Draw actual and intended imports from entry points to packages, modules and types.
+  For each disputed edge identify the value or contract that creates it. Decide whether
+  to move the owner, merge inseparable parts, extract a shared concept or supply a dependency
+  from the caller. Specify which imports to allow and reject for future siblings.
+  Draw service calls separately, including callbacks across transports. Break each cycle
+  before selecting the binaries that run these operations.
+  Plan each transition so the affected consumers build. Keep policy changes separate.
+done: |-
+  - **Deliverable** An ordered import graph, service calls where applicable and one change, check or justified exception per disputed edge.
+  - **Check** Every edge has a permitted direction. Trace each previous cycle to its break point and verify that the remaining callers still have a path.
 example: |-
-  - **Input** `api` calls `booking.reserve`, but booking returns `api.Response`. The imports form a cycle.
-  - **Action** Trace a taken seat to HTTP 409. Only the handler needs the status code.
-  - **Result** First build a booking result with a `Taken` case. Then switch the handler and drop the reverse import together. The target is `api → booking` with the same 409 response.
+  - **Input** `src/booking.rs` returns an HTTP response from `src/api.rs`, which imports booking.
+  - **Action** Trace a rejected claim. Identify who needs the HTTP status and who owns the rejection.
+  - **Result** Booking returns `Taken`. The API alone maps it to 409. The remaining edge is `api → booking` and neither module imports itself indirectly.

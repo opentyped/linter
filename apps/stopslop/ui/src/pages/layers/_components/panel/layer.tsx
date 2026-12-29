@@ -1,51 +1,56 @@
-import type { Layout } from '@/pages/layers/_components/map/layout';
-import type { Box } from '@/pages/layers/_components/map/tree';
+import type { Layout } from '../map/layout';
+import type { Box } from '../map/tree';
+import { List } from './list';
 
 type Props = { layout: Layout; onSelect: (key: string) => void };
 
-/** The map in words: each layer and what it uses, the topmost first. */
 export function Layers({ layout, onSelect }: Props) {
-  const { root, flows, up } = layout;
-  const boxes = root.boxes.toSorted((a, b) => a.y - b.y || a.x - b.x);
+  const { boxes, flows, up } = layout;
   const against = [...up].sort((a, b) => b.count - a.count);
+  const uses = Map.groupBy(flows, (flow) => flow.from);
   return (
     <section>
-      <h2>{against.length ? 'Layers that use one above them' : 'No layer uses one above it'}</h2>
-      <ul className="rows">
-        {against.map(({ from, to, count }) => (
-          <li key={`${from.key} ${to.key}`}>
-            <button
-              onClick={() => {
-                onSelect(from.key);
-              }}
-            >
-              <b className="against">{from.name}</b> uses {to.name} {count}×
-            </button>
-          </li>
-        ))}
-      </ul>
-      <h3>From the top down</h3>
-      <ul className="rows layers">
-        {boxes.map((box) => {
-          const uses = flows.filter((flow) => flow.from === box).sort((a, b) => b.count - a.count);
-          return (
-            <li key={box.key}>
+      <p>
+        Groups contain source files. Larger tiles represent longer files. Arrows point to
+        dependencies.
+      </p>
+      {!!against.length && (
+        <>
+          <h3>References against layer order</h3>
+          <List items={against} size={44}>
+            {({ from, to, count }) => (
               <button
                 onClick={() => {
-                  onSelect(box.key);
+                  onSelect(from.key);
                 }}
               >
-                <b>{box.name}</b> {contents(box)}
-                <p>
-                  {uses.length
-                    ? `uses ${uses.map((flow) => flow.to.name).join(', ')}`
-                    : 'uses nothing here'}
-                </p>
+                <strong className="against">{from.name}</strong> uses {to.name} {count}×
               </button>
-            </li>
+            )}
+          </List>
+        </>
+      )}
+      <h3>
+        Groups <span>{boxes.length}</span>
+      </h3>
+      <List items={boxes} size={52}>
+        {(box) => {
+          const dependencies = uses.get(box)?.sort((a, b) => b.count - a.count) ?? [];
+          return (
+            <button
+              style={{ paddingLeft: 8 + Math.min(box.depth - 1, 5) * 12 }}
+              onClick={() => {
+                onSelect(box.key);
+              }}
+            >
+              <strong>{box.name}</strong> · {contents(box)}
+              {!!dependencies.length && (
+                <p>Uses {dependencies.map((flow) => flow.to.name).join(', ')}</p>
+              )}
+            </button>
           );
-        })}
-      </ul>
+        }}
+      </List>
     </section>
   );
 }

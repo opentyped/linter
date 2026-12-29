@@ -5,10 +5,13 @@ export type LoadingLabel = `${string}…`;
 
 export const progress = {
   annotation: 'Loading annotation…',
+  annotationSearch: 'Searching annotations…',
   catalog: 'Loading catalog…',
+  catalogSearch: 'Searching catalog…',
+  documents: 'Loading documents…',
+  documentSearch: 'Searching documents…',
   files: 'Loading files…',
   issues: 'Checking issues…',
-  packages: 'Loading packages…',
   run: 'Loading run…',
   runs: 'Loading runs…',
   source: 'Loading source…',
