@@ -65,12 +65,18 @@ text = '''
 ((interface_declaration (modifier) @public) (#eq? @public "public"))
 ((enum_declaration (modifier) @public) (#eq? @public "public"))
 ((delegate_declaration (modifier) @public) (#eq? @public "public"))
-((method_declaration (modifier) @public) (#eq? @public "public"))
-((constructor_declaration (modifier) @public) (#eq? @public "public"))
-((property_declaration (modifier) @public) (#eq? @public "public"))
-((field_declaration (modifier) @public (variable_declaration (variable_declarator) @of)) (#eq? @public "public"))
-((event_field_declaration (modifier) @public (variable_declaration (variable_declarator) @of)) (#eq? @public "public"))
+(field_declaration (modifier ["public" @public "protected" @restricted "internal" @restricted])
+  (variable_declaration (variable_declarator) @of))
+(event_field_declaration (modifier ["public" @public "protected" @restricted "internal" @restricted])
+  (variable_declaration (variable_declarator) @of))
 (interface_declaration body: (declaration_list [(method_declaration) (property_declaration)] @public))
+; In either order, private protected still allows callers in derived classes.
+(property_declaration (modifier "private")) @private
+(property_declaration (modifier ["public" @public "protected" @restricted "internal" @restricted]))
+(method_declaration (modifier "private")) @private
+(method_declaration (modifier ["public" @public "protected" @restricted "internal" @restricted]))
+(constructor_declaration (modifier ["public" @public "protected" @restricted "internal" @restricted]))
+(method_declaration (explicit_interface_specifier) @restricted)
 (class_declaration (attribute_list (attribute) @attribute)) @of
 (record_declaration (attribute_list (attribute) @attribute)) @of
 (struct_declaration (attribute_list (attribute) @attribute)) @of

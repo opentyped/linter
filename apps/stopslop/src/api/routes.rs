@@ -1,6 +1,7 @@
 mod annotations;
 mod architecture;
 mod catalog;
+mod descriptions;
 mod docs;
 mod logs;
 mod map;
@@ -20,6 +21,7 @@ pub(super) fn all() -> Resources {
         .merge(annotations::routes())
         .merge(architecture::routes())
         .merge(catalog::routes())
+        .merge(descriptions::routes())
         .merge(docs::routes())
         .merge(templates::routes())
         .merge(run::routes())

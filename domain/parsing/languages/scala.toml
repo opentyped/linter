@@ -93,14 +93,16 @@ text = '''
   (package_clause) (package_object) (object_definition) (class_definition) (trait_definition) (enum_definition)
   (simple_enum_case) (full_enum_case) (type_definition) (function_definition) (function_declaration)
   (val_definition) (var_definition) (val_declaration) (var_declaration)
-] @public
-(val_definition pattern: (identifiers (identifier) @public))
+] @public @of
+(val_definition pattern: (identifiers (identifier) @public @of))
 ; What a class is made of is its own, unless it says so or is a case.
 (class_parameter ["val" "var"]) @public
 (class_definition "case" (class_parameters (class_parameter) @public))
 (full_enum_case (class_parameters (class_parameter) @public))
-(modifiers (access_modifier) @private)
-(class_parameter (modifiers (access_modifier) @private))
+(_ (modifiers (access_modifier ["private" @private "protected" @restricted]))) @of
+; A named scope widens access, but private[this] does not.
+((_ (modifiers (access_modifier "private" (access_qualifier (identifier) @restricted)))) @of
+  (#not-eq? @restricted "this"))
 (annotation) @attribute
 
 (extends_clause type: (_) @implements)
@@ -122,6 +124,7 @@ text = '''
 (lambda_expression) @closure
 (call_expression arguments: (case_block) @closure)
 (call_expression function: (_) arguments: (_) @arguments) @call
+(call_expression function: (generic_function function: (_) @name)) @call
 (instance_expression) @call
 (return_expression) @return
 [(string) (interpolated_string_expression) (character_literal) (integer_literal) (floating_point_literal) (boolean_literal) (null_literal)] @literal
@@ -147,7 +150,12 @@ text = '''
 (type_identifier) @reference.type
 (stable_type_identifier) @reference.type
 (expression/identifier) @reference
-(field_expression value: (identifier)) @reference
+(call_expression function: (identifier) @reference)
+(generic_function function: (identifier) @reference)
+((field_expression value: (identifier) @_owner) @reference
+ (#not-eq? @_owner "this"))
+((field_expression value: (identifier) @_self field: [(identifier) (operator_identifier)] @reference.member)
+ (#eq? @_self "this"))
 (field_expression value: (field_expression)) @reference
 (annotation name: (_) @reference.type)
 (case_class_pattern type: (_) @reference.type)

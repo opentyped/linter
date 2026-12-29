@@ -2,6 +2,7 @@
 use super::{STOPSLOP, http::Api};
 use anyhow::{Context as _, Result, ensure};
 use serde_json::{Value, json};
+use spec::{Lock, Spec, Stored as _};
 use std::{
     fs,
     io::Write as _,
@@ -156,7 +157,11 @@ fn interview(api: &Api<'_>, root: &Path, name: &str, approval: Approval) -> Resu
             }
             "change/specification" => {
                 ensure!(approved, "reached application without CLI approval");
-                apply_spec(api, root, id)?;
+                apply_spec(api, root, id, position)?;
+                let writer = arch::SpecWriter::acquire(root)?;
+                let conflict = api.ask("POST", "run/mark", &mark, 503)?;
+                assert_eq!(conflict["kind"], "unavailable");
+                drop(writer);
                 api.ask("POST", "run/mark", &mark, 200)?;
                 return Ok(());
             }
@@ -168,20 +173,75 @@ fn interview(api: &Api<'_>, root: &Path, name: &str, approval: Approval) -> Resu
     anyhow::bail!("setup never reached change/specification")
 }
 
-fn apply_spec(api: &Api<'_>, root: &Path, id: i64) -> Result<()> {
-    assert!(!root.join("stopslop/stopslop.spec").exists());
+fn assert_unpublished(root: &Path) -> Result<()> {
+    assert!(!root.join(Spec::FILE).try_exists()?);
+    let proposal = arch::Arch::proposed(root, &download::Cache::locate()?, SPEC.into())?;
+    assert!(proposal.read::<Lock>()?.is_none());
+    Ok(())
+}
+
+fn apply_spec(api: &Api<'_>, root: &Path, id: i64, position: u64) -> Result<()> {
+    let path = root.join(Spec::FILE);
+    assert_unpublished(root)?;
     let before = api.ask("GET", "architecture", &Value::Null, 200)?;
     assert_eq!(before["locked"], false);
     assert_eq!(before["setup"], json!({"action":"resume","run":id}));
     assert_eq!(before["spec"], "");
-    let applied = api.ask("POST", "run/apply", &json!({"run":id}), 200)?;
+    fs::write(&path, "// external edit\r\n")?;
+    let request = json!({"run":id});
+    let conflict = api.ask("POST", "run/apply", &request, 409)?;
+    assert_eq!(conflict["kind"], "aborted");
+    assert_eq!(fs::read_to_string(&path)?, "// external edit\r\n");
+    fs::remove_file(&path)?;
+
+    let block = json!({"run":id,"position":position,"status":"blocked","note":"Awaiting review"});
+    let blocked = api.ask("POST", "run/mark", &block, 200)?;
+    let refused = api.ask("POST", "run/apply", &request, 422)?;
+    assert_eq!(refused["kind"], "failed_precondition");
+    assert_eq!(api.ask("GET", &format!("runs/{id}"), &Value::Null, 200)?, blocked);
+    assert_unpublished(root)?;
+
+    let resume = json!({"run":id,"position":position,"status":"active","note":"Review complete"});
+    api.ask("POST", "run/mark", &resume, 200)?;
+    let applied = api.ask("POST", "run/apply", &request, 200)?;
     assert_eq!(applied["id"], id);
     assert!(applied["items"].is_array());
-    assert_eq!(fs::read_to_string(root.join("stopslop/stopslop.spec"))?, SPEC);
+    api.ask("POST", "run/apply", &request, 200)?;
+    assert_eq!(fs::read_to_string(path)?, SPEC);
     let architecture = api.ask("GET", "architecture", &Value::Null, 200)?;
     assert_eq!(architecture["spec"], SPEC);
     assert_eq!(architecture["locked"], true);
     assert!(architecture.get("setup").is_none());
+    Ok(())
+}
+
+/// A matching legacy digest can cover a spec that fails today's declaration checks.
+#[test]
+fn rejects_incomplete_relock() -> Result<()> {
+    let project = super::repository("relock")?;
+    let root = project.path();
+    fs::create_dir(root.join("stopslop"))?;
+    let original = "   undeclared   \r\n";
+    let digest = "f8ce5527f4c17d1aa1160f11e5a249f6108b02333c7d200d9b30f1c027df1ee5";
+    let lock = format!("spec = \"{digest}\"\n");
+    fs::write(root.join(Spec::FILE), original)?;
+    fs::write(root.join(Lock::FILE), &lock)?;
+    let cache = download::Cache::locate()?;
+    let approved = arch::Arch::open(root, &cache)?.locked()??;
+    let mut commands = vec![vec!["fmt"]];
+    if arch::catalog::Catalog::own()?.is_some() {
+        commands.push(vec!["add", "uses"]);
+    }
+    for args in commands {
+        let output = Command::new(STOPSLOP).arg("-C").arg(root).args(args).output()?;
+        assert_eq!(output.status.code(), Some(2));
+        let error = String::from_utf8(output.stderr)?;
+        ensure!(error.contains("stopslop add undeclared"), "{error}");
+        assert_eq!(fs::read_to_string(root.join(Spec::FILE))?, original);
+        assert_eq!(fs::read_to_string(root.join(Lock::FILE))?, lock);
+        assert_eq!(arch::Arch::open(root, &cache)?.locked()??, approved);
+        assert!(!root.join(arch::DATABASE).exists());
+    }
     Ok(())
 }
 

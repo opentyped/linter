@@ -2,8 +2,7 @@
 
 use strum::VariantArray;
 
-use super::{Name, Renumber};
-use position::Point;
+use super::{Location, Name, Renumber};
 
 use crate::DeclarationId;
 
@@ -12,8 +11,8 @@ use crate::DeclarationId;
 pub struct Reference {
     /// The declaration it is in.
     pub declaration: DeclarationId,
-    /// Where it starts.
-    pub point: Point,
+    /// The original source, before resolution.
+    pub location: Location,
     /// What is named.
     pub name: Name,
     /// Whether this occurrence is the callee of a direct call.
@@ -22,8 +21,8 @@ pub struct Reference {
     pub role: Role,
     /// Where looking it up starts.
     pub start: Start,
-    /// For a method call, the number of value arguments. Otherwise how many generic arguments it is written with, where the language tells `Wallet<T>` from
-    /// `Wallet`.
+    /// For methods and members, the number of captured value arguments, if any.
+    /// For other names, the generic argument count where the language distinguishes it.
     pub arity: Option<usize>,
 }
 

@@ -207,8 +207,7 @@ fn references(index: &Index, found: &[Indexed]) -> Result<Vec<Reference>> {
 /// Tells `reference` of `to` by the first of `found` that is its user or holds it, and does not hold `to`.
 fn tell(found: &[Indexed], to: &Indexed, reference: &store::Reference) -> Option<Reference> {
     let store::Reference { by, line, .. } = reference;
-    let is_user = |from: &&Indexed| from.id == by.id || from.holds(by);
-    let from = found.iter().find(is_user).filter(|from| !from.holds(to))?;
+    let from = found.iter().find(|from| (from.id == by.id || from.holds(by)) && !from.holds(to))?;
     Some(Reference {
         user: from.name.clone(),
         used: to.name.clone(),

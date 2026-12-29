@@ -2,10 +2,13 @@
 
 use std::collections::HashMap;
 
-use lang::definition::{ModuleSystem, modules::Home};
+use lang::{
+    Language,
+    definition::{ModuleSystem, modules::Home},
+};
 use relative_path::{RelativePath, RelativePathBuf};
 
-use super::Place;
+use super::{Place, name};
 
 use crate::{FileId, unit::Units};
 
@@ -21,11 +24,21 @@ pub(crate) struct ModuleMap {
 }
 
 impl ModuleMap {
-    pub(crate) fn insert(&mut self, module: String, file: FileId) {
-        self.files.entry(module).or_default().push(file);
+    pub(super) fn record(&mut self, module: &str, id: FileId, path: Option<&str>) {
+        self.files.entry(module.to_owned()).or_default().push(id);
+        if let Some(path) = path {
+            self.record_path(path, id);
+        }
     }
 
-    pub(super) fn record_package(&mut self, module: &str, package: &str, file: FileId) {
+    pub(super) fn fallback(&mut self, id: FileId, language: &Language, path: &str) {
+        self.record_path(path, id);
+        let module = name::of(language, path, None);
+        self.files.entry(module).or_insert_with(|| vec![id]);
+    }
+
+    pub(super) fn record_package(&mut self, module: &str, package: Option<&str>, file: FileId) {
+        let Some(package) = package else { return };
         let packages = self.test_packages.entry(module.to_owned()).or_default();
         packages.entry(package.to_owned()).or_default().push(file);
     }
@@ -45,7 +58,7 @@ impl ModuleMap {
     }
 
     /// Implementations are recorded before the files describing them.
-    pub(crate) fn record_path(&mut self, path: &str, id: FileId) {
+    fn record_path(&mut self, path: &str, id: FileId) {
         self.paths.entry(path.to_owned()).or_insert(id);
     }
 

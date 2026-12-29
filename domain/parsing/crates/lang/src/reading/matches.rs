@@ -1,5 +1,6 @@
 //! What a dialect's query found in a tree.
 
+use anyhow::{Result, ensure};
 use position::{Span, Spans};
 use std::{
     cmp::Reverse,
@@ -9,7 +10,12 @@ use std::{
 use strum::VariantArray as _;
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
-use crate::{definition::Capture, dialect::Dialect, unit::reference::Role};
+use crate::{
+    definition::Capture,
+    dialect::Dialect,
+    text::callee_end,
+    unit::{piece::Shape, reference::Role},
+};
 
 /// One match of the query: what each capture of its pattern captured.
 pub(crate) struct Match<'t> {
@@ -29,6 +35,35 @@ impl<'t> Match<'t> {
     /// Whether it captured something as `capture`.
     pub(crate) fn has(&self, capture: Capture) -> bool {
         self.captures.iter().any(|(one, _)| *one == capture)
+    }
+
+    /// Calls and references read up to `@arguments`, which can be in a later sibling.
+    /// Explicit call names need no slice. Methods and members only count arguments.
+    pub(crate) fn check_arguments(&self, language: &str) -> Result<()> {
+        let Some(arguments) = self.get(Capture::Arguments) else { return Ok(()) };
+        let at = arguments.start_byte();
+        let end = callee_end(arguments);
+        let missing_arguments = arguments.is_missing();
+        let name = self.get(Capture::Name);
+        for &(capture, node) in &self.captures {
+            let (word, callee) = match capture {
+                Capture::Shape(Shape::Call) if name.is_none() => ("@call", node),
+                Capture::Reference(Role::Method | Role::Member) => continue,
+                Capture::Reference(Role::Selector) => ("@reference.selector", name.unwrap_or(node)),
+                Capture::Reference(_) => ("@reference", node),
+                _ => continue,
+            };
+            let start = callee.start_byte();
+            // Recovery can insert a missing name immediately before the arguments.
+            let recovering = start <= at && (callee.has_error() || missing_arguments);
+            ensure!(
+                start < end || recovering,
+                "{language} definition, query pattern {}: `@arguments` at byte {at} \
+                 leaves no name for `{word}` at byte {start}",
+                self.pattern + 1
+            );
+        }
+        Ok(())
     }
 
     /// What `node` ends with: itself, or what it captured right after it and of it.

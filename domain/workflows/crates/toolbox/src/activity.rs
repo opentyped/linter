@@ -81,7 +81,11 @@ impl Journal {
         let mut link = Target::default();
         let result = action(&mut link);
         // Setup guidance must leave an unfinished project unchanged.
-        if result.as_ref().is_err_and(|e| e.reason.as_deref() == Some(command::MISSING_SPEC)) {
+        // A failed upgrade may have stopped at an unrelated destination database.
+        if result.as_ref().is_err_and(|e| {
+            e.reason.as_deref() == Some(command::MISSING_SPEC)
+                || (matches!(self.origin, Origin::Cli) && name == "upgrade")
+        }) {
             return result;
         }
         let entry = Entry {

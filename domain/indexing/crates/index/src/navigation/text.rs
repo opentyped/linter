@@ -11,7 +11,7 @@ use graph::Kind;
 use io::RootedError;
 use position::Lines;
 use source::Revision;
-use store::Declaration;
+use store::{Declaration, File};
 
 use super::{Item, page};
 
@@ -102,15 +102,29 @@ impl<'a> Reader<'a> {
         Self { file_bytes: 1024 * 1024, ..Self::new(root) }
     }
 
-    pub(super) fn exhausted(&self) -> bool {
-        self.remaining == 0
+    /// Search only indexed text, including files without a parser. Bound cold reads on a miss.
+    pub(super) fn literal(
+        mut self,
+        files: &[File],
+        query: &str,
+        limit: usize,
+    ) -> Result<(Vec<Item>, bool)> {
+        let mut items = Vec::new();
+        for (i, file) in files.iter().enumerate() {
+            if items.len() >= limit {
+                break;
+            }
+            if i >= 2048 || self.remaining == 0 {
+                return Ok((items, true));
+            }
+            if let Some(text) = self.read(&file.path)? {
+                items.extend(matching(file, &text, query).take(limit - items.len()));
+            }
+        }
+        Ok((items, self.incomplete))
     }
 
-    pub(super) fn incomplete(&self) -> bool {
-        self.incomplete
-    }
-
-    pub(super) fn read(&mut self, path: &str) -> Result<Option<String>> {
+    fn read(&mut self, path: &str) -> Result<Option<String>> {
         let limit = self.file_bytes.min(self.remaining);
         let bytes = match io::read_rooted(self.root, path, limit) {
             Ok(bytes) => bytes,
@@ -178,6 +192,22 @@ fn unavailable(target: &str) -> error::Error {
     FailureKind::FailedPrecondition.message(format!(
         "cannot expand {target}: expected a regular UTF-8 text file within the read limits"
     ))
+}
+
+fn matching<'a>(file: &'a File, text: &'a str, query: &'a str) -> impl Iterator<Item = Item> + 'a {
+    (1_u32..).zip(text.lines()).filter(move |(_, raw)| raw.to_lowercase().contains(query)).map(
+        move |(line, raw)| Item {
+            path: file.path.clone(),
+            target: format!("{}:{line}", file.path),
+            label: raw.trim().chars().take(160).collect(),
+            role: "match".into(),
+            source: None,
+            revision: None,
+            annotations: Vec::new(),
+            end_line: None,
+            line: Some(line),
+        },
+    )
 }
 
 #[cfg(test)]

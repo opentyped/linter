@@ -56,7 +56,7 @@ test('automatic checks return every finding and preserve skipped rules', async (
 
 test('malformed reports fail the check instead of displaying incomplete findings', async (t) => {
   const check = await checks(t);
-  await assert.rejects(check(null), /Invalid findings/);
+  await assert.rejects(check(null), /server returned an empty response/);
   for (const findings of [
     undefined,
     null,

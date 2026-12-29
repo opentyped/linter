@@ -4,7 +4,7 @@
 use std::{fmt, str::FromStr};
 
 pub use wit::opentyped::linter::{code, files, packages, process};
-pub use wit::{Finding, Guest, Request, export};
+pub use wit::{Attribution, Finding, Guest, Request, export};
 
 use self::{code::Kind, files::Level};
 
@@ -16,7 +16,7 @@ pub mod wit {
     // stopslop:allow once -- both ends of one contract name it, and neither may use the other
     wit_bindgen::generate!({
         path: "../../rule.wit",
-        world: "opentyped:linter/rule",
+        world: "opentyped:linter/component",
         generate_all,
         pub_export_macro: true,
         default_bindings_module: "sdk::contract::wit",

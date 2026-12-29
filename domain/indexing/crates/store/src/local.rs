@@ -1,7 +1,7 @@
 //! Project storage paths, initialization and files excluded from indexing.
 use crate::Store;
 use crate::database::path::DATABASE_FILES;
-pub use crate::database::path::inspect;
+pub use crate::database::path::{UPGRADE, inspect};
 use anyhow::{Result, ensure};
 use error::Error;
 use std::path::{Path, PathBuf};
@@ -13,7 +13,7 @@ pub const LEGACY_SPEC: &str = "arch/arch.spec";
 /// Database from before the storage rename.
 pub const LEGACY_DATABASE: &str = "arch/arch.db";
 /// Git ignore rules beside project storage.
-pub const IGNORE: &str = ".gitignore";
+pub const IGNORE: &str = source::Repository::IGNORE;
 
 /// Local workflow lock beside the database.
 pub const APPLY_LOCK: &str = "stopslop.db.apply";
@@ -27,12 +27,24 @@ pub fn proposal(run: i64) -> String {
     format!("{DRAFT}{run}.tmp")
 }
 
+/// Exact runtime names beside the project database. Numbered proposals use a separate pattern.
+pub fn runtime_files() -> impl Iterator<Item = &'static str> {
+    DATABASE_FILES.into_iter().chain([
+        APPLY_LOCK,
+        UPGRADE,
+        "stopslop.db.upgrade.tmp",
+        UI,
+        "stopslop.spec.tmp",
+        "stopslop.lock.tmp",
+    ])
+}
+
 /// Whether a repository-relative file is owned by Stopslop.
 #[must_use]
 pub fn is_internal(path: &Path) -> bool {
     let Some(name) = project_name(path) else { return false };
     let name = name.to_ascii_lowercase();
-    DATABASE_FILES.contains(&name.as_str()) || name == APPLY_LOCK || name == UI || is_draft(&name)
+    runtime_files().any(|file| file == name) || is_draft(&name)
 }
 
 /// Project UI state can exist before the index moves out of the cache.
@@ -112,16 +124,25 @@ fn check_existing(path: &Path) -> Result<()> {
     crate::check_database(&db)
 }
 
-fn ignore_database(directory: &Path) -> Result<()> {
+/// Create missing Git rules for runtime files in an existing storage directory.
+/// Upgrades call this after verifying their pending database move.
+///
+/// # Errors
+/// If the rules file cannot be created or written.
+pub fn ignore_database(directory: &Path) -> Result<()> {
     let ignore = directory.join(IGNORE);
     match std::fs::File::create_new(ignore) {
         Ok(mut file) => {
             use std::io::Write as _;
-            writeln!(file, "/.gitignore")?;
-            for name in DATABASE_FILES.into_iter().chain([APPLY_LOCK, UI]) {
+            writeln!(file, "/{IGNORE}")?;
+            for name in runtime_files() {
                 writeln!(file, "/{name}")?;
             }
-            writeln!(file, "/{DRAFT}[1-9]*.tmp")?;
+            // A negated glob for non-numeric names would undo a parent's ignore rules.
+            for trailing in 0..=i64::MAX.ilog10() {
+                let digits = "[0-9]".repeat(trailing as usize);
+                writeln!(file, "/{DRAFT}[1-9]{digits}.tmp")?;
+            }
         }
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
         Err(e) => return Err(e.into()),
@@ -190,10 +211,8 @@ fn dedicated(directory: &Path) -> Result<bool> {
     for entry in std::fs::read_dir(directory)? {
         let entry = entry?;
         let name = entry.file_name();
-        let configuration = matches!(
-            name.to_str(),
-            Some(SPEC | "stopslop.lock" | "stopslop.accepted" | ".gitignore")
-        );
+        let configuration =
+            matches!(name.to_str(), Some(SPEC | "stopslop.lock" | "stopslop.accepted" | IGNORE));
         if !entry.file_type()?.is_file()
             || (!configuration && !is_internal(&Path::new("stopslop").join(name)))
         {

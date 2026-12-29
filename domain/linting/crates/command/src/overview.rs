@@ -11,7 +11,7 @@ use std::{
 
 use anyhow::Result;
 use arch::{Arch, Linter};
-use graph::{DeclarationId, File, FileId, Graph, Reference, Target};
+use graph::{DeclarationId, File, FileId, Graph, Reference};
 use host::Repository;
 use path::Glob;
 use spec::{
@@ -20,6 +20,7 @@ use spec::{
 };
 
 use self::{directory::Directory, extent::Extent, size::Size};
+use crate::dependencies::{Endpoint, crossing};
 
 /// The whole project at once: the layers as the spec nests them, with how large each is and which others it uses;
 /// what is in no layer, by its top directory; and how much the spec ignores.
@@ -29,8 +30,8 @@ pub struct Overview {
     spec: Spec,
     /// How much there is of each layer that a file is in, by its chain.
     extents: BTreeMap<Chain, Extent>,
-    /// The layers each uses, by its chain: where the layers of a file of it and of one it uses part.
-    uses: BTreeMap<Chain, BTreeSet<Chain>>,
+    /// Concrete crossings grouped by the caller's declared layer.
+    uses: BTreeMap<Chain, BTreeSet<(Endpoint, Endpoint)>>,
     /// How large what is in no layer is, by its top directory.
     unlayered: BTreeMap<Directory, Size>,
     /// How many files the spec ignores.
@@ -59,9 +60,10 @@ impl Overview {
                 overview.add(&file.path, instances, lines(&graph, file));
             }
         }
+        let multiple = |chain: &Chain| overview.extents[chain].instances() > 1;
         for (from, to) in uses(&graph, &places) {
-            if let Some((from, to)) = parting(from, to) {
-                overview.uses.entry(from).or_default().insert(to);
+            if let Some((caller, target)) = crossing(from, to, multiple) {
+                overview.uses.entry(caller.chain.clone()).or_default().insert((caller, target));
             }
         }
         Ok(overview)
@@ -109,8 +111,15 @@ impl Overview {
         }
         write!(f, "{}", extent.size())?;
         if let Some(uses) = self.uses.get(chain) {
-            let uses: Vec<String> = uses.iter().map(ToString::to_string).collect();
-            write!(f, "; uses {}", uses.join(", "))?;
+            let mut separator = if extent.instances() > 1 { "; " } else { "; uses " };
+            for (caller, target) in uses {
+                f.write_str(separator)?;
+                if extent.instances() > 1 {
+                    write!(f, "{caller} -> ")?;
+                }
+                write!(f, "{target}")?;
+                separator = ", ";
+            }
         }
         f.write_str(")")
     }
@@ -131,22 +140,10 @@ fn uses<'a>(
     let file = |node: DeclarationId| graph.declarations[node.index()].file;
     let instances = |file: FileId| places.get(&graph.files[file.index()].path);
     let named = move |reference: &Reference| {
-        let to = match &reference.target {
-            Target::Declaration { id, .. } => file(*id),
-            Target::File { file, .. } => *file,
-            _ => return None,
-        };
+        let to = graph.defining_file(&reference.target).or_else(|| reference.target.file())?;
         Some((instances(file(reference.from))?, instances(to)?))
     };
     graph.references.iter().filter(|reference| !reference.test).filter_map(named)
-}
-
-/// Where the layers of a file, `from`, and of one it uses, `to`, part: the chain of the layer of each there. Nothing
-/// where they do not part: both are within one layer, the layer of one is inside that of the other, or one is in
-/// no layer.
-fn parting(from: &[Instance], to: &[Instance]) -> Option<(Chain, Chain)> {
-    let same = from.iter().zip(to).take_while(|(from, to)| from.layer == to.layer).count();
-    Some((from.get(same)?.chain(), to.get(same)?.chain()))
 }
 
 /// Each layer, those inside it further in; then what is in no layer, and how many files the spec ignores.

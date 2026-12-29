@@ -2,8 +2,10 @@ use super::{
     input::{self, AnnotationFilter, Draft, Scope, SourceRange},
     source::{Source, SourceTree},
 };
-use crate::database::{self, ANNOTATION};
-use crate::{Schema, database_error};
+use crate::database::{
+    self, ANNOTATION, BUSY_TIMEOUT, ProjectAccess::ReadOnly, open_existing_project,
+};
+use crate::{Schema, database_error, ranking::Record};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use hash::Sha256;
@@ -117,6 +119,15 @@ pub(super) struct AnnotationRow {
 }
 
 impl AnnotationRow {
+    pub(super) fn record(self) -> Record<Self> {
+        Record {
+            id: self.content.id.to_string(),
+            title: format!("{} {}", self.content.group, self.content.range.path),
+            body: self.content.note.clone(),
+            metadata: self,
+        }
+    }
+
     pub(super) fn lookup(db: &Transaction<'_>, id: i64) -> Result<Self> {
         load(db, Some(id), &AnnotationFilter::default())?.pop().with_context(|| missing(id))
     }
@@ -180,7 +191,7 @@ pub(super) fn snapshot<T>(
     root: &Path,
     query: impl FnOnce(&Transaction<'_>) -> Result<T>,
 ) -> Result<Option<T>> {
-    let Some(mut db) = database::project(root, false)? else {
+    let Some(mut db) = open_existing_project(root, ReadOnly, BUSY_TIMEOUT)? else {
         return Ok(None);
     };
     let tx = db.transaction().map_err(database_error)?;
@@ -189,12 +200,12 @@ pub(super) fn snapshot<T>(
     Ok(Some(result))
 }
 
-fn has_scope(db: &Transaction<'_>) -> Result<bool> {
-    db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('annotation') WHERE name = 'scope')",
-        [],
-        |row| row.get(0),
-    )
+// Query inside the snapshot. Another connection may have created the table since we opened.
+// MAX is NULL for an absent table and false for a legacy table without scope.
+fn scope_column(db: &Transaction<'_>) -> Result<Option<bool>> {
+    db.query_row("SELECT MAX(name = 'scope') FROM pragma_table_info(?1)", [ANNOTATION], |row| {
+        row.get(0)
+    })
     .map_err(database_error)
 }
 
@@ -203,11 +214,11 @@ pub(super) fn load(
     id: Option<i64>,
     filters: &AnnotationFilter<'_>,
 ) -> Result<Vec<AnnotationRow>> {
-    if !db.table_exists(None, ANNOTATION).map_err(database_error)? {
-        return Ok(Vec::new());
-    }
-    // Earlier projects can be opened read-only. Add the column only when a note is saved.
-    let scope = if has_scope(db)? { "scope" } else { "'lines'" };
+    let scope = match scope_column(db)? {
+        None => return Ok(Vec::new()),
+        Some(false) => "'lines'",
+        Some(true) => "scope",
+    };
     let mut query = db
         .prepare(&format!(
             "SELECT id, path, start_line, end_line, subject, note, workflow_id, digest, generation, {scope} AS target
@@ -252,7 +263,7 @@ pub(super) fn check_link(
 }
 
 pub(super) fn put(db: &Transaction<'_>, input: &Draft, digest: &str) -> Result<AnnotationRow> {
-    if db.table_exists(None, ANNOTATION).map_err(database_error)? && !has_scope(db)? {
+    if scope_column(db)? == Some(false) {
         db.execute_batch(
             "ALTER TABLE annotation ADD COLUMN scope TEXT NOT NULL DEFAULT 'lines'
             CHECK (scope IN ('lines', 'file', 'directory'))",

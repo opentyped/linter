@@ -15,7 +15,7 @@ import {
 import { noteUri } from './notes';
 import { compose, messageError, presets } from './picker';
 import { errorMessage, relativePath, type Project } from './project';
-import { capture, checkSaved, revision, type Mode } from './target';
+import { capture, checkSaved, findDocument, revision, type Mode } from './target';
 
 export type Shortcut = { message?: string; preset?: number };
 
@@ -26,17 +26,6 @@ function shortcut(uri: vs.Uri, args: Shortcut) {
   return message;
 }
 
-async function saveBuffer(uri: vs.Uri) {
-  const doc = vs.workspace.textDocuments.find((item) => item.uri.toString() === uri.toString());
-  if (!doc?.isDirty) return true;
-  const save = 'Save and Continue';
-  const reply = await vs.window.showInformationMessage(
-    'Save this file before adding a note?',
-    save,
-  );
-  return reply === save && (await doc.save());
-}
-
 async function recover(error: unknown, text: string) {
   const copy = 'Copy Note';
   if ((await vs.window.showErrorMessage(errorMessage(error), copy)) === copy) {
@@ -45,20 +34,28 @@ async function recover(error: unknown, text: string) {
 }
 
 export async function addNote(project: Project, uri: vs.Uri, mode: Mode, args: Shortcut) {
-  if (!(await saveBuffer(uri))) return;
-  const anchor = await capture(project.root, uri, mode);
+  const anchor = await capture(project, uri, mode);
+  if (!anchor) return;
   const message = shortcut(uri, args) ?? (await compose(uri, anchor));
   if (message === undefined) return;
   try {
     const note = noteText(message);
     if (!(await project.initialize())) return;
-    if (anchor.editor && anchor.editor.document.version !== anchor.version) {
-      throw new Error('The editor changed while you wrote this note.');
+    let source_revision = anchor.source_revision;
+    if (anchor.target.scope === 'directory' && source_revision === undefined) {
+      source_revision = await project.cli.directoryRevision(anchor.target.path);
+      const save = 'Save Note';
+      const answer = await vs.window.showWarningMessage(
+        'Save this note on the current contents of ' + uri.fsPath + '?',
+        { modal: true, detail: 'The folder was first checked after setup.\n\n' + note },
+        save,
+      );
+      if (answer !== save) return;
     }
-    checkSaved(project.root, anchor.target);
+    checkSaved(project.root, anchor.target, anchor.editor?.document, anchor.version);
     return await project.cli.save({
       ...anchor.target,
-      source_revision: anchor.source_revision,
+      source_revision,
       group: 'review',
       note,
     });
@@ -68,13 +65,16 @@ export async function addNote(project: Project, uri: vs.Uri, mode: Mode, args: S
 }
 
 export async function openNote(entry: Entry) {
-  const { note } = entry;
-  const uri = noteUri(entry);
-  if (note.scope === 'directory') {
-    await vs.commands.executeCommand('revealInExplorer', uri);
+  if (entry.note.scope === 'directory') {
+    await vs.commands.executeCommand('revealInExplorer', noteUri(entry));
     return;
   }
-  const doc = await vs.workspace.openTextDocument(uri);
+  await showSource(entry);
+}
+
+async function showSource(entry: Entry) {
+  const { note } = entry;
+  const doc = await vs.workspace.openTextDocument(noteUri(entry));
   const editor = await vs.window.showTextDocument(doc);
   if (note.scope === 'lines') {
     const start = doc.lineAt(Math.min(note.start_line, doc.lineCount) - 1).range.start;
@@ -82,31 +82,37 @@ export async function openNote(entry: Entry) {
     editor.selection = new vs.Selection(start, end);
     editor.revealRange(editor.selection, vs.TextEditorRevealType.InCenterIfOutsideViewport);
   }
-}
-
-async function reviewed(entry: Entry) {
-  const { note, root } = entry;
-  if (!note.stale) return { ...note };
-  checkSaved(root, note);
-  const confirm = 'Use Current Source';
-  if (note.scope !== 'lines' && !note.source_revision) {
-    throw new Error('The target is missing or unreadable. Restore it or delete the note.');
-  }
-  const source =
-    note.scope === 'lines' ? await revision(root, noteUri(entry)) : note.source_revision;
-  const answer = await vs.window.showWarningMessage(
-    'Keep this note on the current version of ' + location(note) + '?',
-    { modal: true, detail: note.note },
-    confirm,
-  );
-  if (answer === confirm) return { ...note, source_revision: source };
+  return doc;
 }
 
 export async function editNote(project: Project, entry: Entry) {
-  const { note } = entry;
-  if (note.stale && note.scope === 'lines') await openNote(entry);
-  const draft = await reviewed(entry);
-  if (!draft) return;
+  const { note, root } = entry;
+  let source_revision = note.source_revision;
+  let doc: vs.TextDocument | undefined;
+  let version: number | undefined;
+  if (note.stale) {
+    if (note.scope !== 'lines' && !source_revision) {
+      throw new Error('The target is missing or unreadable. Restore it or delete the note.');
+    }
+    if (note.scope === 'lines') doc = await showSource(entry);
+    if (note.scope === 'file') doc = findDocument(noteUri(entry));
+    version = doc?.version;
+    checkSaved(root, note, doc, version);
+    if (doc) {
+      const current = await revision(root, noteUri(entry), doc);
+      if (note.scope === 'file' && current !== source_revision) {
+        throw new Error('The file changed. Refresh notes and review the current file.');
+      }
+      source_revision = current;
+    }
+    const confirm = 'Use Current Source';
+    const answer = await vs.window.showWarningMessage(
+      'Keep this note on the current version of ' + location(note) + '?',
+      { modal: true, detail: note.note },
+      confirm,
+    );
+    if (answer !== confirm) return;
+  }
   const text = await vs.window.showInputBox({
     title: 'Edit note · ' + location(note),
     value: note.note,
@@ -115,7 +121,8 @@ export async function editNote(project: Project, entry: Entry) {
   });
   if (text === undefined || (text === note.note && !note.stale)) return;
   try {
-    return await project.cli.save({ ...draft, note: noteText(text) });
+    if (note.stale) checkSaved(root, note, doc, version);
+    return await project.cli.save({ ...note, source_revision, note: noteText(text) });
   } catch (error) {
     await recover(error, text);
   }

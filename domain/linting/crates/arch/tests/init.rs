@@ -205,3 +205,42 @@ fn a_spec_above_is_named() -> Result<()> {
     assert!(!place.join("app/arch").exists());
     Ok(())
 }
+
+#[test]
+fn nested_spec_boundary() -> Result<()> {
+    let parent = tempfile::tempdir()?;
+    let root = parent.path();
+    Repository::init(root)?;
+    create_dir_all(root.join("stopslop"))?;
+    write(root.join(Spec::FILE), "// parent\n")?;
+    let child = root.join("child");
+    let marker = child.join(Spec::FILE);
+    create_dir_all(&marker)?;
+    let here = root.join("alias");
+    create_dir_all(child.join("src"))?;
+    symlink(child.join("src"), &here)?;
+    let cache = Cache::locate()?;
+    let lock = || arch::lock(&Arch::open(&here, &cache)?, arch::PinPolicy::Preserve, true);
+
+    let failure = lock().unwrap_err();
+    assert_eq!(error::Error::from(failure).kind, error::Kind::FailedPrecondition);
+    std::fs::remove_dir(&marker)?;
+    symlink("missing", &marker)?;
+    let failure = lock().unwrap_err();
+    assert_eq!(error::Error::from(failure).kind, error::Kind::FailedPrecondition);
+    assert!(marker.is_symlink());
+    for project in [root, &child] {
+        assert!(!project.join(arch::DATABASE).try_exists()?);
+        assert!(!project.join("stopslop/stopslop.lock").try_exists()?);
+    }
+
+    std::fs::remove_file(&marker)?;
+    write(&marker, "// child\n")?;
+    lock()?;
+    assert!(child.join(arch::DATABASE).is_file());
+    Arch::open(&child, &cache)?.locked()??;
+    assert!(child.join("stopslop/stopslop.lock").is_file());
+    assert!(!root.join(arch::DATABASE).try_exists()?);
+    assert_eq!(read_to_string(root.join(Spec::FILE))?, "// parent\n");
+    Ok(())
+}

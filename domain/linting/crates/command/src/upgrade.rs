@@ -8,33 +8,24 @@ use arch::{Arch, catalog::Catalog};
 use download::Cache;
 use spec::{Module, Spec};
 
-use crate::lock;
-
-/// Has the spec of the repository `directory` is in name what it has of another release as it is in this one, and
-/// locks it; what it did, a line each. A spec kept beside the code, as before 0.1.4, is moved into `stopslop/` first, and
-/// only then must it be locked.
-///
-/// # Errors
-///
-/// When there is no release, the spec cannot be moved or read, it is not locked, or it cannot be locked again.
+/// Migrate legacy project files first. On an existing project, update matching release URLs and pins.
 pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let moved = arch::upgrade(directory)?;
     if moved {
-        return Ok("Moved the project to stopslop/. Run `stopslop upgrade` again to update release modules.".into());
+        return Ok("Moved the project to stopslop/. Review stopslop.spec and run `stopslop lock` if needed. Then run `stopslop upgrade` to update release modules.".into());
     }
-    let mut arch = Arch::open(directory, cache)?;
+    let arch = Arch::open(directory, cache)?;
     arch.locked()?.map_err(arch::NoLock::failure)?;
     let catalog = Catalog::released()?;
     let (addresses, gone) = counterparts(&arch::finished(arch.text())?, &catalog);
-    arch.replace(&addresses)?;
-    lock::relock(&arch)?;
-    let mut says = vec![format!("{} of {} now, and locked", addresses.len(), catalog.version)];
+    let (text, changed) = spec::replace(arch.text(), &addresses).map_err(arch::invalid_spec)?;
+    arch::relock(&arch, &text)?;
+    let mut says = vec![format!("{changed} of {} now, and locked", catalog.version)];
     says.extend(gone);
     Ok(says.join("\n"))
 }
 
-/// Each address `spec` names of a release beside that of `catalog`, with its counterpart in that one; and, of each
-/// that one has no more, that it stays.
+/// Report retired assets separately so the user knows which pins remain on an older release.
 fn counterparts(spec: &Spec, catalog: &Catalog) -> (BTreeMap<String, String>, BTreeSet<String>) {
     let (mut addresses, mut gone) = (BTreeMap::new(), BTreeSet::new());
     for url in spec.modules().map(Module::address) {
@@ -55,40 +46,52 @@ fn counterparts(spec: &Spec, catalog: &Catalog) -> (BTreeMap<String, String>, BT
 const RELEASES: &str = "https://github.com/opentyped/stopslop/releases/download";
 const PREVIOUS: &str = "https://github.com/opentyped/linter/releases/download";
 
-/// An earlier release asset has either a catalog URL or a filename missing from this release.
-/// Leave current assets and unrelated addresses alone.
+struct Asset<'a> {
+    root: &'a str,
+    tag: &'a str,
+    file: &'a str,
+}
+
+impl<'a> Asset<'a> {
+    fn parse(url: &'a str) -> Option<Self> {
+        let (directory, file) = url.rsplit_once('/')?;
+        let (root, tag) = directory.rsplit_once('/')?;
+        if !root.starts_with("https://") || tag.is_empty() || file.is_empty() {
+            return None;
+        }
+        Some(Self { root, tag, file })
+    }
+
+    fn belongs_to(&self, root: &str, version: &str) -> bool {
+        self.tag == version && (self.root == root || (self.root == RELEASES && root == PREVIOUS))
+    }
+}
+
+/// Prefer an exact filename, then try the prefix introduced when rule and language assets were split.
 fn counterpart<'a, 'b>(
     url: &'a str,
     version: &str,
     entries: impl Iterator<Item = &'b str>,
 ) -> Option<Result<&'b str, &'a str>> {
-    let (of, file) = url.rsplit_once('/')?;
-    let (releases, tag) = of.rsplit_once('/')?;
-    if tag.is_empty() || file.is_empty() || !releases.starts_with("https://") {
-        return None;
-    }
-    let prefix = match Path::new(file).extension()?.to_str()? {
+    let source = Asset::parse(url)?;
+    let prefix = match Path::new(source.file).extension()?.to_str()? {
         "wasm" => "rule-",
         "toml" => "language-",
         _ => return None,
     };
     let mut candidate = None;
     for entry in entries {
-        let Some((directory, asset)) = entry.rsplit_once('/') else { continue };
-        let Some((root, current)) = directory.rsplit_once('/') else { continue };
-        if current != version || !(root == releases || (root == RELEASES && releases == PREVIOUS)) {
+        let Some(asset) = Asset::parse(entry) else { continue };
+        if !asset.belongs_to(source.root, version) {
             continue;
         }
-        if entry == url {
-            return None;
+        if asset.file == source.file {
+            return (entry != url).then_some(Ok(entry));
         }
-        if asset == file {
-            return Some(Ok(entry));
-        }
-        if asset.strip_prefix(prefix) == Some(file) {
+        if asset.file.strip_prefix(prefix) == Some(source.file) {
             candidate = Some(Ok(entry));
-        } else if tag != version && candidate.is_none() {
-            candidate = Some(Err(file));
+        } else if source.tag != version && candidate.is_none() {
+            candidate = Some(Err(source.file));
         }
     }
     candidate

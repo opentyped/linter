@@ -238,12 +238,9 @@ export const Browser = styled.div`
       background: var(--selected);
     }
   }
-  .limit,
   .note {
     margin-top: 5px;
     max-width: 80ch;
-  }
-  .note {
     font-size: 12px;
     color: var(--soft);
     white-space: pre-wrap;

@@ -35,6 +35,37 @@ fn mistakes_name_their_line() {
             .starts_with("stopslop.spec:2: language `a` is given twice")
     );
     assert!(refused("rule \"layer\" \"x.wasm\"").contains("the spec's own word"));
+    let call = r#"connect "a" "b" via="http""#;
+    assert_eq!(
+        refused(&format!("{call}\n{call}")),
+        "stopslop.spec:2: duplicate `connect`, first declared at stopslop.spec:1"
+    );
+    let invalid = |args: &str| {
+        let error = refused(&format!("\nconnect {args}"));
+        assert!(error.starts_with("stopslop.spec:2: `"), "{args}: {error}");
+    };
+    for args in [
+        r#""a" via="http""#,
+        r#""a" "b" "c" via="http""#,
+        r#""a" "a" via="http""#,
+        r#""a" "b""#,
+        r#""a" "b" via=1"#,
+        r#""a" "b" via="""#,
+        r#""a" "b" via="HTTP""#,
+        r#""a" "b" via="2fast""#,
+        r#""a" "b" via="not a name""#,
+        r#""a" "b" via="http" via="cli""#,
+        r#""a" "b" via="http" extra="x""#,
+        r#""a" "b" via="http" { child }"#,
+    ] {
+        invalid(args);
+    }
+    invalid(&format!(r#""a" "b" via="{}""#, "a".repeat(33)));
+    let paths =
+        ["", "/a", "C:/a", "a\\b", "./a", "a/../b", "a//b", "a/", "*", "a?", "[a]", "{a,b}"];
+    for path in paths {
+        invalid(&format!(r#""a" {} via="cli""#, spec::Literal(path)));
+    }
 }
 
 #[test]
@@ -52,6 +83,8 @@ fn a_check_gives_its_rule_only_what_it_reads() {
     assert!(check("(u8)1").contains("`(u8)` is read by nothing"));
     assert!(check("a=1 a=2").contains("says `a=` twice"));
     assert_eq!(check("\"a\" 1 2.5 #true { b #false; except \"c\" reason=\"d\" }"), "accepted");
+    // A child setting belongs to its rule even when its name is a top-level keyword.
+    assert_eq!(check("{ connect target }"), "accepted");
 }
 
 #[test]
@@ -61,6 +94,9 @@ fn describe_at_the_top_is_a_check() -> Result<()> {
         spec.undeclared().map(|check| check.rule().as_str()).collect::<Vec<_>>(),
         ["describe"]
     );
+    let call = r#"connect "a" "b" via="grpc-web2""#.parse::<Spec>()?.finished()?;
+    assert!(call.checks().is_empty());
+    assert_eq!(call.connections()[0].via, "grpc-web2");
     Ok(())
 }
 
@@ -74,6 +110,15 @@ fn checks_know_their_layers() -> Result<()> {
         ("a/b".to_owned(), Line::from(4))
     );
     assert_eq!(check.setting().inside()[0].name(), "y");
+    let call = r#"connect "a" "b" via="http""#;
+    let nested = format!("layer \"a\" \"a\" {{\n {call}\n}}");
+    assert!(refused(&nested).starts_with("stopslop.spec:2: `connect` belongs outside"));
+    // A rule declared after its checks still owns its name at every depth.
+    let custom = format!("connect\n{nested}\nrule \"connect\" \"r.wasm\"");
+    let spec = custom.parse::<Spec>()?.finished()?;
+    assert!(spec.connections().is_empty());
+    assert_eq!(spec.checks().len(), 2);
+    assert_eq!(spec.checks()[1].chain().to_string(), "a");
     let described = |inside: &str| format!("layer \"a\" \"a\" {{ {inside} }}");
     for wrong in ["describe", "describe \" \"", "describe std", "describe a b \"c\""] {
         assert!(refused(&described(wrong)).contains("what it is for"), "{wrong}");

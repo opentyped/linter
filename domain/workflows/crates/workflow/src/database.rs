@@ -6,23 +6,28 @@ use entries::{delete_entry, edit, read_catalog, save_entry, seed};
 pub use history::RunSummary;
 use history::{read_run, store};
 
-use crate::apply::filesystem;
 use crate::catalog::EXPECTED_KIND;
-use crate::setup::{APPLY, GOAL, INIT, NAMES, PROPOSAL, REPORT, SEED, Setup, is_setup};
+use crate::setup::{APPLY, GOAL, INIT, NAMES, PROPOSAL, SEED, Setup, is_setup};
 use crate::{Catalog, Definition, Run, bootstrap, design, discovery, revision, schema};
 use ::error::{Error, Kind};
 use anyhow::{Context as _, Result, bail, ensure};
-use rusqlite::{Connection, OpenFlags, TransactionBehavior};
+use arch::SpecWriter;
+use rusqlite::{Connection, TransactionBehavior};
 use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use store::{database_error as storage, docs};
+use store::{
+    ProjectAccess::{ReadOnly, ReadWrite},
+    database_error as storage, docs, open_existing_project,
+};
+
+const TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Resolve from a subdirectory without walking beyond the nearest project.
 ///
 /// # Errors
-/// When the requested directory cannot be opened.
+/// When the requested directory or a project marker cannot be inspected.
 pub fn root(directory: &Path) -> Result<PathBuf> {
     let dir = source::Root::resolve(directory)?;
     for ancestor in dir.ancestors() {
@@ -34,22 +39,16 @@ pub fn root(directory: &Path) -> Result<PathBuf> {
 }
 
 fn project_root(path: &Path) -> Result<bool> {
-    for marker in [".git", spec::Spec::FILE, arch::DATABASE] {
-        if path.join(marker).try_exists().map_err(filesystem)? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-fn existing(directory: &Path, flags: OpenFlags) -> Result<Option<Connection>> {
-    if store::local::inspect(&directory.join("stopslop"))?.is_none() {
-        return Ok(None);
-    }
-    let db = Connection::open_with_flags(directory.join(arch::DATABASE), flags).map_err(storage)?;
-    db.busy_timeout(Duration::from_secs(15)).map_err(storage)?;
-    store::check_database(&db)?;
-    Ok(Some(db))
+    // A dangling marker still bounds the project.
+    let marker = |name: &str| match path.join(name).symlink_metadata() {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(source::read_error(e, name)),
+    };
+    Ok(path.join("stopslop").is_symlink()
+        || marker(".git")?
+        || marker(spec::Spec::FILE)?
+        || marker(arch::DATABASE)?)
 }
 
 fn seeded(db: &Connection) -> Result<bool> {
@@ -61,7 +60,7 @@ fn seeded(db: &Connection) -> Result<bool> {
 /// # Errors
 /// Returns an error if local storage is unsafe, unreadable or corrupt.
 pub fn next_setup(directory: &Path) -> Result<Setup> {
-    let Some(db) = existing(&root(directory)?, OpenFlags::SQLITE_OPEN_READ_ONLY)? else {
+    let Some(db) = open_existing_project(&root(directory)?, ReadOnly, TIMEOUT)? else {
         return Ok(Setup::Init);
     };
     setup_state(&db)
@@ -89,8 +88,7 @@ fn setup_definitions(db: &Connection) -> Result<Setup> {
 }
 
 fn connect(directory: &Path) -> Result<Connection> {
-    existing(directory, OpenFlags::SQLITE_OPEN_READ_WRITE)?
-        .context(Error::failed_precondition(INIT))
+    open_existing_project(directory, ReadWrite, TIMEOUT)?.context(Error::failed_precondition(INIT))
 }
 
 /// The workflow tables in a repository's database.
@@ -195,6 +193,7 @@ impl Project {
         mode: Option<String>,
         previous_run: Option<i64>,
     ) -> Result<Run> {
+        let writer = is_setup(name).then(|| SpecWriter::acquire(&self.directory)).transpose()?;
         let tx =
             self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
         let catalog = read_catalog(&tx)?;
@@ -205,8 +204,8 @@ impl Project {
             None => mode.unwrap_or_else(|| "full".into()),
         };
         let mut run = Run::start(&catalog, name, request, mode)?;
-        if is_setup(name) {
-            run.baseline = crate::apply::existing(&self.directory)?;
+        if let Some(writer) = &writer {
+            run.baseline = writer.current_spec()?;
         }
         history::insert(&tx, &mut run, prior)?;
         tx.commit().map_err(storage)?;
@@ -228,7 +227,8 @@ impl Project {
     /// # Errors
     /// On missing consent, conflicting edits, invalid policy or unavailable modules.
     pub fn apply(&self, id: i64) -> Result<()> {
-        crate::apply::install(&self.directory, &self.status(Some(id))?)
+        let writer = SpecWriter::acquire(&self.directory)?;
+        crate::apply::install(&writer, &self.status(Some(id))?)
     }
 
     /// Record a ready task and its document in one write transaction.
@@ -244,6 +244,10 @@ impl Project {
         let tx =
             self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
         let mut run = read_run(&tx, Some(run))?;
+        // Never block a spec writer that might be waiting for this transaction.
+        let applying =
+            is_setup(&run.name) && run.current().is_some_and(|item| item.task.id == APPLY);
+        let _writer = applying.then(|| SpecWriter::try_acquire(&self.directory)).transpose()?;
         run.mark(position, update, note, |run, note| {
             verify_assignment(&self.directory, run, note)
         })?;
@@ -271,29 +275,16 @@ impl Project {
     }
 }
 
-// Verify at submission and again when the last stage closes, under the same lock as progress.
 fn discovery_record(run: &Run, position: usize) -> Result<Option<&str>> {
     let item = &run.items[position - 1];
     if run.name != design::DISCOVERY || run.links.document_id.is_none() || item.status != "done" {
         return Ok(None);
     }
-    let task = item.task.id.as_str();
-    if !matches!(task, design::ANNOTATIONS | REPORT) && run.current().is_some() {
-        return Ok(None);
-    }
-    let record = match run.mode.as_str() {
-        "full" => design::ANNOTATIONS,
-        "plan" => REPORT,
-        _ => return Ok(None),
-    };
-    if task == REPORT && record == design::ANNOTATIONS {
-        discovery::report(&item.note)?;
-    }
-    let evidence = run
-        .items
-        .iter()
-        .find(|i| i.task.id == record && i.status == "done")
-        .context(Error::failed_precondition("missing discovery evidence"))?;
+    let finished = run.current().is_none();
+    let record = discovery::submission(&run.mode, &item.task.id, &item.note, finished)?;
+    let Some(id) = record else { return Ok(None) };
+    let evidence = run.items.iter().find(|i| i.task.id == id && i.status == "done");
+    let evidence = evidence.context(Error::failed_precondition("missing discovery evidence"))?;
     Ok(Some(&evidence.note))
 }
 
@@ -325,22 +316,22 @@ fn verify_proposal(note: &str) -> Result<()> {
 }
 
 fn verify_goal(directory: &Path, run: &Run) -> Result<()> {
+    let proposal = goal::expected(run)?;
     let goal = docs::Markdown::read(directory, "goal").map_err(goal_error)?;
     ensure!(
         !goal.summary.stale,
-        Error::failed_precondition("review the stale project goal in Docs")
-            .with_reason(docs::STALE_DOCUMENT)
-            .with("id", "goal")
+        Error::failed_precondition(
+            "The project Goal is stale. Review its dependencies in Docs. If the approved text needs to change, block this task and start a revision for approval."
+        )
+        .with_reason(docs::STALE_DOCUMENT)
+        .with("id", "goal")
+        .with("run", run.id.to_string())
     );
-    if run.links.document_id.is_some() {
-        let proposal = run
-            .items
-            .iter()
-            .rfind(|item| item.task.id == design::GOAL_DRAFT && item.status == "done");
+    if let Some(proposal) = proposal {
         ensure!(
-            proposal.is_some_and(|p| p.note.trim() == goal.body.trim()),
+            proposal == goal.body,
             Error::failed_precondition(
-                "the saved Goal must match the final goal proposal approved for this run"
+                "The saved Goal must match the approved proposal exactly, including whitespace."
             )
             .with("id", "goal")
         );

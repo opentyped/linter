@@ -182,7 +182,8 @@ fn example_file(input: &str) -> bool {
     let Some((file, _)) = input.strip_prefix('`').and_then(|s| s.split_once("` ")) else {
         return false;
     };
-    file.split('/').all(|part| !matches!(part, "" | "." | ".."))
+    !file.starts_with("~/")
+        && file.split('/').all(|part| !matches!(part, "" | "." | ".."))
         && !file.contains("...")
         && !file.contains(|c: char| {
             c.is_whitespace() || c.is_control() || "\\:*?#[]{},<>|…`".contains(c)

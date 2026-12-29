@@ -15,11 +15,29 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Area, Context, Finding, Layer, Path, Reference, Refusal, Repository, Verdict};
+use sdk::{
+    Area, Context, Finding, FindingGroups, Layer, Path, Reference, Refusal, Repository, Verdict,
+};
 
-/// Where a name leads, in another instance beside the file's own: the layers from there on, and the innermost
-/// instance.
-type There = (Layer, Path);
+/// A reference into one or more sibling layers, grouped by the first target instance.
+struct Use {
+    index: u32,
+    reference: Reference,
+    targets: Vec<(Layer, Path)>,
+}
+
+impl Use {
+    fn allowed(&self, layers: &[Layer]) -> bool {
+        self.targets.iter().any(|(to, _)| layers.iter().any(|layer| layer.contains(to)))
+    }
+
+    fn finding(&self, path: &Path, layer: &str, hint: &str) -> Finding {
+        let names: BTreeSet<_> = self.targets.iter().map(|(to, _)| format!("`{to}`")).collect();
+        let any = names.into_iter().collect::<Vec<_>>().join(" or ");
+        let message = format!("`{layer}` uses {any}: `{}`", self.reference.name.text());
+        Finding::at(path, self.reference.line, message).hint(hint)
+    }
+}
 
 fn check(ctx: &Context) -> Verdict {
     let Context { setting, area, repository, .. } = ctx;
@@ -34,24 +52,17 @@ fn check(ctx: &Context) -> Verdict {
     let allowed: Vec<Layer> = allowed.iter().map(|name| Layer::from(name.as_str())).collect();
     let mut found = Vec::new();
     for path in &area.files {
-        // A file is told once of each thing it should not use.
-        let mut told = BTreeSet::new();
-        for (all, reference) in used(area, repository, path) {
-            if may(&allowed, &all) || !told.insert(all[0].1.clone()) {
+        let mut groups = FindingGroups::new(&mut found);
+        for usage in used(area, repository, path) {
+            if usage.allowed(&allowed) {
                 continue;
             }
-            let any: BTreeSet<String> = all.iter().map(|(to, _)| format!("`{to}`")).collect();
-            let any = any.into_iter().collect::<Vec<_>>().join(" or ");
-            let message = format!("`{layer}` uses {any}: `{}`", reference.name.text());
-            found.push(Finding::at(path, reference.line, message).hint(&hint));
+            groups.record(usage.targets[0].1.clone(), usage.index, || {
+                usage.finding(path, layer, &hint)
+            });
         }
     }
     Ok(found)
-}
-
-/// Whether one of `all` may be used: what is named may be in any of them.
-fn may(allowed: &[Layer], all: &[There]) -> bool {
-    all.iter().any(|(to, _)| allowed.iter().any(|layer| layer.contains(to)))
 }
 
 /// Layers are written the most generic first, so what one may use is above it: the spec reads
@@ -72,9 +83,8 @@ fn order(allowed: &[String], layer: &str, beside: &[String]) -> Result<(), Refus
     Ok(())
 }
 
-/// What the file at `path` names in other layers beside its own, or in others of its own: where each file
-/// it may be in is. Where one of those is no other, it may be that.
-fn used(area: &Area, repository: &Repository, path: &Path) -> Vec<(Vec<There>, Reference)> {
+/// Only reject a reference when every possible target crosses this boundary.
+fn used(area: &Area, repository: &Repository, path: &Path) -> Vec<Use> {
     let (here, depth) = (repository.file(path).instances, area.layer.depth() - 1);
     let other = |to: &Path| {
         let there = repository.file(to).instances;
@@ -82,11 +92,11 @@ fn used(area: &Area, repository: &Repository, path: &Path) -> Vec<(Vec<There>, R
         there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
         Some((there.layer().below(depth), there.innermost()?.path.clone()))
     };
-    let all = |reference: Reference| {
-        let all: Option<Vec<There>> = reference.target.files().iter().map(other).collect();
-        all.filter(|all| !all.is_empty()).map(|all| (all, reference))
+    let all = |(index, reference): (u32, Reference)| {
+        let targets = reference.target.files().iter().map(other).collect::<Option<Vec<_>>>()?;
+        (!targets.is_empty()).then_some(Use { index, reference, targets })
     };
-    repository.code(path).references().into_iter().filter_map(all).collect()
+    repository.code(path).sites().filter_map(all).collect()
 }
 
 sdk::rule!(check);

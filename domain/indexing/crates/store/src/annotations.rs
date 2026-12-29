@@ -4,15 +4,16 @@ mod source;
 mod storage;
 
 use crate::{
-    database, database_error,
-    ranking::{Query, Ranker, Record, Reviewed},
+    database::{BUSY_TIMEOUT, ProjectAccess::ReadWrite, open_existing_project},
+    database_error,
+    ranking::{Query, Ranker, Reviewed},
 };
 use anyhow::{Context as _, Result};
 use error::Error;
-pub use input::{AnnotationFilter, Draft, Feedback, Scope, SourceRange};
+pub use input::{AnnotationFilter, Availability, Draft, Feedback, Scope, SourceRange};
 use rusqlite::{Transaction, TransactionBehavior};
 use serde::Serialize;
-use source::SourceTree;
+use source::{Inventory, SourceTree};
 use std::{collections::BTreeSet, path::Path};
 pub use storage::{Annotation, Content};
 use storage::{AnnotationRow, snapshot};
@@ -53,9 +54,24 @@ pub struct List {
 /// # Errors
 /// Invalid filters or an unreadable repository or database.
 pub fn list(root: &Path, filters: &AnnotationFilter<'_>) -> Result<List> {
+    let (sources, rows) = matching(root, filters)?;
+    Ok(List { annotations: observe(sources, rows, filters.stale)? })
+}
+
+// Filter before paging or ranking so unavailable notes never crowd out active hits.
+// Use the same source inventory to check revisions, reading only the ranked candidates.
+fn matching<'a>(
+    root: &'a Path,
+    filters: &AnnotationFilter<'_>,
+) -> Result<(SourceTree<'a>, Vec<AnnotationRow>)> {
     filters.validate()?;
-    let rows = snapshot(root, |db| storage::load(db, None, filters))?.unwrap_or_default();
-    Ok(List { annotations: observe(root, rows, filters.stale)? })
+    let mut rows = snapshot(root, |db| storage::load(db, None, filters))?.unwrap_or_default();
+    if rows.is_empty() {
+        return Ok((SourceTree::empty(root), rows));
+    }
+    let mut inventory = Inventory::read(root)?;
+    rows.retain(|row| inventory.availability(&row.content.range) == filters.availability);
+    Ok((inventory.sources, rows))
 }
 
 /// Check a run's notes and any earlier IDs it cites under the workflow's write lock.
@@ -72,7 +88,11 @@ pub fn for_workflow(
     let mut rows =
         storage::load(db, None, &AnnotationFilter { workflow_id, ..Default::default() })?;
     rows.retain(|row| row.content.workflow_id == Some(run) || reused.contains(&row.content.id));
-    observe(root, rows, None)
+    // A missing target must still invalidate the workflow's evidence.
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+    observe(SourceTree::new(root)?, rows, None)
 }
 
 #[derive(Serialize)]
@@ -93,22 +113,10 @@ pub fn search(
     query: &Query<'_>,
     filter: &AnnotationFilter<'_>,
 ) -> Result<serde_json::Value> {
-    filter.validate()?;
-    let rows = snapshot(root, |db| storage::load(db, None, filter))?.unwrap_or_default();
-    let records = rows
-        .into_iter()
-        .map(|row| {
-            let item = &row.content;
-            Record {
-                id: item.id.to_string(),
-                title: format!("{} {}", item.group, item.range.path),
-                body: item.note.clone(),
-                metadata: row,
-            }
-        })
-        .collect();
+    let (sources, rows) = matching(root, filter)?;
+    let records = rows.into_iter().map(AnnotationRow::record).collect();
     let result = ranker.reviewed(query, records, filter.stale, |rows| {
-        let notes = observe(root, rows, None)?;
+        let notes = observe(sources, rows, None)?;
         Ok(notes.into_iter().map(Location::reviewed).collect())
     })?;
     Ok(serde_json::to_value(result)?)
@@ -122,11 +130,11 @@ impl Location {
     }
 }
 
-fn observe(root: &Path, rows: Vec<AnnotationRow>, stale: Option<bool>) -> Result<Vec<Annotation>> {
-    if rows.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut sources = SourceTree::new(root)?;
+fn observe(
+    mut sources: SourceTree<'_>,
+    rows: Vec<AnnotationRow>,
+    stale: Option<bool>,
+) -> Result<Vec<Annotation>> {
     // Keep query order while releasing each file's text before hashing directories.
     let mut slots: Vec<_> = (0..rows.len()).map(|_| None).collect();
     let (mut lines, whole): (Vec<_>, Vec<_>) = rows
@@ -157,7 +165,7 @@ fn write<T>(
     root: &Path,
     change: impl FnOnce(&Transaction<'_>, &mut SourceTree<'_>) -> Result<T>,
 ) -> Result<T> {
-    let mut db = database::project(root, true)?
+    let mut db = open_existing_project(root, ReadWrite, BUSY_TIMEOUT)?
         .context(Error::failed_precondition("run `stopslop init` before saving annotations"))?;
     let tx =
         db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(database_error)?;

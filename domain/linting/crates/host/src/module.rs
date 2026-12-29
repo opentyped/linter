@@ -9,7 +9,7 @@ use wasmtime::{Engine, Store, component::Linker};
 use wasmtime_wasi::p2::add_to_linker_sync;
 
 use crate::{
-    contract::{Request, Rule, RulePre},
+    contract::{Request, Rule, RulePre, TargetsPre},
     guest::Guest,
     repository::Repository,
     verdict::Verdict,
@@ -18,6 +18,7 @@ use crate::{
 /// A rule's module, as the lock has it, made ready to run.
 pub(crate) struct Module {
     ready: RulePre<Guest>,
+    targets: Option<TargetsPre<Guest>>,
     /// What the rule's line of stopslop.spec lets it run.
     permissions: Vec<Permission>,
 }
@@ -33,15 +34,22 @@ impl Module {
         let component =
             wasm::runtime::compile_component(engine, wasm).map_err(|error| told(&error));
         let component = component.with_context(|| Rejection::NotAComponent(name.clone()))?;
-        let link = || -> wasmtime::Result<RulePre<Guest>> {
+        let link = || -> wasmtime::Result<_> {
             let mut linker = Linker::new(engine);
             add_to_linker_sync(&mut linker)?;
             Guest::link(&mut linker)?;
-            RulePre::new(linker.instantiate_pre(&component)?)
+            let pre = linker.instantiate_pre(&component)?;
+            let ready = RulePre::new(pre.clone())?;
+            let targets = component
+                .component_type()
+                .get_export(engine, "check-with-targets")
+                .map(|_| TargetsPre::new(pre))
+                .transpose()?;
+            Ok((ready, targets))
         };
         let ready = link().map_err(|error| told(&error));
-        let ready = ready.with_context(|| Rejection::OtherVersion(name))?;
-        Ok(Self { ready, permissions: rule.permissions().to_vec() })
+        let (ready, targets) = ready.with_context(|| Rejection::OtherVersion(name))?;
+        Ok(Self { ready, targets, permissions: rule.permissions().to_vec() })
     }
 
     /// Runs it as a guest in `repository`, its files placed by `places`, where its permissions
@@ -51,11 +59,19 @@ impl Module {
         repository: &Arc<Repository>,
         places: &Arc<Places>,
         request: &Request,
+        scoped: bool,
     ) -> Result<Result<Verdict, String>> {
         let ask = || -> wasmtime::Result<_> {
             let guest = Guest::new(repository, places, &self.permissions)?;
             let mut store = Store::new(self.ready.engine(), guest);
-            let found = self.ready.instantiate(&mut store)?.call_check(&mut store, request)?;
+            let found = if scoped && let Some(targets) = &self.targets {
+                targets.instantiate(&mut store)?.call_check_with_targets(&mut store, request)?
+            } else {
+                self.ready
+                    .instantiate(&mut store)?
+                    .call_check(&mut store, request)?
+                    .map(|list| list.into_iter().map(Into::into).collect())
+            };
             Ok(found.map(|found| Verdict { found, used: store.into_data().used() }))
         };
         ask().map_err(|error| told(&error))

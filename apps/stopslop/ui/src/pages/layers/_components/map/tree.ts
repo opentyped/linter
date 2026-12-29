@@ -137,15 +137,71 @@ function flows(chains: Map<File, Box[]>): Flow[] {
   return [...flows.values()].flatMap((out) => [...out.values()]);
 }
 
-/** The flows that say something others do not: one from a to c is left out with a to b to c. */
+type Component = { uses: Set<Component> };
+
+/** Keep every flow within a cycle. Only omit shortcuts between components. */
 export function plain(flows: Flow[]): Set<Flow> {
-  const uses = Map.groupBy(flows, (flow) => flow.from);
-  const reaches = (from: Box, to: Box, seen: Set<Box>): boolean => {
-    if (seen.has(from)) return false;
-    seen.add(from);
-    return (uses.get(from) ?? []).some((flow) => flow.to === to || reaches(flow.to, to, seen));
+  const outgoing = Map.groupBy(flows, (flow) => flow.from);
+  const groups = new Map<Box, Component>();
+  const collect = (box: Box) => {
+    const members = new Set([box]);
+    const uses = new Set<Component>();
+    for (const member of members) {
+      for (const { to } of outgoing.get(member) ?? []) {
+        const target = groups.get(to);
+        if (target) uses.add(target);
+        else members.add(to);
+      }
+    }
+    removeShortcuts(uses);
+    const group = { uses };
+    for (const member of members) groups.set(member, group);
   };
-  const implied = ({ from, to }: Flow) =>
-    (uses.get(from) ?? []).some((flow) => flow.to !== to && reaches(flow.to, to, new Set([from])));
-  return new Set(flows.filter((flow) => !implied(flow)));
+  // Kosaraju's second pass visits dependencies first. Any unassigned box
+  // reachable from here must belong to the same component.
+  for (const box of dependencyOrder(flows)) {
+    if (!groups.has(box)) collect(box);
+  }
+  const visible = ({ from, to }: Flow) => {
+    const source = groups.get(from);
+    const target = groups.get(to);
+    return source === target || (target && source?.uses.has(target));
+  };
+  return new Set(flows.filter(visible));
+}
+
+/** Reverse finish order of a depth-first walk against the arrows. */
+function dependencyOrder(flows: Flow[]): Box[] {
+  const incoming = Map.groupBy(flows, (flow) => flow.to);
+  const seen = new Set<Box>();
+  const order: Box[] = [];
+  for (const start of incoming.keys()) {
+    if (seen.has(start)) continue;
+    const stack: Box[] = [];
+    let box: Box | undefined = start;
+    while (box) {
+      seen.add(box);
+      const edge = incoming.get(box)?.pop();
+      if (!edge) {
+        order.push(box);
+        box = stack.pop();
+      } else if (!seen.has(edge.from)) {
+        stack.push(box);
+        box = edge.from;
+      }
+    }
+  }
+  return order.reverse();
+}
+
+function removeShortcuts(uses: Set<Component>) {
+  if (uses.size < 2) return;
+  const reachable = new Set(uses);
+  for (const target of reachable) {
+    for (const indirect of target.uses) {
+      uses.delete(indirect);
+      if (uses.size === 1) return;
+      reachable.add(indirect);
+    }
+  }
 }

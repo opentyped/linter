@@ -5,12 +5,12 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use arch::{
-    Arch, Linter,
+    Arch, Linter, ModuleDescription,
     catalog::{Catalog, Entry, Example},
 };
 use download::Cache;
 use error::{Error as Failure, Kind};
-use serde::{Serialize, Serializer, ser::SerializeStruct as _};
+use serde::Serialize;
 use spec::Glossary;
 
 /// What each name asked says of itself, in the order asked.
@@ -19,25 +19,19 @@ use spec::Glossary;
 pub struct Descriptions(Vec<Description>);
 
 /// What one name says of itself: a rule, a language, `stopslop.spec`, or a word of it.
-#[derive(Debug)]
-pub(crate) struct Description {
-    /// As it was asked.
-    name: String,
-    /// What it says, in Markdown.
-    about: String,
-    /// What it finds in a small repository, when the release has it.
-    example: Option<Example>,
-    /// Whose words these are.
-    origin: Origin,
-}
-
-/// Whose words a description is.
-#[derive(Debug)]
-pub(crate) enum Origin {
-    /// Those of what the spec names, or of stopslop.spec itself.
-    Spec,
-    /// The release's: as the spec does not name it, or as what the spec names could not be read, and why.
-    Release(Option<String>),
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+#[schema(as = RuleDescription)]
+pub struct Description {
+    /// The requested rule, language or term.
+    pub name: String,
+    /// The complete Markdown reported by this source.
+    pub about: String,
+    /// A bundled rule's recorded input and findings.
+    #[schema(required)]
+    pub example: Option<Example>,
+    /// Provenance or the reason for using a bundled fallback.
+    #[schema(required)]
+    pub note: Option<String>,
 }
 
 impl Descriptions {
@@ -62,14 +56,11 @@ impl Display for Descriptions {
 }
 
 impl Description {
-    /// What `name` says of itself: as the spec of `arch` names it, or as the release of `catalog` has it. A spec
-    /// that does not read yet is when this is asked most: then it is the release's, and why.
+    /// Resolve a project module, falling back to the release catalog or spec glossary.
     ///
     /// # Errors
-    ///
-    /// When it is neither, nor a word of stopslop.spec; or when what the spec names cannot be read, and the release
-    /// has nothing in its place.
-    fn of(arch: Option<&Arch>, catalog: Option<&Catalog>, name: &str) -> Result<Self> {
+    /// The requested name is unknown or its module failed without a catalog fallback.
+    pub fn of(arch: Option<&Arch>, catalog: Option<&Catalog>, name: &str) -> Result<Self> {
         // How a spec is written is asked by its name.
         if Path::new(spec::Spec::FILE).file_name() == Some(name.as_ref()) {
             return Ok(Self::glossary(name, Glossary::default().text().to_owned()));
@@ -77,20 +68,40 @@ impl Description {
         let entry = catalog.and_then(|catalog| catalog.get(name).ok());
         // What the rule or language the spec names says of itself, if it names one.
         let named = arch
-            .map(|arch| Linter::last_locked(arch)?.describe(name))
+            .map(|arch| ModuleDescription::read(&Linter::last_locked(arch)?, name))
             .transpose()
             .map(Option::flatten);
-        let (about, origin) = match (named, entry) {
-            (Ok(Some(about)), _) => (about, Origin::Spec),
-            (Ok(None), Some(entry)) => (entry.about(), Origin::Release(None)),
-            (Err(error), Some(entry)) => {
-                (entry.about(), Origin::Release(Some(Failure::from(error).message)))
+        let (about, example, note) = match (named, entry) {
+            (Ok(Some(module)), _) => {
+                let example = entry
+                    .filter(|item| item.sha256.is_some() && item.sha256 == module.rule)
+                    .and_then(Entry::example);
+                let note = example.map(|_| "Example from the bundled rule.".to_owned());
+                (module.about, example, note)
             }
-            (Err(error), None) => return Err(error),
+            (Ok(None), Some(entry)) => {
+                let note = format!("Install with `stopslop add {name}`.");
+                (entry.about(), entry.example(), Some(note))
+            }
+            (Err(error), Some(entry)) => {
+                let why = Failure::from(error).message;
+                let note = format!(
+                    "Showing the bundled description. The project rule or language could not be read. {why}"
+                );
+                (entry.about(), entry.example(), Some(note))
+            }
+            (Err(error), None) => {
+                let failure = Failure::from(error);
+                if failure.reason.as_deref() == Some(ModuleDescription::UNAVAILABLE_RULE) {
+                    return Err(failure.into());
+                }
+                let Ok(mut term) = Self::word(name) else { return Err(failure.into()) };
+                term.note = Some(format!("Showing the spec glossary. {}", failure.message));
+                return Ok(term);
+            }
             (Ok(None), None) => return Self::word(name),
         };
-        let example = entry.and_then(Entry::example).cloned();
-        Ok(Self { name: name.to_owned(), about, example, origin })
+        Ok(Self { name: name.to_owned(), about, example: example.cloned(), note })
     }
 
     /// What stopslop.spec says of `name`, one of the words it is written with.
@@ -105,18 +116,7 @@ impl Description {
 
     /// That stopslop.spec says `about` of `name`, which is itself or one of its words.
     fn glossary(name: &str, about: String) -> Self {
-        Self { name: name.to_owned(), about, example: None, origin: Origin::Spec }
-    }
-
-    /// What to do, or why the words are the release's, when they are.
-    fn hint(&self) -> Option<String> {
-        match &self.origin {
-            Origin::Spec => None,
-            Origin::Release(None) => Some(format!("to have it: stopslop add {}", self.name)),
-            Origin::Release(Some(why)) => {
-                Some(format!("this is the release's: what the spec names could not be read: {why}"))
-            }
-        }
+        Self { name: name.to_owned(), about, example: None, note: None }
     }
 }
 
@@ -126,20 +126,8 @@ impl Display for Description {
         writeln!(f, "{}", self.about)?;
         if let Some(Example { spec, findings }) = &self.example {
             let findings = findings.trim();
-            writeln!(f, "\nHeld against its example:\n\n{spec}\n\nit finds:\n\n{findings}")?;
+            writeln!(f, "\nBundled example\n\n{spec}\n\nFindings\n\n{findings}")?;
         }
-        self.hint().map_or(Ok(()), |hint| writeln!(f, "\n{hint}"))
-    }
-}
-
-/// As it is sent: whose words these are is said by its hint, under `note`.
-impl Serialize for Description {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut sent = serializer.serialize_struct("Description", 4)?;
-        sent.serialize_field("name", &self.name)?;
-        sent.serialize_field("about", &self.about)?;
-        sent.serialize_field("example", &self.example)?;
-        sent.serialize_field("note", &self.hint())?;
-        sent.end()
+        self.note.as_ref().map_or(Ok(()), |hint| writeln!(f, "\n{hint}"))
     }
 }

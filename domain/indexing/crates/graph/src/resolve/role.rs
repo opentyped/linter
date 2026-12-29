@@ -36,7 +36,7 @@ impl Want {
     pub(crate) fn fits(self, one: &Declaration, arity: &ArityMap, language: &Language) -> bool {
         let kind = one.syntax.kind;
         if self.role == Role::Method {
-            return !one.syntax.signature.private && self.accepts(one);
+            return !one.syntax.is_private() && self.accepts(one);
         }
         let counts = self.arity.filter(|_| names_type(kind));
         self.role.fits(kind, language) && counts.is_none_or(|count| arity.of(one.id) == count)

@@ -10,7 +10,7 @@ use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher as _, recommended
 
 use crate::{Index, storage::Storage};
 use download::Cache;
-use source::Root;
+use source::{Repository, Root};
 
 const QUIET: Duration = Duration::from_millis(200);
 const LIMIT: Duration = Duration::from_secs(1);
@@ -37,9 +37,18 @@ impl Watcher {
     pub fn new(directory: &Path, cache: &Cache) -> Result<Self> {
         let root = Root::repository(directory, Storage::has_arch)?.directory;
         let (sender, changes) = sync_channel(1);
-        let report = notifications(root.clone(), sender.clone());
+        let metadata = Repository::open(&root)?.membership_files(&root);
+        let report = notifications(root.clone(), metadata.clone(), sender.clone());
         let native = recommended_watcher(report).and_then(|mut watcher| {
             watcher.watch(&root, RecursiveMode::Recursive)?;
+            // Watch parent directories so replacing the index or exclude file stays observable.
+            let outside = metadata
+                .iter()
+                .filter_map(|path| path.parent())
+                .filter(|dir| !dir.starts_with(&root));
+            for parent in outside {
+                watcher.watch(parent, RecursiveMode::NonRecursive)?;
+            }
             Ok(watcher)
         });
         let source = match native {
@@ -108,16 +117,20 @@ fn retry(changes: &Receiver<Instant>) -> bool {
     settle(changes, first)
 }
 
-fn notifications(root: PathBuf, sender: SyncSender<Instant>) -> impl Fn(notify::Result<Event>) {
+fn notifications(
+    root: PathBuf,
+    metadata: Vec<PathBuf>,
+    sender: SyncSender<Instant>,
+) -> impl Fn(notify::Result<Event>) {
     move |event: notify::Result<Event>| {
-        if event.map_or(true, |event| relevant(&root, &event)) {
+        if event.map_or(true, |event| relevant(&root, &metadata, &event)) {
             // Full means a whole-tree refresh is pending. Disconnected means the watcher stopped.
             let _pending_or_closed = sender.try_send(Instant::now());
         }
     }
 }
 
-fn relevant(root: &Path, event: &Event) -> bool {
+fn relevant(root: &Path, metadata: &[PathBuf], event: &Event) -> bool {
     use notify::{
         EventKind,
         event::{AccessKind, AccessMode},
@@ -136,9 +149,17 @@ fn relevant(root: &Path, event: &Event) -> bool {
     }
     event.paths.is_empty()
         || event.paths.iter().any(|path| {
-            let inside = path.strip_prefix(root).unwrap_or(path);
-            !inside.starts_with(".git")
-                && (!store::local::is_internal(inside) || replaced(inside, event))
+            if metadata.contains(path) {
+                return true;
+            }
+            let Ok(inside) = path.strip_prefix(root) else { return false };
+            if inside.starts_with(".git") || store::local::is_ui(inside) {
+                return false;
+            }
+            // Until the project owns its index, other runtime names can be user files.
+            !store::local::is_internal(inside)
+                || replaced(inside, event)
+                || !Storage::has_arch(root)
         })
 }
 
@@ -177,9 +198,9 @@ mod tests {
     fn rescan_overrides_missing_or_ignored_paths() {
         let root = Path::new("repo");
         let rescan = Event::default().set_flag(Flag::Rescan);
-        assert!(relevant(root, &rescan));
-        assert!(relevant(root, &rescan.add_path(root.join(".git/index"))));
-        assert!(relevant(root, &Event::default()));
+        assert!(relevant(root, &[], &rescan));
+        assert!(relevant(root, &[], &rescan.add_path(root.join(".git/index"))));
+        assert!(relevant(root, &[], &Event::default()));
     }
 
     #[test]
@@ -191,43 +212,56 @@ mod tests {
         let root = Path::new("repo");
         let access = |kind| Event::new(EventKind::Access(kind)).add_path(root.join("bank.py"));
         let opened = access(AccessKind::Open(AccessMode::Any));
-        assert!(!relevant(root, &opened));
-        assert!(!relevant(root, &access(AccessKind::Read)));
-        assert!(!relevant(root, &access(AccessKind::Close(AccessMode::Read))));
-        assert!(relevant(root, &access(AccessKind::Close(AccessMode::Write))));
-        assert!(relevant(root, &opened.set_flag(Flag::Rescan)));
+        assert!(!relevant(root, &[], &opened));
+        assert!(!relevant(root, &[], &access(AccessKind::Read)));
+        assert!(!relevant(root, &[], &access(AccessKind::Close(AccessMode::Read))));
+        assert!(relevant(root, &[], &access(AccessKind::Close(AccessMode::Write))));
+        assert!(relevant(root, &[], &opened.set_flag(Flag::Rescan)));
+    }
+
+    fn project(case: &str) -> Result<PathBuf> {
+        let root = std::env::temp_dir().join(format!("stopslop-{case}-{}", std::process::id()));
+        std::fs::create_dir(&root)?;
+        let storage = Storage::arch(&root);
+        std::fs::create_dir(storage.directory())?;
+        std::fs::write(storage.directory().join(store::local::SPEC), "")?;
+        Ok(root)
     }
 
     #[test]
-    fn a_file_sharing_the_database_prefix_still_wakes_the_watcher() {
-        let root = Path::new("repo");
-        let changed = |file| relevant(root, &Event::default().add_path(root.join(file)));
+    fn runtime_neighbors() -> Result<()> {
+        let root = project("neighbors")?;
+        let changed = |file| relevant(&root, &[], &Event::default().add_path(root.join(file)));
         assert!(changed("stopslop/stopslop.db_helpers.py"));
         assert!(changed("src/stopslop/ui.json"));
         assert!(!changed("stopslop/ui.json"));
         assert!(!changed("stopslop/stopslop.db.apply"));
         assert!(!changed("stopslop/stopslop.db.proposal.53.tmp"));
+        std::fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     #[test]
-    fn database_replacement_wakes_watch_but_wal_updates_do_not() {
+    fn database_replacement() -> Result<()> {
         use notify::{
             EventKind,
             event::{ModifyKind, RenameMode},
         };
-        let root = Path::new("repo");
+        let root = project("replacement")?;
         let renamed = Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::To)));
         let modified = Event::new(EventKind::Modify(ModifyKind::Any));
-        assert!(relevant(root, &renamed.clone().add_path(root.join("stopslop/stopslop.db"))));
-        assert!(!relevant(root, &renamed.add_path(root.join("stopslop/stopslop.db-wal"))));
-        assert!(!relevant(root, &modified.add_path(root.join("stopslop/stopslop.db"))));
+        assert!(relevant(&root, &[], &renamed.clone().add_path(root.join("stopslop/stopslop.db"))));
+        assert!(!relevant(&root, &[], &renamed.add_path(root.join("stopslop/stopslop.db-wal"))));
+        assert!(!relevant(&root, &[], &modified.add_path(root.join("stopslop/stopslop.db"))));
+        std::fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     #[test]
-    fn a_burst_leaves_one_pending_refresh_and_edits_can_wake_the_next() -> Result<()> {
-        let root = Path::new("repo");
+    fn coalesced_edits() -> Result<()> {
+        let root = project("burst")?;
         let (sender, changes) = sync_channel(1);
-        let report = notifications(root.to_owned(), sender);
+        let report = notifications(root.clone(), vec![], sender);
         let ignored = Event::default()
             .add_path(root.join(".git/index"))
             .add_path(root.join("stopslop/stopslop.db-wal"));
@@ -242,6 +276,7 @@ mod tests {
         changes.try_recv()?;
         report(Err(notify::Error::generic("watch interrupted")));
         changes.try_recv()?;
+        std::fs::remove_dir_all(root)?;
         Ok(())
     }
 

@@ -181,6 +181,7 @@ fn openapi(api: &Api<'_>) -> Result<()> {
         ("get", "/map.json", "getMap"),
         ("get", "/problems.json", "getProblems"),
         ("get", "/api/architecture", "getArchitecture"),
+        ("get", "/api/descriptions/{name}", "getDescription"),
         ("get", "/api/logs", "listLogs"),
         ("get", "/api/logs/before/{id}", "listOlderLogs"),
         ("get", "/api/catalog", "getCatalog"),

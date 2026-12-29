@@ -2,7 +2,7 @@
 
 use crate::{
     Declaration, Types,
-    resolve::{Environment, type_named},
+    resolve::{Environment, Site, type_named},
     unit::Units,
 };
 use lang::{
@@ -15,29 +15,66 @@ use lang::{
 };
 use std::collections::HashSet;
 
+/// The innermost borrow sets the order after dereferencing. Outer layers
+/// give trait methods an earlier chance to accept the receiver.
+#[derive(Clone, Copy)]
+struct Borrows {
+    inner: Receiver,
+    depth: usize,
+}
+
+impl Borrows {
+    const VALUE: Self = Self { inner: Receiver::Value, depth: 0 };
+
+    fn parse(written: &str) -> Option<(Self, &str)> {
+        let mut borrows = Self::VALUE;
+        let mut ty = written.trim_start();
+        while let Some(rest) = ty.strip_prefix('&') {
+            let (form, inner) = borrowed(rest.trim_start())?;
+            borrows.inner = form;
+            borrows.depth += 1;
+            ty = inner;
+        }
+        Some((borrows, ty))
+    }
+
+    fn wrap(self, form: Receiver) -> Self {
+        let inner = if self.depth == 0 { form } else { self.inner };
+        Self { inner, depth: self.depth + usize::from(form != Receiver::Value) }
+    }
+
+    fn earlier(self, other: Self, inherent: Receiver) -> bool {
+        // At any dereference step the caller can add at most one borrow.
+        if other.depth > 1 {
+            return other.depth <= self.depth + 1 && other.inner == self.inner;
+        }
+        let rank = |form| match form {
+            x if x == self.inner => 0,
+            Receiver::Value => 1,
+            Receiver::Shared => 2,
+            Receiver::Mutable => 3,
+        };
+        rank(other.inner) < rank(inherent)
+    }
+}
+
 /// The outer path and its arguments. A reference preserves the receiver, a
 /// projection after generic arguments names a different type.
 pub(super) struct Written<'a> {
     pub(super) path: &'a str,
     arguments: &'a str,
-    borrow: Option<Receiver>,
+    borrows: Borrows,
 }
 
 impl<'a> Written<'a> {
     pub(super) fn outer(language: &Language, written: &'a str) -> Option<Self> {
-        let mut borrow = None;
-        let mut ty = written.trim_start();
-        while let Some(rest) = ty.strip_prefix('&') {
-            let (form, inner) = borrowed(rest.trim_start())?;
-            borrow = Some(form);
-            ty = inner;
-        }
+        let (borrows, ty) = Borrows::parse(written)?;
         let path = language.definition.modules.plain(ty);
         if path == ty {
-            return Some(Self { path, arguments: "", borrow });
+            return Some(Self { path, arguments: "", borrows });
         }
         let arguments = arguments(&ty[path.len()..])?;
-        Some(Self { path: path.trim_end(), arguments, borrow })
+        Some(Self { path: path.trim_end(), arguments, borrows })
     }
 }
 
@@ -65,43 +102,76 @@ fn arguments(suffix: &str) -> Option<&str> {
 pub(super) struct TraitImpl {
     pub(super) id: DeclarationId,
     pub(super) contract: Option<DeclarationId>,
-    blanket: Option<Receiver>,
+    target: TraitTarget,
+}
+
+#[derive(Clone, Copy)]
+enum TraitTarget {
+    Known,
+    Borrowed,
+    Blanket(Borrows),
 }
 
 impl TraitImpl {
     pub(super) fn of(units: Units, node: &Declaration, types: &Types) -> Option<Self> {
         let contract = types.implemented.first()?.declaration();
-        let blanket = blanket_receiver(units, node);
-        (types.owner.is_some() || blanket.is_some()).then_some(Self {
-            id: node.id,
-            contract,
-            blanket,
-        })
+        let target = if types.owner.is_some() {
+            TraitTarget::Known
+        } else {
+            let locals = &units.locals[node.file.index()];
+            let language = units.file(node.id).language.as_deref()?;
+            let ty = Written::outer(language, locals.impl_owner(node.id)?)?;
+            if ty.arguments.is_empty() && locals.holds(node.id, Space::Type, ty.path, 0) {
+                TraitTarget::Blanket(ty.borrows)
+            } else if ty.borrows.depth > 1 {
+                // A nested reference can leave a borrow in the indexed impl name.
+                TraitTarget::Borrowed
+            } else {
+                return None;
+            }
+        };
+        Some(Self { id: node.id, contract, target })
     }
 
-    fn target<'a>(self, env: &Environment<'a>, owner: DeclarationId) -> Option<Arguments<'a>> {
+    /// Compare the method's receiver after substituting the trait impl's Self.
+    pub(super) fn competes(
+        self,
+        env: &Environment,
+        actual: Arguments,
+        method: DeclarationId,
+        chosen: DeclarationId,
+    ) -> bool {
+        let form = |id| env.units.locals[env.units.file_of(id).index()].receiver(id);
+        let Some((method, inherent)) = form(method).zip(form(chosen)) else {
+            return !matches!(self.target, TraitTarget::Borrowed)
+                || self.arguments(env, actual.owner).is_some();
+        };
+        let borrows = actual.borrows;
+        if borrows.depth <= 1 && inherent == borrows.inner {
+            return false;
+        }
+        if let TraitTarget::Blanket(target) = self.target {
+            let required = target.wrap(method);
+            // A type parameter can itself stand for the remaining references.
+            return required.depth <= borrows.depth || borrows.earlier(required, inherent);
+        }
+        let Some(other) = self.arguments(env, actual.owner) else {
+            return matches!(self.target, TraitTarget::Known);
+        };
+        borrows.earlier(other.borrows.wrap(method), inherent) && !actual.excludes(env, other)
+    }
+
+    fn arguments<'a>(self, env: &Environment<'a>, owner: DeclarationId) -> Option<Arguments<'a>> {
         let locals = &env.units.locals[env.units.file_of(self.id).index()];
         Arguments::of(env, owner, self.id, locals.impl_owner(self.id)?)
     }
 }
 
-/// Only a local type parameter, possibly borrowed, stands for any owner.
-fn blanket_receiver(units: Units, node: &Declaration) -> Option<Receiver> {
-    let locals = &units.locals[node.file.index()];
-    if !locals.holds(node.id, Space::Type, &node.syntax.name, 0) {
-        return None;
-    }
-    let language = units.file(node.id).language.as_deref()?;
-    let ty = Written::outer(language, locals.impl_owner(node.id)?)?;
-    (ty.path == node.syntax.name && ty.arguments.is_empty())
-        .then_some(ty.borrow.unwrap_or(Receiver::Value))
-}
-
 /// The arguments on the canonical type, in the scope that actually wrote them.
 #[derive(Clone, Copy)]
 pub(super) struct Arguments<'a> {
-    owner: DeclarationId,
-    form: Receiver,
+    pub(super) owner: DeclarationId,
+    borrows: Borrows,
     at: DeclarationId,
     text: &'a str,
 }
@@ -116,14 +186,17 @@ impl<'a> Arguments<'a> {
         mut written: &'a str,
     ) -> Option<Self> {
         let mut seen = HashSet::new();
-        let mut form = Receiver::Value;
+        let mut borrows = Borrows::VALUE;
         loop {
             let language = env.units.file(at).language.as_deref()?;
             let ty = Written::outer(language, written)?;
-            form = ty.borrow.unwrap_or(form);
+            if ty.borrows.depth > 0 {
+                borrows.inner = ty.borrows.inner;
+                borrows.depth += ty.borrows.depth;
+            }
             let id = type_named(env, at, ty.path)?;
             if id == owner {
-                return Some(Self { owner, form, at, text: ty.arguments });
+                return Some(Self { owner, borrows, at, text: ty.arguments });
             }
             let alias = env.units.declaration(id);
             if alias.syntax.kind != Kind::TypeAlias || !seen.insert(id) {
@@ -132,6 +205,34 @@ impl<'a> Arguments<'a> {
             at = id;
             written = alias.syntax.signature.returns.as_deref()?;
         }
+    }
+
+    /// An implicit receiver takes its borrow from the enclosing method and
+    /// its type arguments from that method's impl.
+    pub(super) fn implicit(env: &Environment<'a>, site: Site<'a>, types: &[Types]) -> Option<Self> {
+        let locals = &env.units.locals[env.units.file_of(site.from).index()];
+        let (method, form) =
+            site.upward().find_map(|node| Some((node, locals.receiver(node.id)?)))?;
+        let first = site.file().declarations.start as usize;
+        let owner = types[method.id.index() - first].owner?;
+        let actual = Self::method(env, owner, method)?;
+        Some(Self { borrows: actual.borrows.wrap(form), ..actual })
+    }
+
+    fn method(
+        env: &Environment<'a>,
+        owner: DeclarationId,
+        method: &'a Declaration,
+    ) -> Option<Self> {
+        let scope = method.syntax.parent?;
+        let locals = &env.units.locals[method.file.index()];
+        let written = locals.impl_owner(scope).or(method.syntax.signature.owner.as_deref())?;
+        Self::of(env, owner, scope, written)
+    }
+
+    pub(super) fn may_match(self, env: &Environment<'a>, method: &'a Declaration) -> bool {
+        self.borrows.depth == 0
+            && Self::method(env, self.owner, method).is_none_or(|other| !self.excludes(env, other))
     }
 
     fn parts(self) -> impl Iterator<Item = &'a str> {
@@ -145,10 +246,10 @@ impl<'a> Arguments<'a> {
         let node = units.declaration(self.at);
         let lines = node.syntax.lines;
         let refs = &units.links[node.file.index()].references;
-        let first = refs.partition_point(|one| one.point.line < lines.first);
+        let first = refs.partition_point(|one| one.location.line < lines.first);
         refs[first..]
             .iter()
-            .take_while(move |one| one.point.line <= lines.last && one.declaration <= self.at)
+            .take_while(move |one| one.location.line <= lines.last && one.declaration <= self.at)
             .filter(move |one| one.declaration == self.at && one.role == Role::Type)
             .map(|one| one.name.text.as_str())
     }
@@ -165,7 +266,7 @@ impl<'a> Arguments<'a> {
         let free = self
             .parts()
             .all(|name| locals.holds(self.at, Space::Type, name, 0) && seen.insert(name));
-        free && self.names(units).count() == seen.len() + 1
+        free && self.names(units).count() == seen.len() + 1 + node.syntax.signature.implements.len()
     }
 
     pub(super) fn applicable(
@@ -173,9 +274,12 @@ impl<'a> Arguments<'a> {
         env: &Environment<'a>,
         id: DeclarationId,
     ) -> Option<DeclarationId> {
-        let method = &env.units.declaration(id).syntax;
-        let written = method.signature.owner.as_deref()?;
-        let expected = Self::of(env, self.owner, method.parent?, written)?;
+        let method = env.units.declaration(id);
+        // Within one impl even bounded type parameters have the same identity.
+        if method.syntax.parent == Some(self.at) {
+            return Some(id);
+        }
+        let expected = Self::method(env, self.owner, method)?;
         expected.accepts(env, self).then_some(id)
     }
 
@@ -197,6 +301,15 @@ impl<'a> Arguments<'a> {
     /// Compare declared arguments by identity. A primitive has no type reference
     /// in the header. Two unresolved names alone do not establish equality.
     fn exact(self, env: &Environment, at: DeclarationId, left: &str, right: &str) -> bool {
+        // A free lifetime on another impl can bind the caller's lifetime.
+        let lifetime = |arg: &str| {
+            arg.strip_prefix('\'').is_some_and(|name| name.chars().all(text::is_letter))
+        };
+        if lifetime(left) && lifetime(right) {
+            return env.units.declaration(at).syntax.kind == Kind::Impl
+                && left != "'static"
+                && self.parts().filter(|&arg| arg == left).count() == 1;
+        }
         let expected = type_named(env, self.at, left);
         let actual = type_named(env, at, right);
         if expected.is_some() || actual.is_some() {
@@ -206,53 +319,6 @@ impl<'a> Arguments<'a> {
             && left.chars().all(text::is_letter)
             && !env.units.is_local(at, Space::Type, right, 0)
             && !self.names(env.units).any(|name| name == left)
-    }
-
-    /// Compare the method's receiver after substituting the trait impl's Self.
-    pub(super) fn contested(
-        self,
-        env: &Environment<'a>,
-        candidate: TraitImpl,
-        method: DeclarationId,
-        chosen: DeclarationId,
-    ) -> bool {
-        let form = |id| env.units.locals[env.units.file_of(id).index()].receiver(id);
-        let Some((method, inherent)) = form(method).zip(form(chosen)) else { return true };
-        if inherent == self.form {
-            return false;
-        }
-        match candidate.blanket {
-            Some(target) => self.blanket_precedes(target, method, inherent),
-            None => candidate.target(env, self.owner).is_none_or(|other| {
-                self.earlier(other.form, method, inherent) && !self.excludes(env, other)
-            }),
-        }
-    }
-
-    /// Both a value method on a borrowed type and a borrowed method on any
-    /// type can borrow the parameter itself, even if it is already a reference.
-    fn blanket_precedes(self, target: Receiver, method: Receiver, inherent: Receiver) -> bool {
-        match (target, method) {
-            (Receiver::Value, form) | (form, Receiver::Value) => {
-                self.earlier(self.form, form, inherent)
-            }
-            _ => target == self.form,
-        }
-    }
-
-    /// A borrow of an already borrowed Self is tried before dereferencing
-    /// the parameter. An owned parameter cannot supply two borrows at once.
-    fn earlier(self, target: Receiver, method: Receiver, inherent: Receiver) -> bool {
-        let ((Receiver::Value, other) | (other, Receiver::Value)) = (target, method) else {
-            return target == self.form;
-        };
-        let rank = |form| match form {
-            x if x == self.form => 0,
-            Receiver::Value => 1,
-            Receiver::Shared => 2,
-            Receiver::Mutable => 3,
-        };
-        rank(other) < rank(inherent)
     }
 
     /// Skip only a demonstrably different specialization. Generic bounds and
@@ -279,6 +345,40 @@ impl<'a> Arguments<'a> {
         ];
         PRIMITIVES.contains(&name) && !units.is_local(self.at, Space::Type, name, 0)
     }
+}
+
+/// A trait impl's specialization does not establish the caller's arguments.
+/// An alias can fix them or forward a single parameter from the call.
+pub(super) fn associated<'a>(
+    env: &Environment<'a>,
+    site: Site<'a>,
+    owner: DeclarationId,
+    method: &'a Declaration,
+) -> Option<Arguments<'a>> {
+    let actual = Arguments::method(env, owner, method)?;
+    let scope = env.units.declaration(actual.at);
+    let alias = scope.syntax.kind == Kind::TypeAlias;
+    let locals = &env.units.locals[scope.file.index()];
+    if actual.text.is_empty() || (alias && !locals.holds(scope.id, Space::Type, actual.text, 0)) {
+        return Some(actual);
+    }
+    let parts = &site.file().pieces;
+    let first = parts.partition_point(|part| part.span.start < site.at);
+    let mut here = parts[first..].iter().take_while(|part| part.span.start == site.at);
+    let call = here.find(|part| part.declaration == site.from && part.shape == crate::Shape::Call);
+    let member = site.language.definition.modules.member();
+    let written = if alias { scope.id } else { owner };
+    if let Some(piece) = call
+        && let Some((path, _)) = piece.text.rsplit_once(member)
+        && let Some(ty) = Written::outer(site.language, path)
+        && let Some(name) = ty.path.strip_suffix(member)
+        && type_named(env, site.from, name) == Some(written)
+        && !ty.arguments.is_empty()
+        && ty.arguments.chars().all(text::is_letter)
+    {
+        return Some(Arguments { at: site.from, text: ty.arguments, ..actual });
+    }
+    alias.then_some(actual)
 }
 
 fn distinct_types(units: Units, left: DeclarationId, right: DeclarationId) -> bool {

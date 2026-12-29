@@ -7,7 +7,7 @@ use std::{
     io::{BufRead as _, BufReader, Read},
     path::{Path, PathBuf},
     process::{Child, Stdio},
-    sync::{Mutex, PoisonError, mpsc},
+    sync::{Arc, Mutex, PoisonError, mpsc},
     time::Duration,
 };
 use toolbox::{Tool, Toolbox};
@@ -21,8 +21,10 @@ pub(crate) fn tool() -> Tool {
     )
 }
 
+type Session = Arc<Mutex<Option<Ui>>>;
+
 #[derive(Default)]
-pub(crate) struct Sessions(Mutex<HashMap<PathBuf, Ui>>);
+pub(crate) struct Sessions(Mutex<HashMap<PathBuf, Session>>);
 
 impl Sessions {
     pub(crate) fn start(
@@ -32,23 +34,36 @@ impl Sessions {
     ) -> Result<String> {
         let directory = toolbox.directory(&mut arguments)?;
         if let Some(key) = arguments.keys().next() {
-            return Err(Error::invalid_argument(format!("unknown argument `{key}`")));
+            return Err(toolbox::unknown_field(key, Some(START)));
         }
-        toolbox.journal.record(&directory, START, |_| self.open(workflow::root(&directory)?))
+        toolbox.journal.record(&directory, START, |_| self.open(&workflow::root(&directory)?))
     }
 
-    fn open(&self, root: PathBuf) -> Result<String> {
+    fn session(&self, root: &Path) -> Session {
         let mut sessions = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        sessions.retain(|_, ui| matches!(ui.child.try_wait(), Ok(None)));
-        if let Some(ui) = sessions.get(&root) {
+        let current = Arc::clone(sessions.entry(root.to_owned()).or_default());
+        // Only prune idle projects. A caller may still be waiting for its project lock.
+        sessions.retain(|_, session| {
+            let Some(slot) = Arc::get_mut(session) else { return true };
+            let owned = slot.get_mut().unwrap_or_else(PoisonError::into_inner);
+            owned.as_mut().is_some_and(Ui::running)
+        });
+        current
+    }
+
+    fn open(&self, root: &Path) -> Result<String> {
+        let session = self.session(root);
+        let mut owned = session.lock().unwrap_or_else(PoisonError::into_inner);
+        drop(owned.take_if(|ui| !ui.running()));
+        if let Some(ui) = owned.as_ref() {
             return Ok(ui.reply());
         }
-        let ui = Ui::launch(&root)?;
+        let ui = Ui::launch(root)?;
         let reply = ui.reply();
         if ui.pid == ui.child.id() {
-            sessions.insert(root, ui);
+            *owned = Some(ui);
         }
-        drop(sessions);
+        drop(owned);
         Ok(reply)
     }
 }
@@ -70,6 +85,10 @@ impl Ui {
                 Err(error)
             }
         }
+    }
+
+    fn running(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
     }
 
     fn reply(&self) -> String {
@@ -100,20 +119,29 @@ fn address(child: &mut Child) -> Result<(String, u32)> {
     tokio::task::spawn_blocking(move || {
         drop(sender.send(handshake(output)));
     });
-    let Ok(Some(url)) = receiver.recv_timeout(Duration::from_secs(10)) else {
+    let Ok(Some(line)) = receiver.recv_timeout(Duration::from_secs(10)) else {
         return Err(Error::unavailable("the local UI did not start"));
     };
-    let data: Value = serde_json::from_str(&url)
-        .map_err(|cause| Error::unavailable("invalid UI startup record").caused_by(cause))?;
-    let pid = data["pid"]
+    let invalid = || Error::unavailable("invalid UI startup record");
+    let record: Value = serde_json::from_str(&line).map_err(|cause| invalid().caused_by(cause))?;
+    if record.get("kind").is_some() {
+        let error: Error =
+            serde_json::from_str(&line).map_err(|cause| invalid().caused_by(cause))?;
+        // Reject mixed records and fields the public error decoder would silently ignore.
+        if error.message.trim().is_empty() || json!(error) != record {
+            return Err(invalid());
+        }
+        return Err(error);
+    }
+    let pid = record["pid"]
         .as_u64()
         .and_then(|p| u32::try_from(p).ok())
         .filter(|p| *p > 0)
-        .ok_or_else(|| Error::unavailable("missing UI pid"))?;
+        .ok_or_else(invalid)?;
     if pid == child.id() && !matches!(child.try_wait(), Ok(None)) {
         return Err(Error::unavailable("the local UI exited during startup"));
     }
-    Ok((validate(data["url"].as_str().unwrap_or_default().to_owned())?, pid))
+    Ok((validate(record["url"].as_str().unwrap_or_default().to_owned())?, pid))
 }
 
 fn handshake(output: impl Read) -> Option<String> {

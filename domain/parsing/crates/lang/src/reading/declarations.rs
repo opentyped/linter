@@ -11,7 +11,7 @@ use crate::{
     definition::Capture,
     text::{Text, lines, point},
     unit::{
-        declaration::{Kind, Test},
+        declaration::{Kind, Test, Visibility},
         piece::Shape,
     },
 };
@@ -20,7 +20,7 @@ use crate::{
 /// each is read.
 pub(crate) struct Declarations {
     /// Each, in the order they start, the file first.
-    all: Vec<Declared>,
+    all: Vec<Declaration>,
     /// The declaration each node declares, by the node's id: what an annotation is written on may be one.
     by_node: HashMap<usize, DeclarationId>,
 }
@@ -40,6 +40,7 @@ impl Declarations {
         });
         let mut declarations = Self::declare(definition, text, stem, &regions);
         declarations.describe(text, matches);
+        declarations.publish(text, matches);
         if definition.query.clauses {
             declarations.join_clauses();
         }
@@ -53,8 +54,9 @@ impl Declarations {
     /// The file `text`, called `stem`, and each declaration of `regions`, with its name, its lines
     /// and its type, as `definition` writes them.
     fn declare(definition: &Definition, text: Text, stem: &str, regions: &[Region<Kind>]) -> Self {
-        let file = Declaration::bare(Kind::File, stem, text.lines());
-        let mut all = vec![Declared { declaration: file, span: Span::ALL }];
+        let mut file = Declaration::bare(Kind::File, stem, text.lines());
+        file.source.span = (0..text.text.len()).into();
+        let mut all = vec![file];
         let mut by_node = HashMap::new();
         // The file is first: each region declares the one after its place.
         let id = |at: u32| DeclarationId::from(at + 1);
@@ -65,9 +67,11 @@ impl Declarations {
             let mut declaration = Declaration { parent, ..bare };
             declaration.signature.returns =
                 one.found.get(Capture::Type).map(|kind| text.flat(kind));
-            let span = Span::from(one.node.start_byte()..one.last.end_byte());
+            declaration.source.span = Span::from(one.node.start_byte()..one.last.end_byte());
+            declaration.source.name =
+                one.found.get(Capture::Name).map(|name| name.byte_range().into());
             by_node.insert(one.node.id(), id(at as u32));
-            all.push(Declared { declaration, span });
+            all.push(declaration);
         }
         Self { all, by_node }
     }
@@ -83,10 +87,12 @@ impl Declarations {
         let bytes = node.byte_range();
         // They are in the order they start: the last that starts before it is it, or in
         // something that is.
-        let last = self.all.partition_point(|one| one.span.start <= bytes.start).max(1) - 1;
-        let parent = |id: &DeclarationId| self.all[id.index()].declaration.parent;
+        let last = self.all.partition_point(|one| one.source.span.start <= bytes.start).max(1) - 1;
+        let parent = |id: &DeclarationId| self.all[id.index()].parent;
         let mut outer = std::iter::successors(Some(DeclarationId::from(last as u32)), parent);
-        outer.find(|id| bytes.end <= self.all[id.index()].span.end).unwrap_or(DeclarationId::FILE)
+        outer
+            .find(|id| bytes.end <= self.all[id.index()].source.span.end)
+            .unwrap_or(DeclarationId::FILE)
     }
 
     /// Says of each declaration what `matches` say of it, in `text`: its attributes, what it is,
@@ -103,9 +109,9 @@ impl Declarations {
             let Some(at) = at.filter(|at| once.insert((*at, subject, capture))) else {
                 continue;
             };
-            let declaration = &mut self.all[at.index()].declaration;
+            let declaration = &mut self.all[at.index()];
             if capture.annotates() {
-                declaration.lead = declaration.lead.min(point(node).line);
+                declaration.source.lead = declaration.source.lead.min(point(node).line);
             }
             let signature = &mut declaration.signature;
             let flat = || text.flat(node);
@@ -115,15 +121,26 @@ impl Declarations {
                 Capture::Implements | Capture::Derives => signature.implements.push(flat()),
                 Capture::Param => signature.params.extend(types.param(text, one, node)),
                 Capture::Owner => signature.owner = Some(flat()),
-                Capture::Public => declaration.public = true,
-                Capture::Private => {
-                    declaration.public = false;
-                    signature.private = true;
-                }
+                Capture::Visibility(scope) => declaration.visibility = scope,
                 Capture::StaticMethod => signature.is_static = true,
                 Capture::Variadic => signature.variadic = true,
                 Capture::Test => declaration.test = Test::All,
                 _ => {}
+            }
+        }
+    }
+
+    /// A file exports its own binding even when the importer sees a different name.
+    fn publish(&mut self, text: Text, matches: &Matches) {
+        let names = ExportNames::read(text, matches);
+        if names.values.is_empty() && names.types.is_empty() {
+            return;
+        }
+        let bindings = matches.captured(Capture::ExportBinding);
+        for id in bindings.filter_map(|(_, node)| self.by_node.get(&node.id())) {
+            let item = &mut self.all[id.index()];
+            if names.contains(item) {
+                item.visibility = Visibility::Public;
             }
         }
     }
@@ -149,20 +166,18 @@ impl Declarations {
         let mut into: Vec<DeclarationId> = Vec::with_capacity(self.all.len());
         // The last right in each.
         let mut last: HashMap<DeclarationId, DeclarationId> = HashMap::new();
-        let mut joined: Vec<Declared> = Vec::new();
+        let mut joined: Vec<Declaration> = Vec::new();
         for mut one in std::mem::take(&mut self.all) {
-            one.declaration.parent = one.declaration.parent.map(|parent| into[parent.index()]);
-            let before = one.declaration.parent.and_then(|parent| last.get(&parent)).copied();
-            let clause = |before: &DeclarationId| {
-                is_clause(&joined[before.index()].declaration, &one.declaration)
-            };
+            one.parent = one.parent.map(|parent| into[parent.index()]);
+            let before = one.parent.and_then(|parent| last.get(&parent)).copied();
+            let clause = |before: &DeclarationId| is_clause(&joined[before.index()], &one);
             if let Some(before) = before.filter(clause) {
                 join(&mut joined[before.index()], one);
                 into.push(before);
                 continue;
             }
             let id = DeclarationId::from(joined.len() as u32);
-            last.extend(one.declaration.parent.map(|parent| (parent, id)));
+            last.extend(one.parent.map(|parent| (parent, id)));
             joined.push(one);
             into.push(id);
         }
@@ -177,14 +192,15 @@ impl Declarations {
     /// next.
     fn lead_with_comments(&mut self, text: Text, matches: &Matches) {
         let comments = matches.captured(Capture::Shape(Shape::Comment));
-        let alone = comments.filter(|(_, comment)| text.starts_line(*comment));
+        let alone =
+            comments.filter(|(_, comment)| text.starts_line(*comment) && text.ends_line(*comment));
         // The first line of each, by its last.
         let above: HashMap<Line, Line> = alone
             .map(|(_, comment)| lines(comment, comment))
             .map(|lines| (lines.last, lines.first))
             .collect();
         for one in &mut self.all[1..] {
-            let lead = &mut one.declaration.lead;
+            let lead = &mut one.source.lead;
             while let Some(first) = lead.previous().and_then(|line| above.get(&line)) {
                 *lead = *first;
             }
@@ -194,11 +210,10 @@ impl Declarations {
     /// Says of each member which type it is of, where nothing else says: the one it is in.
     fn read_owners(&mut self) {
         for at in 1..self.all.len() {
-            let parent =
-                self.all[at].declaration.parent.map(|parent| &self.all[parent.index()].declaration);
+            let parent = self.all[at].parent.map(|parent| &self.all[parent.index()]);
             let of = parent.filter(|parent| parent.kind.is_type() || parent.kind == Kind::Impl);
             let of = of.map(|of| of.name.clone());
-            let owner = &mut self.all[at].declaration.signature.owner;
+            let owner = &mut self.all[at].signature.owner;
             *owner = owner.take().or(of);
         }
     }
@@ -207,46 +222,68 @@ impl Declarations {
     fn read_makes(&mut self, text: Text, matches: &Matches) {
         for (_, name) in matches.captured(Capture::ReturnsOf) {
             let id = self.around(name);
-            self.all[id.index()].declaration.signature.makes = Some(text.flat(name));
+            self.all[id.index()].signature.makes = Some(text.flat(name));
         }
     }
 
-    /// Makes all in test code test code, and takes the lines of test code out of all around it.
+    /// Declarations start in source order. Two tests can share a line, so each enclosing
+    /// declaration remembers the last test line it has already excluded.
     fn count_tests(&mut self) {
+        let mut counted = HashMap::new();
         for at in 1..self.all.len() {
-            let Some(parent) = self.all[at].declaration.parent else { continue };
-            if self.all[parent.index()].declaration.is_test() {
-                self.all[at].declaration.test = Test::All;
-            } else if self.all[at].declaration.is_test() {
-                self.leave_out(parent, self.all[at].declaration.size());
+            let item = &self.all[at];
+            let Some(parent) = item.parent else { continue };
+            if self.all[parent.index()].is_test() {
+                self.all[at].test = Test::All;
+                continue;
+            }
+            if !item.is_test() {
+                continue;
+            }
+            let lines = item.lines;
+            let mut outer = Some(parent);
+            while let Some(id) = outer {
+                let declaration = &mut self.all[id.index()];
+                let end = counted.entry(id).or_insert(0_u32);
+                if let Test::Part(test) = &mut declaration.test {
+                    let before = (*end).max(u32::from(lines.first).saturating_sub(1));
+                    *test += u32::from(lines.last).saturating_sub(before);
+                    *end = (*end).max(u32::from(lines.last));
+                }
+                outer = declaration.parent;
             }
         }
     }
-
-    /// Takes `lines` out of the declaration `id` and all around it.
-    fn leave_out(&mut self, id: DeclarationId, lines: u32) {
-        let mut outer = Some(id);
-        while let Some(id) = outer {
-            let declaration = &mut self.all[id.index()].declaration;
-            if let Test::Part(test) = &mut declaration.test {
-                *test += lines;
-            }
-            outer = declaration.parent;
-        }
-    }
-}
-
-/// A declaration being read, and the bytes it is on: what it holds is in them.
-struct Declared {
-    /// The declaration.
-    declaration: Declaration,
-    /// Its bytes: the file's are all.
-    span: Span,
 }
 
 impl From<Declarations> for Vec<Declaration> {
     fn from(declarations: Declarations) -> Self {
-        declarations.all.into_iter().map(|one| one.declaration).collect()
+        declarations.all
+    }
+}
+
+/// Local names in export lists and default exports, before renaming.
+#[derive(Default)]
+struct ExportNames<'a> {
+    values: HashSet<&'a str>,
+    types: HashSet<&'a str>,
+}
+
+impl<'a> ExportNames<'a> {
+    fn read(text: Text<'a>, matches: &Matches) -> Self {
+        let mut names = Self::default();
+        for (one, name) in matches.captured(Capture::Export) {
+            let set =
+                if one.has(Capture::TypeExport) { &mut names.types } else { &mut names.values };
+            set.insert(text.text(name));
+        }
+        names
+    }
+
+    fn contains(&self, item: &Declaration) -> bool {
+        let name = item.name.as_str();
+        let is_type = item.kind.is_type() || matches!(item.kind, Kind::TypeAlias | Kind::Module);
+        self.values.contains(name) || is_type && self.types.contains(name)
     }
 }
 
@@ -273,8 +310,8 @@ fn is_clause(before: &Declaration, later: &Declaration) -> bool {
 }
 
 /// Makes `later` a part of `one`, the clause before it.
-fn join(one: &mut Declared, mut later: Declared) {
-    one.declaration.lines.last = later.declaration.lines.last;
-    one.declaration.attributes.append(&mut later.declaration.attributes);
-    one.span.end = later.span.end;
+fn join(one: &mut Declaration, mut later: Declaration) {
+    one.lines.last = later.lines.last;
+    one.attributes.append(&mut later.attributes);
+    one.source.span.end = later.source.span.end;
 }

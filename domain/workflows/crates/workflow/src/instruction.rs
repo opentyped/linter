@@ -110,6 +110,11 @@ impl Item {
         !matches!(self.status.as_str(), "done" | "skipped")
     }
 
+    /// A blocked assignment must resume before it can authorize writes.
+    pub(crate) fn unblocked(&self) -> bool {
+        matches!(self.status.as_str(), "pending" | "active")
+    }
+
     pub(super) fn allowed(&self, run: i64, name: &str) -> Vec<Progress> {
         [Progress::Done, Progress::Blocked, Progress::Skipped, Progress::Active]
             .into_iter()
@@ -149,19 +154,28 @@ impl Item {
             CONSOLIDATE => {
                 "Read this stage's contributions. Reconcile contradictions, act within the authorized scope and verify the outcome. Block on unresolved decisions. Submit three lines beginning with Decision:, Action: and Next:."
             }
-            id if self.task.delegate => delegation(id),
             PROPOSAL if is_setup(name) => {
                 "Record the exact proposed stopslop/stopslop.spec as the completion note, without Markdown fences. Do not write it until the person approves."
             }
-            GOAL if is_setup(name) || name == design::SCOPE => {
-                "Read the current goal. Save the exact approved Goal from the final design/goal assignment. Link existing sources only. Confirm the saved text and revision."
+            GOAL if is_setup(name) || name == design::SCOPE => self.goal_action(),
+            APPLY if is_setup(name) && self.status == "blocked" => {
+                "Resolve the blocker and mark this task active before applying the specification."
             }
             APPLY if is_setup(name) => {
                 "Apply only the exact approved specification. Verify the lock and coverage before marking done."
             }
+            id if self.task.delegate => delegation(id),
             _ => {
                 "Handle this assignment yourself. Check when before work and done before marking completion."
             }
+        }
+    }
+
+    fn goal_action(&self) -> &'static str {
+        if self.status == "blocked" {
+            "Resolve the blocker and mark this task active before saving the Goal."
+        } else {
+            "If the final design/goal follows approval, block this task and start a revision for fresh approval. Otherwise read the current Goal and save only the exact approved text. Link existing sources only. Confirm the saved text and revision."
         }
     }
 
@@ -260,6 +274,8 @@ mod tests {
 
     fn compare(catalog: &Catalog, flow: &Workflow, mode: &str) -> Result<()> {
         let mut run = Run::start(catalog, &flow.id, "preview parity".into(), mode.into())?;
+        run.id = 1;
+        run.links.document_id = Some("workflows/1".into());
         let report = run.items.last().filter(|item| item.stage == "report");
         let extra =
             report.map(|_| "report").filter(|_| !flow.steps.iter().any(|s| s.name == "report"));
@@ -268,7 +284,10 @@ mod tests {
             let count = run.items.iter().filter(|item| item.stage == stage).count();
             assert_eq!(preview.assignments.len(), count, "{} {mode} {stage}", flow.id);
             for assignment in preview.assignments {
-                let brief = run.brief();
+                run = run.handoff();
+                let mut brief = run.brief();
+                // Only live parallel assignments have progress controls.
+                brief["current"].as_object_mut().context("missing assignment")?.remove("marks");
                 assert_eq!(brief["scope"], preview.scope);
                 assert_eq!(brief["action"], assignment.action);
                 assert_eq!(brief["current"], json!(assignment.item));

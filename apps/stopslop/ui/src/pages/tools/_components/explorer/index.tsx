@@ -1,7 +1,7 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { Loading, type LoadingLabel, progress } from '@/_components/loading';
 import { PathInput } from '@/_components/path';
@@ -11,7 +11,7 @@ import { toolLabel } from '@/api/tools';
 
 import { Location } from './location';
 import { Options, queryIssue, SymbolKind } from './options';
-import { Results } from './results';
+import { Results, targetLimit } from './results';
 import * as S from './styles';
 
 export { isCode, toolOrder } from '@/api/code';
@@ -49,7 +49,7 @@ type FormProps = {
   go: Go;
   selected: string[];
   pending?: Query;
-  opening: boolean;
+  opening?: Query;
 };
 
 function Paths({ mode, initial }: { mode: Mode; initial: string }) {
@@ -137,6 +137,7 @@ const actions = {
 
 function QueryForm({ mode, go, selected, pending, opening, previous }: FormProps) {
   const [issue, report] = useState('');
+  const loading = pending ?? opening;
   return (
     <S.Form
       onChange={() => {
@@ -152,13 +153,13 @@ function QueryForm({ mode, go, selected, pending, opening, previous }: FormProps
     >
       <S.Fields>
         <Fields {...{ mode, selected, previous }} />
-        <S.Primary type="submit" disabled={!!pending}>
+        <S.Primary type="submit" disabled={!!pending && !opening}>
           {actions[mode]}
         </S.Primary>
       </S.Fields>
       <S.Row>
-        {pending || opening ? (
-          <Loading label={pending ? operation(pending) : progress.files} inline />
+        {loading ? (
+          <Loading label={operation(loading)} inline />
         ) : (
           <span>{instructions[mode]}</span>
         )}
@@ -173,7 +174,11 @@ function Selection({ targets, go, clear }: { targets: string[]; go: Go; clear: (
   if (!targets.length) return null;
   return (
     <S.Batch>
-      <strong title={targets.join('\n')}>{targets.length} selected</strong>
+      <strong role="status" title={targets.join('\n')}>
+        {targets.length} of {targetLimit} selected
+        {targets.length === targetLimit &&
+          '. Deselect a target or clear the selection to add another.'}
+      </strong>
       {([code.outline, code.expand, code.impact] as const).map((mode) => (
         <Button
           key={mode}
@@ -193,45 +198,72 @@ function sameQuery(a: Query, b: Query) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function useHistory(mode: Mode) {
-  const [pages, setPages] = useState<Page[]>([]);
+type Bookmark = Pick<Page, 'query' | 'starts'> & {
+  mode: Mode;
+  list?: Query;
+  form?: Query;
+  selected: string[];
+};
+
+function entry() {
+  const state = window.history.state as { key?: string; explorer?: Bookmark } | null;
+  return { state, url: window.location.href };
+}
+
+async function restoreList(query?: Query) {
+  if (!query) return;
+  try {
+    return await read(query);
+  } catch (reason) {
+    return `Could not restore the results list: ${String(reason)}`;
+  }
+}
+
+type Visit = { page: Page; list?: Page; form?: Query };
+
+function useHistory(mode: Mode, saved?: Bookmark) {
+  const [pages, setPages] = useState<Visit[]>([]);
   const [error, fail] = useState('');
   const [pending, setPending] = useState<Query>();
   const ticket = useRef(0);
-  const browse = mode === code.search || mode === code.outline;
-  useEffect(() => {
-    if (!browse || pages.length || ticket.current) return;
-    let live = true;
-    const current = () => live && ticket.current === 0;
-    const showRoot = (root: Page) => {
-      if (current()) setPages([root]);
+  const [first] = useState<Query | undefined>(() => {
+    if (saved) return saved.query;
+    if (mode === code.search || mode === code.outline)
+      return { mode: code.outline, targets: ['.'] };
+  });
+
+  // Keep the list and form query even when their original visit falls out of Back history.
+  function visit(page: Page, last?: Visit): Visit {
+    return {
+      page,
+      list: page.query.mode === code.expand ? last?.list : page,
+      form: page.query.mode === mode ? page.query : (last?.form ?? saved?.form),
     };
-    const showError = (err: unknown) => {
-      if (current()) fail(String(err));
-    };
-    const timer = window.setTimeout(() => {
-      if (!current()) return;
-      fail('');
-      void read({ mode: code.outline, targets: ['.'] }).then(showRoot, showError);
-    }, 0);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [browse, pages.length]);
+  }
+
   const go: Go = (query) => {
     if (pending && sameQuery(query, pending)) return;
     const id = ++ticket.current;
     setPending(query);
     fail('');
-    void read(query, pages.at(-1)).then(
-      (page) => {
+    const restore = !pages.length && query === first ? saved : undefined;
+    const previous = restore?.starts
+      ? { query, starts: restore.starts, result: { files: [] } }
+      : pages.at(-1)?.page;
+    void Promise.all([read(query, previous), restoreList(restore?.list)]).then(
+      ([page, list]) => {
         if (id !== ticket.current) return;
         setPending(undefined);
         setPages((old) => {
-          const last = old.at(-1);
-          const replace = last && sameQuery(query, last.query);
-          return [...old.slice(-29, replace ? -1 : undefined), page];
+          if (typeof list === 'string') {
+            const notice = [page.result.notice, list].filter(Boolean).join(' ');
+            return [visit({ ...page, result: { ...page.result, notice } })];
+          }
+          const visits = list ? [visit(list)] : old;
+          const last = visits.at(-1);
+          const next = visit(page, last);
+          if (last && sameQuery(query, last.page.query)) return visits.with(-1, next);
+          return [...visits, next].slice(-30);
         });
       },
       (reason: unknown) => {
@@ -242,6 +274,16 @@ function useHistory(mode: Mode) {
     );
   };
 
+  const open = useEffectEvent(() => {
+    if (first && !ticket.current) go(first);
+  });
+  useEffect(() => {
+    const timer = window.setTimeout(open, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   function back() {
     ++ticket.current;
     setPending(undefined);
@@ -249,24 +291,57 @@ function useHistory(mode: Mode) {
     setPages(pages.slice(0, -1));
   }
 
-  const opening = browse && !pages.length && !pending && !error;
-  const retry = browse && !pages.length && !pending && !!error;
+  const opening = !pages.length && !error && (!pending || pending === first) ? first : undefined;
+  const retry = !pages.length && !pending && error ? first : undefined;
   return { pages, pending, error, go, back, opening, retry };
 }
 
-export function Explorer({ mode }: { mode: Mode }) {
-  const { pages, pending, error, go, back, opening, retry } = useHistory(mode);
-  const [selected, select] = useState<string[]>([]);
+function useExplorer(mode: Mode) {
+  const [initial] = useState(entry);
+  const bookmark = initial.state?.explorer;
+  const saved = bookmark?.mode === mode ? bookmark : undefined;
+  const history = useHistory(mode, saved);
+  const { page, list, form: previous } = history.pages.at(-1) ?? {};
+  const form = previous === page?.query || previous === list?.query ? undefined : previous;
+  const [selected, select] = useState<string[]>(saved?.selected ?? []);
 
   function toggle(target: string) {
-    select((current) =>
-      current.includes(target) ? current.filter((t) => t !== target) : [...current, target],
-    );
+    select((current) => {
+      if (current.includes(target)) return current.filter((t) => t !== target);
+      return current.length < targetLimit ? [...current, target] : current;
+    });
   }
 
-  const page = pages.at(-1);
-  const previous = pages.findLast((p) => p.query.mode === mode)?.query;
-  const list = pages.findLast((p) => p.query.mode !== code.expand);
+  useEffect(() => {
+    const { state, url } = entry();
+    if (!page || url !== initial.url || state?.key !== initial.state?.key) return;
+    // Keep the router's entry intact and refetch both panes on return, never store source.
+    const { query, starts } = page;
+    // A failed list read can recover on the next visit to this entry.
+    const restoredList = query === saved?.query ? saved.list : undefined;
+    const explorer: Bookmark = {
+      mode,
+      query,
+      starts,
+      list: list !== page ? (list?.query ?? restoredList) : undefined,
+      form,
+      selected,
+    };
+    try {
+      window.history.replaceState({ ...state, explorer }, '');
+    } catch (error) {
+      // Browsers can throttle history writes during rapid selection.
+      console.warn('Could not save explorer position', error);
+    }
+  }, [form, initial, list, mode, page, saved, selected]);
+
+  return { history, page, list, selected, select, toggle, saved };
+}
+
+export function Explorer({ mode }: { mode: Mode }) {
+  const { history, page, list, selected, select, toggle, saved } = useExplorer(mode);
+  const { pages, pending, error, go, back, opening, retry } = history;
+  const previous = pages.at(-1)?.form;
   return (
     <S.Root>
       <QueryForm
@@ -285,10 +360,10 @@ export function Explorer({ mode }: { mode: Mode }) {
       {retry && (
         <Button
           onClick={() => {
-            go({ mode: code.outline, targets: ['.'] });
+            go(retry);
           }}
         >
-          Retry opening repository
+          {saved ? 'Retry loading results' : 'Retry opening repository'}
         </Button>
       )}
       {error && <Alert severity="error">{error}</Alert>}

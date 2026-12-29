@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
 use super::Renumber;
-use position::Lines;
+use position::{Lines, Span};
 
 use crate::DeclarationId;
 
@@ -17,6 +17,8 @@ pub struct Piece {
     pub parent: Option<u32>,
     /// The declaration it is in.
     pub declaration: DeclarationId,
+    /// Its byte range in the parsed source, before trimming or normalizing its text.
+    pub span: Span,
     /// The lines it is on.
     pub lines: Lines,
     /// Whether an attribute says it: it is of a declaration, and not in its code.

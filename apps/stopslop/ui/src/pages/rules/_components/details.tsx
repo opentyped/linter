@@ -1,7 +1,6 @@
 import type { SpecNode } from '@/_components/status';
 
-import { limit, noDependencies } from './limits';
-import { label, type Rule, type Scope } from './model';
+import { label, relativeLayer, type Rule, type Scope } from './model';
 import { Reference } from './reference';
 
 export type Jump = {
@@ -24,15 +23,16 @@ function Line({ node, jump }: { node: SpecNode; jump: Jump }) {
   );
 }
 
-type SettingProps = { node: SpecNode; jump: Jump; rule?: string; link?: boolean };
+type LayerContext = { scope: Scope; layers: Scope[] };
 
-function Setting({ node, jump, rule = node.name, link = false }: SettingProps) {
+type SettingProps = { node: SpecNode; jump: Jump; local?: LayerContext };
+
+function Setting({ node, jump, local }: SettingProps) {
   const { hint, reason, ...props } = node.props;
-  const boundary = limit(node, rule);
   return (
     <>
       <div className="setting">
-        {link ? (
+        {local ? (
           <button
             onClick={() => {
               jump.rule(node.name);
@@ -43,9 +43,14 @@ function Setting({ node, jump, rule = node.name, link = false }: SettingProps) {
         ) : (
           <b>{node.name}</b>
         )}
-        {node.args.map((arg, i) => (
-          <code key={i}>{arg || '""'}</code>
-        ))}
+        {node.args.map((arg, i) => {
+          const target =
+            local?.scope.layer && node.name === 'uses'
+              ? relativeLayer(local.layers, local.scope, arg)
+              : undefined;
+          if (!target) return <code key={i}>{arg || '""'}</code>;
+          return <LayerLink key={i} target={target} name={arg} jump={jump} />;
+        })}
         {Object.entries(props).map(([name, value]) => (
           <code key={name}>
             {name}={value || '""'}
@@ -53,14 +58,13 @@ function Setting({ node, jump, rule = node.name, link = false }: SettingProps) {
         ))}
         <Line node={node} jump={jump} />
       </div>
-      {boundary && <p className="limit">{boundary}</p>}
       {hint !== undefined && <p className="note">Hint · {hint || '""'}</p>}
       {reason !== undefined && <p className="note">Reason · {reason || '""'}</p>}
       {!!node.children.length && (
         <ul className="nested">
           {node.children.map((child, i) => (
             <li key={i}>
-              <Setting node={child} jump={jump} rule={rule} />
+              <Setting node={child} jump={jump} />
             </li>
           ))}
         </ul>
@@ -102,20 +106,10 @@ export function RuleDetails({ rule, jump }: { rule: Rule; jump: Jump }) {
   );
 }
 
-type Props = { scope: Scope; layers: Scope[]; jump: Jump };
-
-function LayerLink({
-  target,
-  name,
-  jump,
-}: {
-  target: Scope | undefined;
-  name: string;
-  jump: Jump;
-}) {
-  if (!target) return <code>{name}</code>;
+function LayerLink({ target, name, jump }: { target: Scope; name: string; jump: Jump }) {
   return (
     <button
+      title={`View layer ${label(target)}`}
       onClick={() => {
         jump.layer(target);
       }}
@@ -125,30 +119,8 @@ function LayerLink({
   );
 }
 
-function Dependencies({ scope, layers, jump }: Props) {
-  const uses = scope.settings.filter((n) => n.name === 'uses');
-  const parent = scope.path.slice(0, -1);
-  const links = uses
-    .flatMap((n) => n.args)
-    .map((name, i) => {
-      const target = layers.find((s) => label(s) === [...parent, name].join('/'));
-      return <LayerLink key={i} target={target} name={name} jump={jump} />;
-    });
-  return (
-    <>
-      <h4>Allowed dependencies</h4>
-      {!uses.length ? (
-        <small>No uses constraint here.</small>
-      ) : !links.length ? (
-        <small>{noDependencies}</small>
-      ) : (
-        <div className="tags">{links}</div>
-      )}
-    </>
-  );
-}
-
-export function LayerDetails({ scope, layers, jump }: Props) {
+export function LayerDetails({ jump, ...local }: LayerContext & { jump: Jump }) {
+  const { scope, layers } = local;
   const { layer, description, settings } = scope;
   const children = layers.filter(
     (s) =>
@@ -174,7 +146,6 @@ export function LayerDetails({ scope, layers, jump }: Props) {
                 <code key={i}>{path}</code>
               ))}
             </div>
-            <Dependencies {...{ scope, layers, jump }} />
           </>
         )}
         {!!children.length && (
@@ -182,12 +153,7 @@ export function LayerDetails({ scope, layers, jump }: Props) {
             <h4>Layers · {children.length}</h4>
             <div className="tags">
               {children.map((child, i) => (
-                <LayerLink
-                  key={i}
-                  target={child}
-                  name={child.path.at(-1) ?? label(child)}
-                  jump={jump}
-                />
+                <LayerLink key={i} target={child} name={child.name} jump={jump} />
               ))}
             </div>
           </>
@@ -199,7 +165,7 @@ export function LayerDetails({ scope, layers, jump }: Props) {
         <div className="entries">
           {settings.map((node, i) => (
             <section key={i}>
-              <Setting node={node} jump={jump} link />
+              <Setting node={node} jump={jump} local={local} />
             </section>
           ))}
         </div>

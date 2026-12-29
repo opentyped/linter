@@ -1,4 +1,5 @@
 import Alert from '@mui/material/Alert';
+import type { ReactNode } from 'react';
 
 import type { Problem, Repo } from '@/api';
 
@@ -23,6 +24,8 @@ type InspectorProps = Picked &
     address: string;
     repo: Repo;
     problems: Problem[] | null;
+    status: ReactNode;
+    hidden: ReadonlySet<string>;
     skipped: string[];
     missing: boolean;
     layout?: Layout;
@@ -38,6 +41,7 @@ function heading({ query, panel, file, box, address, unit }: InspectorProps) {
   if (query) return 'Search results';
   if (panel === 'issues') return 'Project issues';
   if (panel === 'browse') return 'Browse map';
+  if (address.startsWith('/') && !unit) return 'Unavailable unit';
   return unit?.label ?? file?.path ?? box?.name ?? address;
 }
 
@@ -67,7 +71,7 @@ export function Inspector(props: InspectorProps) {
             <Pulls repo={repo} files={null} onSelect={onSelect} />
           </>
         ) : unit && !panel ? (
-          <UnitDetails {...{ unit, onSelect }} />
+          <UnitDetails {...{ repo, unit, onSelect }} hidden={props.hidden} />
         ) : (
           <Selection {...props} {...{ file, box }} />
         )}
@@ -82,6 +86,7 @@ function Selection(props: InspectorProps) {
   return (
     <>
       <Notice {...props} />
+      {panel === 'issues' && props.status}
       {problems && (
         <Problems
           {...{ skipped, problems, onSelect, recheck }}

@@ -43,20 +43,24 @@ text = '''
 (annotation_type_declaration name: (_) @name) @interface
 (enum_declaration name: (_) @name) @enum
 (enum_constant name: (_) @name) @enum-member @public
-(method_declaration name: (_) @name) @method
+; Methods, constructors and fields start with package access.
+(method_declaration name: (_) @name) @method @package
 (method_declaration (modifiers "static" @method.static)) @of
-(method_declaration (modifiers "private" @private)) @of
 (method_declaration parameters: (formal_parameters (spread_parameter) @method.variadic)) @of
-(constructor_declaration name: (_) @name) @method
-(field_declaration type: (_) @type declarator: (variable_declarator name: (_) @name) @field)
+(constructor_declaration name: (_) @name) @method @package
+(field_declaration type: (_) @type declarator: (variable_declarator name: (_) @name) @field @of) @package
 (record_declaration parameters: (formal_parameters (formal_parameter type: (_) @type name: (_) @name @field)))
 (field_declaration (modifiers "static" "final") type: (_) @type declarator: (variable_declarator name: (_) @name) @constant)
 (field_declaration (modifiers "final" "static") type: (_) @type declarator: (variable_declarator name: (_) @name) @constant)
 (constant_declaration type: (_) @type declarator: (variable_declarator name: (_) @name) @constant @public)
 (interface_body (method_declaration) @public)
+(enum_body_declarations (constructor_declaration) @private)
 
-(modifiers "public" @public)
-(field_declaration (modifiers "public" @public) declarator: (_) @of)
+; A field declares each variable after the shared modifiers.
+(_ (modifiers ["public" @public "private" @private "protected" @restricted])) @of
+(field_declaration (modifiers ["public" @public "private" @private "protected" @restricted])
+  declarator: (_) @of)
+
 (modifiers [(annotation) (marker_annotation)] @_attribute)
 (class_declaration (modifiers [(annotation) (marker_annotation)] @attribute)) @of
 (record_declaration (modifiers [(annotation) (marker_annotation)] @attribute)) @of
@@ -112,11 +116,12 @@ text = '''
 (type_identifier) @reference.type
 ; Unqualified calls can reach a static import after checking the enclosing class.
 (method_invocation !object name: (_) @reference.method arguments: (argument_list) @arguments)
-(method_invocation object: (this) name: (_) @reference.member)
+(method_invocation object: (this) name: (_) @reference.member arguments: (argument_list) @arguments)
 (field_access object: (this) field: (_) @reference.member)
-(method_invocation object: (identifier) arguments: (_) @arguments) @reference
+; Capture the receiver and final name separately so Item.<T>load() refers to Item.load.
+(method_invocation object: (identifier) @reference name: (identifier) @name @rest)
 ; Only dotted names, not the result of a call or an array lookup.
-((method_invocation object: (field_access) @_path arguments: (_) @arguments) @reference
+((method_invocation object: (field_access) @_path @reference name: (identifier) @name @rest)
   (#match? @_path "^[\\w$\\s.]+$"))
 (field_access object: (identifier)) @reference
 (method_reference . (identifier) "::" (identifier)) @reference

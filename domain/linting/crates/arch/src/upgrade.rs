@@ -1,23 +1,26 @@
+mod legacy;
+mod recovery;
+
+pub(crate) use legacy::OLD_SPEC;
+use legacy::{LegacyFiles, link_destinations};
+use recovery::Inventory;
+
 use std::{
     fs::{self, File},
-    io::{ErrorKind, Write as _},
     path::Path,
 };
 
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use source::{Repository, Root};
-use spec::{Lock, Spec, Stored as _};
-use store::local::{LEGACY_DATABASE as OLD_DATABASE, LEGACY_SPEC};
+use spec::Spec;
+use store::local::{LEGACY_DATABASE as OLD_DATABASE, LEGACY_SPEC, UPGRADE};
 
-use crate::{DATABASE, errors::directory_error};
-
-/// The original repository-root spec.
-pub(crate) const OLD_SPEC: &str = "arch.spec";
-
-const ROOT_FILES: [(&str, &str); 2] = [(OLD_SPEC, Spec::FILE), ("arch.lock", Lock::FILE)];
-const ARCH_FILES: [(&str, &str); 2] = [(LEGACY_SPEC, Spec::FILE), ("arch/arch.lock", Lock::FILE)];
-const DATABASE_SUFFIXES: [&str; 4] = ["-wal", "-shm", "-journal", ""];
+use crate::{
+    DATABASE, SpecWriter,
+    errors::directory_error,
+    files::{Writable, bytes, metadata, regular},
+};
 
 /// Move the nearest legacy project into stopslop/, returning whether anything moved.
 ///
@@ -30,64 +33,41 @@ pub fn upgrade(directory: &Path) -> Result<bool> {
     let top = repository.as_ref().map(Repository::top);
     for root in here.ancestors().take_while(|path| top.is_none_or(|top| path.starts_with(top))) {
         // arch/arch.spec belongs to the parent, except at a repository named arch.
-        let original = (!root.ends_with("arch") || Some(root) == top) && regular(root, OLD_SPEC)?;
-        let nested =
-            folder(root, "arch")? && (regular(root, LEGACY_SPEC)? || regular(root, OLD_DATABASE)?);
-        if original || nested {
-            let files = ROOT_FILES
-                .into_iter()
-                .filter(|_| original)
-                .chain(ARCH_FILES.into_iter().filter(|_| nested));
-            return migrate(root, files, nested && regular(root, OLD_DATABASE)?)
-                .map_err(directory_error);
-        }
-        if folder(root, "stopslop")? && (regular(root, Spec::FILE)? || regular(root, DATABASE)?) {
-            break;
+        let allow_root = !root.ends_with("arch") || Some(root) == top;
+        match ProjectFormat::detect(root, allow_root)? {
+            Some(ProjectFormat::Legacy) => {
+                return migrate(root, allow_root).map_err(directory_error);
+            }
+            Some(ProjectFormat::Current) => break,
+            None => (),
         }
     }
     Ok(false)
 }
 
-fn metadata(root: &Path, name: &str) -> Result<Option<fs::Metadata>> {
-    match root.join(name).symlink_metadata() {
-        Ok(info) => {
-            ensure!(
-                !info.is_symlink(),
-                Error::permission_denied(format!("refusing symlink {name}"))
-            );
-            Ok(Some(info))
+enum ProjectFormat {
+    Legacy,
+    Current,
+}
+
+impl ProjectFormat {
+    fn detect(root: &Path, allow_root: bool) -> Result<Option<Self>> {
+        let folder =
+            |name| metadata(root, name).map(|entry| entry.is_some_and(|info| info.is_dir()));
+        let original = allow_root && regular(root, OLD_SPEC)?;
+        let nested =
+            folder("arch")? && (regular(root, LEGACY_SPEC)? || regular(root, OLD_DATABASE)?);
+        let current = folder("stopslop")?;
+        let pending = current && regular(&root.join("stopslop"), UPGRADE)?;
+        if original || nested || pending {
+            return Ok(Some(Self::Legacy));
         }
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(source::read_error(error, name)),
+        Ok((current && (regular(root, Spec::FILE)? || regular(root, DATABASE)?))
+            .then_some(Self::Current))
     }
 }
 
-pub(crate) fn regular(root: &Path, name: &str) -> Result<bool> {
-    let Some(info) = metadata(root, name)? else { return Ok(false) };
-    ensure!(
-        info.is_file(),
-        Error::failed_precondition(format!("expected a regular file at {name}"))
-    );
-    Ok(true)
-}
-
-fn folder(root: &Path, name: &str) -> Result<bool> {
-    Ok(metadata(root, name)?.is_some_and(|info| info.is_dir()))
-}
-
-fn vacant(root: &Path, name: &str) -> Result<()> {
-    ensure!(
-        metadata(root, name)?.is_none(),
-        Error::failed_precondition(format!("already exists: {name}"))
-    );
-    Ok(())
-}
-
-fn migrate(
-    root: &Path,
-    files: impl Iterator<Item = (&'static str, &'static str)>,
-    database: bool,
-) -> Result<bool> {
+fn migrate(root: &Path, allow_root: bool) -> Result<bool> {
     // The UI holds this same lock for the lifetime of its server, even before publishing ui.json.
     let project = File::open(root)?;
     project
@@ -95,72 +75,87 @@ fn migrate(
         .context(Error::failed_precondition("project busy: stop the UI before upgrading"))?;
     let directory = root.join("stopslop");
 
-    store::local::inspect(&directory)?;
-    let mut moves: Vec<(String, String)> = Vec::new();
-    for (from, to) in files {
-        if regular(root, from)? {
-            ensure!(
-                !moves.iter().any(|(_, target)| target == to),
-                Error::failed_precondition(format!("multiple legacy files for {to}"))
-            );
-            moves.push((from.to_owned(), to.to_owned()));
-        }
+    let (previous, handle) = Inventory::load(&directory)?.unzip();
+    let scan = || LegacyFiles::scan(root, allow_root, previous.as_ref());
+    let mut moves = scan()?;
+    fs::create_dir_all(&directory)?;
+    let _writer = SpecWriter::acquire(root)?;
+    let changed = || Error::aborted("upgrade files changed");
+    ensure!(scan()? == moves, changed());
+    let capture = |files: &[legacy::LegacyFile]| {
+        Inventory::capture(files.iter().map(|file| (file.from.as_str(), file.handle.as_file())))
+    };
+    let inventory = capture(&moves)?;
+    ensure!(
+        previous.as_ref().is_none_or(|record| record == &inventory),
+        Error::failed_precondition(
+            "a file changed during the upgrade. Restore the original and retry"
+        )
+    );
+    // An interrupted move may resume with missing or edited ignore rules.
+    ignore_storage(root)?;
+    let record = inventory.begin(&directory, handle)?;
+    link_destinations(root, &mut moves)?;
+    let linked = LegacyFiles::scan(root, allow_root, Some(&inventory))?;
+    ensure!(linked == moves && capture(&linked)? == inventory, changed());
+    record.verify(&directory)?;
+    for file in moves.iter_mut().rev() {
+        file.retire(root)?;
     }
-    for name in [Spec::FILE, Lock::FILE] {
-        vacant(root, name)?;
-    }
-    // Even a sidecar without a matching source could be applied to the incoming database.
-    for suffix in DATABASE_SUFFIXES {
-        let to = format!("{DATABASE}{suffix}");
-        vacant(root, &to)?;
-        let from = format!("{OLD_DATABASE}{suffix}");
-        if database && regular(root, &from)? {
-            moves.push((from, to));
-        }
-    }
-    if database {
-        ignore_database(root)?;
-    } else {
-        fs::create_dir_all(&directory)?;
-    }
-
-    publish(root, &moves)?;
-    Ok(!moves.is_empty())
+    ensure!(LegacyFiles::scan(root, allow_root, Some(&inventory))? == moves, changed());
+    record.finish(&directory)?;
+    Ok(true)
 }
 
-fn publish(root: &Path, moves: &[(String, String)]) -> Result<()> {
-    // Link the complete set before unlinking any originals. Unlike rename this cannot
-    // overwrite a competing destination. Publish the database last and retire it first.
-    for (index, (from, to)) in moves.iter().enumerate() {
-        if let Err(error) = fs::hard_link(root.join(from), root.join(to)) {
-            moves[..index]
-                .iter()
-                .rev()
-                .try_for_each(|(_, path)| fs::remove_file(root.join(path)))?;
-            return Err(error).with_context(|| format!("cannot move {from} to {to}"));
-        }
-    }
-    Ok(moves.iter().rev().try_for_each(|(path, _)| fs::remove_file(root.join(path)))?)
-}
-
-fn ignore_database(root: &Path) -> Result<()> {
+fn ignore_storage(root: &Path) -> Result<()> {
     let directory = root.join("stopslop");
-    if !regular(root, "stopslop/.gitignore")? {
-        return store::local::prepare(&directory);
-    }
-    // prepare leaves custom rules alone. Keep them and append only exact database paths.
-    let path = directory.join(store::local::IGNORE);
-    let mut file = fs::OpenOptions::new().append(true).open(path)?;
-    writeln!(file)?;
-    for suffix in DATABASE_SUFFIXES {
-        writeln!(file, "/{}{suffix}", store::Store::FILE)?;
+    let Some(rules) = bytes(root, "stopslop/.gitignore")? else {
+        return store::local::ignore_database(&directory);
+    };
+    let missing = missing_rules(root, &rules)?;
+    if !missing.is_empty() {
+        Writable::open(&directory.join(store::local::IGNORE))?.append_lines(&missing)?;
     }
     Ok(())
 }
 
+fn missing_rules(root: &Path, rules: &[u8]) -> Result<Vec<String>> {
+    let directory = root.join("stopslop");
+    let repository = Repository::open(root).ok();
+    let mut missing = Vec::new();
+    for name in storage_names(&directory)? {
+        let rule = format!("/{name}");
+        let listed = rules.split(|b| *b == b'\n').any(|r| r.trim_ascii_end() == rule.as_bytes());
+        // A later negation can expose a path even when its rule is present.
+        if !listed || matches!(&repository, Some(git) if !git.ignores(&directory.join(name))?) {
+            missing.push(rule);
+        }
+    }
+    Ok(missing)
+}
+
+// Append exact names for stranded drafts. A wildcard and its negation could
+// override the project's rules for unrelated neighbors.
+fn storage_names(directory: &Path) -> Result<Vec<String>> {
+    let mut names: Vec<_> = store::local::runtime_files().map(str::to_owned).collect();
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if store::local::is_internal(&Path::new("stopslop").join(&name))
+            && entry.file_type()?.is_file()
+            && !store::local::runtime_files().any(|file| file == name)
+        {
+            names.push(name);
+        }
+    }
+    Ok(names)
+}
+
 #[cfg(test)]
 mod tests {
+    use super::legacy::{CONFIG, DATABASE_SUFFIXES};
     use super::*;
+    use spec::{Lock, Stored as _};
 
     fn project(test: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
         let temp = tempfile::tempdir()?;
@@ -170,11 +165,53 @@ mod tests {
         test(&root)
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn interrupted_move_preserves_the_database_and_rejects_replacement() -> Result<()> {
+        project(|root| {
+            let directory = root.join("stopslop");
+            let spec = root.join(LEGACY_SPEC);
+            let database = root.join(OLD_DATABASE);
+            let target = root.join(DATABASE);
+            fs::write(&spec, "layer domain src\n")?;
+            drop(store::Store::open(&database)?);
+            store::local::prepare(&directory)?;
+
+            let original = File::open(&database)?;
+            let config = File::open(&spec)?;
+            let inventory = Inventory::capture(
+                [(OLD_DATABASE, &original), (LEGACY_SPEC, &config)].into_iter(),
+            )?;
+            inventory.begin(&directory, None)?;
+            fs::hard_link(&spec, root.join(Spec::FILE))?;
+            fs::rename(&database, &target)?;
+            assert!(store::Store::open_in(&directory, None).is_err());
+
+            // The process died after moving the database. A copy cannot stand in for its inode.
+            let backup = root.join("backup");
+            fs::rename(&target, &backup)?;
+            fs::copy(&backup, &target)?;
+            upgrade(root).unwrap_err();
+            assert!(spec.exists());
+            assert_eq!(fs::read(&target)?, fs::read(&backup)?);
+            fs::rename(&backup, &target)?;
+            fs::write(directory.join(".gitignore"), "# keep\n!/stopslop.db\n")?;
+            assert!(upgrade(root)?);
+            let git = git2::Repository::open(root)?;
+            assert!(git.status_should_ignore(Path::new(DATABASE))?);
+            assert!(git.status_should_ignore(Path::new("stopslop/stopslop.db-wal"))?);
+            assert!(!spec.exists() && !directory.join(UPGRADE).exists());
+            drop(store::Store::open_in(&directory, None)?);
+            assert!(!upgrade(root)?);
+            Ok(())
+        })
+    }
+
     #[test]
     fn original_files_in_repository_named_arch() -> Result<()> {
         project(|root| {
             fs::write(root.join("arch/arch.lock"), "unrelated")?;
-            for (from, _) in ROOT_FILES {
+            for (from, _, _) in CONFIG {
                 fs::write(root.join(from), from)?;
             }
             fs::write(root.join("arch.view"), "original")?;
@@ -182,7 +219,7 @@ mod tests {
             assert_eq!(fs::read_to_string(root.join("arch.view"))?, "original");
             assert!(!root.join("stopslop/stopslop.accepted").exists());
             assert_eq!(fs::read_to_string(root.join("arch/arch.lock"))?, "unrelated");
-            for (from, to) in ROOT_FILES {
+            for (from, _, to) in CONFIG {
                 assert_eq!(fs::read_to_string(root.join(to))?, from);
                 assert!(!root.join(from).exists());
             }

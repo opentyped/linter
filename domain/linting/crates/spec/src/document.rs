@@ -1,4 +1,4 @@
-use kdl::KdlDocument;
+use kdl::{KdlDocument, KdlValue};
 
 use crate::{
     keyword::Keyword,
@@ -37,7 +37,13 @@ impl<'a> Document<'a> {
 
     /// Its lines at the top; what is commented out is none.
     pub(crate) fn nodes(&self) -> Vec<Node<'_>> {
-        self.kdl.nodes().iter().map(|kdl| Node { kdl, text: self.text }).collect()
+        // A check may precede its rule. Resolve the name once for the whole spec, even in fmt.
+        let nodes = self.kdl.nodes();
+        let connect_rule = nodes.iter().any(|node| {
+            node.name().value() == "rule"
+                && node.get(0).and_then(KdlValue::as_string) == Some("connect")
+        });
+        nodes.iter().map(|kdl| Node { kdl, text: self.text, connect_rule }).collect()
     }
 
     /// Its last line at the top that starts with `keyword`.

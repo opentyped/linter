@@ -25,12 +25,13 @@ impl Parser {
     ///
     /// # Errors
     ///
-    /// When that is not the language of such a file, or parsing it was given up.
+    /// When the language does not match the file, parsing was given up, or the language
+    /// definition captures arguments before the name they belong to.
     pub fn read(&mut self, language: &Language, name: &str, text: &str) -> Result<Unit> {
         let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
         let dialect = language.dialect(extension).context("it is in another language")?;
         self.0.set_language(&dialect.grammar)?;
         let tree = self.0.parse(text, None).context("parsing was given up")?;
-        Ok(reading::read(&language.definition, dialect, &tree, text, stem))
+        reading::read(&language.definition, dialect, &tree, text, stem)
     }
 }

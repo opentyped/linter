@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fs, io::Write as _, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
@@ -6,14 +6,17 @@ use error::Kind;
 use hash::Sha256;
 use lang::Definition;
 use source::{Entries, Languages, Repository, Root};
-use spec::{Added, DigestMap, Literal, Lock, Module, Spec, Stored};
+use spec::{Added, DigestMap, Lock, Spec, Stored};
 use wasm::module::{Location, Pin, PinMap};
 
 use crate::{
     catalog::{Catalog, Entry, Kind as EntryKind},
-    database::{self, DATABASE},
+    database,
     errors::{NoLock, classify, directory_error, invalid_spec},
-    upgrade::{OLD_SPEC, regular},
+    files::{filesystem, metadata},
+    pinning::{PinPolicy, pin, pinned, repin},
+    publication::{Export, SpecWriter},
+    upgrade::OLD_SPEC,
 };
 
 /// A repository's location and spec, with access to its lock and module cache.
@@ -60,7 +63,11 @@ impl Arch {
     ///
     /// When its spec cannot be read, or is where it was before 0.1.4.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
-        let Some(root) = Root::nearest(directory, |above| above.join(Spec::FILE).is_file())? else {
+        // Only a missing marker permits a search higher in the tree.
+        let marker = |above: &Path| {
+            above.join("stopslop").is_symlink() || !matches!(metadata(above, Spec::FILE), Ok(None))
+        };
+        let Some(root) = Root::nearest(directory, marker)? else {
             check_legacy(directory)?;
             return Ok(None);
         };
@@ -83,10 +90,9 @@ impl Arch {
         let text = beginning(&all, catalog)?;
         let root = Root { directory: directory.clone(), here: directory };
         let arch = Self { root, text, cache: cache.clone() };
-        // What it names is had before anything is written, and its lock kept after it: no lock is of no spec.
         let lock = arch.pin(&catalog.digests())?;
-        write(&arch.root.directory, Spec::FILE, &arch.text)?;
-        arch.save(&lock)?;
+        fs::create_dir_all(arch.root.directory.join("stopslop")).map_err(filesystem)?;
+        SpecWriter::acquire(&arch.root.directory)?.install(None, &arch.text, &lock, None)?;
         Ok(arch)
     }
 
@@ -109,11 +115,15 @@ impl Arch {
     ///
     /// # Errors
     ///
-    /// When it cannot be written.
+    /// Reject mismatched pins, a changed spec or a failed write.
     pub fn save<T: Stored>(&self, file: &T) -> Result<()> {
-        database::save(&self.root.directory, T::FILE, &file.to_string())
-            .map_err(database::storage_error)
-            .context(DATABASE)
+        let writer = SpecWriter::acquire(&self.root.directory)?;
+        if T::FILE == Lock::FILE {
+            let lock = file.to_string().parse::<Lock>()?;
+            pinned(&self.text, &lock)?;
+            return writer.install(Some(&self.text), &self.text, &lock, None);
+        }
+        database::store(&self.root.directory, file, || Ok(()))
     }
 
     /// What its spec is locked to: the lock of its very text, or why there is none.
@@ -127,38 +137,23 @@ impl Arch {
         Ok(if same { Ok(lock) } else { Err(NoLock::Changed) })
     }
 
-    /// Pins its spec as it is: the lock of its text, with each URL it names as `known` has it, and only the others
-    /// as they answer now. [`Self::save`] keeps it.
+    /// Pin the current text, fetching only addresses missing from `known`.
     ///
     /// # Errors
-    ///
-    /// When the spec does not read, or a URL does not answer.
+    /// Reject incomplete specs and unavailable modules.
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
-        let spec = finished(&self.text)?;
-        let mut digests = DigestMap::default();
-        for url in spec.modules().map(Module::address) {
-            let Ok(address) = url.parse::<download::Address>() else { continue };
-            let digest = match known.get(url) {
-                Some(digest) => digest,
-                None => fetch(&self.cache, &address)?,
-            };
-            digests.keep(url, digest);
-        }
-        Ok(Lock::new(Sha256::of(self.text.as_bytes()), digests))
+        pin(&self.cache, &self.text, known)
     }
 
-    /// Writes `text` as its spec, when it is another; whether it was.
+    /// Replace the spec without approving it. Return whether the text changed.
     ///
     /// # Errors
-    ///
-    /// When `stopslop.spec` cannot be written.
+    /// Reject external edits and failed writes.
     pub fn rewrite(&mut self, text: String) -> Result<bool> {
-        if text == self.text {
-            return Ok(false);
-        }
-        write(&self.root.directory, Spec::FILE, &text)?;
+        let changed = text != self.text;
+        SpecWriter::acquire(&self.root.directory)?.rewrite(&self.text, &text)?;
         self.text = text;
-        Ok(true)
+        Ok(changed)
     }
 
     /// Add missing declarations from this catalog. Repeating the request adds nothing.
@@ -172,79 +167,98 @@ impl Arch {
         catalog: &'c Catalog,
         names: &[impl AsRef<str>],
     ) -> Result<Vec<&'c Entry>> {
-        let lock = self.read::<Lock>()?;
-        let pins = pins(lock.iter().flat_map(Lock::digests))?;
-        let (mut text, mut added) = (self.text.clone(), Vec::new());
-        for name in names {
-            let entry = catalog.get(name.as_ref())?;
-            if let Added::Now(more) = spec::add(&text, entry.module()).map_err(invalid_spec)? {
-                text = more;
-                added.push(entry);
-            }
-        }
-        let spec = text.parse::<Spec>().map_err(invalid_spec)?;
-        if added.iter().any(|entry| matches!(entry.kind, EntryKind::Language(_))) {
-            let load = |url: &str| definition(module(self, &pins, url)?, url);
-            catalog.validate_languages(spec.languages(), lock.as_ref(), load)?;
-        }
-        self.rewrite(text)?;
+        let writer = SpecWriter::acquire(&self.root.directory)?;
+        let prior = self.read::<Lock>()?;
+        let (text, added, _) = additions(self, catalog, names, prior.as_ref())?;
+        writer.rewrite(&self.text, &text)?;
+        self.text = text;
         Ok(added)
     }
 
-    /// Has its spec name, wherever it names one of `addresses`, the address that one is mapped to: each is looked
-    /// for as the spec writes it.
+    /// Replace quoted module addresses without approving the result.
     ///
     /// # Errors
-    ///
-    /// When the spec does not read then, or cannot be written.
+    /// Reject invalid specs and failed writes.
     pub fn replace(&mut self, addresses: &BTreeMap<String, String>) -> Result<()> {
-        let literal = |text: &str| Literal(text).to_string();
-        let text = addresses
-            .iter()
-            .fold(self.text.clone(), |text, (from, to)| text.replace(&literal(from), &literal(to)));
-        text.parse::<Spec>().map_err(invalid_spec)?;
+        let (text, _) = spec::replace(&self.text, addresses).map_err(invalid_spec)?;
         self.rewrite(text).map(drop)
     }
 }
 
-/// Publish only the approved module pins and spec digest for a checkout without the database.
+fn additions<'c>(
+    arch: &Arch,
+    catalog: &'c Catalog,
+    names: &[impl AsRef<str>],
+    lock: Option<&Lock>,
+) -> Result<(String, Vec<&'c Entry>, Spec)> {
+    let pins = pins(lock.into_iter().flat_map(Lock::digests))?;
+    let (mut text, mut added) = (arch.text.clone(), Vec::new());
+    for name in names {
+        let entry = catalog.get(name.as_ref())?;
+        if let Added::Now(more) = spec::add(&text, entry.module()).map_err(invalid_spec)? {
+            text = more;
+            added.push(entry);
+        }
+    }
+    let spec = text.parse::<Spec>().map_err(invalid_spec)?;
+    if added.iter().any(|entry| matches!(entry.kind, EntryKind::Language(_))) {
+        let load = |url: &str| definition(module(arch, &pins, url)?, url);
+        catalog.validate_languages(spec.languages(), lock, load)?;
+    }
+    Ok((text, added, spec))
+}
+
+/// Lock the current spec, optionally refreshing all pins or exporting them for CI.
 ///
 /// # Errors
-/// If the spec changed or the lock file cannot be safely replaced.
-pub fn export_lock(root: &Path, lock: &Lock) -> Result<()> {
-    store::local::inspect(&root.join("stopslop"))?;
-    regular(root, Lock::FILE)?;
-    let path = root.join(Lock::FILE);
-    let draft = path.with_added_extension("tmp");
-    let failure = |e: std::io::Error| {
-        classify(e.into(), Kind::Internal, "cannot export stopslop/stopslop.lock")
+/// If another writer changes the spec, preparation fails or storage refuses the update.
+pub fn lock(arch: &Arch, policy: PinPolicy, export: bool) -> Result<()> {
+    let writer = SpecWriter::acquire(&arch.root.directory)?;
+    let lock = match policy {
+        PinPolicy::Refresh => arch.pin(&DigestMap::default())?,
+        PinPolicy::Preserve => repin(&arch.cache, arch.text(), arch.read::<Lock>()?.as_ref())?,
     };
-    let mut file = fs::File::create_new(&draft).map_err(failure)?;
-    let result = file
-        .write_all(lock.to_string().as_bytes())
-        .and_then(|()| file.sync_all())
-        .map_err(failure)
-        .and_then(|()| {
-            let text = source::read_source(root, Spec::FILE)?;
-            ensure!(text.is_some_and(|s| Sha256::of(&s) == lock.spec()), NoLock::Changed.failure());
-            fs::rename(&draft, path).map_err(failure)
-        });
-    result.inspect_err(|_| drop(fs::remove_file(draft)))
+    if export {
+        writer.export(&lock, Export::Approve)
+    } else {
+        writer.install(Some(arch.text()), arch.text(), &lock, None)
+    }
 }
 
-/// Read a spec with every rule declared.
+/// Replace the opened spec and preserve its pins for addresses still used.
 ///
 /// # Errors
-/// Reports the first mistake at its line in stopslop.spec.
-pub fn finished(text: &str) -> Result<Spec> {
-    text.parse::<Spec>().and_then(Spec::finished).map_err(invalid_spec)
+/// On a conflicting edit, unresolved module or write failure.
+pub fn relock(arch: &Arch, text: &str) -> Result<()> {
+    let writer = SpecWriter::acquire(&arch.root.directory)?;
+    let lock = repin(&arch.cache, text, arch.read::<Lock>()?.as_ref())?;
+    writer.install(Some(arch.text()), text, &lock, None)
 }
 
-fn fetch(cache: &Cache, address: &download::Address) -> Result<Sha256> {
-    let bytes = address.fetch().map_err(|e| {
-        classify(e, Kind::Unavailable, "downloading a module named in stopslop.spec failed")
-    })?;
-    cache.keep(&bytes).map_err(|e| classify(e, Kind::Internal, "cannot write the module cache"))
+/// Add declarations and refresh pins only when this project had approved the opened text.
+///
+/// # Errors
+/// Reject conflicts, invalid settings, unreadable locks or failed writes.
+pub fn extend<'c>(
+    arch: &Arch,
+    catalog: &'c Catalog,
+    names: &[String],
+) -> Result<(Vec<&'c Entry>, bool, Spec)> {
+    let writer = SpecWriter::acquire(&arch.root.directory)?;
+    let prior = arch.read::<Lock>()?;
+    let previous = prior.as_ref().filter(|lock| lock.spec() == Sha256::of(arch.text().as_bytes()));
+    let (text, entries, spec) = additions(arch, catalog, names, prior.as_ref())?;
+    let approved = if let Some(lock) = previous {
+        pinned(arch.text(), lock)?;
+        let lock = repin(&arch.cache, &text, Some(lock))?;
+        writer.install(Some(arch.text()), &text, &lock, None)?;
+        true
+    } else {
+        writer.rewrite(arch.text(), &text)?;
+        // Adding a declaration can restore an earlier, complete approval.
+        prior.as_ref().is_some_and(|lock| pinned(&text, lock).is_ok())
+    };
+    Ok((entries, approved, spec))
 }
 
 fn check_legacy(directory: &Path) -> Result<()> {
@@ -334,15 +348,6 @@ pub(crate) fn definition(bytes: Vec<u8>, location: &str) -> Result<Definition> {
     text.parse()
         .with_context(|| location.to_owned())
         .map_err(|e| classify(e, Kind::InvalidArgument, invalid))
-}
-
-/// Writes `text` as the file `name` of the repository at `root`, making the directory it is in first.
-fn write(root: &Path, name: &str, text: &str) -> Result<()> {
-    let path = root.join(name);
-    path.parent()
-        .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| fs::write(path, text))
-        .map_err(|e| classify(e.into(), Kind::Internal, "cannot write stopslop.spec"))
 }
 
 /// What holds in any repository, whatever its layers are: a rule, and the line that checks it.

@@ -7,6 +7,8 @@ pub(crate) enum Section {
     Rules,
     /// `tests` and `ignore`.
     Scopes,
+    /// `connect`.
+    Connections,
     /// The checks.
     Checks,
     /// `layer`.

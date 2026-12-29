@@ -9,9 +9,9 @@ use super::{Declarations, Match, Matches};
 use crate::{
     Reference,
     definition::{Capture, ModuleSystem},
-    text::{Text, point},
+    text::{Text, callee_end, point},
     unit::{
-        Name,
+        Location, Name,
         piece::Shape,
         reference::{Role, Start},
     },
@@ -25,12 +25,15 @@ pub(crate) fn references(
     matches: &Matches,
     declarations: &Declarations,
 ) -> Vec<Reference> {
+    let comments = matches.captured(Capture::Shape(Shape::Comment));
+    let code = text.without_comments(comments.map(|(_, node)| node));
+    let text = Text { text: &code };
     let mut references: Vec<Reference> = matches
         .captured(Capture::Tokens)
         .flat_map(|(_, tokens)| paths(modules, text, tokens, declarations))
         .collect();
     references.extend(used(modules, text, matches, declarations));
-    references.sort_by_key(|reference| reference.point.byte);
+    references.sort_by_key(|reference| reference.location.span.start);
     references
 }
 
@@ -47,35 +50,34 @@ fn used(
     let callees = callees(text, matches);
     let receivers = matches.spans(Capture::Receiver);
     // A return type can contain several names. None see imports in the function body.
+    let returns = matches.captured(Capture::Returns).filter(|_| modules.has_file_modules());
     let outside = matches
-        .captures()
-        .filter(|(_, capture, _)| {
-            *capture == Capture::Implements
-                || (*capture == Capture::Returns && modules.has_file_modules())
-        })
-        .map(|(.., node)| node.byte_range().into())
+        .captured(Capture::Implements)
+        .chain(returns)
+        .map(|(_, node)| node.byte_range().into())
         .collect();
     let reference = |(role, one, node): (Role, &Match, Node)| {
-        let node = match role {
-            Role::Selector => one.get(Capture::Name).unwrap_or(node),
-            _ => node,
-        };
-        let (name, arity) = if role == Role::Method {
-            let count = one.get(Capture::Arguments).map(argument_count);
-            (Name { text: text.text(node).to_owned(), member: None, rooted: false }, count)
-        } else {
-            written(modules, text, one, node)
+        let named = one.get(Capture::Name).unwrap_or(node);
+        let node = if role == Role::Selector { named } else { node };
+        let arguments = one.get(Capture::Arguments);
+        let (name, arity) = match role {
+            Role::Method | Role::Member if arguments.is_some() => {
+                let name = Name { text: text.text(node).to_owned(), member: None, rooted: false };
+                (name, arguments.map(argument_count))
+            }
+            Role::Member | Role::Method => (written(modules, text, one, named).0, None),
+            _ => written(modules, text, one, node),
         };
         let bytes = one.bytes(node);
         let start = start(role, bytes, &outside, &receivers);
         // Some queries capture the entire invocation as the reference.
-        let name_span = one
-            .get(Capture::Arguments)
-            .and_then(|args| before_arguments(text, bytes, args.start_byte()))
+        let name_span = arguments
+            .and_then(|args| before_arguments(text, bytes, callee_end(args)))
             .unwrap_or(bytes);
         let called = is_callee(&callees, name_span, role);
-        let (declaration, point) = (declarations.around(node), point(node));
-        Reference { declaration, point, name, called, role, start, arity }
+        let location = Location { line: point(node).line, span: name_span };
+        let declaration = declarations.around(node);
+        Reference { declaration, location, name, called, role, start, arity }
     };
     let used = matches
         .references()
@@ -94,7 +96,7 @@ fn callees(text: Text, matches: &Matches) -> HashMap<usize, usize> {
                 None => before_arguments(
                     text,
                     one.bytes(node),
-                    one.get(Capture::Arguments)?.start_byte(),
+                    callee_end(one.get(Capture::Arguments)?),
                 )?,
             };
             Some((span.end, span.start))
@@ -135,12 +137,16 @@ fn start(role: Role, bytes: Span, outside: &Spans, receivers: &Spans) -> Start {
 /// with, as `modules` writes names: `Wallet.open()` names `Wallet.open`, `Wallet<T>` names
 /// `Wallet`.
 fn written(modules: &ModuleSystem, text: Text, one: &Match, node: Node) -> (Name, Option<usize>) {
-    let written = match one.get(Capture::Arguments) {
-        None if one.has(Capture::Rest) => {
+    let written = match (one.get(Capture::Arguments), one.get(Capture::Name)) {
+        (None, Some(name)) if one.has(Capture::Rest) => {
+            let owner = one.get(Capture::Type).unwrap_or(node);
+            format!("{}{}{}", text.text(owner), modules.separator, text.text(name))
+        }
+        (None, None) if one.has(Capture::Rest) => {
             let bytes = one.bytes(node);
             text.text[bytes.start..bytes.end].to_owned()
         }
-        arguments => text.called(node, arguments),
+        (arguments, _) => text.called(node, arguments),
     };
     let plain: String = modules.plain(&written).split_whitespace().collect();
     let (plain, rooted) = modules.unrooted(plain.trim_end_matches(modules.member()));
@@ -160,7 +166,10 @@ fn paths(
         let text = path.iter().map(|part| text.text(*part)).collect::<Vec<_>>().join(joint);
         Reference {
             declaration: declarations.around(path[0]),
-            point: point(path[0]),
+            location: Location {
+                line: point(path[0]).line,
+                span: (path[0].start_byte()..path[path.len() - 1].end_byte()).into(),
+            },
             name: Name { text, member: None, rooted: false },
             role: Role::Type,
             start: Start::Inside,
@@ -179,6 +188,9 @@ fn runs<'t>(text: Text, tokens: Node<'t>, joint: &str) -> Vec<Vec<Node<'t>>> {
     let mut joined = false;
     for token in tokens.children(&mut tokens.walk()) {
         let word = text.text(token);
+        if token.is_extra() && word.trim().is_empty() {
+            continue;
+        }
         if word == joint && !run.is_empty() {
             joined = true;
             continue;

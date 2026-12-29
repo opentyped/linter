@@ -73,7 +73,7 @@ function selection({ targets: [target], context }, revision = sha) {
 
 let state;
 globalThis.fetch = async (req) => {
-  const path = new URL(req.url).pathname;
+  const { pathname: path, search } = new URL(req.url);
   const id = Number(path.split('/').at(-1));
   if (path === '/api/architecture') return Response.json({ spec: '', locked: false });
   if (path === '/api/tools') return Response.json(tools);
@@ -86,10 +86,26 @@ globalThis.fetch = async (req) => {
     state.reads.push(code_expand);
     return state.preview(code_expand, req.signal);
   }
+  if (req.method === 'POST' && path === '/api/annotation-targets') {
+    const target = await req.json();
+    state.targets.push(target);
+    return Response.json({ path: target.path, scope: target.scope, source_revision: sha });
+  }
+  if (req.method === 'POST' && path === '/api/tools/annotations_search') {
+    const input = await req.json();
+    state.searches.push(input);
+    const rows = input.availability === 'unavailable' ? state.unavailable : state.rows;
+    const matches = rows.map(({ note, ...row }) => ({ ...row, excerpt: note }));
+    return Response.json({ result: JSON.stringify({ ranking: 'text', matches }) });
+  }
   if (req.method === 'GET') {
-    if (path === '/api/annotations')
+    if (path === '/api/annotations') {
+      state.queries.push(search);
+      if (search === '?availability=unavailable')
+        return Response.json({ annotations: state.unavailable });
       return state.list?.promise ?? Response.json({ annotations: state.rows });
-    const item = state.rows.find((row) => row.id === id);
+    }
+    const item = [...state.rows, ...state.unavailable].find((row) => row.id === id);
     return item
       ? Response.json(item)
       : Response.json({ kind: 'not_found', message: 'Missing annotation' }, { status: 404 });
@@ -136,6 +152,10 @@ async function until(check) {
 async function mount(t, hash = '#/annotations', rows = [first, stale]) {
   state = {
     rows,
+    unavailable: [],
+    queries: [],
+    searches: [],
+    targets: [],
     reads: [],
     writes: [],
     preview: (q) => selection(q),
@@ -145,13 +165,13 @@ async function mount(t, hash = '#/annotations', rows = [first, stale]) {
     state.prompts.push(text);
     return !!state.accept;
   };
+  await visit(hash);
   const root = createRoot(document.body);
   t.after(async () => {
     await act(async () => root.unmount());
     assert.equal(unload(), false);
   });
   await act(async () => root.render(createElement(StrictMode, null, createElement(Root))));
-  await visit(hash);
 }
 
 test('groups, stale filter and explicit review of the exact current lines', async (t) => {
@@ -196,6 +216,95 @@ const failList = () =>
       Response.json({ kind: 'unavailable', message: 'List unavailable' }, { status: 503 }),
     ),
   );
+
+test('a linked note keeps its id while its source is missing and after it returns', async (t) => {
+  const note = { ...first, id: 1, path: 'fees.ts', start_line: 2, end_line: 2 };
+  const link = '#/docs/annotations/runs/3/1';
+  await mount(t, link, [first, note]);
+  await until(() => find('mark')?.dataset.line === '2');
+  assert.deepEqual(state.queries, ['']);
+
+  state.rows = [first];
+  state.unavailable = [{ ...note, stale: true, revision: 'gone' }];
+  await refresh();
+  await until(() => button('Move note'));
+  assert.equal(location.hash, link);
+  assert.equal(button('Unavailable').getAttribute('aria-pressed'), 'true');
+  assert.ok(button('Active 1') && button('Needs review 0'));
+  assert.equal(find('.docs-work main p').textContent, note.note);
+  assert.equal(find('mark'), null);
+  assert.equal(state.reads.length, 1);
+  await change(search(), 'total');
+  await click('By intent');
+  await until(() => find('aside details button[aria-current=true]'));
+  assert.doesNotMatch(find('aside details').textContent, /Needs review/);
+
+  state.rows = [first, note];
+  state.unavailable = [];
+  await refresh();
+  await until(() => find('mark')?.dataset.line === '2');
+  assert.equal(location.hash, link);
+  assert.equal(button('Active 2').getAttribute('aria-pressed'), 'true');
+  assert.ok(button('Edit'));
+  assert.deepEqual(state.queries, ['', '', '?availability=unavailable', '']);
+  assert.deepEqual(state.searches, [
+    { query: 'total', availability: 'unavailable', workflow_id: 3 },
+    { query: 'total', workflow_id: 3 },
+  ]);
+  assert.deepEqual(state.writes, []);
+});
+
+test('Unavailable supersedes a cached review and a pending move keeps the chosen filter', async (t) => {
+  const file = {
+    id: 1,
+    scope: 'file',
+    path: 'old.ts',
+    group: 'Billing',
+    note: first.note,
+    workflow_id: 3,
+  };
+  const cached = { ...file, stale: true, revision: 'old', source_revision: 'cd'.repeat(32) };
+  await mount(t, '#/docs/annotations/1', [cached, stale]);
+  await until(() => button('Review'));
+  assert.ok(button('Needs review 2'));
+
+  // The file left the tree after the active list was read.
+  state.rows = [stale];
+  state.unavailable = [{ ...file, stale: true, revision: 'gone' }];
+  await click('Unavailable');
+  await until(() => button('Move note'));
+  assert.deepEqual(state.queries, ['', '?availability=unavailable']);
+  assert.ok(button('Needs review 1'));
+  await click('Active 1');
+  await until(() => find('mark')?.dataset.line === '14');
+  assert.equal(document.querySelectorAll('aside details button').length, 1);
+  await click('Unavailable');
+  await until(() => button('Move note'));
+
+  await click('Move note');
+  assert.ok(button('Save annotation').disabled);
+  await change(field('path'), first.path);
+  await until(() => !button('Save annotation').disabled);
+  assert.deepEqual(state.targets, [{ path: first.path, scope: 'file' }]);
+  state.write = Promise.withResolvers();
+  await click('Save annotation');
+  await click('Needs review 1');
+  const moved = { ...file, path: first.path, source_revision: sha };
+  assert.deepEqual(state.writes, [['PUT', '/api/annotations/1', { ...moved, revision: 'gone' }]]);
+
+  const saved = { ...moved, stale: false, revision: 'saved' };
+  state.rows = [saved, stale];
+  state.unavailable = [];
+  await act(async () => state.write.resolve(Response.json(saved)));
+  await until(() => find('mark')?.dataset.line === '14');
+  assert.equal(location.hash, '#/docs/annotations/9');
+  assert.equal(button('Needs review 1').getAttribute('aria-pressed'), 'true');
+  await click('Active 2');
+  await act(async () => find('aside button[title="File · src/bank.ts"]').click());
+  await until(() => button('Edit'));
+  assert.equal(location.hash, '#/docs/annotations/1');
+  assert.equal(find('.docs-work main code').textContent, 'File · ' + first.path);
+});
 
 test('review advances in visible order, wraps on deletion and keeps search and run scope', async (t) => {
   const middle = { ...stale, workflow_id: 3 };
@@ -305,7 +414,7 @@ test('a failed list refresh keeps the draft and one retry, then saves with searc
   await click('Save annotation');
   await until(() => button('Edit'));
   assert.equal(search().value, 'Billing');
-  assert.equal(button('All 2').getAttribute('aria-pressed'), 'true');
+  assert.equal(button('Active 2').getAttribute('aria-pressed'), 'true');
   assert.equal(find('.docs-work main p').textContent, 'Recheck totals');
   assert.equal(location.hash, '#/docs/annotations/7');
 });

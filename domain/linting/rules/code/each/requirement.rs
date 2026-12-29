@@ -67,9 +67,10 @@ impl Requirement {
         &self,
         repository: &Repository,
         (file, declaration): (&str, &Declaration),
+        within: Option<&Declaration>,
         found: &mut Vec<Finding>,
     ) {
-        if !self.select.is(declaration, file, None) {
+        if !self.select.is(declaration, file, within) {
             return;
         }
         for expect in &self.expects {
@@ -80,7 +81,7 @@ impl Requirement {
         }
         for member in &self.members {
             for inner in repository.members(declaration) {
-                member.look(repository, (file, &inner), found);
+                member.look(repository, (file, &inner), Some(declaration), found);
             }
         }
     }

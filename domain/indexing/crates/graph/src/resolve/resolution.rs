@@ -14,6 +14,10 @@ use crate::{
 pub(crate) enum Resolution {
     /// One declaration of the project, in its one file.
     Declaration(DeclarationId),
+    /// A unique method after checking the arguments against all visible overloads.
+    Selected(DeclarationId),
+    /// The base is known, but these trailing selectors were not resolved.
+    Prefix { node: DeclarationId, via: FileId, remaining: usize },
     /// One type written in parts, in these files: its first part stands for all.
     Parts(DeclarationId, Vec<FileId>),
     /// A file of the project, which passes on what is declared elsewhere.
@@ -104,6 +108,7 @@ impl Resolution {
     pub(crate) const fn declaration(&self) -> Option<DeclarationId> {
         match self {
             Self::Declaration(id)
+            | Self::Selected(id)
             | Self::Parts(id, _)
             | Self::Passes(id, _)
             | Self::Reexport(_, Export::Declaration(id)) => Some(*id),
@@ -119,16 +124,12 @@ impl Resolution {
         }
     }
 
-    /// The same, but of a function that has another of its name beside it, as `overloads` says,
-    /// only the file: which of them is called, the types of what is passed say.
-    pub(crate) fn told(self, units: Units, overloads: &Overloads) -> Self {
-        let file = |id: DeclarationId| units.file_of(id);
-        let overload = |id: DeclarationId| overloads.contains(id);
-        match self {
-            Self::Declaration(id) if overload(id) => Self::File(file(id)),
-            Self::Reexport(at, Export::Declaration(id)) if overload(id) => Self::File(at),
-            Self::Passes(id, origins) if overload(id) => {
-                Self::Reexport(file(id), Export::Outside(origins))
+    /// An overload identifies a file even when the argument types are unknown.
+    pub(crate) fn told(self, units: Units, overloads: &Overloads) -> Target {
+        let selected = matches!(self, Self::Selected(_));
+        match self.target(units) {
+            Target::Declaration { id, file, origins } if !selected && overloads.contains(id) => {
+                Target::File { file, defined: Some(units.file_of(id)), origins }
             }
             other => other,
         }
@@ -140,12 +141,15 @@ impl Resolution {
         let file = |id: DeclarationId| units.file_of(id);
         let declared = |id, file, origins| Target::Declaration { id, file, origins };
         match self {
-            Self::Declaration(id) => declared(id, file(id), Vec::new()),
+            Self::Declaration(id) | Self::Selected(id) => declared(id, file(id), Vec::new()),
+            Self::Prefix { node, via, .. } => declared(node, via, Vec::new()),
             Self::Parts(_, files) | Self::Several(files) => Target::Several(files),
             Self::Reexport(at, Export::Declaration(id)) => declared(id, at, Vec::new()),
-            Self::Reexport(file, Export::Outside(origins)) => Target::File { file, origins },
+            Self::Reexport(file, Export::Outside(origins)) => {
+                Target::File { file, defined: None, origins }
+            }
             Self::Passes(id, origins) => declared(id, file(id), origins),
-            Self::File(file) => Target::File { file, origins: Vec::new() },
+            Self::File(file) => Target::File { file, defined: None, origins: Vec::new() },
             Self::Outside(outside) => outside.into(),
         }
     }

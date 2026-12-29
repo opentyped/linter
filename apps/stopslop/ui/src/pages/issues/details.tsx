@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 
 import { firmLabel, useFindingSource } from '@/_components/finding';
-import { type Issue, issueSource, issueTitle, RuleLink } from '@/_components/report';
+import { type Issue, issueSource, issueTitle, RuleLink, SpecLine } from '@/_components/report';
 import type { Problem } from '@/api';
 import { canPreview, type Located, specPath } from '@/api/findings';
 import { documentLink, layerLink, ruleSourceLink } from '@/api/routes';
@@ -51,7 +51,7 @@ function Rule({ problem, spec }: { problem: Problem; spec: string }) {
       <div className="references">
         <h4>Rule</h4>
         <RuleLink problem={problem} />
-        {line > 0 && <a href={ruleSourceLink(line)}>stopslop.spec:{line}</a>}
+        {line > 0 && <SpecLine line={line} />}
       </div>
       {setting && <code className="setting">{setting}</code>}
     </section>

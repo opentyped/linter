@@ -6,10 +6,11 @@ use std::{
     path::Path,
     sync::Barrier,
     thread,
+    time::{Duration, Instant},
 };
 
-use anyhow::Result;
-use arch::{Arch, DATABASE, Linter, NoLock};
+use anyhow::{Context as _, Result};
+use arch::{Arch, DATABASE, Linter, NoLock, SpecWriter};
 use download::Cache;
 use git2::Repository;
 use rusqlite::Connection;
@@ -37,7 +38,11 @@ fn a_locked_language_uses_the_embedded_bytes_only_for_the_matching_digest() -> R
     let python = include_str!("../../../../parsing/languages/python.toml");
     let mut pins = DigestMap::default();
     pins.keep(url, hash::Sha256::of(python.as_bytes()));
-    arch.save(&arch.pin(&pins)?)?;
+    let approved = arch.pin(&pins)?;
+    arch.save(&approved)?;
+    let incomplete = Lock::new(approved.spec(), DigestMap::default());
+    arch.save(&incomplete).unwrap_err();
+    assert_eq!(arch.locked()??, approved);
     assert!(Linter::locked(&arch)?.describe("python")?.is_some());
 
     let custom = python.replacen("name = \"python\"", "name = \"custom\"", 1);
@@ -45,6 +50,8 @@ fn a_locked_language_uses_the_embedded_bytes_only_for_the_matching_digest() -> R
     pins.keep(url, Cache::locate()?.keep(custom.as_bytes())?);
     arch.save(&arch.pin(&pins)?)?;
     assert!(Linter::locked(&arch)?.describe("custom")?.is_some());
+    arch::export_lock(&arch.root.directory, &approved).unwrap_err();
+    assert!(!arch.root.directory.join(Lock::FILE).exists());
     Ok(())
 }
 
@@ -92,9 +99,101 @@ fn export_rechecks_the_spec_before_replacing_the_lock() -> Result<()> {
     arch::export_lock(root, &approved)?;
     let before = std::fs::read(&path)?;
     write(root.join(Spec::FILE), "// changed during export\n")?;
+    arch.save(&approved).unwrap_err();
     let changed = arch::export_lock(root, &approved).unwrap_err();
     assert_eq!(changed.downcast_ref::<NoLock>(), Some(&NoLock::Changed));
     assert_eq!(std::fs::read(path)?, before);
+    Ok(())
+}
+
+#[test]
+fn refuses_linked_guard() -> Result<()> {
+    let mut arch = repository("linked-guard")?;
+    let root = arch.root.directory.clone();
+    let guard = root.join("stopslop").join(store::local::APPLY_LOCK);
+    let other = root.join("other");
+    write(&other, "unrelated")?;
+    std::fs::hard_link(&other, &guard)?;
+    let failure = arch.rewrite("// edit".into()).unwrap_err();
+    assert_eq!(error::Error::from(failure).kind, error::Kind::PermissionDenied);
+    let failure = SpecWriter::try_acquire(&root).map(drop).unwrap_err();
+    assert_eq!(error::Error::from(failure).kind, error::Kind::PermissionDenied);
+    assert_eq!(std::fs::read_to_string(root.join(Spec::FILE))?, "");
+    assert_eq!(std::fs::read_to_string(other)?, "unrelated");
+
+    remove_file(guard)?;
+    let writer = SpecWriter::try_acquire(&root)?;
+    let busy = SpecWriter::try_acquire(&root).map(drop).unwrap_err();
+    assert_eq!(error::Error::from(busy).kind, error::Kind::Unavailable);
+    drop(writer);
+    assert!(arch.rewrite("// edit".into())?);
+    Ok(())
+}
+
+#[test]
+fn restores_spec_and_pins_when_storage_fails() -> Result<()> {
+    let mut arch = repository("restore-approval")?;
+    let original = "// original\r\n";
+    arch.rewrite(original.into())?;
+    arch::lock(&arch, arch::PinPolicy::Preserve, true)?;
+    let prior = arch.locked()??;
+    let root = &arch.root.directory;
+    let mut db = Connection::open(root.join(DATABASE))?;
+    db.execute_batch(
+        "CREATE TRIGGER stop_update BEFORE UPDATE ON architecture_state
+         BEGIN SELECT RAISE(ABORT, 'storage unavailable'); END;",
+    )?;
+    let next = "// reviewed\n";
+    let failure = arch::relock(&arch, next).unwrap_err();
+    assert!(format!("{failure:#}").contains("storage unavailable"), "{failure:#}");
+    assert_eq!(std::fs::read_to_string(root.join(Spec::FILE))?, original);
+    assert_eq!(std::fs::read_to_string(root.join(Lock::FILE))?, prior.to_string());
+    assert_eq!(Arch::open(root, &Cache::locate()?)?.locked()??, prior);
+
+    replace_first_install(root, &mut db, next)?;
+    assert_eq!(arch.locked()??, prior);
+    write(root.join(Spec::FILE), original)?;
+
+    db.execute_batch("DROP TRIGGER stop_update")?;
+    arch::relock(&arch, next)?;
+    let updated = Arch::open(root, &Cache::locate()?)?;
+    assert_eq!(updated.text(), next);
+    assert_ne!(updated.locked()??, prior);
+    arch::relock(&arch, original).unwrap_err();
+    assert_eq!(std::fs::read_to_string(root.join(Spec::FILE))?, next);
+    Ok(())
+}
+
+fn replace_first_install(root: &Path, db: &mut Connection, next: &str) -> Result<()> {
+    // Hold the write transaction until an editor replaces the newly installed spec.
+    let path = root.join(Spec::FILE);
+    let editor = root.join("editor");
+    write(&editor, next)?;
+    let replacement = same_file::Handle::from_path(&editor)?;
+    remove_file(&path)?;
+    let failure = thread::scope(|scope| -> Result<_> {
+        let hold = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let writer =
+            scope.spawn(|| SpecWriter::acquire(root)?.apply(&Cache::locate()?, 1, None, next));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !path.try_exists()? {
+            anyhow::ensure!(
+                !writer.is_finished() && Instant::now() < deadline,
+                "spec was not installed"
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
+        std::fs::rename(editor, &path)?;
+        hold.rollback()?;
+        writer
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            .err()
+            .context("storage unexpectedly accepted the proposal")
+    })?;
+    assert!(format!("{failure:#}").contains("storage unavailable"), "{failure:#}");
+    assert_eq!(same_file::Handle::from_path(&path)?, replacement);
+    assert_eq!(std::fs::read_to_string(&path)?, next);
     Ok(())
 }
 

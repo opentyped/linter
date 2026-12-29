@@ -31,7 +31,8 @@ async function responseBody<T>(
 ): Promise<T> {
   const { data, error, response } = await pending;
   if (!response.ok) throw new ApiError(error, response.status);
-  if (data === undefined) throw new Error('Expected a JSON response');
+  if (data === undefined || data === null)
+    throw new Error('The server returned an empty response.');
   return data;
 }
 
@@ -100,6 +101,16 @@ export const catalogSave = 'catalog_save';
 export const listAnnotations = (signal: AbortSignal) =>
   responseBody(client.GET('/api/annotations', { signal }));
 
+export const unavailableTargets = 'unavailable';
+
+export const listUnavailable = (signal: AbortSignal) =>
+  responseBody(
+    client.GET('/api/annotations', {
+      signal,
+      params: { query: { availability: unavailableTargets } },
+    }),
+  );
+
 export const getAnnotationTarget = (
   path: string,
   scope: 'file' | 'directory',
@@ -128,6 +139,9 @@ export const createTemplate = (
   body: Schema['TemplatesCreateRequest'],
 ): Promise<Schema['TemplatesCreateResponse']> =>
   responseBody(client.POST('/api/templates', { body }));
+
+export const getDescription = (name: string, signal: AbortSignal) =>
+  responseBody(client.GET('/api/descriptions/{name}', { params: { path: { name } }, signal }));
 
 export const getDoc = (id: string) =>
   responseBody(client.GET('/api/docs/{id}', { params: { path: { id } } }));

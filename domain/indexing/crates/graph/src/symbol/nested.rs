@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{DeclarationId, unit::declaration::Kind};
+use lang::{DeclarationId, Language, unit::declaration::Kind};
 
 use super::Overloads;
 use crate::{Declaration, FileId, unit::Units};
@@ -15,19 +15,33 @@ impl<'a> NestedMap<'a> {
     /// type, and so is a method written outside it.
     pub(crate) fn new(units: Units<'a>, overloads: &Overloads) -> Self {
         let mut declared = HashMap::new();
-        for node in units
-            .declarations
-            .iter()
-            .filter(|node| !overloads.signature(node.id))
-            .filter(|node| !matches!(node.syntax.kind, Kind::Impl | Kind::File))
-        {
+        for node in units.declarations {
+            if overloads.hidden(node.id) || !Self::has_path(units, node) {
+                continue;
+            }
             let mut names = units.names_of(node.id);
             if let (1, Some(of)) = (names.len(), &node.syntax.signature.owner) {
                 names.insert(0, of);
             }
-            declared.entry((node.file, names)).or_insert_with(|| node.id);
+            declared.entry((node.file, names)).or_insert(node.id);
         }
         Self(declared)
+    }
+
+    fn has_path(units: Units, node: &Declaration) -> bool {
+        match node.syntax.kind {
+            Kind::Impl | Kind::File => false,
+            Kind::Field => {
+                !units.file(node.id).language.as_deref().is_some_and(Self::separate_fields)
+            }
+            _ => true,
+        }
+    }
+
+    /// Fields selected through a receiver do not occupy associated paths.
+    pub(crate) fn separate_fields(language: &Language) -> bool {
+        let modules = &language.definition.modules;
+        modules.scope.parameter_methods && modules.has_file_modules()
     }
 
     /// What the file `file` declares by `names`, the outermost first.

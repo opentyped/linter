@@ -41,12 +41,16 @@ test('apply requires approval of the latest nonblank proposal before this step',
   const approval = { position: 2, operation: 'approval', note: 'yes', status: 'done' };
   const revised = { ...proposal, position: 3, note: 'second' };
   const apply = (...items) => proposalFor({ items }, { position: 5 });
-  assert.equal(apply({ ...proposal, note: ' ' }, approval).approved, false);
-  assert.equal(apply(proposal, { ...approval, note: ' ' }).approved, false);
-  assert.equal(apply(proposal, { ...approval, status: 'skipped' }).approved, false);
-  assert.equal(apply(proposal, approval, revised, { ...approval, position: 6 }).approved, false);
+  assert.match(apply({ ...proposal, note: ' ' }, approval).refusal, /approval/);
+  assert.match(apply(proposal, { ...approval, note: ' ' }).refusal, /approval/);
+  assert.match(apply(proposal, { ...approval, status: 'skipped' }).refusal, /approval/);
+  assert.match(
+    apply(proposal, approval, revised, { ...approval, position: 6 }).refusal,
+    /approval/,
+  );
+  const paused = proposalFor({ items: [proposal, approval] }, { position: 5, status: 'blocked' });
+  assert.match(paused.refusal, /active/);
   assert.deepEqual(apply(proposal, approval, revised, { ...approval, position: 4 }), {
     text: 'second',
-    approved: true,
   });
 });

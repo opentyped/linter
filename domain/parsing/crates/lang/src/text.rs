@@ -1,5 +1,7 @@
 //! A file's text, and where a node of its tree is in it.
 
+use std::borrow::Cow;
+
 use position::{Line, Lines, Point};
 use tree_sitter::Node;
 
@@ -21,12 +23,26 @@ impl<'a> Text<'a> {
         text::flat(self.text(node))
     }
 
+    /// Blank grammar trivia for name lookup, keeping every original byte offset.
+    /// A literal treated as documentation by the query is still a literal.
+    pub(crate) fn without_comments<'t>(
+        self,
+        comments: impl Iterator<Item = Node<'t>>,
+    ) -> Cow<'a, str> {
+        let mut code = Cow::Borrowed(self.text);
+        for node in comments.filter(Node::is_extra) {
+            let bytes = node.byte_range();
+            let spaces = " ".repeat(bytes.len());
+            code.to_mut().replace_range(bytes, &spaces);
+        }
+        code
+    }
+
     /// What `call` calls: all of it before its `arguments`. A chain over several lines reads
     /// as one over one: space is kept only between words, as in `new Wallet`.
     pub(crate) fn called(self, call: Node, arguments: Option<Node>) -> String {
-        let end = arguments.map_or_else(|| call.end_byte(), |arguments| arguments.start_byte());
-        let word =
-            |letter: Option<char>| letter.is_some_and(|it| it.is_alphanumeric() || it == '_');
+        let end = arguments.map_or_else(|| call.end_byte(), callee_end).max(call.start_byte());
+        let word = |letter: Option<char>| letter.is_some_and(text::is_letter);
         let parts = self.text[call.start_byte()..end].split_whitespace();
         parts.fold(String::new(), |mut text, part| {
             if word(text.chars().next_back()) && word(part.chars().next()) {
@@ -38,14 +54,34 @@ impl<'a> Text<'a> {
 
     /// Whether nothing but space is before `node` on the line it starts on.
     pub(crate) fn starts_line(self, node: Node) -> bool {
-        let before = self.text[..node.start_byte()].rsplit('\n').next();
-        before.is_none_or(|before| before.trim().is_empty())
+        let before = &self.text[..node.start_byte()];
+        let before = before.strip_prefix('\u{feff}').unwrap_or(before);
+        before.rsplit('\n').next().is_none_or(|line| line.trim().is_empty())
+    }
+
+    /// Some grammars include the line break in a comment.
+    pub(crate) fn ends_line(self, node: Node) -> bool {
+        let after = &self.text[node.end_byte()..];
+        node.end_position().column == 0
+            || after.split('\n').next().is_none_or(|line| line.trim().is_empty())
     }
 
     /// All its lines; one where it has none.
     pub(crate) fn lines(self) -> Lines {
         Lines { first: Line::from(1), last: Line::from(self.text.lines().count().max(1) as u32) }
     }
+}
+
+/// Comments between the callee and its arguments belong to neither.
+pub(crate) fn callee_end(arguments: Node) -> usize {
+    let mut boundary = arguments;
+    while let Some(previous) = boundary.prev_sibling() {
+        if !previous.is_extra() {
+            return previous.end_byte();
+        }
+        boundary = previous;
+    }
+    boundary.start_byte()
 }
 
 /// Where `node` starts.

@@ -124,8 +124,10 @@ text = '''
 [(switch_statement_case) (switch_statement_default) (switch_expression_case)] @arm
 [(for_statement) (while_statement) (do_statement) (for_element)] @loop
 (function_expression) @closure
-([(identifier) (this) (super)] @call . (selector)* @rest . (selector (argument_part (arguments) @arguments)) @rest)
-((super) @call . (unconditional_assignable_selector) @rest . (selector (argument_part (arguments) @arguments)) @rest)
+([(identifier) (this) (super)] @call . [(selector) (comment) (documentation_comment)]*
+  . (selector (argument_part)) @arguments @rest)
+((super) @call . (unconditional_assignable_selector) @rest . [(comment) (documentation_comment)]*
+  . (selector (argument_part)) @arguments @rest)
 (cascade_section (cascade_selector (identifier) @name) (argument_part)) @call
 (new_expression (arguments) @arguments) @call
 (const_object_expression (arguments) @arguments) @call
@@ -159,10 +161,13 @@ text = '''
 (part_of_directive (uri) @import) @open
 
 (type_identifier) @reference.type
-((identifier) @reference.near . (selector))
-((identifier) @reference.near . (selector (unconditional_assignable_selector (identifier))) @rest)
-((identifier) @reference.near . (selector (unconditional_assignable_selector (identifier))) . (selector (unconditional_assignable_selector (identifier))) @rest)
-((this) . (selector (unconditional_assignable_selector (identifier) @reference.member)))
+((identifier) @reference.near . [(comment) (documentation_comment)]* . (selector))
+((identifier) @reference.near . [(comment) (documentation_comment)]*
+  . (selector (unconditional_assignable_selector (identifier))) @rest
+  . ([(comment) (documentation_comment)]*
+     . (selector (unconditional_assignable_selector (identifier))) @rest)?)
+((this) . [(comment) (documentation_comment)]*
+  . (selector (unconditional_assignable_selector (identifier) @reference.member)))
 (annotation name: (identifier) @reference)
 (initialized_variable_definition value: (identifier) @reference.near)
 (argument (identifier) @reference.near)

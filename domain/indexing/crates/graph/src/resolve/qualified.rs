@@ -102,12 +102,13 @@ impl View<'_, '_> {
         parts: &[String],
     ) -> Option<Match> {
         let (units, of) = (self.env.units, self.env.table.partial.of(&around.id));
-        let is = |node: &&DeclarationId| match around.syntax.parent {
-            None => units.file_of(**node) == around.file,
-            Some(_) => units.upward(**node).any(|it| of.contains(&it.id)),
+        let inside = |node: &DeclarationId| match around.syntax.parent {
+            None => units.file_of(*node) == around.file,
+            Some(_) => units.upward(*node).any(|it| of.contains(&it.id)),
         };
-        self.longest(want, &QualifiedMap::name(units, around.id), parts, |_, nodes| {
-            Some(nodes.iter().filter(is).copied().collect())
+        self.longest(want, &QualifiedMap::name(units, around.id), parts, |_, mut nodes, left| {
+            nodes.retain(inside);
+            self.select(want, &nodes, left)
         })
     }
 
@@ -121,9 +122,15 @@ impl View<'_, '_> {
     /// namespace that does not declare it.
     pub(crate) fn one(self, want: Want, base: &[String], parts: &[String]) -> Option<Match> {
         let (units, partial) = (self.env.units, &self.env.table.partial);
-        self.longest(want, base, parts, |name, nodes| {
-            let is_one = Resolution::declared(units, partial, nodes).declaration().is_some();
-            (is_one || nodes.is_empty() && !self.is_space(name)).then(|| nodes.to_vec())
+        self.longest(want, base, parts, |name, nodes, left| {
+            let declared = || Resolution::declared(units, partial, &nodes).declaration();
+            match nodes.len() {
+                1 => self.select(want, &nodes, left),
+                0 => self.is_space(name).then_some(Resolution::UNKNOWN),
+                _ if declared().is_some() => self.select(want, &nodes, left),
+                _ if self.is_space(name) => Some(Resolution::UNKNOWN),
+                _ => Some(Resolution::among(units, partial, &nodes)),
+            }
         })
     }
 
@@ -139,46 +146,43 @@ impl View<'_, '_> {
         has.then(|| self.resolution(want, space, parts))
     }
 
-    /// What the longest start of `parts` in `base`, wanted as `want`, is, of the
-    /// declarations `of` leaves of those with that name; where it leaves nothing to look for, nothing
-    /// shorter is meant either. What is left over is a member of it: its code may not declare it, when
-    /// a macro or what it extends does.
+    /// Flat modules allow only a final value member to be left unresolved.
+    fn prefixes(self, want: Want, count: usize) -> impl Iterator<Item = usize> {
+        let least = match self.site.language.definition.modules.scope.nesting {
+            Nesting::Nothing if want.role == Role::Value && count > 1 => count - 1,
+            Nesting::Nothing => count,
+            _ => 1,
+        };
+        (least..=count).rev()
+    }
+
+    /// An unknown member may come from a macro or a supertype. Its owner is never
+    /// the type named by the full path.
+    fn select(self, want: Want, nodes: &[DeclarationId], left: bool) -> Option<Resolution> {
+        let (units, partial) = (self.env.units, &self.env.table.partial);
+        let node = want.pick(units, nodes, left)?;
+        let declared = || Resolution::declared(units, partial, nodes).declaration();
+        match (left, want.role) {
+            (true, Role::Type) => Some(Resolution::UNKNOWN),
+            (false, _) if nodes.len() > 1 && declared().is_none() => Some(Resolution::UNKNOWN),
+            _ => Some(Resolution::declared(units, partial, &[node])),
+        }
+    }
+
+    /// Only a miss permits a shorter prefix. An uncertain match keeps the full path.
     fn longest(
         self,
         want: Want,
         base: &[String],
         parts: &[String],
-        of: impl Fn(&[String], &[DeclarationId]) -> Option<Vec<DeclarationId>>,
+        resolve: impl Fn(&[String], Vec<DeclarationId>, bool) -> Option<Resolution>,
     ) -> Option<Match> {
-        let (units, partial) = (self.env.units, &self.env.table.partial);
-        // Where modules are in no other, a longer name is another module: only a last member
-        // may be left.
-        let flat = self.site.language.definition.modules.scope.nesting == Nesting::Nothing;
-        let value = want.role == Role::Value;
-        let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
-        (least..=parts.len()).rev().find_map(|used| {
-            let name = [base, &parts[..used]].concat();
+        let path = [base, parts].concat();
+        let resolution = self.prefixes(want, parts.len()).find_map(|used| {
+            let name = &path[..base.len() + used];
             let left = used < parts.len();
-            let named = self.named(if left { want.around() } else { want }, &name);
-            let Some(nodes) = of(&name, &named) else {
-                let found = Match::named([base, parts].concat());
-                // One of these it is; but what a namespace does not declare here may be another's.
-                let lead = Resolution::among(units, partial, &named);
-                return Some(if self.is_space(&name) {
-                    found
-                } else {
-                    Match { resolution: lead, ..found }
-                });
-            };
-            let one = || Resolution::declared(units, partial, &nodes).declaration();
-            if !left && !nodes.is_empty() && one().is_none() {
-                return Some(Match::named(name));
-            }
-            let node = want.pick(units, &nodes, left)?;
-            let found = Match::named([base, parts].concat());
-            let known = !left || want.role != Role::Type;
-            let lead = Resolution::declared(units, partial, &[node]);
-            Some(if known { Match { resolution: lead, ..found } } else { found })
-        })
+            resolve(name, self.named(if left { want.around() } else { want }, name), left)
+        })?;
+        Some(Match { path, resolution })
     }
 }

@@ -1,5 +1,4 @@
 import { FindingMessage } from '@/_components/finding';
-import { Loading, progress } from '@/_components/loading';
 import { type Issue as Entry, issueEntries, issueLink, PartialChecks } from '@/_components/report';
 import type { File, Problem } from '@/api';
 import { locationOf, specPath } from '@/api/findings';
@@ -9,7 +8,7 @@ import { List } from './list';
 
 type Props = {
   skipped: string[];
-  problems: Problem[] | null;
+  problems: Problem[];
   files: File[] | null;
   path?: string;
   onSelect: (path: string) => void;
@@ -17,13 +16,6 @@ type Props = {
 };
 
 export function Problems({ problems, skipped, files, path, onSelect, recheck }: Props) {
-  if (!problems) {
-    return (
-      <section>
-        <Loading label={progress.issues} inline />
-      </section>
-    );
-  }
   const here = files && new Set(files.map((file) => file.path));
   const shown = issueEntries(
     problems.filter((item) => !here || item.path === path || here.has(item.path)),

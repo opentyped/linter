@@ -97,6 +97,37 @@ fn imports_distinguish_output_formats_and_explicit_indexes() -> Result<()> {
 }
 
 #[test]
+fn alias_endings() -> Result<()> {
+    let directory = repository("alias-endings")?;
+    fs::write(
+        directory.join("tsconfig.json"),
+        r#"{"compilerOptions":{"paths":{"@/*":["./lib/*"],"fixed/*":["./lib/db.js"]}}}"#,
+    )?;
+    fs::create_dir(directory.join("lib"))?;
+    for path in ["lib/db.ts", "lib/db.js"] {
+        fs::write(directory.join(path), "export function save() {}")?;
+    }
+    let cases = [
+        ("client.ts", "@/db.js", "lib/db.ts"),
+        ("fixed.ts", "fixed/db.js", "lib/db.js"),
+        ("client.js", "@/db.js", "lib/db.js"),
+    ];
+    for (client, name, _) in cases {
+        let code = format!("import {{ save }} from '{name}';\nexport function run() {{ save(); }}");
+        fs::write(directory.join(client), code)?;
+    }
+    let graph = read(directory)?;
+    for (client, _, expected) in cases {
+        points_to(&graph, client, expected)?;
+        let file = graph.file(client).context("missing client")?;
+        let call = graph.references_of(file).iter().find(|reference| reference.called);
+        let target = &call.context("missing call")?.target;
+        assert_eq!(target, imported(&graph, client)?, "{client}");
+    }
+    Ok(())
+}
+
+#[test]
 fn require_does_not_infer_module_format_endings() -> Result<()> {
     let directory = repository("require-endings")?;
     for folder in ["esm", "cjs", "both", "plain"] {

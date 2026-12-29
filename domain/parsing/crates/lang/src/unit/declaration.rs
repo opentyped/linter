@@ -17,11 +17,10 @@ pub struct Declaration {
     pub name: String,
     /// The lines it is on.
     pub lines: Lines,
-    /// The line it starts on with what is written right above it of it: its comments and
-    /// attributes. Its first line where there are none.
-    pub lead: Line,
-    /// Whether it can be named from outside.
-    pub public: bool,
+    /// Where it is written, including the exact name when present.
+    pub source: Source,
+    /// Who can use this declaration.
+    pub visibility: Visibility,
     /// How much of it is test code.
     pub test: Test,
     /// How it is declared, beside its name.
@@ -30,7 +29,43 @@ pub struct Declaration {
     pub attributes: Vec<String>,
 }
 
+/// A subclass or package can call a restricted method without a public export.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Visibility {
+    /// Local to its declaring scope.
+    Private,
+    /// Inherited only within the declaring package.
+    Package,
+    /// Available to a wider scope such as a package, module or subclass.
+    Restricted,
+    /// Exposed to consumers.
+    Public,
+}
+
+/// Byte ranges belong to the same file revision as the syntax tree.
+#[derive(Clone, Copy, Debug)]
+pub struct Source {
+    /// Start of the declaration including its preceding comments and attributes.
+    pub lead: Line,
+    /// The complete declaration, or the whole file for a file declaration.
+    pub span: Span,
+    /// The name as written. Synthesized names have no token.
+    pub name: Option<Span>,
+}
+
 impl Declaration {
+    /// Whether an external consumer can name it.
+    #[must_use]
+    pub const fn is_public(&self) -> bool {
+        matches!(self.visibility, Visibility::Public)
+    }
+
+    /// Whether a local review can rule out callers in other scopes.
+    #[must_use]
+    pub const fn is_private(&self) -> bool {
+        matches!(self.visibility, Visibility::Private)
+    }
+
     /// A `kind` called `name` on `lines`, of which nothing else is known: a manifest is one.
     #[must_use]
     pub fn bare(kind: Kind, name: &str, lines: Lines) -> Self {
@@ -39,8 +74,8 @@ impl Declaration {
             kind,
             name: name.to_owned(),
             lines,
-            lead: lines.first,
-            public: false,
+            source: Source { lead: lines.first, span: Span::ALL, name: None },
+            visibility: Visibility::Private,
             test: Test::default(),
             signature: Signature::default(),
             attributes: Vec::new(),
@@ -188,8 +223,6 @@ impl Default for Test {
 pub struct Signature {
     /// Whether this method can be called without a receiver.
     pub is_static: bool,
-    /// Whether this method is explicitly private.
-    pub private: bool,
     /// Whether the final parameter accepts a variable number of arguments.
     pub variadic: bool,
     /// What it takes, the receiver left out.

@@ -1,5 +1,6 @@
 use graph::Revision;
 use position::Line;
+use relative_path::RelativePath;
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 use spec::{Spec, rule::Check};
 use utoipa::ToSchema;
@@ -63,6 +64,15 @@ impl Finding {
     pub(crate) fn of_spec(line: spec::Line, message: impl Into<String>) -> Self {
         let line = line.number();
         Self { spec: Some(line), ..Self::new("spec", Spec::FILE, Some(line), message) }
+    }
+
+    /// A file query includes its enclosing directories and project-wide findings.
+    pub(crate) fn concerns(&self, scope: &str) -> bool {
+        if self.path == Spec::FILE || self.path == "." || scope == "." {
+            return true;
+        }
+        let path = RelativePath::new(&self.path);
+        path.starts_with(scope) || RelativePath::new(scope).starts_with(path)
     }
 
     /// What `check` found, as its rule says it: of no path is of the whole repository, and of

@@ -1,4 +1,7 @@
 //! Public annotation commands and HTTP routes against temporary projects.
+#[path = "availability.rs"]
+mod availability;
+
 use super::{
     STOPSLOP,
     http::{Api, Server},
@@ -489,24 +492,24 @@ fn terminal_controls_are_escaped_only_in_plain_output() -> Result<()> {
 }
 
 #[test]
-fn search_show_escapes_only_annotation_controls() -> Result<()> {
+fn search_show_escapes_source_and_annotation_controls_outside_json() -> Result<()> {
     let project = repository("cli-annotation-show")?;
     let root = project.path();
     workflow::Project::init(root)?;
-    fs::write(root.join("fee.txt"), "raw\x0csource\n")?;
+    fs::write(root.join("fee.txt"), "raw\x0csource\x1b[2J\n")?;
     let note = "Review\n\tΔ \x1b[31mfee\r\x07\u{9b}done";
     let escaped = "Review\n\tΔ \\u{1b}[31mfee\\r\\u{7}\\u{9b}done";
     answer(root, &["save", "--path=fee.txt", "--start-line=1", "--group=fees", "--note", note])?;
     let json = shown(root, "fee.txt:1")?;
     assert_eq!(json["annotations"], json!([format!("fees at 1–1: {note}")]));
-    assert_eq!(json["code"], "1\traw\x0csource\n");
+    assert_eq!(json["code"], "1\traw\x0csource\x1b[2J\n");
     let output =
         Command::new(STOPSLOP).current_dir(root).args(["search", "show", "fee.txt:1"]).output()?;
     ensure!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let text = String::from_utf8(output.stdout)?;
     assert!(!text.contains(['\x1b', '\r', '\x07', '\u{9b}']), "{text:?}");
     assert!(text.contains(&format!("annotation: fees at 1–1: {escaped}\n")), "{text:?}");
-    assert!(text.contains("1\traw\x0csource\n"));
+    assert!(text.contains("1\traw\\u{c}source\\u{1b}[2J\n"));
     assert!(printed(root, &["read"])?.contains(escaped));
     Ok(())
 }

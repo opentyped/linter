@@ -260,6 +260,11 @@ fn index_ignore_rules_keep_similarly_named_sources_visible() -> Result<()> {
     let files = run(root, &["search", "files", "stopslop"])?;
     assert!(files.contains("stopslop/stopslop.db_helpers.py"), "{files}");
     let git = Repository::open(root)?;
+    for neighbor in
+        ["stopslop.db.proposal.1notes.tmp", "stopslop.spec.tmp.rs", "stopslop.lock.tmp.txt"]
+    {
+        assert!(!git.status_should_ignore(&Path::new("stopslop").join(neighbor))?, "{neighbor}");
+    }
     for name in [
         "stopslop.db",
         "stopslop.db-wal",
@@ -267,6 +272,9 @@ fn index_ignore_rules_keep_similarly_named_sources_visible() -> Result<()> {
         "stopslop.db-journal",
         "stopslop.db.apply",
         "stopslop.db.proposal.2.tmp",
+        "stopslop.db.proposal.151.tmp",
+        "stopslop.spec.tmp",
+        "stopslop.lock.tmp",
     ] {
         assert!(git.status_should_ignore(&Path::new("stopslop").join(name))?, "{name}");
     }
@@ -331,8 +339,32 @@ fn missing_spec_guides_setup_without_changing_the_project() -> Result<()> {
     let before = fs::read(&db)?;
     refused(&sub, &check, "stopslop workflow status 2")?;
     refused(&sub, &["--json", "overview"], "missing_spec")?;
-    assert!(fs::read(db)? == before);
+    assert!(fs::read(&db)? == before);
     assert!(!root.join("stopslop/stopslop.spec").exists());
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        fs::write(root.join(spec::Spec::FILE), "// parent\n")?;
+        let storage = sub.join("stopslop");
+        symlink("missing", &storage)?;
+        refused(&sub, &["lock"], "symlink")?;
+        fs::remove_file(&storage)?;
+        fs::create_dir(&storage)?;
+        let marker = sub.join(spec::Spec::FILE);
+        symlink("missing", &marker)?;
+        refused(&sub, &["lock"], "stopslop.spec")?;
+        let logs = store::logs::list(root, None)?;
+        assert!(logs.iter().all(|entry| entry.operation != "lock"));
+        refused(&sub, &["seed"], "stopslop init")?;
+        assert!(fs::read(&db)? == before);
+
+        fs::remove_file(marker)?;
+        run(&sub, &["lock"])?;
+        let updated = store::logs::list(root, None)?;
+        assert_eq!(updated.len(), logs.len() + 1);
+        assert_eq!(updated[0].operation, "lock");
+    }
     Ok(())
 }
 

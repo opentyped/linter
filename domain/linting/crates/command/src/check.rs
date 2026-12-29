@@ -20,6 +20,16 @@ pub(crate) fn check(arch: &Arch, paths: &[String], trust: Trust) -> Result<Repor
 
 /// Print each finding and hint, the totals, and any rules skipped because they run programs.
 pub(crate) fn text(f: &mut Formatter, report: &Report) -> fmt::Result {
+    findings(f, report)?;
+    writeln!(f, "{} findings, {} excepted", report.findings.len(), report.excepted.len())?;
+    if !report.unasked.is_empty() {
+        writeln!(f, "not asked, as they run programs: {}", report.unasked.join(", "))?;
+    }
+    Ok(())
+}
+
+/// Show the same location, suppression policy and repair instructions in every CLI report.
+pub(crate) fn findings(f: &mut impl fmt::Write, report: &Report) -> fmt::Result {
     for Finding { path, line, rule, message, hint, spec, firm, .. } in &report.findings {
         let line = line.map(|line| format!(":{line}")).unwrap_or_default();
         let status = if *firm { ", cannot suppress" } else { "" };
@@ -31,10 +41,6 @@ pub(crate) fn text(f: &mut Formatter, report: &Report) -> fmt::Result {
         if let Some(hint) = hint {
             writeln!(f, "    {hint}")?;
         }
-    }
-    writeln!(f, "{} findings, {} excepted", report.findings.len(), report.excepted.len())?;
-    if !report.unasked.is_empty() {
-        writeln!(f, "not asked, as they run programs: {}", report.unasked.join(", "))?;
     }
     Ok(())
 }

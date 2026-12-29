@@ -34,8 +34,26 @@ pub(crate) enum Fault<'a> {
 }
 
 impl<'a> Fault<'a> {
+    /// Spec and source problems that cannot be waived by a rule exception.
+    pub(super) fn audit(
+        spec: &'a Spec,
+        graph: &'a Graph,
+        places: &Places,
+        verdicts: &[(&Check, Verdict)],
+    ) -> Vec<Self> {
+        let mut faults = Self::parse_stops(graph);
+        faults.extend(Self::overlaps(spec, places));
+        faults.extend(Self::empty_layer_paths(spec, places));
+        faults.extend(Self::unused_globs(spec, graph));
+        faults.extend(Self::unused_languages(spec, graph));
+        faults.extend(Self::unused_rules(spec));
+        faults.extend(Self::unused_permissions(spec, verdicts));
+        faults.extend(Self::excepted_code_files(spec, graph));
+        faults
+    }
+
     /// The files of `graph` that do not parse.
-    pub(crate) fn parse_stops(graph: &'a Graph) -> Vec<Self> {
+    fn parse_stops(graph: &'a Graph) -> Vec<Self> {
         let stop = |file: &'a File| {
             // At 0, none of it parses.
             let line = file.broken?;
@@ -46,7 +64,7 @@ impl<'a> Fault<'a> {
 
     /// The layers of `spec` that have the same files of `places`: once for any two, as that is
     /// one mistake, with the first of those files and how many more.
-    pub(crate) fn overlaps(spec: &'a Spec, places: &Places) -> Vec<Self> {
+    fn overlaps(spec: &'a Spec, places: &Places) -> Vec<Self> {
         let layers = spec.layers();
         let mut pairs: BTreeMap<(Chain, Chain), (Path, usize)> = BTreeMap::new();
         for overlap in layers.overlaps(places.files()) {
@@ -65,7 +83,7 @@ impl<'a> Fault<'a> {
     }
 
     /// The paths of the layers of `spec` where no file of `places` is.
-    pub(crate) fn empty_layer_paths(spec: &'a Spec, places: &Places) -> Vec<Self> {
+    fn empty_layer_paths(spec: &'a Spec, places: &Places) -> Vec<Self> {
         let layers = spec.layers();
         let fault = |Vacancy { layer, glob }: Vacancy<'a>| {
             Some(Self::EmptyLayerPath { layer: layers.get(&layer)?, path: glob.as_str() })
@@ -75,7 +93,7 @@ impl<'a> Fault<'a> {
 
     /// The `ignore` globs of `spec` that match no file `graph` leaves out, and its `tests`
     /// globs that match no file it has.
-    pub(crate) fn unused_globs(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
+    fn unused_globs(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
         let left_out: Vec<Path> = graph.ignored.iter().map(|path| Path::from(&**path)).collect();
         let files: Vec<Path> = graph.files.iter().map(|file| Path::from(&*file.path)).collect();
         let of_ignore = spec.ignores().iter();
@@ -87,14 +105,14 @@ impl<'a> Fault<'a> {
     }
 
     /// The globs of `globs`, a line of the spec at `line`, that match none of `paths`.
-    pub(crate) fn unmatched(globs: &'a Globs, line: spec::Line, paths: &[Path]) -> Vec<Self> {
+    pub(super) fn unmatched(globs: &'a Globs, line: spec::Line, paths: &[Path]) -> Vec<Self> {
         let unmatched = globs.unused(paths).into_iter();
         unmatched.map(|glob| Self::UnusedGlob { line, glob: glob.as_str() }).collect()
     }
 
     /// The languages of `spec` that no file of `graph` is in, and no manifest: where there are
     /// only manifests, they are what it is there for.
-    pub(crate) fn unused_languages(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
+    fn unused_languages(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
         let files = graph.files.iter().filter_map(|file| file.language.as_deref());
         let all = files.chain(graph.packages.iter().map(|package| &*package.language));
         let used: BTreeSet<&str> = all.map(|one| one.definition.name.as_str()).collect();
@@ -105,14 +123,14 @@ impl<'a> Fault<'a> {
     }
 
     /// The rules of `spec` that no check uses.
-    pub(crate) fn unused_rules(spec: &'a Spec) -> Vec<Self> {
+    fn unused_rules(spec: &'a Spec) -> Vec<Self> {
         let is_used = |rule: &&Rule| spec.checks().iter().any(|one| one.rule() == rule.name());
         spec.rules().iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule).collect()
     }
 
     /// The commands a rule may run, and none of its checks of `verdicts` asked for. A rule
     /// none of whose checks ran is not judged so.
-    pub(crate) fn unused_permissions(spec: &'a Spec, verdicts: &[(&Check, Verdict)]) -> Vec<Self> {
+    fn unused_permissions(spec: &'a Spec, verdicts: &[(&Check, Verdict)]) -> Vec<Self> {
         let mut faults = Vec::new();
         for rule in spec.rules().iter() {
             let of_rule = verdicts.iter().filter(|(check, _)| check.rule() == rule.name());
@@ -130,7 +148,7 @@ impl<'a> Fault<'a> {
     }
 
     /// The `except` globs of `spec` that name a code file of `graph`, which can say so itself.
-    pub(crate) fn excepted_code_files(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
+    fn excepted_code_files(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
         let code = graph.files.iter().filter(|file| file.language.is_some());
         let named = code.flat_map(|file| {
             let excepts = spec.checks().iter().flat_map(Check::excepts);
@@ -141,7 +159,7 @@ impl<'a> Fault<'a> {
     }
 
     /// Report a parse failure at its file or a configuration error at its spec line.
-    pub(crate) fn finding(self) -> Finding {
+    pub(super) fn finding(self) -> Finding {
         match self {
             Self::ParseStop { path, line } => {
                 let message = "does not parse from here: that part is not checked";

@@ -48,23 +48,24 @@ partial = ["field"]
 without = ["struct", "union", "interface", "trait", "impl", "enum", "enum-member", "module", "type-alias", "macro"]
 text = '''
 (class_declaration name: (_) @name) @class
-(program (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name) @constant))
-(program (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name) @variable))
-(program (variable_declaration (variable_declarator name: (identifier) @name) @variable))
+(program (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name) @constant @export.binding))
+(program (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name) @variable @export.binding))
+(program (variable_declaration (variable_declarator name: (identifier) @name) @variable @export.binding))
 (program (export_statement (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name) @constant)))
 (program (export_statement (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name) @variable)))
+(program (export_statement (variable_declaration (variable_declarator name: (identifier) @name) @variable)))
 ; Each name of a value that is taken apart.
 (program (lexical_declaration kind: "const" (variable_declarator name: [
   (object_pattern [
-    (shorthand_property_identifier_pattern) @name @constant
-    (object_assignment_pattern left: (shorthand_property_identifier_pattern) @name @constant)
-    (pair_pattern value: [(identifier) @name @constant (assignment_pattern left: (identifier) @name @constant)])
-    (rest_pattern (identifier) @name @constant)
+    (shorthand_property_identifier_pattern) @name @constant @export.binding
+    (object_assignment_pattern left: (shorthand_property_identifier_pattern) @name @constant @export.binding)
+    (pair_pattern value: [(identifier) @name @constant @export.binding (assignment_pattern left: (identifier) @name @constant @export.binding)])
+    (rest_pattern (identifier) @name @constant @export.binding)
   ])
   (array_pattern [
-    (identifier) @name @constant
-    (assignment_pattern left: (identifier) @name @constant)
-    (rest_pattern (identifier) @name @constant)
+    (identifier) @name @constant @export.binding
+    (assignment_pattern left: (identifier) @name @constant @export.binding)
+    (rest_pattern (identifier) @name @constant @export.binding)
   ])
 ])))
 (program (export_statement (lexical_declaration kind: "const" (variable_declarator name: [
@@ -96,8 +97,8 @@ text = '''
   (field_definition property: (private_property_identifier)) @private
 ])
 
-(export_statement declaration: (_) @public)
-(export_statement declaration: (lexical_declaration (variable_declarator) @public))
+(export_statement declaration: (_) @of @public)
+(export_statement declaration: (_ (variable_declarator) @of @public))
 (decorator (_) @attribute)
 (function_declaration parameters: (formal_parameters (identifier) @name @param))
 (function_declaration parameters: (formal_parameters (assignment_pattern left: (_) @name) @param))
@@ -188,8 +189,9 @@ text = '''
 (import_statement
   (import_clause (namespace_import (identifier) @alias))
   source: (string (string_fragment) @import))
-; What is here by one name, and by another to who imports it.
-(export_statement !source (export_clause (export_specifier name: _ @export alias: _ @alias)))
+; Mark the declaring node, as for individual variable bindings above.
+(program (_ name: (_)) @export.binding)
+(program (export_statement !source (export_clause (export_specifier name: _ @export alias: _? @alias))))
 (export_statement "default" @nameless value: (identifier) @export)
 (export_statement "default" @nameless declaration: (_ name: (_) @export))
 (export_statement !declaration (export_clause (export_specifier name: _ @name !alias)) source: (string (string_fragment) @import))
@@ -205,6 +207,10 @@ text = '''
 (object (shorthand_property_identifier) @reference)
 (member_expression object: (identifier)) @reference
 (member_expression object: (this) property: (_) @reference.member)
+; A literal key is a stable member name. Computed keys and interpolated strings are not.
+((subscript_expression object: (this)
+    index: [(string . (string_fragment) @name .) (template_string . (string_fragment) @name .)]) @reference.member
+  (#match? @name "^[\\w$]+$"))
 (decorator (identifier) @reference)
 (class_heritage (identifier) @reference)
 '''

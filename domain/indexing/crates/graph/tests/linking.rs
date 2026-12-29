@@ -70,6 +70,50 @@ func pay(w Wallet, a Alias, c Chain, p Ptr, d Defined) {
 }
 
 #[test]
+fn go_generic_calls() -> Result<()> {
+    let code = r#"package shop
+import api "example.com/shop/events"
+type Box[T any] int
+func F[T any](v ...int) {}
+var hooks = []func(...int){F[int]}
+func Run[T any](i int) {
+    F[T]()
+    api.Send /* payload */ [Box[/* ] */ T]]()
+    F[int](1)
+    api.Send[int](1)
+    _ = Box[int](1)
+    hooks[i](1)
+    F := hooks
+    F[i]()
+    F[i](1)
+}
+"#;
+    let files = [
+        ("go.mod", "module example.com/shop\n\ngo 1.24\n"),
+        ("events/send.go", "package events\nfunc Send[T any](v ...int) {}\n"),
+        ("shop.go", code),
+    ];
+    let graph = read("go-generics", &files)?;
+    let file = graph.file("shop.go").context("missing shop.go")?;
+    assert!(file.broken.is_none());
+    let (mut calls, mut values) = (Vec::new(), Vec::new());
+    for site in graph.references_of(file) {
+        if site.called || matches!(site.name.text.as_str(), "F" | "hooks" | "Box") {
+            let id = site.target.declaration().context("unlinked reference")?;
+            let target = &graph.declarations[id.index()];
+            let uses = if site.called { &mut calls } else { &mut values };
+            uses.push((u32::from(site.line), target.syntax.name.as_str()));
+        }
+    }
+    assert_eq!(calls, [(7, "F"), (8, "Send"), (9, "F"), (10, "Send")]);
+    assert_eq!(
+        values,
+        [(3, "Box"), (5, "F"), (8, "Box"), (11, "Box"), (12, "hooks"), (13, "hooks")]
+    );
+    Ok(())
+}
+
+#[test]
 fn borrowed_aliases_keep_the_receivers_methods_across_references() -> Result<()> {
     let code = "
 struct Wallet;
@@ -150,6 +194,68 @@ fn f<T: Store>(w: W, t: T) {{ {calls} }}"
             "{calls}"
         );
         assert_eq!(Unresolved::from(&graph).may_name(file, "save"), uncertain, "{calls}");
+    }
+    let python = "def task(): pass\ndef run(): return task.handler(), task()\n";
+    let project = read("partial-target", &[("tasks.py", python)])?;
+    let uses: Vec<_> = project
+        .references
+        .iter()
+        .filter(|r| r.target.declaration().is_some())
+        .map(|r| (r.name.text.as_str(), r.called))
+        .collect();
+    assert_eq!(uses, [("task", false), ("task", true)]);
+
+    let aliased = "fn save(a:u8,b:u8,c:u8,d:u8) {}
+use crate::save as emit;
+trait T { fn save(&self); }
+fn run<X:T>(x:X){ emit(1,2,3,4); x.save(); }";
+    let graph = read(
+        "call-alias",
+        &[
+            ("Cargo.toml", "[package]\nname='alias'\nversion='0.1.0'\nedition='2024'\n"),
+            ("src/lib.rs", aliased),
+        ],
+    )?;
+    let file = graph.file("src/lib.rs").context("missing alias")?;
+    let unknown = Unresolved::from(&graph);
+    assert!(unknown.may_name(file, "save"));
+    assert!(!unknown.may_name(file, "emit"));
+
+    let repeated = "def task(): pass\ndef run(): return task.task(), task . task()\n";
+    let project = read("repeated-target", &[("tasks.py", repeated)])?;
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("linking/repeated-target");
+    let mentions = graph::Mention::all(&project, &root)?;
+    assert!(mentions.iter().any(|item| item.name == "task" && item.called));
+    Ok(())
+}
+
+#[test]
+fn literal_members_keep_calls_and_callbacks_distinct() -> Result<()> {
+    for extension in ["ts", "tsx", "js"] {
+        let code = r#"class Cart {
+    save() { return 1; }
+    use(key) {
+        this.save(); this["save"]();
+        this?.['save'](); this[`save`]();
+        const callback = this["save"];
+        this[key](); this[`save${key}`]();
+        this["save again"](); this["save" + key]();
+        return callback;
+    }
+}"#;
+        let path = format!("cart.{extension}");
+        let project = read(&format!("keys-{extension}"), &[(&path, code)])?;
+        let file = project.file(&path).context("missing cart")?;
+        assert!(file.broken.is_none());
+        let target =
+            project.declarations.iter().find(|one| one.syntax.name == "save").context("save")?;
+        let uses: Vec<(u32, bool)> = project
+            .references_of(file)
+            .iter()
+            .filter(|one| one.target.declaration() == Some(target.id))
+            .map(|one| (one.line.into(), one.called))
+            .collect();
+        assert_eq!(uses, [(4, true), (4, true), (5, true), (5, true), (6, false)], "{path}");
     }
     Ok(())
 }
@@ -253,5 +359,41 @@ fn a_constructor_parameter_property_belongs_to_the_class() -> Result<()> {
     assert_eq!(graph.declarations[parent.index()].syntax.name, "constructor");
     assert_eq!(field.types.owner, Some(wallet.id));
     assert!(graph.inside(wallet).iter().any(|member| member.id == field.id));
+    Ok(())
+}
+
+#[test]
+fn inherited_calls() -> Result<()> {
+    let calls = r#"interface Known { int CompareTo(object value) => 1; }
+interface Simple : Known { int Certain() => CompareTo("item"); }
+interface Order : System.IComparable<string>, Known {
+    int Compare() => CompareTo("item");
+    int Local() => Compare();
+}
+interface Derived : Order { int Inherited() => Compare(); }
+partial class Part : System.IDisposable { public void Dispose() => Close(); }
+"#;
+    let base = "class Base { public void Close() {} } partial class Part : Base {}";
+    let client = "class Client { void Accept(Part item, int count) {} }";
+    let graph = read("inheritance", &[("A.cs", calls), ("B.cs", base), ("Client.cs", client)])?;
+    let method = |name: &str| {
+        graph.declarations.iter().find(|node| node.syntax.name == name).context("missing method")
+    };
+    let target = |caller: &str| -> Result<&Target> {
+        let from = method(caller)?.id;
+        let call = graph.references.iter().find(|call| call.called && call.from == from);
+        Ok(&call.context("missing call")?.target)
+    };
+    // IComparable<string> supplies a more specific overload outside the project.
+    assert_eq!(target("Certain")?.declaration(), Some(method("CompareTo")?.id));
+    assert_eq!(target("Compare")?, &Target::Unknown);
+    for caller in ["Local", "Inherited"] {
+        assert_eq!(target(caller)?.declaration(), Some(method("Compare")?.id), "{caller}");
+    }
+    // A partial class has one base class even if another part lists an external interface.
+    assert_eq!(target("Dispose")?.declaration(), Some(method("Close")?.id));
+    // The local type spans two files, so it has no unique declaration.
+    let params = &method("Accept")?.types.params;
+    assert_eq!(*params, [graph::ParamType::Unknown, graph::ParamType::Outside]);
     Ok(())
 }

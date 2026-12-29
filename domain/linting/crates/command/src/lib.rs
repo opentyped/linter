@@ -8,7 +8,6 @@ mod dependencies;
 mod describe;
 mod format;
 mod gaps;
-mod lock;
 mod output;
 mod overview;
 mod place;
@@ -16,4 +15,5 @@ mod upgrade;
 
 pub use arch::MISSING_SPEC;
 pub use command::Command;
+pub use describe::Description;
 pub use output::Output;

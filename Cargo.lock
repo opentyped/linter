@@ -139,6 +139,7 @@ dependencies = [
  "lang",
  "pathfinding",
  "rusqlite",
+ "same-file",
  "serde",
  "serde_json",
  "simple_txtar",
@@ -146,6 +147,7 @@ dependencies = [
  "spec",
  "store",
  "tempfile",
+ "utoipa",
  "wasm",
 ]
 
@@ -485,6 +487,7 @@ dependencies = [
  "schemars",
  "serde",
  "spec",
+ "utoipa",
 ]
 
 [[package]]

@@ -2,10 +2,10 @@ import { Checkbox, FormControlLabel, TextField } from '@mui/material';
 
 import { Markdown } from '@/_components/markdown';
 
-import type { Catalog, Document, Kind, Skill, Task } from './model';
+import type { Catalog, Document, Kind, Task } from './model';
 import { DefinitionName, SkillPicker } from './picker';
 import * as S from './styles';
-import { needsDesigner, sectionText, taskSections } from './task';
+import { consolidation, needsDesigner, sectionText, taskSections } from './task';
 
 type FieldsProps = {
   kind: Kind;
@@ -48,47 +48,54 @@ export function Fields({ kind, value, existing, change, catalog, resetVersion }:
           }}
         />
       )}
-      {'goal' in value && (
-        <TaskFields task={value} skills={catalog.skills} {...{ change, resetVersion }} />
-      )}
+      {'goal' in value && <TaskFields task={value} {...{ catalog, change, resetVersion }} />}
     </S.Fields>
   );
 }
 
+function delegationRule(task: Task, catalog: Catalog) {
+  if (needsDesigner(task.id)) return 'fresh agent required';
+  if (!task.delegate) return task.id === consolidation ? 'coordinator only' : undefined;
+  const workflow = catalog.workflows.find((flow) =>
+    flow.steps.some((step) => step.parallel && step.tasks.includes(task.id)),
+  );
+  if (workflow) return `required by a parallel stage in ${workflow.id}`;
+}
+
 function TaskFields({
   task,
-  skills,
+  catalog,
   change,
   resetVersion,
 }: {
   task: Task;
-  skills: Skill[];
+  catalog: Catalog;
   change: (patch: Partial<Task>) => void;
   resetVersion: number;
 }) {
-  const required = needsDesigner(task.id);
+  const rule = delegationRule(task, catalog);
   return (
     <>
       <S.TaskOptions>
         <SkillPicker
-          skills={skills}
+          skills={catalog.skills}
           value={task.skills}
           change={(values) => {
             change({ skills: values });
           }}
         />
         <FormControlLabel
-          disabled={required}
+          disabled={!!rule}
           control={
             <Checkbox
               size="small"
-              checked={required || task.delegate}
+              checked={needsDesigner(task.id) || task.delegate}
               onChange={(e) => {
                 change({ delegate: e.target.checked });
               }}
             />
           }
-          label={required ? 'Delegate task (fresh agent required)' : 'Delegate task'}
+          label={rule ? `Delegate task (${rule})` : 'Delegate task'}
         />
       </S.TaskOptions>
       <Markdown

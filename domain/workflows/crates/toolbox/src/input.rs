@@ -36,7 +36,7 @@ pub(crate) fn invalid<T: DeserializeOwned>(
         return fallback(tool);
     };
     if let Some(key) = fields.keys().find(|key| !known.contains_key(*key)) {
-        return unknown(key, tool);
+        return unknown_field(key, tool);
     }
     let mut required = schema
         .get("required")
@@ -90,7 +90,9 @@ fn field(tool: Option<&str>, key: &str, problem: &str, hint: &str) -> Error {
     Error::invalid_argument(message).field(key, hint)
 }
 
-fn unknown(key: &str, tool: Option<&str>) -> Error {
+/// Identify a rejected field without echoing arbitrary request text.
+#[must_use]
+pub fn unknown_field(key: &str, tool: Option<&str>) -> Error {
     if key.is_empty()
         || key.len() > 64
         || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')

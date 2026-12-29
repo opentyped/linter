@@ -1,4 +1,4 @@
-//! Index freshness depends on first-party membership, candidate file metadata,
+//! Index freshness depends on first-party inputs, candidate file metadata,
 //! the model, this program and its language definitions and readers.
 
 use std::{fmt::Write as _, path::Path, time::UNIX_EPOCH};
@@ -28,8 +28,9 @@ impl Inputs {
 fn of(root: &Path, files: &[Entry], model: bool) -> Result<Fingerprint> {
     let readers = Builtins::reader_fingerprint(files)?;
     // Candidate paths are hashed below. Ignored markers can change just the excluded subset.
-    let excluded = Builtins::selection(files, root)?.left_out;
-    let membership = Sha256::of_parts(excluded.iter().filter_map(Entry::file).map(str::as_bytes));
+    let selection = Builtins::selection(files, root)?;
+    let excluded = selection.left_out.iter().filter_map(Entry::file);
+    let membership = Sha256::of_parts(excluded.map(str::as_bytes));
     // Rebuild older words-only snapshots once to discard unused cached vectors.
     let model = if model { "true" } else { "words-v2" };
     let mut all = format!(
@@ -37,19 +38,25 @@ fn of(root: &Path, files: &[Entry], model: bool) -> Result<Fingerprint> {
         env!("CARGO_PKG_VERSION"),
         Languages::fingerprint()
     );
+    // Creation time survives in-place edits with restored modification times.
+    // Keep one slot per selected path, empty for files the parser refuses.
+    #[cfg(not(unix))]
+    for path in &selection.read {
+        all.push('\0');
+        if let Some(bytes) = source::read_source(root, path)? {
+            write!(all, "{}", Sha256::of(&bytes))?;
+        }
+    }
+    drop(selection);
     for path in files.iter().map(ToString::to_string) {
         let file = root.join(&path).symlink_metadata().with_context(|| path.clone())?;
         let written = file.modified()?.duration_since(UNIX_EPOCH).unwrap_or_default();
         write!(all, "\0{path}\0{}\0{}", file.len(), written.as_nanos())?;
-        // A replacement can preserve both length and modification time.
+        // With mtime restored, inode changes reveal replacements and ctime reveals edits.
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt as _;
             write!(all, ":{}:{}:{}:{}", file.dev(), file.ino(), file.ctime(), file.ctime_nsec())?;
-        }
-        #[cfg(not(unix))]
-        if let Ok(created) = file.created() {
-            write!(all, ":{created:?}")?;
         }
     }
     Ok(Fingerprint::from(Sha256::of(all.as_bytes()).to_string()))

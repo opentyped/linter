@@ -68,7 +68,8 @@ async fn read(State(state): State<Arc<AppState>>) -> Reply<ReadResponse> {
         result.project =
             state.directory.file_name().unwrap_or_default().to_string_lossy().into_owned();
         if let Some(arch) = arch {
-            result.locked = arch.locked()?.is_ok();
+            result.locked =
+                arch.locked()?.is_ok_and(|lock| arch::pinned(arch.text(), &lock).is_ok());
         } else {
             result.setup = Some(workflow::next_setup(&state.directory)?.into());
         }

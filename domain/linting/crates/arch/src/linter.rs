@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context as _, Result, bail, ensure};
 use error::Kind;
-use graph::Graph;
+use hash::Sha256;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
 use source::{Code, Entries, Entry, Installation, Languages, Revision, Selection};
@@ -16,8 +16,46 @@ use crate::{
     Arch, NoLock,
     arch::{definition, entries, module, pins},
     errors::classify,
-    finished, invalid_spec,
+    finished, invalid_spec, pinned,
 };
+
+/// Text reported by a project module and the identity of the rule that produced it.
+#[derive(Debug)]
+pub struct ModuleDescription {
+    /// The module's own Markdown.
+    pub about: String,
+    /// Digest of the exact bytes that produced the rule description. Languages have none.
+    pub rule: Option<Sha256>,
+}
+
+impl ModuleDescription {
+    /// A named rule was found but its module could not describe itself.
+    pub const UNAVAILABLE_RULE: &str = "unavailable_rule";
+
+    /// Identify the loaded module in the same read as its description.
+    ///
+    /// # Errors
+    /// Report failures loading or parsing the requested module.
+    pub fn read(linter: &Linter<'_>, name: &str) -> Result<Option<Self>> {
+        if let Some(rule) = linter.spec.rules().get(&Name::from(name)) {
+            return Self::from_rule(linter, rule).map(Some).with_context(|| {
+                let line = rule.line();
+                Kind::FailedPrecondition
+                    .message(format!(
+                        "Cannot describe rule `{name}` at {line}. Check its module and lock."
+                    ))
+                    .with_reason(Self::UNAVAILABLE_RULE)
+            });
+        }
+        let language = linter.language(|definition| definition.name == name)?;
+        Ok(language.map(|definition| Self { about: definition.to_string(), rule: None }))
+    }
+    fn from_rule(linter: &Linter<'_>, rule: &Rule) -> Result<Self> {
+        let wasm = module(linter.arch, &linter.pins, rule.address().as_str())?;
+        let about = host::describe(&linter.runtime, &wasm)?;
+        Ok(Self { about, rule: Some(Sha256::of(&wasm)) })
+    }
+}
 
 /// How many installed directories are listed: a vendored dependency may be one each.
 const LISTED: usize = 10;
@@ -43,7 +81,7 @@ impl<'a> Linter<'a> {
     /// When it is not locked to its very text, the lock cannot be read, or the spec does not read.
     pub fn locked(arch: &'a Arch) -> Result<Self> {
         let lock = arch.locked()?.map_err(NoLock::failure)?;
-        let spec = finished(arch.text())?;
+        let spec = pinned(arch.text(), &lock)?;
         Ok(Self { arch, spec, pins: pins(lock.digests())?, runtime: runtime::start()? })
     }
 
@@ -71,11 +109,38 @@ impl<'a> Linter<'a> {
     ///
     /// When a language does not read, or what was not written here is among its files.
     pub fn repository(&self) -> Result<Repository> {
-        let root = &self.arch.root.directory;
-        let Entries { all, untracked } = entries(root)?;
-        let graph = self.graph(all)?;
+        let (root, cache) = (&self.arch.root, &self.arch.cache);
+        let Entries { all, untracked } = entries(&root.directory)?;
+        let holds = |scopes: &[Scope], path: &str| {
+            scopes.iter().any(|scope| scope.globs().holds(&Path::from(path)))
+        };
+        let ignore = |entry: &Entry| holds(self.spec.ignores(), &entry.to_string());
+        let tests = |path: &str| holds(self.spec.tests(), path);
+        // Reject nested repositories before downloading language modules.
+        let inner = |entry: &&Entry| matches!(entry, Entry::Repository(_)) && !ignore(entry);
+        if let Some(inner) = all.iter().find(inner) {
+            bail!(Kind::FailedPrecondition.message(format!(
+                "{inner} is a Git repository of its own, so nothing was checked: have .gitignore \
+                 leave it out, make it a submodule, or ignore it in stopslop.spec with a reason"
+            )));
+        }
+        let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
+        let definitions = self.definitions().map(located).collect::<Result<_>>()?;
+        let languages = Languages::load(definitions, root, cache, &self.runtime).map_err(|e| {
+            classify(
+                e,
+                Kind::FailedPrecondition,
+                "check the language definitions and modules named in stopslop.spec",
+            )
+        })?;
+        // Language definitions identify installed dependencies.
+        let seen: Vec<String> =
+            all.iter().filter(|entry| !ignore(entry)).map(ToString::to_string).collect();
+        refuse(&Installation::find(root, &seen, &languages))?;
+        let selection = Selection::split(all, ignore);
+        let graph = Code::read(root, &languages, selection, &tests, &self.runtime)?.into();
         let untracked = untracked.iter().map(ToString::to_string).collect();
-        let root = root.clone();
+        let root = root.directory.clone();
         let spec_revision = Revision::of(self.arch.text().as_bytes());
         Ok(Repository { root, spec: self.spec.clone(), spec_revision, graph, untracked })
     }
@@ -101,14 +166,28 @@ impl<'a> Linter<'a> {
     /// # Errors
     /// When the repository, a module or a check cannot be read.
     pub fn inspect(&self, names: &[&str]) -> Result<(Arc<Repository>, Report)> {
+        let (repository, inspection) = self.inspect_in(names, "")?;
+        Ok((repository, inspection.report))
+    }
+
+    /// Keep incoming violations for a path as well as findings at the path itself.
+    ///
+    /// # Errors
+    /// If graph loading, checking or reference validation fails.
+    pub fn inspect_in(
+        &self,
+        names: &[&str],
+        scope: &str,
+    ) -> Result<(Arc<Repository>, host::Inspection)> {
         let repository = Arc::new(self.repository()?);
         let selected = |rule: &&Rule| names.contains(&rule.name().as_str());
         let rules: Vec<_> = self.spec.rules().iter().filter(selected).cloned().collect();
         let load = |rule: &Rule| module(self.arch, &self.pins, rule.address().as_str());
         let modules = ModuleMap::load(&self.runtime, &rules, load)?;
-        let mut report = host::lint_rules(&repository, &modules, Trust::Nothing, &rules)?;
-        report.findings.retain(|f| names.contains(&f.rule.as_str()));
-        Ok((repository, report))
+        let mut inspection =
+            host::inspect_rules(&repository, &modules, Trust::Nothing, &rules, scope)?;
+        inspection.report.findings.retain(|f| names.contains(&f.rule.as_str()));
+        Ok((repository, inspection))
     }
 
     /// Report current findings, including whether the spec needs formatting.
@@ -126,12 +205,7 @@ impl<'a> Linter<'a> {
     ///
     /// Report failures loading or parsing the requested module.
     pub fn describe(&self, name: &str) -> Result<Option<String>> {
-        if let Some(rule) = self.spec.rules().get(&Name::from(name)) {
-            let wasm = module(self.arch, &self.pins, rule.address().as_str())?;
-            return host::describe(&self.runtime, &wasm).map(Some);
-        }
-        let language = self.language(|definition| definition.name == name)?;
-        Ok(language.map(|definition| definition.to_string()))
+        Ok(ModuleDescription::read(self, name)?.map(|module| module.about))
     }
 
     /// The first matching language decides whether a file shares its stem directory's layer.
@@ -167,39 +241,6 @@ impl<'a> Linter<'a> {
             let location = language.as_str();
             Ok((location, definition(module(self.arch, &self.pins, location)?, location)?))
         })
-    }
-
-    /// The graph of `all` the files of the repository, in the languages its spec names.
-    fn graph(&self, all: Vec<Entry>) -> Result<Graph> {
-        let holds = |scopes: &[Scope], path: &str| {
-            scopes.iter().any(|scope| scope.globs().holds(&Path::from(path)))
-        };
-        let ignore = |entry: &Entry| holds(self.spec.ignores(), &entry.to_string());
-        let tests = |path: &str| holds(self.spec.tests(), path);
-        // A repository inside stops it before the languages are read: none of its files would be.
-        let inner = |entry: &&Entry| matches!(entry, Entry::Repository(_)) && !ignore(entry);
-        if let Some(inner) = all.iter().find(inner) {
-            bail!(Kind::FailedPrecondition.message(format!(
-                "{inner} is a Git repository of its own, so nothing was checked: have .gitignore \
-                 leave it out, make it a submodule, or ignore it in stopslop.spec with a reason"
-            )));
-        }
-        let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
-        let definitions = self.definitions().map(located).collect::<Result<_>>()?;
-        let (root, cache) = (&self.arch.root, &self.arch.cache);
-        let languages = Languages::load(definitions, root, cache, &self.runtime).map_err(|e| {
-            classify(
-                e,
-                Kind::FailedPrecondition,
-                "check the language definitions and modules named in stopslop.spec",
-            )
-        })?;
-        // Installed code stops it once the languages are read: they say what marks it.
-        let seen: Vec<String> =
-            all.iter().filter(|entry| !ignore(entry)).map(ToString::to_string).collect();
-        refuse(&Installation::find(root, &seen, &languages))?;
-        let selection = Selection::split(all, ignore);
-        Ok(Code::read(root, &languages, selection, &tests, &self.runtime)?.into())
     }
 }
 

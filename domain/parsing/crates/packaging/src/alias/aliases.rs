@@ -18,12 +18,19 @@ pub(crate) struct Alias {
 pub(crate) struct Aliases(Vec<Alias>);
 
 impl Aliases {
-    /// The paths of the one that fixes most of `text`, of two that fix as much the first; none
-    /// when none is for it.
     pub(crate) fn paths(&self, text: &str) -> Option<Vec<String>> {
+        Some(self.substitutions(text)?.map(|(_, path)| path).collect())
+    }
+
+    /// The most specific match, first on ties. Keep the written target beside its expansion
+    /// so callers can tell which endings the wildcard supplied.
+    pub(super) fn substitutions(&self, text: &str) -> Option<impl Iterator<Item = (&str, String)>> {
         let fitting = self.0.iter().filter_map(|one| Some((one.name.fit(text)?, one)));
         let (found, one) = fitting.rev().max_by_key(|(found, _)| found.fixed)?;
-        Some(one.paths(found.capture))
+        Some(one.paths.iter().map(move |written| {
+            let path = written.replace('*', found.capture);
+            (written.as_str(), RelativePath::new(&path).normalize().into_string())
+        }))
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -35,14 +42,6 @@ impl Alias {
     /// `name` for `paths`, where a `*` is what that of the name is.
     pub(crate) fn new(name: &str, paths: Vec<String>) -> Self {
         Self { name: Wildcard::from(name), paths }
-    }
-
-    /// Its paths, with `capture` for each `*`.
-    fn paths(&self, capture: &str) -> Vec<String> {
-        self.paths
-            .iter()
-            .map(|path| RelativePath::new(&path.replace('*', capture)).normalize().into_string())
-            .collect()
     }
 }
 

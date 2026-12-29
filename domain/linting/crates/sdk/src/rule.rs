@@ -39,6 +39,18 @@ pub fn serve(
     check: fn(&Context) -> Verdict,
     request: contract::Request,
 ) -> Result<Vec<contract::Finding>, String> {
+    let found = serve_with_targets(check, request)?;
+    Ok(found.into_iter().map(|result| result.finding).collect())
+}
+
+/// Run a policy once, keeping the references behind each reported location.
+///
+/// # Errors
+/// Return the decoding error, rule refusal or unread setting.
+pub fn serve_with_targets(
+    check: fn(&Context) -> Verdict,
+    request: contract::Request,
+) -> Result<Vec<contract::Attribution>, String> {
     let setting = serde_json::from_str(&request.config).map_err(|error| error.to_string())?;
     let ctx = Context {
         setting,
@@ -100,6 +112,12 @@ macro_rules! rule {
                 request: $crate::contract::Request,
             ) -> Result<Vec<$crate::contract::Finding>, String> {
                 $crate::serve(RULE.check, request)
+            }
+
+            fn check_with_targets(
+                request: $crate::contract::Request,
+            ) -> Result<Vec<$crate::contract::Attribution>, String> {
+                $crate::serve_with_targets(RULE.check, request)
             }
         }
 

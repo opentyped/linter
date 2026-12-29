@@ -50,23 +50,64 @@ fn search_pages_cover_each_matching_target_once() -> Result<()> {
         write(place.join(format!("{name}.py")), "def save(amount):\n    return amount\n")?;
     }
     let mut agent = Agent::at(&place)?;
-    let mut targets = Vec::new();
-    let mut offset = 0;
-    for index in 0..3 {
-        let args = json!({"query":"save","limit":1,"offset":offset});
+    let mut saved = search_pages(&mut agent, json!({"query":"save"}), &[1], 3)?;
+    saved.sort();
+    assert_eq!(saved, ["bank.py:1", "cash.py:1", "credit.py:1"]);
+
+    // The last partial name match also mentions the query in its body. It used to
+    // jump ahead of the offset when the name lookup grew beyond 64 candidates.
+    let mut source = String::new();
+    for i in 0..65 {
+        let value = if i == 64 { "'nebula nebula nebula'" } else { "amount" };
+        writeln!(source, "def nebula_{i:03}(amount):\n    return {value}\n")?;
+    }
+    write(place.join("operations.py"), source)?;
+    let args = json!({"query":"nebula", "within":"operations.py"});
+    let mut ordered = search_pages(&mut agent, args.clone(), &[100], 65)?;
+    assert_eq!(ordered.first().context("missing best match")?, "operations.py:193");
+    for limits in [&[20][..], &[7, 19, 3, 60]] {
+        assert_eq!(search_pages(&mut agent, args.clone(), limits, 65)?, ordered, "{limits:?}");
+    }
+    let mut expected: Vec<_> = (0..65).map(|i| format!("operations.py:{}", 3 * i + 1)).collect();
+    expected.sort();
+    ordered.sort();
+    assert_eq!(ordered, expected);
+
+    write(place.join("notes.txt"), "zz_9\n".repeat(100_002))?;
+    let mut args = json!({"query":"zz_9","within":"notes.txt","offset":99_999,"limit":1});
+    let next = agent.reply("code_search", &args)?;
+    assert_eq!(next["next"], 100_000);
+    args["offset"] = next["next"].clone();
+    let last = agent.reply("code_search", &args)?;
+    assert!(last.get("next").is_none() && last["notice"].is_string(), "{last}");
+    Ok(())
+}
+
+fn search_pages(
+    agent: &mut Agent,
+    mut args: Value,
+    limits: &[usize],
+    total: usize,
+) -> Result<Vec<String>> {
+    let mut found = Vec::new();
+    for &limit in limits.iter().cycle() {
+        args["limit"] = json!(limit);
         let page = agent.reply("code_search", &args)?;
         assert_eq!(page["files"].as_array().context("no files")?.len(), 1);
-        assert_eq!(page["files"][0]["items"].as_array().context("no items")?.len(), 1);
-        targets.push(item(&page, "match")?["target"].as_str().context("no target")?.to_owned());
-        assert_eq!(page.get("next").is_some(), index < 2, "{page}");
-        let Some(next) = page.get("next") else { break };
-        let next = next.as_u64().context("invalid continuation")?;
-        assert!(next > offset);
-        offset = next;
+        let items = page["files"][0]["items"].as_array().context("no items")?;
+        assert!((1..=limit).contains(&items.len()), "{page}");
+        assert!(items.iter().all(|item| item["role"] == "match"), "{page}");
+        assert!(page.get("notice").is_none(), "{page}");
+        found.extend(targets(&page)?.into_iter().map(str::to_owned));
+        assert!(found.len() <= total);
+        if found.len() == total {
+            assert!(page.get("next").is_none(), "{page}");
+            break;
+        }
+        assert_eq!(page["next"], found.len(), "{page}");
+        args["offset"] = page["next"].clone();
     }
-    targets.sort();
-    assert_eq!(targets, ["bank.py:1", "cash.py:1", "credit.py:1"]);
-    Ok(())
+    Ok(found)
 }
 
 #[test]
@@ -113,11 +154,30 @@ fn startup_queries_find_programs_despite_symbol_and_documentation_collisions() -
     write(place.join("README.md"), "An entry point\n")?;
     write(place.join("level.rs"), "enum Level {\n Entrypoint,\n}\n")?;
     let mut agent = Agent::at(&place)?;
-    for query in ["entrypoint", "entry point", "entry-point", "where does the application start"] {
+    for query in [
+        "entrypoint",
+        "entry point",
+        "entry-point",
+        "EntryPoint",
+        "entry_point",
+        "where does the application start",
+    ] {
         let result = agent.reply("code_search", &json!({"query":query,"limit":2}))?;
         let mut targets = targets(&result)?;
         targets.sort_unstable();
         assert_eq!(targets, ["client/main.rs:1", "server/main.rs:1"], "{query}: {result}");
+    }
+    write(
+        place.join("ops.py"),
+        "def load_startup_config(): pass\ndef load_entrypoint_token(): pass\ndef load_server_start(): pass\n",
+    )?;
+    for (query, expected) in [
+        ("startup_config", "ops.py:1"),
+        ("entrypoint_token", "ops.py:2"),
+        ("server_start", "ops.py:3"),
+    ] {
+        let result = agent.reply("code_search", &json!({"query":query,"limit":1}))?;
+        assert_eq!(targets(&result)?, [expected], "{query}: {result}");
     }
     let named = agent.reply("code_search", &json!({"query":"server entrypoint"}))?;
     assert_eq!(targets(&named)?.first(), Some(&"server/main.rs:1"));
@@ -131,33 +191,33 @@ fn startup_queries_find_programs_despite_symbol_and_documentation_collisions() -
 #[test]
 fn scoped_search_selects_the_right_method_on_a_shared_line() -> Result<()> {
     let place = made("scoped-methods")?;
-    std::fs::create_dir_all(place.join("src"))?;
-    write(
-        place.join("src/fees.ts"),
-        "class Overseas { quote() { return 1; } tax() {} } class Local { quote() {} }\n",
-    )?;
-    write(place.join("fees.py"), "class Overseas:\n    def quote(self):\n        return 3\n")?;
-    let mut agent = Agent::at(&place)?;
-    let both = agent.reply("code_search", &json!({"query":"Overseas.quote"}))?;
+    let src = place.join("src");
+    std::fs::create_dir_all(&src)?;
+    let code = "class Overseas { public m() { return 1; } tax() {} } class Local { m() {} }";
+    write(src.join("fees.ts"), format!("{code}\n// zz_9\n"))?;
+    write(place.join("src.py"), "class Overseas:\n    def m(self): return 3\n# zz_9\n")?;
+    let mut agent = Agent::at(&src)?;
+    let search = "code_search";
+    let both = agent.reply(search, &json!({"query":"Overseas.m"}))?;
     assert_eq!(targets(&both)?.len(), 2, "{both}");
-    for scope in ["src", "src/fees.ts"] {
-        let hits =
-            agent.reply("code_search", &json!({"query":"Overseas.quote", "within":scope}))?;
+    let target = "src/fees.ts:Overseas.m";
+    for scope in ["src", "src/fees.ts", "./src//fees.ts", "src/../src/./"] {
+        let hits = agent.reply(search, &json!({"query":"Overseas.m", "within":scope}))?;
         let selected = targets(&hits)?;
-        assert_eq!(selected, ["src/fees.ts:Overseas.quote"], "{hits}");
+        assert_eq!(selected, [target], "{scope}: {hits}");
+        assert_eq!(item(&hits, "match")?["label"], "pub method Overseas.m()");
         let page = agent.reply("code_expand", &json!({"targets":selected}))?;
         let found = item(&page, "selected")?;
-        assert!(found["label"].as_str().is_some_and(|s| s.contains("quote")), "{page}");
+        assert_eq!(found["label"], "pub method Overseas.m()");
         assert_eq!(found["target"], selected[0]);
+        let text = agent.reply(search, &json!({"query":"zz_9", "within":scope}))?;
+        assert_eq!(targets(&text)?, ["src/fees.ts:2"], "{scope}: {text}");
     }
-    let args = json!({"targets":["src/fees.ts:Overseas"]});
-    let outline = agent.reply("code_outline", &args)?;
-    assert_eq!(
-        targets(&outline)?,
-        ["src/fees.ts:Overseas", "src/fees.ts:Overseas.quote", "src/fees.ts:Overseas.tax"]
-    );
-    let args = json!({"targets":["src/fees.ts:Overseas.quote"],"depth":0});
-    assert_eq!(targets(&agent.reply("code_outline", &args)?)?, ["src/fees.ts:Overseas.quote"]);
+    agent.refused(search, &json!({"query":"zz_9","within":"../"}), "invalid_argument")?;
+    let outline = agent.reply("code_outline", &json!({"targets":["src/fees.ts:Overseas"]}))?;
+    assert_eq!(targets(&outline)?, ["src/fees.ts:Overseas", target, "src/fees.ts:Overseas.tax"]);
+    let args = json!({"targets":[target],"depth":0});
+    assert_eq!(targets(&agent.reply("code_outline", &args)?)?, [target]);
     Ok(())
 }
 

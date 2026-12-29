@@ -24,9 +24,10 @@ pub use failure::database_error;
 pub(crate) use ownership::{ANNOTATION, DOCUMENTS, START_LINE, TEMPLATES};
 pub use ownership::{WORKFLOW_DEFINITION, WORKFLOW_ID, check_database};
 pub(crate) use statement::{clear, fill, line, row, rows, run};
+pub(crate) use tables::check_logs;
 
-/// How long it is waited for another program that writes.
-const PATIENCE: Duration = Duration::from_mins(1);
+/// Busy wait for ordinary record operations.
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_mins(1);
 
 const FOREIGN_KEYS: &str = "foreign_keys";
 
@@ -45,24 +46,42 @@ pub(crate) fn require_run(db: &Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
-/// Open existing project state without creating or refreshing a code index.
-pub(crate) fn project(root: &Path, write: bool) -> Result<Option<Connection>> {
-    open_project(root, write, PATIENCE)
+/// Whether this connection may change an existing project.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectAccess {
+    /// Open the project database read-only.
+    ReadOnly,
+    /// Allow record changes without creating the project.
+    ReadWrite,
 }
 
-pub(crate) fn open_project(
+/// Open the database under a resolved project root. A missing folder or database
+/// returns `None`. The caller decides which tables must exist.
+///
+/// # Errors
+/// Returns an error for linked storage or sidecars, inaccessible or unrecognized
+/// data, or a wait longer than `SQLite` supports (i32 milliseconds).
+pub fn open_existing_project(
     root: &Path,
-    write: bool,
+    access: ProjectAccess,
     timeout: Duration,
 ) -> Result<Option<Connection>> {
     let directory = root.join("stopslop");
-    let path = directory.join(path::FILE);
-    if crate::local::inspect(&directory)?.is_none() {
+    if path::inspect(&directory)?.is_none() {
         return Ok(None);
     }
-    let flags =
-        if write { OpenFlags::SQLITE_OPEN_READ_WRITE } else { OpenFlags::SQLITE_OPEN_READ_ONLY };
-    let db = Connection::open_with_flags(path, flags).map_err(database_error)?;
+    anyhow::ensure!(
+        i32::try_from(timeout.as_millis()).is_ok(),
+        error::Error::invalid_argument(
+            "SQLite busy timeout must fit a signed 32-bit millisecond count"
+        )
+    );
+    let flags = match access {
+        ProjectAccess::ReadOnly => OpenFlags::SQLITE_OPEN_READ_ONLY,
+        ProjectAccess::ReadWrite => OpenFlags::SQLITE_OPEN_READ_WRITE,
+    };
+    let db =
+        Connection::open_with_flags(directory.join(path::FILE), flags).map_err(database_error)?;
     db.busy_timeout(timeout).map_err(database_error)?;
     check_database(&db)?;
     db.pragma_update(None, FOREIGN_KEYS, true).map_err(database_error)?;
@@ -96,7 +115,7 @@ impl Database {
         let connection = Connection::open(path)
             .map_err(database_error)
             .with_context(|| path.display().to_string())?;
-        connection.busy_timeout(PATIENCE).map_err(database_error)?;
+        connection.busy_timeout(BUSY_TIMEOUT).map_err(database_error)?;
         check_database(&connection)?;
         // Several may read while one writes. What that takes beside the file goes with the last to close it.
         connection

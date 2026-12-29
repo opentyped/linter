@@ -21,6 +21,10 @@ fn a_word_is_what_speaks_of_it() {
     assert!(tests.contains("`tests` says what more is test code"), "{tests}");
     assert!(tests.contains("has all of them.\n\n- "), "{tests}");
     assert!(glossary.about("except").unwrap_or_default().contains("leaves files out of it"));
+    let connect = glossary.about("connect").unwrap_or_default();
+    for term in ["via=\"cli\"", "runtime call", "resolved import", "`uses` grants permission"] {
+        assert!(connect.contains(term), "{connect}");
+    }
     assert_eq!(glossary.about("nothing"), None);
     assert!(glossary.text().starts_with("`stopslop/stopslop.spec` defines the architecture"));
 }

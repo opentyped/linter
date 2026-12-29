@@ -1,5 +1,6 @@
 //! A name a file writes, of those that are looked up.
 
+use lang::unit::Location;
 use lang::{
     DeclarationId, Import, Reference,
     unit::{
@@ -8,7 +9,6 @@ use lang::{
         reference::{Role, Start},
     },
 };
-use position::Point;
 
 /// A name a file writes that is looked up: what its code names, or what it imports.
 #[derive(Clone, Copy)]
@@ -24,15 +24,15 @@ impl<'a> Occurrence<'a> {
         let imports = links.imports.iter().map(Self::Import);
         let mut all: Vec<Self> =
             imports.chain(links.references.iter().map(Self::Reference)).collect();
-        all.sort_by_key(|occurrence| occurrence.point().byte);
+        all.sort_by_key(|occurrence| occurrence.location().span.start);
         all
     }
 
     /// Where it is written.
-    pub(crate) const fn point(self) -> Point {
+    pub(crate) const fn location(self) -> Location {
         match self {
-            Self::Reference(one) => one.point,
-            Self::Import(one) => one.point,
+            Self::Reference(one) => one.location,
+            Self::Import(one) => one.source.path,
         }
     }
 

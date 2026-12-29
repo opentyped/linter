@@ -104,7 +104,10 @@ impl Catalog {
         let items = self.checklist(workflow, mode, Some(stage))?;
         let assignments: Vec<_> = items
             .into_iter()
-            .map(|item| Instruction { action: item.action(&workflow.id).into(), item })
+            .map(|mut item| {
+                crate::discovery::add_instructions(&workflow.id, mode, &mut item.task);
+                Instruction { action: item.action(&workflow.id).into(), item }
+            })
             .collect();
         ensure!(
             !assignments.is_empty() || workflow.steps.iter().any(|step| step.name == stage),

@@ -21,6 +21,8 @@
 //!   visibility.
 //! - Nest `each` to check members individually. `has` counts matching members with inclusive `min`
 //!   and `max` bounds. Without bounds, it requires at least one match.
+//! - In `name=` and `not=` filters, `{name}` is the parent's name for nested `each` and `has`.
+//!   The outermost `each` uses the candidate's own name.
 
 mod expect;
 mod name;
@@ -43,7 +45,8 @@ fn check(ctx: &Context) -> Verdict {
         }
         let declarations = repository.code(path).declarations();
         for declaration in &declarations {
-            requirement.look(repository, (&declarations[0].symbol.name, declaration), &mut found);
+            let file = &declarations[0].symbol.name;
+            requirement.look(repository, (file, declaration), None, &mut found);
         }
     }
     Ok(found)

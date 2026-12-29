@@ -4,22 +4,31 @@ import {
   Filters,
   GroupTitle,
   LibrarySidebar,
+  type LibraryStatus,
   ReviewBadge,
   RunFilter,
   StatusFilter,
 } from '@/_components/library';
 import { annotationsSearch, IntentResults, SearchBox, useSearch } from '@/_components/search';
+import { unavailableTargets } from '@/api/http';
 
 import { type Annotation, locationOf } from '../model';
 
-export function useFilter(data?: Annotation[], run?: number) {
+export function useFilter(
+  data: Annotation[] | undefined,
+  run: number | undefined,
+  status: LibraryStatus,
+  setStatus: (value: LibraryStatus) => void,
+) {
   const [picked, setRun] = useState<number>();
-  const [stale, filter] = useState(false);
+  const stale = status === 'review';
+  const unavailable = status === unavailableTargets;
   const scope = run ?? picked;
-  const scoped = scope ? (data?.filter((row) => row.workflow_id === scope) ?? []) : (data ?? []);
-  const review = scoped.filter((row) => row.stale);
-  const visible = stale ? review : scoped;
-  const intent = useSearch(annotationsSearch, data && visible, stale, scope);
+  const scoped = data?.filter((row) => !picked || row.workflow_id === picked) ?? [];
+  const active = scoped.filter((row) => !row.unavailable);
+  const review = active.filter((row) => row.stale);
+  const visible = unavailable ? scoped.filter((row) => row.unavailable) : stale ? review : active;
+  const intent = useSearch(annotationsSearch, data && visible, status, scope);
   const { query, search } = intent;
   const grouped = [...Map.groupBy(visible, (row) => row.group)].sort(([a], [b]) =>
     a.localeCompare(b),
@@ -27,7 +36,8 @@ export function useFilter(data?: Annotation[], run?: number) {
   const groups = query && !intent.results ? localGroups(grouped, query) : grouped;
   const matches = intent.ranked ?? groups.flatMap(([, rows]) => rows);
 
-  function current(id?: number) {
+  function current(requested?: number, linked?: Annotation) {
+    const id = linked && !!linked.unavailable === unavailable ? linked.id : requested;
     // Typing in the list should not fetch a different target for each keystroke.
     if (!stale) return id ?? grouped[0]?.[1][0]?.id;
     if (intent.active && !intent.results) return id;
@@ -42,15 +52,17 @@ export function useFilter(data?: Annotation[], run?: number) {
   }
 
   return {
+    rows: data,
     groups,
     matches,
     search,
     intent,
     stale,
-    filter,
+    status,
+    setStatus,
     current,
     next,
-    all: scoped.length,
+    all: active.length,
     count: review.length,
     picked,
     setRun: run ? undefined : setRun,
@@ -75,36 +87,34 @@ type Props = {
 };
 
 export function List({ data, selected, open, children, filters }: Props) {
-  const { groups, intent, stale, filter, all, count, picked, setRun } = filters;
+  const { intent, status, setStatus, all, count, picked, setRun } = filters;
   return (
     <LibrarySidebar label="Annotations by group">
       {children}
       <SearchBox state={intent} />
-      {data && (
+      {filters.rows && (
         <Filters>
-          {setRun && <RunFilter rows={data} run={picked} setRun={setRun} />}
-          <StatusFilter {...{ all, count, stale }} setStale={filter} />
+          {setRun && <RunFilter rows={filters.rows} run={picked} setRun={setRun} />}
+          <StatusFilter {...{ all, count, status, setStatus }} recovery />
         </Filters>
       )}
       <div className="docs-list">
         {intent.active ? (
           <IntentResults state={intent} openAnnotation={open} selected={selected} />
         ) : (
-          <Groups {...{ data, selected, open, groups }} />
+          data && <Groups {...{ data, selected, open, filters }} />
         )}
       </div>
     </LibrarySidebar>
   );
 }
 
-function Groups({
-  data,
-  selected,
-  open,
-  groups,
-}: Pick<Props, 'data' | 'selected' | 'open'> & { groups: Props['filters']['groups'] }) {
-  if (data && !groups.length)
-    return <small>{data.length ? 'No matching annotations.' : 'No annotations yet.'}</small>;
+function Groups({ data, selected, open, filters }: Props) {
+  const { groups, status } = filters;
+  if (!groups.length && status === unavailableTargets)
+    return <small>No unavailable annotations match this view.</small>;
+  if (!groups.length)
+    return <small>{data?.length ? 'No matching annotations.' : 'No annotations yet.'}</small>;
   return groups.map(([name, rows]) => (
     <details key={name} open>
       <GroupTitle name={name} count={rows.length} literal />

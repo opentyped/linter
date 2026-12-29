@@ -2,15 +2,27 @@
 
 use std::collections::HashMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de};
 
 use super::Scope;
+
+/// A path separator or an explicit member separator must advance past some text.
+fn joint<'de, D: Deserializer<'de>, T: From<String>>(deserializer: D) -> Result<T, D::Error> {
+    let joint = String::deserialize(deserializer)?;
+    if joint.is_empty() {
+        return Err(de::Error::custom(
+            "`imports.separator` and `imports.names.member` must not be empty",
+        ));
+    }
+    Ok(T::from(joint))
+}
 
 /// How an import becomes a file.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModuleSystem {
     /// What joins the parts of a path.
+    #[serde(deserialize_with = "joint")]
     pub separator: String,
     /// What a path may start with, and where that is.
     #[serde(default)]
@@ -90,8 +102,12 @@ impl ModuleSystem {
 
     /// The parts of `path`, which `joint` joins. Where that is a root too, each one `path`
     /// starts with is: the first is here, every other one further up.
+    /// An empty joint leaves a nonempty path whole.
     #[must_use]
     pub fn split(&self, path: &str, joint: &str) -> Vec<String> {
+        if joint.is_empty() {
+            return if path.is_empty() { Vec::new() } else { vec![path.to_owned()] };
+        }
         let rest = path.trim_start_matches(joint);
         let count = if self.roots.contains_key(joint) { path.len() - rest.len() } else { 0 };
         let up = self.roots.iter().find(|(_, root)| matches!(root, Anchor::Parent));
@@ -147,6 +163,7 @@ pub enum Home {
 #[serde(deny_unknown_fields)]
 pub struct Spelling {
     /// What comes between an imported name and what is inside it; the separator if not said.
+    #[serde(default, deserialize_with = "joint")]
     pub(crate) member: Option<String>,
     /// What an import's own text starts with, when that has no syntax of its own: `import `.
     pub(crate) keyword: Option<String>,

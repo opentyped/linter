@@ -13,8 +13,13 @@ pub mod reference;
 mod renumber;
 
 pub use self::{
-    comment::Comment, exports::ExportMap, include::Include, links::Links, locals::LocalMap,
-    name::Name, renumber::Renumber,
+    comment::Comment,
+    exports::ExportMap,
+    include::Include,
+    links::Links,
+    locals::LocalMap,
+    name::{Location, Name},
+    renumber::Renumber,
 };
 use position::Line;
 

@@ -17,6 +17,12 @@ each "enum" { has "method" max=1; each "method" { params max=1 } }
 each "file" path="scr/**/*.rs" { lines max=1 }
 each "function|method" path="**/*.ts" { params max=1 }
 each "function" path="**/*.rs" { avoids "u8" }
+each "file" {
+    each "struct" {
+        each "field" name="{name.snake}" { public #true }
+        each "field" not="{name.snake}" { name "id" }
+    }
+}
 -- page.ts --
 export class Page {
     save = (a: number, b: number) => a;
@@ -45,7 +51,7 @@ pub fn take(id: u8, b: u8, c: u8) -> u8 {
 
 #[derive(Debug)]
 struct Other {
-    a: u8,
+    other: u8,
     b: u8,
 }
 
@@ -82,5 +88,7 @@ wallet.rs:10: `take` takes 3 parameters, more than 2
 wallet.rs:10: parameter 1 of `take` is not `conn`, a `&mut *Conn`
 wallet.rs:17: `Other` has 2 field, more than 1
 wallet.rs:17: `Other` is not public
+wallet.rs:18: `other` is not public
+wallet.rs:19: `b` is a field not named `id`
 wallet.rs:27: `State` has 2 method, more than 1
 wallet.rs:32: `one` takes 2 parameters, more than 1

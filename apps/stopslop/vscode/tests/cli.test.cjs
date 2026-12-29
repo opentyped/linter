@@ -63,12 +63,17 @@ test('file and root directory reviews retain the current source revision', async
     ['file', lines.path],
     ['directory', '.'],
   ]) {
-    const saved = await cli.save({ path, scope, group: 'review', note: 'Inspect' });
+    const source_revision = scope === 'directory' ? await cli.directoryRevision(path) : undefined;
+    const draft = { path, scope, group: 'review', note: 'Inspect', source_revision };
+    const saved = await cli.save(draft);
     assert.equal(saved.scope, scope);
     assert.ok(saved.source_revision);
     assert.ok(!('start_line' in saved) && !('end_line' in saved));
     writeFileSync(join(cli.root, lines.path), scope);
-    const [stale] = await cli.list();
+    if (scope === 'directory') await assert.rejects(cli.save(draft), /source changed/);
+    const notes = await cli.list();
+    assert.equal(notes.length, 1);
+    const [stale] = notes;
     assert.equal(stale.stale, true);
     assert.notEqual(stale.source_revision, saved.source_revision);
     await assert.rejects(

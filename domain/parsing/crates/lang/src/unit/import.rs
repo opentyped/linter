@@ -1,7 +1,6 @@
 //! One thing a file imports, and what that binds.
 
-use super::{Name, Renumber};
-use position::Point;
+use super::{Location, Name, Renumber};
 
 use crate::DeclarationId;
 
@@ -10,8 +9,8 @@ use crate::DeclarationId;
 pub struct Import {
     /// The declaration that imports it.
     pub declaration: DeclarationId,
-    /// Where the import starts.
-    pub point: Point,
+    /// Where the import and its selection are written.
+    pub source: ImportSource,
     /// What it imports, as written.
     pub name: Name,
     /// What that makes known, and by which name.
@@ -26,6 +25,15 @@ pub struct Import {
     pub shared: bool,
     /// Which names the import can introduce.
     pub items: Items,
+}
+
+/// All selections from one path share its position in lookup order.
+#[derive(Clone, Copy, Debug)]
+pub struct ImportSource {
+    /// The captured import path, before expanding groups.
+    pub path: Location,
+    /// The selected name before aliasing, or the path when no name is selected.
+    pub selected: Location,
 }
 
 /// Names selected by an import, independent of its aliases or wildcard syntax.

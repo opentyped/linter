@@ -150,7 +150,16 @@ fn lock_export_replaces_only_after_success() -> Result<()> {
     write(&spec, "undeclared\n")?;
     assert_eq!(run(root, &["lock", "--export"])?.0, Some(2));
     assert_eq!(read_to_string(&lock)?, original);
+    let db = || arch::Arch::open(root, &download::Cache::locate()?)?.read::<Lock>();
+    let prior = db()?;
     write(&spec, "// revised\n")?;
+    let draft = lock.with_added_extension("tmp");
+    write(&draft, "unrelated")?;
+    assert_eq!(run(root, &["lock", "--update", "--export"])?.0, Some(2));
+    assert_eq!(db()?, prior);
+    assert_eq!(read_to_string(&lock)?, original);
+    assert_eq!(read_to_string(&draft)?, "unrelated");
+    std::fs::remove_file(draft)?;
     assert_eq!(run(root, &["lock"])?.0, Some(0));
     assert_eq!(read_to_string(&lock)?, original);
     assert_eq!(run(root, &["lock", "--update", "--export"])?.0, Some(0));
@@ -419,6 +428,26 @@ fn says_what_there_is_and_where_things_go() -> Result<()> {
     assert!(says.contains("in no layer:\n  lost.py"), "{says}");
     let (_, says) = run(place, &["describe", "uses"])?;
     assert!(says.starts_with("`uses`: "), "{says}");
+    let (_, raw) = run(place, &["--json", "describe", "uses"])?;
+    let server = Server::start(place)?;
+    let api = server.api();
+    let description = api.ask("GET", "descriptions/uses", &Value::Null, 200)?;
+    assert_eq!(serde_json::from_str::<Value>(&raw)?, json!([description]));
+    assert_eq!(description["name"], "uses");
+    assert!(description["about"].as_str().is_some_and(|text| !text.is_empty()));
+    api.ask("GET", "descriptions/unknown-name", &Value::Null, 404)?;
+    let (code, raw) = run(place, &["--json", "describe", "connect"])?;
+    assert_eq!(code, Some(0), "{raw}");
+    let glossary = serde_json::from_str::<Value>(&raw)?;
+    assert_eq!(glossary[0]["name"], "connect");
+    write(place.join(Spec::FILE), "rule connect \"missing.wasm\"\n")?;
+    let (code, raw) = run(place, &["--json", "describe", "connect"])?;
+    assert_eq!(code, Some(2), "{raw}");
+    let failure = serde_json::from_str::<Value>(&raw)?;
+    assert_eq!(failure["reason"], "unavailable_rule");
+    let message = failure["message"].as_str().context("missing rule error")?;
+    assert!(message.contains("connect") && message.contains("stopslop.spec:1"), "{raw}");
+    assert_eq!(api.ask("GET", "descriptions/connect", &Value::Null, 422)?, failure);
     Ok(())
 }
 
@@ -439,24 +468,78 @@ fn a_directory_stands_for_its_files_only_where_it_has_no_other() -> Result<()> {
     Ok(())
 }
 
+fn serve_map(root: &Path) -> Result<(Server, Value)> {
+    assert_eq!(run(root, &["fmt"])?.0, Some(0));
+    assert_eq!(run(root, &["lock"])?.0, Some(0));
+    let server = Server::start(root)?;
+    let map = server.get("/map.json", None, 200)?;
+    Ok((server, map))
+}
+
+fn file_index(map: &Value, path: &str) -> Result<usize> {
+    let files = map["files"].as_array().context("missing map files")?;
+    files.iter().position(|file| file["path"] == path).with_context(|| format!("missing {path}"))
+}
+
 #[test]
 fn shows_it_as_a_page() -> Result<()> {
     let directory = made("shown")?;
-    let place = directory.path();
-    run(place, &["fmt"])?;
-    run(place, &["lock"])?;
-    let server = Server::start(place)?;
-    let map = server.get("/map.json", None, 200)?;
-    assert_eq!(map["layers"], serde_json::json!(["low", "high"]));
-    let files = map["files"].as_array().context("missing map files")?;
-    let index =
-        |path: &str| files.iter().position(|file| file["path"] == path).context("missing file");
-    let caller = index("low/a.py")?;
-    let target = index("high/b.py")?;
+    let (server, map) = serve_map(directory.path())?;
+    assert_eq!(map["layers"], json!(["low", "high"]));
+    let caller = file_index(&map, "low/a.py")?;
+    let target = file_index(&map, "high/b.py")?;
     // One import and one call resolve to the same declaration.
     assert_eq!(map["ties"], serde_json::json!([[caller, target, 2, true]]));
     let denied = server.get("/map.json", Some("elsewhere.example"), 403)?;
     assert_eq!(denied["kind"], "permission_denied");
+    Ok(())
+}
+
+#[test]
+fn runtime_calls_rank_siblings_without_creating_imports() -> Result<()> {
+    let directory = made("runtime")?;
+    let root = directory.path();
+    let spec = root.join(Spec::FILE);
+    let links = [
+        r#"connect "high/client.py" "high/workers/queue.py" via="http""#,
+        r#"connect "high/workers/queue.py" "high/workers/job.py" via="rpc""#,
+        r#"connect "high/workers/job.py" "high/workers/queue.py" via="rpc""#,
+    ];
+    write(&spec, format!("{}\n{}", links.join("\n"), read_to_string(&spec)?))?;
+    create_dir_all(root.join("high/workers"))?;
+    for path in ["high/client.py", "high/workers/queue.py", "high/workers/job.py"] {
+        write(root.join(path), "def run():\n    pass\n")?;
+    }
+    let (_server, map) = serve_map(root)?;
+    let layers = map["levels"].as_array().context("missing levels")?;
+    let high = layers.iter().find(|l| l["name"] == "high").context("missing high")?;
+    let parts = high["parts"].as_array().context("missing parts")?;
+    let workers = parts.iter().position(|u| u["name"] == "workers").context("missing workers")?;
+    let client = parts.iter().find(|u| u["name"] == "client.py").context("missing client")?;
+    assert_eq!(client["uses"], json!([workers]));
+    assert_eq!(client["rank"], 1);
+    assert_eq!(parts[workers]["rank"], 0);
+    let cycle = &parts[workers]["parts"];
+    assert_eq!(cycle[0]["uses"], json!([1]));
+    assert_eq!(cycle[1]["uses"], json!([0]));
+    assert_eq!(cycle[0]["rank"], cycle[1]["rank"]);
+    assert_eq!(map["ties"].as_array().context("missing imports")?.len(), 1);
+    let caller = file_index(&map, "high/client.py")?;
+    let queue = file_index(&map, "high/workers/queue.py")?;
+    let saved = read_to_string(spec)?;
+    let line = saved.lines().position(|line| line == links[0]).context("missing call")? + 1;
+    let calls = map["connections"].as_array().context("missing runtime calls")?;
+    assert_eq!(calls.len(), links.len());
+    assert!(calls.contains(&json!({"from":caller,"to":queue,"via":"http","line":line})));
+
+    std::fs::remove_file(root.join("high/workers/job.py"))?;
+    let (status, issues) = run(root, &["--json", "check"])?;
+    assert_eq!(status, Some(1));
+    let found: Value = serde_json::from_str(&issues)?;
+    let problems = found["findings"].as_array().context("missing findings")?;
+    let missing: Vec<_> = problems.iter().filter(|f| f["rule"] == "connect").collect();
+    assert_eq!(missing.len(), 2);
+    assert!(missing.iter().all(|f| f["firm"] == true && f["line"] == f["spec"]));
     Ok(())
 }
 

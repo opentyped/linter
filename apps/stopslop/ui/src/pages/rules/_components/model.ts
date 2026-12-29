@@ -2,6 +2,7 @@ import type { SpecNode } from '@/_components/status';
 
 export type Scope = {
   path: string[];
+  name: string;
   layer?: SpecNode;
   description?: SpecNode;
   settings: SpecNode[];
@@ -9,16 +10,18 @@ export type Scope = {
 type Entry = { scope: Scope; node: SpecNode };
 
 // These spec directives have glossary entries instead of module declarations.
-const directives = new Set(['language', 'architect', 'ignore', 'tests', 'model']);
+const directives = new Set(['language', 'architect', 'ignore', 'tests', 'model', 'connect']);
 
 function scopes(nodes: SpecNode[], path: string[], layer?: SpecNode): Scope[] {
+  const inner = nodes.filter((n) => n.name === 'layer');
   const scope = {
+    name:
+      path.at(-1) ?? (inner.some((n) => n.args[0] === 'Project') ? 'Project (root)' : 'Project'),
     path,
     layer,
     description: nodes.find((n) => n.name === 'describe'),
     settings: nodes.filter((n) => !['layer', 'describe', 'rule'].includes(n.name)),
   };
-  const inner = nodes.filter((n) => n.name === 'layer');
   return [scope, ...inner.flatMap((n) => scopes(n.children, [...path, n.args[0] ?? 'Unnamed'], n))];
 }
 
@@ -33,7 +36,8 @@ export function indexSpec(nodes: SpecNode[]) {
   const names = [...new Set([...declarations.keys(), ...uses.keys()])].sort();
   const rules = names.map((name) => ({
     name,
-    directive: directives.has(name),
+    // Only connect can be declared as a rule, even after its first use.
+    directive: directives.has(name) && !(name === 'connect' && declarations.has(name)),
     declarations: declarations.get(name) ?? [],
     entries: uses.get(name) ?? [],
   }));
@@ -42,8 +46,23 @@ export function indexSpec(nodes: SpecNode[]) {
 
 export type Rule = { name: string; directive: boolean; declarations: SpecNode[]; entries: Entry[] };
 
+// The outline also uses this text as the address. Keep ordinary layer links intact.
+function segment(name: string) {
+  return !name || name === 'Project (root)' || name === '.' || name === '..' || /[\/"]/.test(name)
+    ? JSON.stringify(name)
+    : name;
+}
+
 export function label(scope: Scope) {
-  return scope.path.join('/') || 'Project';
+  return scope.layer ? scope.path.map(segment).join('/') : scope.name;
+}
+
+// A uses argument names a path relative to the parent. A link only navigates to it.
+export function relativeLayer(layers: Scope[], scope: Scope, name: string) {
+  const path = [...scope.path.slice(0, -1), ...name.split('/')];
+  return layers.find(
+    (s) => s.path.length === path.length && path.every((part, i) => s.path[i] === part),
+  );
 }
 
 function text(node: SpecNode): string {

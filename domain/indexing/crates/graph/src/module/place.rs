@@ -18,14 +18,19 @@ impl Place<'_> {
         if self.files.contains(&own) { own } else { self.files[0] }
     }
 
-    /// The declaration its files have by the longest start of the names left over, as `nested`
-    /// has them, what `units` export by another name undone.
-    pub(crate) fn declared(&self, units: Units, nested: &NestedMap) -> Option<DeclarationId> {
+    /// The longest declared prefix and the number of unbound trailing names, after aliases.
+    pub(crate) fn declared(
+        &self,
+        units: Units,
+        nested: &NestedMap,
+    ) -> Option<(DeclarationId, usize)> {
         self.files.iter().find_map(|file| {
             let rest = units.declared_as(*file, &self.rest);
             let names: Vec<&str> = rest.iter().map(String::as_str).collect();
             let mut used = (1..=names.len()).rev();
-            used.find_map(|used| nested.get(*file, &names[..used]))
+            used.find_map(|used| {
+                nested.get(*file, &names[..used]).map(|id| (id, names.len() - used))
+            })
         })
     }
 }

@@ -178,7 +178,7 @@ function Outline({ view, layers, rules, layer, rule, query, jump, pick, choose }
           .filter((s) => matchesLayer(s, query))
           .map((s) => ({
             id: label(s),
-            name: s.path.at(-1) ?? 'Project',
+            name: s.name,
             depth: s.path.length,
             count: s.settings.length,
             directive: false,

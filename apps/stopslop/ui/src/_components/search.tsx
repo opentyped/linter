@@ -3,12 +3,12 @@ import Clear from '@mui/icons-material/Clear';
 import Alert from '@mui/material/Alert';
 import { useCallback, useContext, useRef, useState } from 'react';
 
-import { rawTool } from '@/api/http';
+import { rawTool, unavailableTargets } from '@/api/http';
 import { annotationsLink, documentLink, validDocumentId } from '@/api/routes';
 import { toolLabel } from '@/api/tools';
 import { ProjectVersion, useResource } from '@/store/app';
 
-import { ReviewBadge } from './library';
+import { type LibraryStatus, ReviewBadge } from './library';
 import { Loading, progress } from './loading';
 import { matchSummary, searchByIntent } from './studio/model';
 
@@ -110,7 +110,7 @@ function inLibrary<T extends Row>(data: SearchResults, rows: T[]) {
 export function useSearch<T extends Row>(
   tool: Tool,
   rows: T[] | undefined,
-  stale: boolean,
+  status: LibraryStatus,
   run?: number,
   saving = false,
 ) {
@@ -122,10 +122,15 @@ export function useSearch<T extends Row>(
   const active = attempt > 0 && !!count && !saving;
   const load = useCallback(
     async (signal: AbortSignal) => {
-      const input = { query, ...(stale && { stale }), ...(run && { workflow_id: run }) };
+      const input = {
+        query,
+        ...(status === 'review' && { stale: true }),
+        ...(status === unavailableTargets && { availability: status }),
+        ...(run && { workflow_id: run }),
+      };
       return decode(tool, await rawTool(tool, input, signal));
     },
-    [tool, query, stale, run],
+    [tool, query, status, run],
   );
   const { data, error } = useResource(load, version + attempt, active);
   const pending = active && !data && !error;
@@ -142,6 +147,7 @@ export function useSearch<T extends Row>(
 
   return {
     tool,
+    status,
     search,
     query: query.toLowerCase(),
     change,
@@ -218,6 +224,7 @@ export function SearchBox({ state }: { state: Search }) {
 type Actions = {
   selected?: string | number;
   busy?: boolean;
+  unavailable?: boolean;
   openDocument?: (id: string) => void;
   openAnnotation?: (id: number) => void;
 };
@@ -240,7 +247,9 @@ export function IntentResults({ state, ...actions }: Actions & { state: Search }
         inline
       />
     );
-  return <Results results={results} {...actions} />;
+  return (
+    <Results results={results} unavailable={state.status === unavailableTargets} {...actions} />
+  );
 }
 
 function describe(item: Match) {
@@ -252,14 +261,21 @@ function describe(item: Match) {
   return { label: target, detail: item.group + ' · #' + String(item.id) };
 }
 
-function Result({ item, selected, busy, openDocument, openAnnotation }: Actions & { item: Match }) {
+function Result({
+  item,
+  selected,
+  busy,
+  unavailable,
+  openDocument,
+  openAnnotation,
+}: Actions & { item: Match }) {
   const { id, stale, excerpt } = item;
   const { label, detail } = describe(item);
   const content = (
     <>
       <span>
         <strong>{label}</strong>
-        {stale && <ReviewBadge />}
+        {stale && !unavailable && <ReviewBadge />}
       </span>
       <small>{detail}</small>
       <span>{excerpt}</span>

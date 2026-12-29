@@ -141,7 +141,14 @@ fn require_milestones(name: &str, tasks: &[&str]) -> Result<()> {
         DISCOVERY => require_outputs(name, tasks, &DISCOVERY_STEPS),
         PACKAGES => require_outputs(name, tasks, &PACKAGE_STEPS),
         _ if is_setup(name) => {
-            require_order(tasks.iter().copied(), [GOAL_DRAFT, APPROVAL, GOAL, APPLY])
+            let mut remaining = tasks.iter().copied();
+            require_order(&mut remaining, [GOAL_DRAFT, APPROVAL])?;
+            ensure!(
+                !remaining.clone().any(|id| id == GOAL_DRAFT),
+                Error::invalid_argument(format!("the final {GOAL_DRAFT} must precede {APPROVAL}"))
+                    .at("steps")
+            );
+            require_order(remaining, [GOAL, APPLY])
         }
         _ => Ok(()),
     }

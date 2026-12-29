@@ -1,10 +1,11 @@
-use std::{fs, io::ErrorKind, path::Path, time::Duration};
+use std::{path::Path, time::Duration};
 
-use crate::errors::classify;
+use crate::{errors::classify, files};
 use anyhow::{Context as _, Result};
 use error::Kind;
-use rusqlite::{Connection, OpenFlags, OptionalExtension as _, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension as _, TransactionBehavior};
 use spec::{Lock, Stored};
+use store::ProjectAccess::ReadOnly;
 
 /// Shared with the index and workflow. Only `architecture_state` belongs to Stopslop.
 pub const DATABASE: &str = "stopslop/stopslop.db";
@@ -13,13 +14,9 @@ const PATIENCE: Duration = Duration::from_mins(1);
 
 /// A check never creates a database or imports a legacy file.
 fn read(root: &Path, key: &str) -> Result<Option<String>> {
-    let path = root.join(DATABASE);
-    if store::local::inspect(&root.join("stopslop"))?.is_none() {
+    let Some(connection) = store::open_existing_project(root, ReadOnly, PATIENCE)? else {
         return Ok(None);
-    }
-    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    connection.busy_timeout(PATIENCE)?;
-    store::check_database(&connection)?;
+    };
     lookup(&connection, key)
 }
 
@@ -40,8 +37,16 @@ fn lookup(connection: &Connection, key: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
+pub(crate) fn store<T: Stored>(
+    root: &Path,
+    record: &T,
+    verify: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    save(root, T::FILE, &record.to_string(), verify).map_err(storage_error).context(DATABASE)
+}
+
 /// Serialize writers before schema creation and replace only the authorized record.
-pub(crate) fn save(root: &Path, key: &str, content: &str) -> Result<()> {
+fn save(root: &Path, key: &str, content: &str, verify: impl FnOnce() -> Result<()>) -> Result<()> {
     store::local::prepare(&root.join("stopslop"))?;
     let mut connection = Connection::open(root.join(DATABASE))?;
     connection.busy_timeout(PATIENCE)?;
@@ -53,6 +58,8 @@ pub(crate) fn save(root: &Path, key: &str, content: &str) -> Result<()> {
          ON CONFLICT(path) DO UPDATE SET content = excluded.content",
         [key, content],
     )?;
+    // Waiting for the write transaction could have outlived the caller’s input.
+    verify()?;
     Ok(transaction.commit()?)
 }
 
@@ -70,7 +77,7 @@ fn stored<T: Stored>(text: &str) -> Result<T> {
             classify(
                 error,
                 Kind::FailedPrecondition,
-                "invalid architecture lock: run `stopslop lock`",
+                "invalid architecture lock: restore valid pins or review and run `stopslop lock --update`",
             )
         } else {
             error
@@ -80,12 +87,11 @@ fn stored<T: Stored>(text: &str) -> Result<T> {
 
 /// Only an absent database record permits falling back to the file.
 pub(crate) fn load<T: Stored>(root: &Path) -> Result<Option<T>> {
-    if let Some(text) = read(root, T::FILE).map_err(storage_error).context(DATABASE)? {
+    let record = read(root, T::FILE).map_err(storage_error).context(DATABASE)?;
+    if let Some(text) = record {
         return stored(&text).context(DATABASE).map(Some);
     }
-    match fs::read_to_string(root.join(T::FILE)) {
-        Ok(text) => stored(&text).map(Some),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(classify(error.into(), Kind::FailedPrecondition, T::FILE)),
-    }
+    files::text(root, T::FILE)
+        .and_then(|text| text.as_deref().map(stored).transpose())
+        .context(T::FILE)
 }

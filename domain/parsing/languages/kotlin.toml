@@ -79,13 +79,8 @@ text = '''
 [
   (class_declaration) (object_declaration) (type_alias) (function_declaration) (property_declaration)
   (class_parameter)
-] @public
-(class_declaration (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
-(object_declaration (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
-(type_alias (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
-(function_declaration (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
-(property_declaration (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
-(class_parameter (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
+] @public @of
+(_ (modifiers (visibility_modifier ["private" @private "protected" @restricted "internal" @restricted]))) @of
 (class_declaration (modifiers (annotation) @attribute)) @of
 (object_declaration (modifiers (annotation) @attribute)) @of
 (function_declaration (modifiers (annotation) @attribute)) @of
@@ -107,8 +102,7 @@ text = '''
 (when_entry) @arm
 [(for_statement) (while_statement) (do_while_statement)] @loop
 [(lambda_literal) (anonymous_function)] @closure
-(call_expression (value_arguments) @arguments) @call
-(call_expression (annotated_lambda) @arguments) @call
+(call_expression . (_) @name [(value_arguments) (annotated_lambda)]) @call
 (return_expression) @return
 [(string_literal) (multiline_string_literal) (character_literal) (number_literal) (float_literal)] @literal
 ; These are names to the grammar.

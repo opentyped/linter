@@ -155,10 +155,10 @@ fn only_the_public_contract_is_offered() -> Result<()> {
         ("docs_templates_create", "description id max_chars rules sections starter"),
         ("docs_read", "folder id path stale workflow_id"),
         ("docs_search", "query stale workflow_id"),
-        ("annotations_search", "query stale workflow_id"),
+        ("annotations_search", "availability query stale workflow_id"),
         ("docs_append", "body id position workflow_id"),
         ("docs_save", "body files folders id location revision template workflow_id"),
-        (annotations::READ, "group id offset path scope stale workflow_id"),
+        (annotations::READ, "availability group id offset path scope stale workflow_id"),
         (
             annotations::SAVE,
             "end_line group id note path revision scope source_revision start_line workflow_id",

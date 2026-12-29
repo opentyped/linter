@@ -39,7 +39,11 @@ impl Search {
                 let result = query.run(&Index::open(directory, &cache)?)?;
                 io::line(
                     &mut stdout(),
-                    &if json { serde_json::to_string_pretty(&result)? } else { result.to_string() },
+                    &if json {
+                        serde_json::to_string_pretty(&result)?
+                    } else {
+                        io::terminal_text(&result.to_string())
+                    },
                 )?;
             }
         }

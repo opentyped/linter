@@ -17,6 +17,7 @@ mod references;
 mod region;
 mod test;
 
+use anyhow::Result;
 use tree_sitter::Tree;
 
 use self::{
@@ -47,12 +48,15 @@ pub(crate) fn read(
     tree: &Tree,
     text: &str,
     stem: &str,
-) -> Unit {
+) -> Result<Unit> {
     let matches = Matches::of(dialect, tree, text);
+    for found in &matches {
+        found.check_arguments(&definition.name)?;
+    }
     let text = Text { text };
     let declarations = Declarations::read(definition, text, &matches, stem);
     let test_code = test_code(&matches, |node| declarations.declares(node));
-    Unit {
+    Ok(Unit {
         pieces: pieces(definition, text, &matches, &declarations),
         links: links(definition, text, &matches, &declarations, &test_code),
         locals: locals(text, &matches, &declarations),
@@ -62,5 +66,5 @@ pub(crate) fn read(
         comments: comments(definition, text, &matches, &declarations),
         error: error(tree, &matches),
         declarations: declarations.into(),
-    }
+    })
 }

@@ -2,10 +2,7 @@
 //! path where it leads.
 
 use itertools::Itertools as _;
-use lang::{
-    DeclarationId,
-    unit::{declaration::Kind, import::Items},
-};
+use lang::{DeclarationId, definition::modules::Home, unit::import::Items};
 
 use super::{Binding, Environment, Member, Resolution, Role, Scope, Site, Supertypes, Want, path};
 use crate::{Name, symbol::Import};
@@ -23,6 +20,7 @@ pub(crate) fn look(
     match want.role {
         Role::Path => Some((Name::of(system, path, &[]), import(env, site, path))),
         Role::Method => Some((written(), lookup.method(&path.text))),
+        Role::Member if want.arity.is_some() => Some((written(), lookup.method(&path.text))),
         Role::Member => lookup.member(path).map(|lead| (written(), lead)),
         _ if path.rooted => Some((written(), path::lead(env, site, want, path, &[]))),
         Role::Near => {
@@ -80,6 +78,21 @@ impl<'r> ModuleLookup<'r, '_> {
             parts.iter().flat_map(|part| system.split(part, &system.separator)).collect();
         if site.units.is_local(site.from, want.role.space()?, parts.first()?, site.at) {
             return None;
+        }
+        // A class in a namespace can extend another class nested in the same outer type.
+        if system.home == Home::Namespace
+            && want.role == Role::Type
+            && let [name] = parts.as_slice()
+            && let Some(nested) = site.upward().find_map(|of| {
+                env.table
+                    .members
+                    .has(of.id, name)
+                    .iter()
+                    .copied()
+                    .find(|&id| site.units.declaration(id).syntax.kind.is_type())
+            })
+        {
+            return Some((Name::new(name), Resolution::Declaration(nested)));
         }
         let (name, target) = match self.scoped(&parts) {
             Some(bound) => bound,
@@ -150,19 +163,18 @@ impl<'r> ModuleLookup<'r, '_> {
         rest.into_iter().filter(|found| !found.origins().is_empty()).exactly_one().ok()
     }
 
-    /// Method names are independent of fields, nested types and local variables.
+    /// An inherited method belongs to the inner class before any enclosing class is searched.
     fn method(&self, name: &str) -> Resolution {
-        let (env, site) = (self.env, self.site);
-        let classes = site.upward().filter(|one| one.syntax.kind.is_type());
-        for class in classes {
-            let methods = env.table.members.has(class.id, name);
-            if let Some(&id) =
-                methods.iter().find(|&&id| site.units.declaration(id).syntax.kind == Kind::Method)
-            {
-                return Resolution::Declaration(id);
-            }
+        let Self { env, site, want } = *self;
+        let look =
+            |site, want, path: &lang::unit::Name| look(env, site, want, path)?.1.declaration();
+        let mut classes = site.upward().filter(|one| one.syntax.kind.is_type());
+        let search =
+            |class: &crate::Declaration| Supertypes::of(env, class.id, &look).method(want, name);
+        if want.role == Role::Member {
+            return classes.next().and_then(search).unwrap_or(Resolution::UNKNOWN);
         }
-        self.inherited(name).unwrap_or_else(|| self.static_method(name))
+        classes.find_map(search).unwrap_or_else(|| self.static_method(name))
     }
 
     /// A named static import takes precedence over wildcard imports.
@@ -195,12 +207,17 @@ impl<'r> ModuleLookup<'r, '_> {
     fn candidate(&self, import: Import, rest: &[String]) -> Option<Resolution> {
         let Self { env, site, want } = *self;
         let found = path::lead(env, site.import(&import), Want::PATH, import.bound(), rest);
-        let method = site.units.declaration(found.declaration()?);
-        let signature = &method.syntax.signature;
-        let visible = method.syntax.public
-            || site.units.namespace(method.file)
-                == site.units.namespace(site.units.file_of(site.from));
-        (visible && signature.is_static && !signature.private && want.accepts(method))
-            .then_some(found)
+        // A path identifies the group. Resolution::told keeps overloaded imports file-only.
+        let member = site.units.declaration(found.declaration()?);
+        let group = env.table.members.has(member.syntax.parent?, &member.syntax.name);
+        let caller = site.units.namespace(site.units.file_of(site.from));
+        let same_package = site.units.namespace(member.file) == caller;
+        group.iter().find_map(|&id| {
+            let method = site.units.declaration(id);
+            let syntax = &method.syntax;
+            let visible = syntax.is_public() || (same_package && !syntax.is_private());
+            (visible && syntax.signature.is_static && want.accepts(method))
+                .then_some(Resolution::Declaration(id))
+        })
     }
 }

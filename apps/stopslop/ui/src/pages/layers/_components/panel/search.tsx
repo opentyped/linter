@@ -29,11 +29,11 @@ export function matches(repo: Repo, boxes: Box[], query: string, units: Unit[] =
       exact: name.toLowerCase() === term || key.toLowerCase() === term,
     }));
   const found = units
-    .filter((unit) => match(`${unit.name} ${unit.layer} ${unit.level}`))
+    .filter((unit) => match(`${unit.label} ${unit.layer} ${unit.level}`))
     .map<Match>(({ name, key, label }) => ({
       key,
       caption: `Unit · ${label}`,
-      exact: name.toLowerCase() === term,
+      exact: label.toLowerCase() === term || name.toLowerCase() === term,
       view: 'levels',
     }));
   return [...found, ...files, ...groups].sort((a, b) => Number(b.exact) - Number(a.exact));
@@ -43,20 +43,16 @@ export function searchKey(event: KeyboardEvent<HTMLDivElement>, input: HTMLInput
   const { currentTarget, target, key } = event;
   if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
   if (!(target instanceof HTMLElement) || event.nativeEvent.isComposing) return;
+  const row = target.closest<HTMLElement>('.matches li');
+  if (!row && (target !== input || key !== 'ArrowDown')) return;
+  const index = row ? Number(row.dataset.index) + (key === 'ArrowDown' ? 1 : -1) : 0;
   const destination =
-    target === input && key === 'ArrowDown'
-      ? currentTarget.querySelector<HTMLButtonElement>('.matches li button')
-      : adjacent(target, key, input);
+    index < 0
+      ? input
+      : currentTarget.querySelector<HTMLButtonElement>(`.matches li[data-index="${index}"] button`);
   if (!destination) return;
   event.preventDefault();
   destination.focus();
-}
-
-function adjacent(target: HTMLElement, key: string, input: HTMLInputElement | null) {
-  const row = target.closest('.matches li');
-  if (!row) return;
-  if (key === 'ArrowDown') return row.nextElementSibling?.querySelector('button');
-  return row.previousElementSibling?.querySelector('button') ?? input;
 }
 
 type Props = { results: Match[]; onSelect: Actions['onSelect'] };
@@ -68,7 +64,7 @@ export function Search({ results, onSelect }: Props) {
       <p role="status">
         {results.length ? `${results.length.toLocaleString()} ${unit}` : 'No matches found.'}
       </p>
-      <List key={results[0]?.key} items={results} size={36}>
+      <List key={results[0]?.key} items={results} size={36} keepFirst>
         {({ key, caption, view }) => (
           <button
             onClick={() => {

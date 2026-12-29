@@ -94,12 +94,15 @@ fn declarations_are_the_same() -> Result<()> {
         assert_eq!(params, ["conn", "count"], "{language}");
         assert_eq!(node(&graph, "total")?.syntax.signature.owner.as_deref(), of, "{language}");
         assert_eq!(node(&graph, "Wallet")?.syntax.kind.is_type(), of.is_some(), "{language}");
-        assert!(save.syntax.public, "{language}");
+        assert!(save.syntax.is_public(), "{language}");
         let mut hide = graph
             .declarations
             .iter()
             .filter(|node| node.syntax.name.to_lowercase().ends_with("hide"));
-        assert!(hide.all(|node| !node.syntax.public && node.syntax.kind == kind), "{language}");
+        assert!(
+            hide.all(|node| !node.syntax.is_public() && node.syntax.kind == kind),
+            "{language}"
+        );
         if !lacks(&graph, save, "constant") {
             assert!(matches!(node(&graph, "LIMIT")?.syntax.kind, Kind::Constant | Kind::Variable));
         }
@@ -111,8 +114,18 @@ fn declarations_are_the_same() -> Result<()> {
 #[test]
 fn a_declaration_starts_with_its_comments() -> Result<()> {
     for (language, graph) in graphs()? {
+        let programs = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs").join(&language);
+        for file in graph.files.iter().filter(|file| file.has_code()) {
+            let code = fs::read_to_string(programs.join(&file.path))?;
+            let declarations = graph.declarations_of(file);
+            assert_eq!(declarations[0].syntax.source.span, (0..code.len()).into(), "{}", file.path);
+            for declaration in declarations {
+                let span = declaration.syntax.source.span;
+                assert!(code.get(span.start..span.end).is_some(), "{}", file.path);
+            }
+        }
         let save = &node(&graph, "save")?.syntax;
-        assert_eq!(Some(save.lead), save.lines.first.previous(), "{language}");
+        assert_eq!(Some(save.source.lead), save.lines.first.previous(), "{language}");
     }
     Ok(())
 }
@@ -238,7 +251,7 @@ fn what_is_taken_apart_is_declared() -> Result<()> {
         for name in ["near", "far", "size", "rest", "first"] {
             let given = node(&graph, name)?;
             assert!(
-                given.syntax.public && given.syntax.kind == Kind::Constant,
+                given.syntax.is_public() && given.syntax.kind == Kind::Constant,
                 "{language}: {name}"
             );
             assert!(
@@ -300,7 +313,29 @@ fn a_test_is_known_by_its_mark() -> Result<()> {
     let java = "class Shop {\n  @Test void sells() { pay(); }\n  @Deprecated void pay() {}\n}\n";
     let kotlin = "@Test\nfun buys() { give() }\n\n@Testing\nfun give() {}\n";
     let csharp = "class Bank {\n  [Theory, Skip]\n  void Lends() { Keep(); }\n  [Obsolete]\n  void Keep() {}\n}\n";
-    let graph = graph("marked", &[("Shop.java", java), ("Buys.kt", kotlin), ("Bank.cs", csharp)])?;
+    let graph = graph(
+        "marked",
+        &[
+            ("Shop.java", java),
+            ("Buys.kt", kotlin),
+            ("Bank.cs", csharp),
+            ("src/lib.rs", "#[cfg(test)] mod helpers;"),
+            ("src/helpers.rs", "mod data; fn fixture() {}"),
+            ("src/helpers/data.rs", "fn sample() {}"),
+            ("src/helpers.py", "def produce(): pass"),
+            ("src/helpers/data.ts", "export function deliver() {}"),
+            ("src/helpers2.rs", "fn normal() {}"),
+            ("mixed.rs", "#[test] fn one() {} #[test] fn two() {}\nfn production() {}\n"),
+        ],
+    )?;
+    let mixed = &graph.files[node(&graph, "production")?.file.index()];
+    assert_eq!(graph.declarations_of(mixed)[0].syntax.size(), 1);
+    for name in ["fixture", "sample"] {
+        assert!(node(&graph, name)?.test, "{name}");
+    }
+    for name in ["produce", "deliver", "normal"] {
+        assert!(!node(&graph, name)?.test, "{name}");
+    }
     for (test, plain) in [("sells", "pay"), ("buys", "give"), ("Lends", "Keep")] {
         let (test, plain) = (node(&graph, test)?, node(&graph, plain)?);
         assert!(test.test && !plain.test, "{}", test.syntax.name);
@@ -1454,24 +1489,35 @@ pub fn looping() { cycle::leaf(); }
 
 #[test]
 fn java_qualified_calls_and_method_references_reach_the_method() -> Result<()> {
-    let item = "package shop; public class Item { public static int load(){ return 1; } }";
+    let item = "package shop; public class Item { public static <T> int load(){ return 1; } }";
     let code = r"package client;
 import shop.Item;
 import java.util.function.IntSupplier;
 class Main {
     int qualified() { return shop.Item.load(); }
     int direct() { return Item.load(); }
+    int explicit() { return Item.<String>load(); }
+    int nested() { return shop.Item.<java.util.List<String>> /* name */ load(); }
     IntSupplier deferred() { return Item::load; }
     IntSupplier bound() { return this::direct; }
 }";
     let project = graph("java-qualified", &[("Item.java", item), ("Main.java", code)])?;
-    for (caller, method) in
-        [("qualified", "load"), ("direct", "load"), ("deferred", "load"), ("bound", "direct")]
-    {
+    for (caller, method) in [
+        ("qualified", "load"),
+        ("direct", "load"),
+        ("explicit", "load"),
+        ("nested", "load"),
+        ("deferred", "load"),
+        ("bound", "direct"),
+    ] {
         let from = node(&project, caller)?.id;
         let to = node(&project, method)?.id;
         let mut calls = project.references.iter().filter(|one| one.from == from);
-        assert!(calls.any(|one| one.target.declaration() == Some(to)), "{caller}");
+        let called = !matches!(caller, "deferred" | "bound");
+        assert!(
+            calls.any(|r| r.called == called && r.target.declaration() == Some(to)),
+            "{caller}"
+        );
     }
     Ok(())
 }
@@ -1530,6 +1576,28 @@ fn java_static_calls_prefer_a_local_method_and_preserve_overload_ambiguity() -> 
             ),
             ("Base.java", "package b; class Base { int value(){return 4;} }"),
             (
+                "Over.java",
+                "package b; class Over extends Base {
+                    int value(int n){return n;}
+                    int noArgument(){return value();}
+                    int onThis(){return this.value();}
+                    int withArgument(){return value(5);}
+                }",
+            ),
+            (
+                "Outer.java",
+                "package b; class Outer {
+                    int value(){return 2;}
+                    class Inner extends Base { int nested(){return value();} }
+                    class Parent { int value(String s){return 3;} }
+                    class Nested extends Parent {
+                        int value(int n){return n;}
+                        int clash(){return this.value(\"one\");}
+                        int plain(){return value(5);}
+                    }
+                }",
+            ),
+            (
                 "Child.java",
                 "package b; import static a.A.value; class Child extends Base { int inherited(){return value();} }",
             ),
@@ -1547,30 +1615,77 @@ fn java_static_calls_prefer_a_local_method_and_preserve_overload_ambiguity() -> 
             ),
         ],
     )?;
-    let target = |caller: &str| -> Result<Option<DeclarationId>> {
-        let from = node(&project, caller)?.id;
-        let call = project
-            .references
-            .iter()
-            .find(|r| r.from == from)
-            .with_context(|| format!("missing reference in {caller}"))?;
-        Ok(call.target.declaration())
-    };
     for (caller, file) in [
         ("explicit", "A.java"),
         ("wildcard", "A.java"),
         ("local", "D.java"),
         ("qualified", "D.java"),
         ("inherited", "Base.java"),
+        ("noArgument", "Base.java"),
+        ("onThis", "Base.java"),
+        ("withArgument", "Over.java"),
+        ("nested", "Base.java"),
     ] {
-        let id = target(caller)?.with_context(|| format!("unresolved {caller}"))?;
+        let id =
+            method_target(&project, caller)?.with_context(|| format!("unresolved {caller}"))?;
         let declaration = &project.declarations[id.index()];
         assert_eq!(declaration.syntax.name, "value", "{caller}");
         assert_eq!(project.files[declaration.file.index()].path, file, "{caller}");
     }
-    assert_eq!(target("ambiguous")?, None);
-    assert_eq!(target("competing")?, None);
+    assert_eq!(method_target(&project, "ambiguous")?, None);
+    assert_eq!(method_target(&project, "competing")?, None);
+    assert_eq!(method_target(&project, "clash")?, None);
+    assert_eq!(method_target(&project, "plain")?, None);
     Ok(())
+}
+
+#[test]
+fn java_overloads_match_arity_but_respect_distinct_type_imports() -> Result<()> {
+    let project = graph(
+        "local-overloads",
+        &[
+            (
+                "Arguments.java",
+                "package b; class Arguments {
+                    int value(){ return 0; }
+                    int value(int a){ return a; }
+                    int value(int a, int b){ return a + b; }
+                    int readNone(){ return this.value(); }
+                    int readOne(){ return value(1); }
+                    int readTwo(){ return this.value(1,2); }
+                }",
+            ),
+            ("alpha/Option.java", "package alpha; public class Option {}"),
+            ("beta/Option.java", "package beta; public class Option {}"),
+            (
+                "Importer.java",
+                "package b; import alpha.Option; class Importer { int pick(Option p){return 1;} }",
+            ),
+            (
+                "Receiver.java",
+                "package b; import beta.Option; class Receiver extends Importer {
+                    int pick(Option p){return 2;}
+                    int fromParent(){return pick(new alpha.Option());}
+                }",
+            ),
+        ],
+    )?;
+    for (name, count) in [("readNone", 0), ("readOne", 1), ("readTwo", 2)] {
+        let id = method_target(&project, name)?.context("missing overload")?;
+        assert_eq!(project.declarations[id.index()].syntax.signature.params.len(), count);
+    }
+    assert_eq!(method_target(&project, "fromParent")?, None);
+    Ok(())
+}
+
+fn method_target(project: &Graph, caller: &str) -> Result<Option<DeclarationId>> {
+    let from = node(project, caller)?.id;
+    let call = project
+        .references
+        .iter()
+        .find(|r| r.from == from)
+        .with_context(|| format!("missing reference in {caller}"))?;
+    Ok(call.target.declaration())
 }
 
 #[test]

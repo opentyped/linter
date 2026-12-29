@@ -42,6 +42,11 @@ impl Code {
         code::references(self.path.text()).into_iter().map(Reference::from).collect()
     }
 
+    /// References with their positions for attaching to a finding in this file.
+    pub fn sites(&self) -> impl Iterator<Item = (u32, Reference)> {
+        (0..).zip(self.references())
+    }
+
     /// Nothing, when its language says each declaration of `kind` there is by its syntax alone. Where it does
     /// not, none found is not none there.
     ///

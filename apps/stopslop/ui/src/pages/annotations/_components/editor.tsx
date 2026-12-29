@@ -32,8 +32,7 @@ function reviewMessage(draft: Draft, base?: Annotation) {
   if (base && (base.path !== draft.path || scopeOf(base.scope) !== scope))
     return 'Check this note against the new target before confirming.';
   if (scope === 'lines')
-    return 'The file changed or is missing. Check this note and its range against the current source.';
-  // Unavailable targets have a single recovery message beside their path.
+    return 'The file changed. Check this note and its range against the current source.';
   if (base && !base.source_revision?.trim()) return;
   return `The ${scope} changed. Check this note against the current ${scope} before confirming.`;
 }
@@ -78,7 +77,7 @@ export function View({ item, mode, onEdit, remove, source, refresh }: ViewProps)
               onEdit(item);
             }}
           >
-            {item.stale ? 'Review' : 'Edit'}
+            {item.unavailable ? 'Move note' : item.stale ? 'Review' : 'Edit'}
           </Button>
         )}
       </LibraryHeader>

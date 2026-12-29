@@ -5,7 +5,7 @@ mod origin;
 mod target;
 
 use lang::DeclarationId;
-use position::Line;
+use position::{Line, Span};
 
 pub use name::Name;
 pub use origin::{Origin, Outside};
@@ -18,6 +18,8 @@ pub struct Reference {
     pub from: DeclarationId,
     /// Its line.
     pub line: Line,
+    /// The source name, absent on file includes and manifest dependencies.
+    pub span: Option<Span>,
     /// What is named, an imported alias replaced by its import.
     pub name: Name,
     /// Whether this occurrence is the callee of a direct call.

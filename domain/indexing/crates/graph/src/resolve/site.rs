@@ -31,7 +31,7 @@ impl<'a> Site<'a> {
     /// Where `occurrence` is written among `units`, in `language`.
     pub(crate) fn of(units: Units<'a>, language: &'a Language, occurrence: Occurrence) -> Self {
         let outside = occurrence.start() == Start::Outside;
-        let at = occurrence.point().byte;
+        let at = occurrence.location().span.start;
         Self { at, outside, ..Self::new(units, occurrence.declaration(), language) }
     }
 

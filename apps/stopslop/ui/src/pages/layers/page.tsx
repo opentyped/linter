@@ -2,18 +2,17 @@ import styled from '@emotion/styled';
 import Button from '@mui/material/Button';
 import { useTheme } from '@mui/material/styles';
 import { useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router';
+import { NavigationType, useLocation, useNavigationType } from 'react-router';
 
 import { useRecheck } from '@/_components/finding';
 import { Loading, progress } from '@/_components/loading';
 import { PartialChecks } from '@/_components/report';
 import { Status } from '@/_components/status';
 import type { Problem, Repo } from '@/api';
-import { layerLink } from '@/api/routes';
-import { useReplace } from '@/route';
 import type { Resource } from '@/store/app';
 import { theme } from '@/theme';
 
+import { useAddress } from './_components/map/address';
 import { Canvas } from './_components/map/canvas';
 import type { Picked } from './_components/map/draw';
 import { arrange, type Layout, type Size } from './_components/map/layout';
@@ -93,17 +92,14 @@ export function LayersPage({ map, onReload, problems, problemError, ...props }: 
 }
 
 function CheckStatus({
-  error,
+  problemError,
   refreshing,
-  checking,
-}: {
-  error?: string;
-  refreshing?: boolean;
-  checking: boolean;
-}) {
-  if (error) return <Status error={error} />;
+  problems,
+  onReload,
+}: Pick<LookProps, 'problemError' | 'refreshing' | 'problems' | 'onReload'>) {
+  if (problemError) return <Status error={problemError} retry={onReload} />;
   if (refreshing) return <Loading label="Refreshing layers…" inline />;
-  return checking ? <Loading label={progress.issues} inline /> : null;
+  return problems ? null : <Loading label={progress.issues} inline />;
 }
 
 function resolveSelection(repo: Repo, layout: Layout, address: string) {
@@ -121,29 +117,8 @@ function resolveSelection(repo: Repo, layout: Layout, address: string) {
   return { file, box, missing };
 }
 
-type Visit = { address: string; panel: Panel; by: View };
-
-function view(repo: Repo, address: string, search: string): View {
-  const mode = new URLSearchParams(search).get('by');
-  if (mode === 'levels' || mode === 'cluster') return mode;
-  if (!repo.byPath.has(address) && /^(clusters$|cluster \d+|around )/.test(address))
-    return 'cluster';
-  return address || mode === 'package' ? 'package' : 'levels';
-}
-
-function useAddress(repo: Repo, address: string) {
-  const { search } = useLocation();
-  const replace = useReplace();
-  const by = view(repo, address, search);
-
-  function navigate(to: string, mode = by) {
-    const path = to || (mode === 'cluster' ? 'clusters' : '');
-    const url = path ? layerLink(path).slice(1) : '/layers';
-    replace(view(repo, path, '') === mode ? url : `${url}?by=${mode}`);
-  }
-
-  return { by, navigate };
-}
+type Visit = { address: string; panel: Panel } | 'previousView';
+type Panels = { panel: Panel; trail: Visit[] };
 
 function useReturnFocus() {
   const input = useRef<HTMLInputElement>(null);
@@ -165,23 +140,46 @@ function useReturnFocus() {
   return { input, remember, restore };
 }
 
-function useSelection({ repo, address }: LookProps) {
-  const { by, navigate } = useAddress(repo, address);
-  const { input, remember, restore } = useReturnFocus();
-  const filters = useFilters(repo, by);
+// Same-view selections replace the URL. Each browser entry owns its own panel trail.
+function usePanels(by: View) {
+  const { key } = useLocation();
+  const action = useNavigationType();
   const [query, onQuery] = useState('');
   const [panel, setPanel] = useState<Panel>(null);
   const [trail, setTrail] = useState<Visit[]>([]);
-
-  function go(to: string, mode = by) {
-    onQuery('');
-    navigate(to, mode);
+  const [saved, setSaved] = useState(() => new Map<string, Panels>());
+  const [previous, setPrevious] = useState({ key, by });
+  const restoring = previous.key !== key && action === NavigationType.Pop;
+  if (previous.key !== key) {
+    setPrevious({ key, by });
+    if (action !== NavigationType.Replace) {
+      const entries = new Map(saved);
+      const restored = entries.get(key);
+      entries.delete(key);
+      if (panel || trail.length) entries.set(previous.key, { panel, trail });
+      setSaved(entries);
+      const followed = action === NavigationType.Push && previous.by !== by;
+      setTrail(restored?.trail ?? (followed ? ['previousView'] : []));
+      setPanel(restored?.panel ?? null);
+      onQuery('');
+    }
   }
+  return { query, onQuery, panel, setPanel, trail, setTrail, restoring };
+}
+
+function useSelection({ repo, address }: LookProps) {
+  const route = useAddress(repo, address);
+  const { by, navigate } = route;
+  const { input, remember, restore } = useReturnFocus();
+  const filters = useFilters(repo, by, route);
+  const { query, onQuery, panel, setPanel, trail, setTrail, restoring } = usePanels(by);
+  if (restoring && by === 'levels') filters.reveal(address, by);
 
   function close() {
     setPanel(null);
     setTrail([]);
-    go('');
+    onQuery('');
+    navigate('');
     restore();
   }
 
@@ -191,20 +189,25 @@ function useSelection({ repo, address }: LookProps) {
       return;
     }
     remember();
-    if (panel || (address && address !== 'clusters' && (address !== to || by !== mode))) {
-      setTrail([...trail, { address, panel, by }]);
-    }
     filters.reveal(to, mode);
-    setPanel(null);
-    go(to, mode);
+    if (mode !== by) route.follow(to, mode);
+    else {
+      const selected = address && (address !== 'clusters' || repo.byPath.has(address));
+      if (panel || (selected && address !== to)) setTrail([...trail, { address, panel }]);
+      setPanel(null);
+      onQuery('');
+      navigate(to);
+    }
   }
 
   function back() {
     const visit = trail.at(-1);
-    if (!visit) return;
-    setTrail(trail.slice(0, -1));
-    setPanel(visit.panel);
-    go(visit.address, visit.by);
+    if (visit === 'previousView') route.previousView();
+    else if (visit) {
+      setTrail(trail.slice(0, -1));
+      setPanel(visit.panel);
+      navigate(visit.address);
+    }
   }
 
   function toggle(next: Panel) {
@@ -217,9 +220,8 @@ function useSelection({ repo, address }: LookProps) {
     if (by === next) return;
     if (next === 'levels' && panel === 'browse') setPanel(null);
     setTrail([]);
-    const selected = next === 'levels' ? filters.find(address) : repo.byPath.get(address);
-    if (selected && next === 'levels') filters.reveal(address, next);
-    navigate(selected ? address : '', next);
+    const { path, depth } = filters.destination(address, next);
+    navigate(path, next, depth);
   }
 
   function onHidden(next: ReadonlySet<string>) {
@@ -238,7 +240,7 @@ function useSelection({ repo, address }: LookProps) {
     onSelect,
     onBack: trail.length && !panel && !query ? back : undefined,
   };
-  return { ...filters, by, onBy, query, onQuery, onHidden, input, actions, panel, toggle };
+  return { ...filters, ...route, onBy, query, onQuery, onHidden, input, actions, panel, toggle };
 }
 
 function useMap(props: LookProps, state: ReturnType<typeof useSelection>) {
@@ -257,7 +259,7 @@ function useMap(props: LookProps, state: ReturnType<typeof useSelection>) {
   const unit = by === 'levels' ? state.find(address) : undefined;
   const selection = layout
     ? resolveSelection(repo, layout, address)
-    : { file: null, box: null, missing: !!address && !unit };
+    : { file: null, box: null, missing: !!address && !unit && !state.unresolved };
   const wrong = useMemo(() => new Set(problems?.map((problem) => problem.path)), [problems]);
   const results = useMemo(
     () => matches(repo, layout?.boxes ?? [], query, visible),
@@ -283,10 +285,10 @@ export function Look(props: LookProps) {
   const { page, recheck } = useRecheck(onReload);
   const state = useSelection(props);
   const { by, onBy, hidden, onHidden, input, query, onQuery, actions, panel, toggle } = state;
-  const { filters, layout, visible, unit, selection, results, palette, wrong, setSize } = useMap(
-    props,
-    state,
-  );
+  const map = useMap(props, state);
+  const { filters, layout, visible, unit, selection, results, palette, wrong, setSize } = map;
+  const status = <CheckStatus {...{ problemError, refreshing, problems, onReload }} />;
+  const issues = !query && panel === 'issues';
   const open = !!query || !!(panel ?? unit ?? selection.file ?? selection.box ?? selection.missing);
   const pick = ({ file, box }: Picked) => {
     actions.onSelect(file?.path ?? box?.key ?? '');
@@ -309,14 +311,16 @@ export function Look(props: LookProps) {
         {...{ repo, problems, by, query, onReload, input, onBy, onQuery, filters, visible }}
         checkNote={<PartialChecks skipped={skipped} />}
         onEnter={() => {
-          if (results[0]) actions.onSelect(results[0].key, results[0].view);
+          if (!results[0]) return;
+          actions.onSelect(results[0].key, results[0].view);
+          input.current?.blur();
         }}
-        issues={!query && panel === 'issues'}
+        issues={issues}
         onIssues={() => {
           toggle('issues');
         }}
       />
-      <CheckStatus error={problemError} refreshing={refreshing} checking={!problems} />
+      {!issues && status}
       <MapLayout data-open={open}>
         {layout && palette ? (
           <Canvas
@@ -333,7 +337,14 @@ export function Look(props: LookProps) {
             {empty}
           </Canvas>
         ) : (
-          <Levels {...{ visible, unit }} colors={filters.hues} onSelect={actions.onSelect}>
+          <Levels
+            {...{ visible, unit }}
+            unresolved={state.unresolved}
+            parents={state.parents}
+            onOpen={state.onOpen}
+            colors={filters.hues}
+            onSelect={actions.onSelect}
+          >
             {empty}
           </Levels>
         )}
@@ -342,7 +353,7 @@ export function Look(props: LookProps) {
             {...props}
             {...actions}
             {...selection}
-            {...{ layout, results, query, by, panel, recheck, unit }}
+            {...{ layout, results, query, by, panel, recheck, unit, status, hidden }}
           />
         )}
       </MapLayout>

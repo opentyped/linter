@@ -1,6 +1,8 @@
 import styled from '@emotion/styled';
 import type { ComponentProps, ReactNode } from 'react';
 
+import { unavailableTargets } from '@/api/http';
+
 export const LibraryFrame = styled.div`
   --docs-blue: light-dark(#1759d9, #95bcff);
   --docs-tint: color-mix(in srgb, var(--docs-blue) 10%, var(--surface));
@@ -73,6 +75,9 @@ export const LibraryFrame = styled.div`
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+  }
+  .docs-filters [data-recovery] .docs-btn {
+    padding-inline: 4px;
   }
   .docs-filters > :not(.docs-row) {
     flex: 1 1 130px;
@@ -292,37 +297,40 @@ export function RunFilter({
   );
 }
 
+export type LibraryStatus = 'all' | 'review' | typeof unavailableTargets;
+
 export function StatusFilter({
   all,
   count,
-  stale,
-  setStale,
+  status,
+  setStatus,
+  recovery,
 }: {
   all: number;
   count: number;
-  stale: boolean;
-  setStale: (value: boolean) => void;
+  status: LibraryStatus;
+  setStatus: (value: LibraryStatus) => void;
+  recovery?: boolean;
 }) {
+  const options: [LibraryStatus, string][] = [
+    ['all', `${recovery ? 'Active' : 'All'} ${all}`],
+    ['review', `${reviewLabel} ${count}`],
+  ];
+  if (recovery) options.push([unavailableTargets, 'Unavailable']);
   return (
-    <div className="docs-row">
-      <button
-        className="docs-btn"
-        aria-pressed={!stale}
-        onClick={() => {
-          setStale(false);
-        }}
-      >
-        All {all}
-      </button>
-      <button
-        className="docs-btn"
-        aria-pressed={stale}
-        onClick={() => {
-          setStale(true);
-        }}
-      >
-        {reviewLabel} {count}
-      </button>
+    <div className="docs-row" data-recovery={recovery}>
+      {options.map(([value, label]) => (
+        <button
+          key={value}
+          className="docs-btn"
+          aria-pressed={status === value}
+          onClick={() => {
+            setStatus(value);
+          }}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

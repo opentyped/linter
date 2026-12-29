@@ -178,8 +178,8 @@ impl Run {
         }
         for &position in &self.ready {
             let item = &mut self.items[position - 1];
-            if self.name == design::DISCOVERY && self.links.document_id.is_some() {
-                item.task.goal.push_str(crate::discovery::instructions(&self.mode, &item.task.id));
+            if self.links.document_id.is_some() {
+                crate::discovery::add_instructions(&self.name, &self.mode, &mut item.task);
             }
             if item.parallel {
                 item.marks = item.allowed(self.id, &self.name);

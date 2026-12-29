@@ -107,6 +107,10 @@ function reveal(link: HTMLAnchorElement | null) {
   link?.scrollIntoView({ block: 'nearest' });
 }
 
+export function SpecLine({ line }: { line: number }) {
+  return <a href={ruleSourceLink(line)}>stopslop.spec:{line}</a>;
+}
+
 export function RuleLink({ problem }: { problem: Problem }) {
   const { rule, spec } = problem;
   if (!spec || rule === 'spec') return <code>{rule}</code>;

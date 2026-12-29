@@ -45,7 +45,7 @@ text = '''
 (user_defined_type_definition name: (_) @name) @type-alias
 (source_file (function_definition name: (_) @name) @function)
 (contract_body (function_definition name: (_) @name) @method)
-(contract_body (modifier_definition name: (_) @name) @method)
+(contract_body (modifier_definition name: (_) @name) @method @restricted)
 (contract_body (constructor_definition "constructor" @name) @method)
 (contract_body (fallback_receive_definition ["fallback" "receive"] @name) @method)
 (constant_variable_declaration type: (_) @type name: (_) @name) @constant
@@ -60,8 +60,10 @@ text = '''
 ] @public
 (source_file (function_definition) @public)
 (interface_declaration body: (contract_body (function_definition) @public))
-(function_definition (visibility) @public (#any-of? @public "public" "external"))
-((state_variable_declaration visibility: (visibility) @public) (#eq? @public "public"))
+(function_definition (visibility ["public" @public "external" @public "internal" @restricted]))
+(constructor_definition "internal" @restricted)
+(state_variable_declaration !visibility) @restricted
+(state_variable_declaration visibility: (visibility ["public" @public "internal" @restricted]))
 
 (inheritance_specifier ancestor: (_) @implements)
 (function_definition return_type: (return_type_definition (_) @returns))
@@ -80,7 +82,7 @@ text = '''
 (if_statement else: "else" . (statement) @arm)
 (if_statement else: "else" . (statement . (if_statement) @not .))
 [(for_statement) (while_statement) (do_while_statement)] @loop
-(call_expression . function: (_) . (_)? @arguments) @call
+(call_expression function: (_) @name) @call
 (new_expression) @call
 (emit_statement) @call
 (return_statement) @return

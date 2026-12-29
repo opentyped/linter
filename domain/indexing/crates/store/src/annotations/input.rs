@@ -297,6 +297,33 @@ fn valid_run(id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Which targets to include in a list of source reviews.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    Deserialize,
+    Serialize,
+    clap::ValueEnum,
+    schemars::JsonSchema,
+    ToSchema,
+    strum::Display,
+    strum::EnumString,
+)]
+#[schema(as = AnnotationAvailability)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
+pub enum Availability {
+    /// Targets in the current source tree, including changed or unreadable source.
+    #[default]
+    Active,
+    /// Files outside the current source tree and directories with no source files.
+    Unavailable,
+}
+
 /// All supplied filters must match.
 #[derive(Default)]
 pub struct AnnotationFilter<'a> {
@@ -308,6 +335,8 @@ pub struct AnnotationFilter<'a> {
     pub group: Option<&'a str>,
     /// Workflow that produced these annotations.
     pub workflow_id: Option<i64>,
+    /// Defaults to active notes. Select unavailable notes to recover earlier reviews.
+    pub availability: Availability,
     /// Only annotations with this review status.
     pub stale: Option<bool>,
 }

@@ -156,11 +156,10 @@ function Update({ run, name, submit, selected: item, picker }: UpdateProps) {
 }
 
 function Apply({ run, item, submit }: StepProps) {
-  const { text, approved } = proposalFor(run, item);
+  const { text, refusal } = proposalFor(run, item);
   if (item.operation !== 'apply')
     return <Alert severity="info">Select a setup run at change/specification.</Alert>;
-  if (!approved)
-    return <Alert severity="warning">The proposed specification needs human approval.</Alert>;
+  if (refusal) return <Alert severity="warning">{refusal}</Alert>;
   return (
     <>
       <strong>Approved specification</strong>

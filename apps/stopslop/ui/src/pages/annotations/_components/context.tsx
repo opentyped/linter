@@ -18,7 +18,7 @@ import {
 import { extend, type Preview, preview, sourceRevision, verifyTarget } from '../source';
 import * as S from '../styles';
 
-function useSettledTarget({ path, scope: rawScope }: Draft) {
+function useSettledTarget({ path, scope: rawScope }: Draft, blocked: boolean) {
   const scope = scopeOf(rawScope);
   const [settled, set] = useState({ path, scope });
   const ready = path === settled.path && scope === settled.scope;
@@ -31,7 +31,7 @@ function useSettledTarget({ path, scope: rawScope }: Draft) {
       window.clearTimeout(timer);
     };
   }, [path, scope, ready]);
-  return ready;
+  return ready && !blocked;
 }
 
 function useLines(path: string, version: number, range: ReturnType<typeof linesOf>) {
@@ -57,10 +57,14 @@ function useLines(path: string, version: number, range: ReturnType<typeof linesO
   return { data, error, expand };
 }
 
-function useWholeTarget(draft: Draft | undefined, version: number, current?: Annotation) {
+function matchingTarget(draft: Draft, current?: Annotation) {
+  if (current?.path === draft.path && scopeOf(current.scope) === scopeOf(draft.scope))
+    return current;
+}
+
+function useWholeTarget(draft: Draft | undefined, version: number, same?: Annotation) {
   const { path, scope } = draft ?? {};
-  const same = current && current.path === path && current.scope === scope;
-  const known = same ? sourceRevision(current.source_revision) : undefined;
+  const known = draft && sourceRevision(same?.source_revision);
   const load = useCallback(
     async (signal: AbortSignal) => {
       if (path && scope && scope !== 'lines') return verifyTarget(path, scope, signal);
@@ -72,10 +76,6 @@ function useWholeTarget(draft: Draft | undefined, version: number, current?: Ann
   // Restoring the original target also changes the annotation revision.
   if (same && revision)
     return { error: `The ${scope} is available again. Retry to reload the annotation.` };
-  if (same && error)
-    return {
-      error: `${error} · If moved, update the path. If deleted, restore it or delete this note.`,
-    };
   return { revision: known ?? revision, issue, error };
 }
 
@@ -88,11 +88,13 @@ export function usePreview(
   const invalidPath = pathError(draft);
   const issue = invalidPath ?? rangeError(draft);
   const range = linesOf(draft);
-  const enabled = useSettledTarget(draft) && !issue;
+  const same = matchingTarget(draft, current);
+  const unavailable = same?.unavailable;
+  const enabled = useSettledTarget(draft, Boolean(issue ?? unavailable));
   const source = useLines(draft.path, version, enabled ? range : undefined);
   // On refresh, wait for the item's own digest before requesting a separate read.
   const whole = enabled && !range && !awaitingItem ? draft : undefined;
-  const target = useWholeTarget(whole, version, current);
+  const target = useWholeTarget(whole, version, same);
   const location = locationOf(draft);
   const revision = range ? source.data?.first.revision : target.revision;
   return {
@@ -104,7 +106,8 @@ export function usePreview(
     error: source.error ?? target.error,
     revision,
     awaitingItem,
-    ready: !issue && !!revision,
+    unavailable,
+    ready: !!revision,
   };
 }
 
@@ -116,6 +119,13 @@ type Props = {
 
 export function Context({ source, refresh, pick }: Props) {
   const { data, issue, error, range, location, expand } = source;
+  if (source.unavailable)
+    return (
+      <div>
+        <code>{location}</code>
+        <p>This note returns to Active when its source is restored.</p>
+      </div>
+    );
   if (pick && source.pathIssue) return null;
   const message = source.pathIssue ?? issue;
   if (message) return <small role="status">{message}</small>;

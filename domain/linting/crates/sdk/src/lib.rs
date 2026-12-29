@@ -53,7 +53,7 @@ pub use declaration::Declaration;
 pub use dependency::Dependency;
 pub use file::File;
 pub use filter::Filter;
-pub use finding::Finding;
+pub use finding::{Finding, FindingGroups};
 pub use languages::Languages;
 pub use layer::Layer;
 pub use manifest::Manifest;
@@ -66,9 +66,9 @@ pub use programs::Programs;
 pub use reference::Reference;
 pub use refusal::Refusal;
 pub use repository::Repository;
-#[doc(hidden)]
-pub use rule::serve;
 pub use rule::{Context, about};
+#[doc(hidden)]
+pub use rule::{serve, serve_with_targets};
 pub use setting::{Setting, Value};
 pub use symbol::Symbol;
 pub use verdict::Verdict;

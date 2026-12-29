@@ -21,6 +21,7 @@ relative-path.workspace = true
 schemars.workspace = true
 serde.workspace = true
 spec.workspace = true
+utoipa.workspace = true
 
 [lints]
 workspace = true

@@ -9,7 +9,10 @@ mod fault;
 use spec::{layer::Places, rule::Check};
 
 use self::{allows::Allows, excepts::Excepts, fault::Fault};
-use crate::{finding::Finding, report::Report, repository::Repository, verdict::Verdict};
+use crate::{
+    Inspection, finding::Finding, inspection::Scope, report::Report, repository::Repository,
+    verdict::Verdict,
+};
 
 /// Match reported violations to comments and spec exceptions. Host errors and firm findings
 /// always stay visible.
@@ -18,28 +21,26 @@ pub(crate) fn judge(
     places: &Places,
     verdicts: Vec<(&Check, Verdict)>,
     unasked: Vec<String>,
-) -> Report {
+    path: &str,
+) -> anyhow::Result<Inspection> {
     let (spec, graph) = (&repository.spec, &repository.graph);
-    let (mut allows, findings) = Allows::read(graph, spec.rules());
-    let mut report = Report { findings, unasked, ..Report::default() };
-    let own = [
-        Fault::parse_stops(graph),
-        Fault::overlaps(spec, places),
-        Fault::empty_layer_paths(spec, places),
-        Fault::unused_globs(spec, graph),
-        Fault::unused_languages(spec, graph),
-        Fault::unused_rules(spec),
-        Fault::unused_permissions(spec, &verdicts),
-        Fault::excepted_code_files(spec, graph),
-    ];
-    let mut faults = Vec::new();
+    let mut scope = Scope::new(repository, places, path);
+    let (mut allows, mut host) = Allows::read(graph, spec.rules());
+    host.extend(crate::Connections::resolve(repository).findings);
+    let mut report = Report { unasked, ..Report::default() };
+    let checked = verdicts.iter().map(|(check, _)| check.rule().as_str()).collect();
+    let mut faults = Fault::audit(spec, graph, places, &verdicts);
     for (check, verdict) in verdicts {
         let mut excepts = Excepts::new(check);
         for found in verdict.found {
-            let finding = Finding::placed(found, check);
+            let finding = Finding::placed(found.finding, check);
             // A comment takes precedence over an exception in the spec.
             let matched = allows.matches(&finding);
-            if !finding.firm && (matched || excepts.let_stand(&finding)) {
+            let waived = !finding.firm && (matched || excepts.let_stand(&finding));
+            if !scope.includes(&finding, found.references.as_deref())? {
+                continue;
+            }
+            if waived {
                 report.excepted.push(finding);
             } else {
                 report.findings.push(finding);
@@ -47,10 +48,9 @@ pub(crate) fn judge(
         }
         faults.extend(excepts.idle());
     }
-    report.findings.extend(allows.idle(&report.unasked));
-    // None of what the host finds is let off.
-    let faults = faults.into_iter().chain(own.into_iter().flatten());
-    report.findings.extend(faults.map(Fault::finding));
+    host.extend(allows.idle(&checked));
+    host.extend(faults.into_iter().map(Fault::finding));
+    report.findings.extend(host.into_iter().filter(|finding| scope.direct(finding)));
     report.findings.sort();
     report.findings.dedup();
     for finding in report.findings.iter_mut().chain(&mut report.excepted) {
@@ -58,7 +58,7 @@ pub(crate) fn judge(
             finding.revision = repository.revision(&finding.path);
         }
     }
-    report
+    Ok(Inspection { report, untraced: scope.untraced })
 }
 
 #[cfg(test)]
@@ -102,8 +102,10 @@ mod tests {
             issue("b.txt", Some(1)),
             issue(Spec::FILE, None),
         ];
-        let verdict = Verdict { found, used: Vec::new() };
-        let report = judge(&repository, &repository.places(), vec![(check, verdict)], vec![]);
+        let verdict =
+            Verdict { found: found.into_iter().map(Into::into).collect(), used: Vec::new() };
+        let report =
+            judge(&repository, &repository.places(), vec![(check, verdict)], vec![], "")?.report;
         assert_eq!(report.findings.len(), 5);
         for finding in report.findings {
             let sent = serde_json::to_value(&finding)?;
@@ -146,24 +148,25 @@ mod tests {
                 firm,
             }
         };
-        let judged = |found| {
-            let verdict = Verdict { found, used: Vec::new() };
-            judge(&repository, &places, vec![(check, verdict)], Vec::new())
+        let judged = |found: Vec<contract::Finding>| -> anyhow::Result<crate::Report> {
+            let verdict =
+                Verdict { found: found.into_iter().map(Into::into).collect(), used: Vec::new() };
+            Ok(judge(&repository, &places, vec![(check, verdict)], Vec::new(), "")?.report)
         };
         let is_it = |finding: &crate::finding::Finding| finding.message == "is wrong";
-        let (firm, loose) = (judged(vec![issue(true)]), judged(vec![issue(false)]));
+        let (firm, loose) = (judged(vec![issue(true)])?, judged(vec![issue(false)])?);
         let kept = |finding: &crate::finding::Finding| is_it(finding) && finding.firm;
         assert!(firm.excepted.is_empty() && firm.findings.iter().any(kept));
         let diagnostic = firm.findings.iter().find(|f| f.rule == "allow");
         assert!(diagnostic.is_some_and(|f| f.message.contains("cannot suppress")));
         assert!(loose.excepted.iter().any(is_it) && !loose.findings.iter().any(is_it));
         for order in [[true, false], [false, true]] {
-            let mixed = judged(order.map(issue).into());
+            let mixed = judged(order.map(issue).into())?;
             assert!(mixed.findings.iter().any(kept));
             assert!(mixed.excepted.iter().any(is_it));
             assert!(!mixed.findings.iter().any(|f| f.rule == "allow"));
         }
-        let skipped = judge(&repository, &places, Vec::new(), vec!["x".to_owned()]);
+        let skipped = judge(&repository, &places, Vec::new(), vec!["x".to_owned()], "")?.report;
         assert!(!skipped.findings.iter().any(|f| f.rule == "allow"));
         Ok(())
     }

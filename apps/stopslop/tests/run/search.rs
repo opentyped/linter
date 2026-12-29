@@ -524,6 +524,20 @@ fn says_all_there_is_or_that_there_is_more() -> Result<()> {
             "more": "these are the first 1: there are more"
         })
     );
+    for (command, query) in [("about", "run"), ("like", "two.py:2")] {
+        let result: Value =
+            serde_json::from_str(&ask(place, &[command, query, "--max", "1", "--json"])?)?;
+        assert_eq!(result["places"].as_array().map(Vec::len), Some(1), "{result}");
+        assert!(result["more"].is_string());
+    }
+    for (command, query) in
+        [("find", "run"), ("explore", "run"), ("about", "run"), ("like", "two.py:2")]
+    {
+        assert!(
+            ask(place, &[command, query, "--max", "0"])
+                .is_err_and(|e| e.to_string().contains("max"))
+        );
+    }
     // A file that is not there has no tests that are known, and no answer.
     assert!(ask(place, &["affected", "tow.py"]).is_err_and(|it| it.to_string().contains("tow.py")));
     Ok(())
@@ -668,8 +682,21 @@ fn watched_cache_yields_to_project_index() -> Result<()> {
     assert!(cached.status.success());
     assert!(!place.join("stopslop").exists());
     create_dir_all(place.join("stopslop"))?;
+    write(place.join("stopslop/.gitignore"), "!*.tmp\n")?;
+    assert!(watch.line()?.contains("changed"));
+
+    // In cache mode these are user files. Wait for each publication before any query can refresh.
+    let drafts = store::local::runtime_files()
+        .filter(|name| Path::new(name).extension() == Some("tmp".as_ref()));
+    for name in drafts {
+        let path = place.join("stopslop").join(name);
+        write(&path, "first")?;
+        assert!(watch.line()?.contains("changed"), "{name}");
+        write(&path, "edited in place")?;
+        assert!(watch.line()?.contains("changed"), "{name}");
+    }
     write(place.join("stopslop/stopslop.spec"), "")?;
-    write(place.join("stopslop/.gitignore"), "# nothing of ours\n")?;
+    assert!(watch.line()?.contains("changed"));
     let local = run(&["show", "save"]).output()?;
     drop(watch);
     assert!(local.status.success());
@@ -810,6 +837,31 @@ fn reused_index_writes_only_the_current_database() -> Result<()> {
     next.refresh()?;
     stored_symbol(&root.join("stopslop"), "after", "before")?;
     stored_symbol(&root.join(".git/previous"), "before", "after")
+}
+
+#[test]
+fn watch_tracks_git_membership_without_touching_source() -> Result<()> {
+    let project = repository("watch-membership")?;
+    let root = project.path();
+    workflow::Project::init(root)?;
+    write(root.join("bank.py"), "def deposit(): pass")?;
+    write(root.join("extra.py"), "def withdrawal(): pass")?;
+    let watch = Background::start(search().arg("-C").arg(root).arg("watch"))?;
+    assert!(watch.line()?.ends_with("is watched"));
+    let state = root.join("stopslop");
+    write(root.join(".git/info/exclude"), "extra.py\n")?;
+    assert!(watch.line()?.contains("changed"));
+    stored_symbol(&state, "deposit", "withdrawal")?;
+
+    // Git keeps listing an ignored file once it is tracked.
+    let repository = Repository::open(root)?;
+    let mut index = repository.index()?;
+    index.add_path(Path::new("extra.py"))?;
+    index.write()?;
+    assert!(watch.line()?.contains("changed"));
+    let store = store::Store::open(&state.join("stopslop.db"))?;
+    assert_eq!(store.declarations().get_named("withdrawal")?.path, "extra.py");
+    Ok(())
 }
 
 #[test]

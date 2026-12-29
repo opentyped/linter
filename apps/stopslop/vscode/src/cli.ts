@@ -30,7 +30,7 @@ function line(value: unknown): value is number {
   return positive(value) && value <= 0xffffffff;
 }
 
-function revision(value: unknown) {
+function revision(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
 
@@ -99,6 +99,50 @@ function finding(value: unknown): value is Finding {
   );
 }
 
+// Process output can contain the command, note text and other private values.
+function diagnostic(args: string[], error: Record<string, unknown>) {
+  const fallback =
+    'Stopslop failed. Check the project and the CLI configured in stopslop.executable.';
+  if (args[0] !== 'annotations') return fallback;
+  const { reason, details, message, kind } = error;
+  switch (reason) {
+    case 'stale_revision':
+      return 'The note or selected source changed, read it again. Refresh notes and retry.';
+    case 'stale_source':
+      return 'The source changed. Review the current source and try again.';
+    case 'missing_source_revision':
+      return 'Refresh notes and review the current source before saving.';
+  }
+  const fields = record(details) && details.fields;
+  const field = Array.isArray(fields) && record(fields[0]) && fields[0].field;
+  switch (field) {
+    case 'start_line':
+    case 'end_line':
+      return 'Check that the selected lines still exist in the saved file.';
+    case 'path':
+      return 'Check that the target exists and is included in the project.';
+    case 'workflow_id':
+    case '--workflow-id <WORKFLOW_ID>':
+      return 'Check the workflow ID and refresh notes before retrying.';
+  }
+  if (kind !== undefined && kind !== 'invalid_argument') return fallback;
+
+  // Older CLIs may omit the rejected flag. Never guess from the arguments or retry without it.
+  if (!field && !reason && typeof message === 'string') {
+    const rejected =
+      /^(?:error: )?unexpected argument '(--scope|--workflow-id|--source-revision)'(?: found)?(?:\r?\n|$)/;
+    const flag = rejected.exec(message)?.[1];
+    if (flag && args.some((arg) => arg.startsWith(flag + '='))) {
+      return flag === '--scope'
+        ? scopeHelp
+        : `Set stopslop.executable to a CLI with ${flag} support.`;
+    }
+  }
+  return kind === 'invalid_argument'
+    ? 'Stopslop rejected the arguments. Check the note and CLI version in stopslop.executable.'
+    : fallback;
+}
+
 export class Stopslop {
   constructor(
     readonly root: string,
@@ -121,21 +165,10 @@ export class Stopslop {
       result = json(stdout);
       if (code === 1 && args[0] === 'check' && result && Array.isArray(result.findings))
         return result;
-      const message = json(stderr)?.message ?? result?.message;
-      // Older versions omit the unknown flag's name in JSON diagnostics.
-      const detail = typeof message === 'string' ? message : (stderr ?? '');
-      if (
-        args.some((arg) => arg.startsWith('--scope=')) &&
-        /unexpected argument|--scope/i.test(detail)
-      ) {
-        throw new Error('This CLI only supports line notes. ' + scopeHelp);
+      if (code === 'ENOENT' || code === 'EACCES') {
+        throw new Error('Check the CLI path and permissions in stopslop.executable.');
       }
-      // execFile errors include the entire command, including --note.
-      const body = args.find((arg) => arg.startsWith('--note='))?.slice(7);
-      if (typeof message === 'string' && message) {
-        throw new Error(body ? message.replaceAll(body, '[redacted]') : message);
-      }
-      throw new Error(`Stopslop failed (${code ?? 'no exit code'}).`);
+      throw new Error(diagnostic(args, json(stderr) ?? result ?? { message: stderr }));
     }
     valid(result);
     return result;
@@ -162,6 +195,19 @@ export class Stopslop {
     }
   }
 
+  async directoryRevision(path: string) {
+    valid(safePath(path, true), 'folder path');
+    const result = await this.annotations('read', `--path=${path}`, '--scope=directory');
+    valid(
+      result.path === path &&
+        result.scope === 'directory' &&
+        target(result) &&
+        revision(result.source_revision),
+      'folder preview',
+    );
+    return result.source_revision;
+  }
+
   async save(input: Draft) {
     editable(input);
     const args = [`--path=${input.path}`, `--group=${input.group}`, `--note=${input.note}`];
@@ -178,6 +224,12 @@ export class Stopslop {
     valid(saved.path === input.path);
     if (saved.scope === 'unknown') {
       valid(input.scope === 'lines' && input.start_line === 1 && input.end_line === 1);
+    } else if (input.scope === 'lines') {
+      valid(
+        saved.scope === 'lines' &&
+          saved.start_line === input.start_line &&
+          saved.end_line === input.end_line,
+      );
     } else {
       valid(saved.scope === input.scope);
     }

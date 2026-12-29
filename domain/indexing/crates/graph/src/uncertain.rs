@@ -1,5 +1,5 @@
 //! Unresolved references can rule out a unique call site, but cannot establish one.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::{File, Graph, Shape, Target};
 
@@ -34,30 +34,27 @@ impl Unresolved<'_> {
 }
 
 fn unresolved_names<'a>(graph: &'a Graph, file: &'a File, names: &mut HashSet<&'a str>) {
-    let mut calls = HashMap::new();
+    let mut calls = BTreeSet::new();
     for site in graph.references_of(file).iter().filter(|site| !site.test && !site.imported) {
-        if matches!(site.target, Target::Unknown | Target::Several(_)) {
+        if matches!(site.target, Target::Unknown | Target::Several(_) | Target::File { .. }) {
             names.insert(last_name(&site.name.text));
-        } else if site.called {
-            let key = (site.from, site.line, last_name(&site.name.text));
-            *calls.entry(key).or_insert(0_usize) += 1;
+        } else if site.called
+            && let Some(span) = site.span
+        {
+            calls.insert((site.from, span.start));
         }
     }
-    // Each edge accounts for one occurrence. Another selector on the same line can be unlinked.
-    for piece in &file.pieces {
-        if piece.shape != Shape::Call
-            || piece.attribute
-            || graph.declarations[piece.declaration.index()].test
-        {
+    // Consume nested calls first. An alias can change the name, never the source position.
+    for piece in file.pieces.iter().rev() {
+        let owner = piece.declaration;
+        if piece.shape != Shape::Call || piece.attribute || graph.declarations[owner.index()].test {
             continue;
         }
-        let name = last_name(&piece.text);
-        let key = (piece.declaration, piece.lines.first, name);
-        match calls.get_mut(&key) {
-            Some(remaining) if *remaining > 0 => *remaining -= 1,
-            _ => {
-                names.insert(name);
-            }
+        let range = (owner, piece.span.start)..(owner, piece.span.end);
+        if let Some(&known) = calls.range(range).next() {
+            calls.remove(&known);
+        } else {
+            names.insert(last_name(&piece.text));
         }
     }
 }

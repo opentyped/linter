@@ -71,9 +71,9 @@ function More({ page, go }: { page: Page; go: Go }) {
     <Button
       onClick={() => {
         go({
-          mode: code.outline,
-          targets: query.targets,
+          ...query,
           kind: functions ? undefined : 'function',
+          offset: undefined,
         });
       }}
     >

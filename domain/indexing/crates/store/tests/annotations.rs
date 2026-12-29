@@ -70,7 +70,7 @@ fn changed_selected_lines_need_review() -> Result<()> {
 fn workflow_links_are_optional_and_checked() -> Result<()> {
     let project = project()?;
     let root = project.path();
-    let db = Connection::open(root.join("stopslop/stopslop.db"))?;
+    let mut db = Connection::open(root.join("stopslop/stopslop.db"))?;
     let mut input = candidate();
     input["workflow_id"] = json!(7);
     assert_eq!(Error::from(save(root, &input).unwrap_err()).kind, Kind::NotFound);
@@ -85,6 +85,18 @@ fn workflow_links_are_optional_and_checked() -> Result<()> {
     };
     let page = annotations::list(root, &filter)?;
     assert_eq!(serde_json::to_value(page)?["annotations"], json!([saved]));
+    fs::remove_file(root.join(FILE))?;
+    assert!(annotations::list(root, &filter)?.annotations.is_empty());
+    let missing = get(root)?;
+    assert_eq!(missing["stale"], true);
+    let tx = db.transaction()?;
+    for (run, reused) in [(7, std::collections::BTreeSet::new()), (8, [1].into())] {
+        let evidence = annotations::for_workflow(&tx, root, run, &reused)?;
+        assert_eq!(serde_json::to_value(evidence)?, json!([missing]));
+    }
+    tx.commit()?;
+    fs::write(root.join(FILE), TEXT)?;
+    assert_eq!(get(root)?, saved);
     db.pragma_update(None, "foreign_keys", true)?;
     db.execute("DELETE FROM workflow_run", [])?;
     assert!(get(root)?["workflow_id"].is_null());

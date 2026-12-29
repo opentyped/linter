@@ -105,6 +105,84 @@ fn concrete(p: &Wallet) { p.save(); }
 fn abstract_store(p: &Store) { p.save(); p.flush(); }
 ";
     assert_eq!(wallet_calls(&read("trait.rs", code)?)?, [(7, "save")]);
+
+    let own = "impl Wallet { fn save(&self) {} }";
+    let store = "impl Store for Wallet { fn save(&self) {} }";
+    let other = "impl Other for Wallet { fn save(&self) {} }";
+    for (a, b, expected) in [(store, own, &[5, 5][..]), (own, store, &[4, 4]), (store, other, &[])]
+    {
+        let code = format!(
+            "struct Wallet;\ntrait Store {{ fn save(&self); }}\ntrait Other {{ fn save(&self); }}\n{a}\n{b}\nfn use_it(p: &Wallet) {{ Wallet::save(p); p.save(); }}"
+        );
+        let project = read("associated_calls.rs", &code)?;
+        let calls = project.references.iter().filter(|r| r.called);
+        let resolved: Vec<_> = calls
+            .filter_map(|r| r.target.declaration())
+            .map(|id| u32::from(project.declarations[id.index()].syntax.lines.first))
+            .collect();
+        assert_eq!(resolved, expected, "{code}");
+    }
+
+    let code = r"struct Wallet;
+trait Store { fn save(&self); }
+impl Store for Wallet { fn save(&self) {} }
+impl Wallet {
+    fn save(&mut self) {}
+    fn read(&self) { self.save(); }
+    fn write(&mut self) { self.save(); }
+    fn consume(mut self) { self.save(); }
+}
+fn compare(p: &mut Wallet) { p.save(); Wallet::save(p); }
+";
+    let project = read("borrowed.rs", code)?;
+    let own: Vec<(u32, u32)> = project
+        .references
+        .iter()
+        .filter(|reference| reference.called)
+        .filter_map(|reference| {
+            let target = reference.target.declaration()?;
+            Some((
+                reference.line.into(),
+                project.declarations[target.index()].syntax.lines.first.into(),
+            ))
+        })
+        .collect();
+    assert_eq!(own, [(7, 5), (10, 5), (10, 5)]);
+    Ok(())
+}
+
+#[test]
+fn rust_reexports_keep_the_implementation_file_when_the_method_is_uncertain() -> Result<()> {
+    let calls = "use super::Value;
+pub fn make() { let _ = Value::from(1u8); let _ = Value::default(); }";
+    let values = "#[derive(Default)]
+pub struct Value;
+impl From<u8> for Value { fn from(_: u8) -> Self { Value } }
+impl From<u16> for Value { fn from(_: u16) -> Self { Value } }";
+    let graph = project(
+        "rust-reexports",
+        &[
+            ("Cargo.toml", "[package]\nname='testshop'\nversion='0.1.0'\nedition='2024'\n"),
+            ("src/lib.rs", "mod values; pub use values::Value; mod calls;"),
+            ("src/values.rs", values),
+            ("src/calls.rs", calls),
+        ],
+    )?;
+    let mut found = Vec::new();
+    for (from, to, reference) in graph::Ties::references(&graph) {
+        if graph.files[from.index()].path != "src/calls.rs" || u32::from(reference.line) != 2 {
+            continue;
+        }
+        let via = reference.target.file().context("missing export")?;
+        assert_eq!(graph.files[via.index()].path, "src/lib.rs");
+        assert_eq!(graph.files[to.index()].path, "src/values.rs", "{}", reference.name.text);
+        found.push((
+            reference.name.text.as_str(),
+            reference.called,
+            reference.target.declaration().is_some(),
+        ));
+    }
+    assert_eq!(found, [("super::Value::from", true, false), ("super::Value", false, true)]);
     Ok(())
 }
 

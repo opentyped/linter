@@ -15,11 +15,43 @@ export const Diagram = styled.section`
     text-align: center;
     color: var(--soft);
   }
+  nav,
   header,
   .ladder {
     width: min(100%, 1500px);
     padding-inline: clamp(12px, 3cqi, 44px);
     margin-inline: auto;
+  }
+  nav {
+    display: flex;
+    flex: none;
+    align-items: center;
+    overflow-x: auto;
+    font-weight: 550;
+    scrollbar-width: thin;
+    > * {
+      flex: none;
+      max-width: 70%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    button {
+      background: none;
+      border: 0;
+      font: inherit;
+      color: var(--accent);
+      cursor: pointer;
+      min-height: 38px;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+    > * + *::before {
+      content: '›';
+      padding-inline: 8px;
+      color: var(--soft);
+    }
   }
   header {
     display: flex;
@@ -133,13 +165,39 @@ export const Diagram = styled.section`
     gap: 6px;
     margin-left: var(--branch);
   }
-  .units button {
+  .unit {
+    display: flex;
+    flex: 1 1 135px;
+    min-width: 0;
+    &:has(.open) {
+      flex-basis: 185px;
+      .trace {
+        border-radius: 7px 0 0 7px;
+      }
+    }
+  }
+  .open {
+    padding-inline: 9px;
+    border: 1px solid var(--line);
+    border-left: none;
+    border-radius: 0 7px 7px 0;
+    background: var(--surface);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--accent);
+    cursor: pointer;
+    &:hover {
+      background: var(--selected);
+    }
+  }
+  .trace {
     display: flex;
     align-items: center;
     gap: 5px;
     padding: 6px 12px 6px 10px;
     container: unit / inline-size;
-    flex: 1 1 135px;
+    flex: 1;
     min-width: 0;
     min-height: 44px;
     max-width: 100%;
@@ -252,8 +310,10 @@ export const Diagram = styled.section`
     }
   }
   @container (max-width: 450px) {
-    .units button {
+    .unit {
       flex-basis: 118px;
+    }
+    .trace {
       min-height: 38px;
       padding-inline: 7px;
     }
@@ -265,7 +325,7 @@ export const Diagram = styled.section`
   }
   @media (pointer: coarse) {
     .units button {
-      min-height: 38px;
+      min-height: 44px;
     }
   }
 `;

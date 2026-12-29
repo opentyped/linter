@@ -1,6 +1,9 @@
 //! An alias file, a file that gives names to paths: what holds for the files below it.
 
-use std::iter;
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use anyhow::{Context as _, Result};
 use path::Glob;
@@ -24,7 +27,7 @@ pub(crate) struct File {
 }
 
 /// One of the files an alias file is made of, itself the first: where it is, and what it says.
-struct Part {
+pub(super) struct Part {
     path: String,
     settings: contract::aliases::Settings,
 }
@@ -32,16 +35,28 @@ struct Part {
 impl File {
     /// What the alias file at `path` says, with what it extends and what it refers to. Where what
     /// it names in a package is, `locate` says.
-    pub(crate) fn read(
+    pub(super) fn read(
         listing: Listing,
         pack: &Pack,
         locate: &impl Fn(&str) -> Option<String>,
+        cache: &mut HashMap<String, Rc<Part>>,
         path: &str,
     ) -> Result<Self> {
-        let alone = |path: &str| -> Result<(Self, Part)> {
-            let own = Part::read(listing, pack, path)?;
-            let extended = own.extended(listing, pack, locate, &mut vec![path.to_owned()])?;
-            Ok((Self::of(path, &own, &extended)?, own))
+        let mut alone = |path: &str| -> Result<(Self, Rc<Part>)> {
+            let own = Part::read(listing, pack, cache, path)?;
+            let mut parts = vec![Rc::clone(&own)];
+            let mut seen = HashSet::from([path.to_owned()]);
+            let mut pending = own.parents(listing, locate).collect::<Vec<_>>();
+            // Visit the last parent first. A repeated path cannot supply a new setting.
+            while let Some(other) = pending.pop() {
+                if !seen.insert(other.clone()) {
+                    continue;
+                }
+                let part = Part::read(listing, pack, cache, &other)?;
+                pending.extend(part.parents(listing, locate));
+                parts.push(part);
+            }
+            Ok((Self::of(path, &parts)?, own))
         };
         let (file, own) = alone(path)?;
         let references =
@@ -50,11 +65,9 @@ impl File {
         Ok(Self { references, ..file })
     }
 
-    /// What holds for the file at `path`, which says `own` and takes from `extended`: each
-    /// thing from the first that says it.
-    fn of(path: &str, own: &Part, extended: &[Part]) -> Result<Self> {
+    /// Take each setting from the first part that specifies it.
+    fn of(path: &str, parts: &[Rc<Part>]) -> Result<Self> {
         let directory = path::directory(path);
-        let parts: Vec<&Part> = iter::once(own).chain(extended).collect();
         let at = |(part, all): (&Part, &Vec<contract::aliases::Location>)| -> Vec<String> {
             part.paths(all).iter().map(|one| one.at(directory)).collect()
         };
@@ -62,14 +75,14 @@ impl File {
             let globs = at(found).into_iter().map(|glob| glob.parse::<Glob>());
             globs.collect::<Result<_, _>>().with_context(|| path.to_owned())
         };
-        let base = first(&parts, |one| one.base.as_ref());
+        let base = first(parts, |one| one.base.as_ref());
         let base = base.map(|(part, one)| Path::new(part.directory(), one).at(directory));
         let coverage = Coverage {
-            files: first(&parts, |one| one.coverage.files.as_ref()).map(at),
-            include: first(&parts, |one| one.coverage.include.as_ref()).map(globs).transpose()?,
-            exclude: first(&parts, |one| one.coverage.exclude.as_ref()).map(globs).transpose()?,
+            files: first(parts, |one| one.coverage.files.as_ref()).map(at),
+            include: first(parts, |one| one.coverage.include.as_ref()).map(globs).transpose()?,
+            exclude: first(parts, |one| one.coverage.exclude.as_ref()).map(globs).transpose()?,
         };
-        let written = first(&parts, |one| one.aliases.as_ref());
+        let written = first(parts, |one| one.aliases.as_ref());
         let aliases = written.map(|found| Self::aliases(found, directory, base.as_deref()));
         let (directory, references) = (directory.to_owned(), Vec::new());
         Ok(Self { directory, base, aliases: aliases.unwrap_or_default(), coverage, references })
@@ -109,49 +122,57 @@ impl File {
         self.coverage.covers(&self.directory, path)
     }
 
-    /// Where `text` may be, the first that is there counts: where the name that fixes most of it
-    /// leads, or else below `base`.
-    pub(crate) fn paths(&self, text: &str) -> Vec<String> {
-        let below = || {
+    /// Try sources before an output ending supplied by a capture. A written ending
+    /// takes precedence, even when both targets expand to the same path.
+    pub(crate) fn paths(
+        &self,
+        text: &str,
+        sources: Option<&HashMap<String, Vec<String>>>,
+    ) -> Vec<String> {
+        let Some(targets) = self.aliases.substitutions(text) else {
             let below = |base| RelativePath::new(base).join_normalized(text).into_string();
-            self.base.iter().map(below).collect()
+            return self.base.iter().map(below).collect();
         };
-        self.aliases.paths(text).unwrap_or_else(below)
+        let mut paths = Vec::new();
+        for (written, path) in targets {
+            if let Some(sources) = sources
+                && let Some(at) = path.rfind('.')
+                && !written.ends_with(&path[at..])
+                && let Some(endings) = sources.get(&path[at..])
+            {
+                paths.extend(endings.iter().map(|ending| format!("{}{ending}", &path[..at])));
+            }
+            paths.push(path);
+        }
+        paths
     }
 }
 
 impl Part {
-    /// What the alias file at `path` says.
-    fn read(listing: Listing, pack: &Pack, path: &str) -> Result<Self> {
+    /// Reuse what each file says, before resolving paths for a particular reader.
+    fn read(
+        listing: Listing,
+        pack: &Pack,
+        cache: &mut HashMap<String, Rc<Self>>,
+        path: &str,
+    ) -> Result<Rc<Self>> {
+        if let Some(part) = cache.get(path) {
+            return Ok(Rc::clone(part));
+        }
         let name = RelativePath::new(path).file_name().unwrap_or(path);
         let settings =
             pack.alias_file(name, &listing.text(path)?).with_context(|| path.to_owned())?;
-        Ok(Self { path: path.to_owned(), settings })
+        let part = Rc::new(Self { path: path.to_owned(), settings });
+        cache.insert(path.to_owned(), Rc::clone(&part));
+        Ok(part)
     }
 
-    /// What it extends, the last extended first, each followed by what it extends in turn: one
-    /// of `seen`, which it is extended along, is not again.
-    fn extended(
+    fn parents(
         &self,
         listing: Listing,
-        pack: &Pack,
         locate: &impl Fn(&str) -> Option<String>,
-        seen: &mut Vec<String>,
-    ) -> Result<Vec<Self>> {
-        let mut parts = Vec::new();
-        let extends = self.settings.extends.iter().rev();
-        for other in extends.filter_map(|one| meant(listing, locate, &self.path, one)) {
-            if seen.contains(&other) {
-                continue;
-            }
-            let part = Self::read(listing, pack, &other)?;
-            seen.push(other);
-            let more = part.extended(listing, pack, locate, seen)?;
-            seen.pop();
-            parts.push(part);
-            parts.extend(more);
-        }
-        Ok(parts)
+    ) -> impl Iterator<Item = String> {
+        self.settings.extends.iter().filter_map(move |one| meant(listing, locate, &self.path, one))
     }
 
     fn directory(&self) -> &str {
@@ -166,10 +187,10 @@ impl Part {
 
 /// The first of `parts` whose settings say what `find` looks for, with that.
 fn first<'a, T>(
-    parts: &[&'a Part],
+    parts: &'a [Rc<Part>],
     find: impl Fn(&'a contract::aliases::Settings) -> Option<&'a T>,
 ) -> Option<(&'a Part, &'a T)> {
-    parts.iter().find_map(|part| Some((*part, find(&part.settings)?)))
+    parts.iter().find_map(|part| Some((part.as_ref(), find(&part.settings)?)))
 }
 
 /// The file of `listing` that the alias file at `path` means by `file`. Where one of a package is,
@@ -207,9 +228,9 @@ mod tests {
     #[test]
     fn below_the_base_is_only_what_no_name_is_for() {
         let one = named(Some("app"), &[("@/*", &["src/*"])]);
-        assert_eq!(one.paths("@/b/c"), ["src/b/c"]);
-        assert_eq!(one.paths("b/c"), ["app/b/c"]);
-        assert!(named(None, &[]).paths("react").is_empty());
+        assert_eq!(one.paths("@/b/c", None), ["src/b/c"]);
+        assert_eq!(one.paths("b/c", None), ["app/b/c"]);
+        assert!(named(None, &[]).paths("react", None).is_empty());
     }
 
     #[test]

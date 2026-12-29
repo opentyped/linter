@@ -9,9 +9,7 @@
 //! a banned name. It skips test code and reports each distinct name once per file. Use `hint` to
 //! suggest an alternative.
 
-use std::collections::BTreeSet;
-
-use sdk::{Context, Finding, Verdict, name::Pattern};
+use sdk::{Context, Finding, FindingGroups, Verdict, name::Pattern};
 
 fn check(ctx: &Context) -> Verdict {
     let Context { setting, area, repository, .. } = ctx;
@@ -22,14 +20,13 @@ fn check(ctx: &Context) -> Verdict {
     }
     let mut found = Vec::new();
     for path in &area.files {
-        let mut told = BTreeSet::new();
-        for reference in repository.code(path).references() {
+        let mut groups = FindingGroups::new(&mut found);
+        for (index, reference) in repository.code(path).sites() {
             let Some(glob) = denied.find(&reference) else { continue };
-            if !told.insert(reference.name.text().to_owned()) {
-                continue;
-            }
-            let message = format!("names {reference}, denied as `{glob}`");
-            found.push(Finding::at(path, reference.line, message).hinted(hint.clone()));
+            groups.record(reference.name.text().to_owned(), index, || {
+                let message = format!("names {reference}, denied as `{glob}`");
+                Finding::at(path, reference.line, message).hinted(hint.clone())
+            });
         }
     }
     Ok(found)

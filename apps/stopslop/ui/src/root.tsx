@@ -68,16 +68,19 @@ function useProject() {
   const arch = useResource(getArchitecture, version);
   const setup = arch.data ? arch.data.setup : previousSetup;
 
-  const force = useRef(false);
-  const readIssues = useCallback((signal: AbortSignal) => {
-    const reuse = !force.current;
-    force.current = false;
-    return check(signal, reuse);
-  }, []);
+  // Leaving the page can cancel a recheck. Only a completed check permits reuse.
+  const checked = useRef(0);
+  const readIssues = useCallback(
+    async (signal: AbortSignal) => {
+      const report = await check(signal, checked.current === version);
+      if (!signal.aborted) checked.current = version;
+      return report;
+    },
+    [version],
+  );
 
   function refresh() {
-    force.current = true;
-    reload({ version: version + 1, previousSetup: setup });
+    reload((current) => ({ version: current.version + 1, previousSetup: setup }));
   }
 
   return { arch, setup, version, refresh, readIssues };
@@ -119,7 +122,8 @@ function Workspace() {
   const switchView = useRef<((view: View) => void) | null>(null);
   const { page, path, title, active, detail, session, tools } = usePage();
   const { arch, setup, version, refresh, readIssues } = useProject();
-  const ready = !!arch.data && !unavailable(arch);
+  const blocked = arch.data && unavailable(arch);
+  const ready = !!arch.data && !blocked;
   const repo = useResource(load, version, ready && page === 'layers');
   const report = useResource(
     readIssues,
@@ -160,13 +164,13 @@ function Workspace() {
       case 'issues':
         return <Findings retry={refresh} skipped={skipped} problems={problems} arch={arch} />;
       case 'layers':
-        return unavailable(arch) ? (
-          <Status error={unavailable(arch)} retry={arch.error ? refresh : undefined} />
+        return blocked ? (
+          <Status error={blocked} />
         ) : (
           <LayersPage
             key={session}
             address={detail}
-            map={repo}
+            map={arch.error ? { error: arch.error } : repo}
             problems={problems.data ?? null}
             problemError={problems.error}
             skipped={skipped}

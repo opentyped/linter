@@ -11,7 +11,7 @@ use crate::{Declaration, FileId, unit::Units};
 #[derive(Default)]
 pub(crate) struct Overloads {
     ambiguous: HashSet<DeclarationId>,
-    signatures: HashSet<DeclarationId>,
+    hidden: HashSet<DeclarationId>,
 }
 
 impl Overloads {
@@ -20,19 +20,28 @@ impl Overloads {
         let checks = OverloadCheck { units, imports };
         let mut result = Self::default();
         for group in groups(units.declarations) {
-            let [earlier @ .., last] = group.as_slice() else { continue };
-            if checks.implementation(*last, earlier) {
-                result.signatures.extend(earlier);
-            } else {
-                result.ambiguous.extend(group);
-            }
+            result.record(&checks, group);
         }
         result
     }
 
-    /// Whether lookup should leave this signature to its implementation.
-    pub(super) fn signature(&self, node: DeclarationId) -> bool {
-        self.signatures.contains(&node)
+    fn record(&mut self, checks: &OverloadCheck, mut group: Vec<DeclarationId>) {
+        // Type::method selects an inherent method before any trait implementation.
+        if group.iter().any(|id| !checks.trait_method(*id)) {
+            self.hidden.extend(group.extract_if(.., |id| checks.trait_method(*id)));
+        }
+        match group.as_slice() {
+            [] | [_] => {}
+            [earlier @ .., last] if checks.implementation(*last, earlier) => {
+                self.hidden.extend(earlier);
+            }
+            _ => self.ambiguous.extend(group),
+        }
+    }
+
+    /// Whether a more specific declaration owns this name in a direct lookup.
+    pub(super) fn hidden(&self, node: DeclarationId) -> bool {
+        self.hidden.contains(&node)
     }
 
     /// Whether choosing a declaration would require overload resolution.
@@ -41,14 +50,25 @@ impl Overloads {
     }
 }
 
-/// Callables that share a name in the same declaration and file, in source order.
+/// Separate impl blocks can contribute methods to the same type.
+#[derive(PartialEq, Eq, Hash)]
+enum Owner<'a> {
+    Scope(Option<DeclarationId>),
+    Impl(Option<DeclarationId>, &'a str),
+}
+
+/// Callables in the same file with the same owner and name, in source order.
 fn groups(declarations: &[Declaration]) -> impl Iterator<Item = Vec<DeclarationId>> {
-    let mut by_name: HashMap<(FileId, Option<DeclarationId>, &str), Vec<DeclarationId>> =
-        HashMap::new();
+    let mut by_name: HashMap<(FileId, Owner<'_>, &str), Vec<DeclarationId>> = HashMap::new();
     let called =
         declarations.iter().filter(|it| matches!(it.syntax.kind, Kind::Function | Kind::Method));
     for node in called {
-        let at = (node.file, node.syntax.parent, node.syntax.name.as_str());
+        let parent = node.syntax.parent;
+        let owner = match parent.map(|id| &declarations[id.index()].syntax) {
+            Some(p) if p.kind == Kind::Impl => Owner::Impl(p.parent, &p.name),
+            _ => Owner::Scope(parent),
+        };
+        let at = (node.file, owner, node.syntax.name.as_str());
         by_name.entry(at).or_default().push(node.id);
     }
     by_name.into_values().filter(|all| all.len() > 1)
@@ -61,6 +81,12 @@ struct OverloadCheck<'a> {
 }
 
 impl OverloadCheck<'_> {
+    fn trait_method(&self, id: DeclarationId) -> bool {
+        let Some(parent) = self.units.declaration(id).syntax.parent else { return false };
+        let owner = &self.units.declaration(parent).syntax;
+        owner.kind == Kind::Impl && !owner.signature.implements.is_empty()
+    }
+
     /// Only a plain final definition can implement the preceding signatures.
     fn implementation(&self, last: DeclarationId, earlier: &[DeclarationId]) -> bool {
         let file = self.units.file(last);
@@ -96,7 +122,7 @@ impl OverloadCheck<'_> {
         let root = units.root(units.file_of(first));
         let given = self.imports.given(root, name);
         let [import] = given.as_slice() else { return false };
-        import.point.line < signature.lines.first
+        import.source.path.line < signature.lines.first
             && import.name.text == rule.module
             && import.name.member.as_deref() == member
             && !self.shadowed(first, name, root)

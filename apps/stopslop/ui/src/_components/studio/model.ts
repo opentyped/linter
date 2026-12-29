@@ -11,7 +11,7 @@ import {
   startRun,
 } from '@/api/http';
 
-import { doneStub, exampleStub, taskSections } from './task';
+import { consolidation, doneStub, exampleStub, needsDesigner, taskSections } from './task';
 
 export type Skill = Schema['Skill'];
 
@@ -41,6 +41,39 @@ export const runAnnotationsLabel = 'Run annotations';
 
 export const reviewTasks = { goal: 'design/goal', priorities: 'design/priorities' } as const;
 
+// The catalog carries delegation only. These exceptions follow design::sequential
+// and instruction::operation for drafts, which may be incomplete for preview.
+const orderedTasks = new Set([
+  'describe/requirements',
+  'design/domains',
+  'design/responsibilities',
+  'design/architecture',
+  'evaluate/alternatives',
+  'design/solution',
+  'design/interfaces',
+  'evaluate/outline',
+  'evaluate/report',
+  'design/interview',
+  'describe/inventory',
+  reviewTasks.priorities,
+  reviewTasks.goal,
+  'evaluate/evidence',
+  'design/approval',
+  consolidation,
+]);
+
+export function parallelTasks(workflow: string, tasks: Task[]) {
+  const setupOrScope = /^(?:start_new|start_existing|scope)$/.test(workflow);
+  return tasks.filter(
+    ({ id, delegate }) =>
+      delegate &&
+      !needsDesigner(id) &&
+      !orderedTasks.has(id) &&
+      !id.startsWith('change/') &&
+      !(setupOrScope && (id === 'design/specification' || id === 'evaluate/compliance')),
+  );
+}
+
 export type Mark = Progress['status'];
 
 export function blank(kind: Kind, group = ''): Document {
@@ -61,6 +94,8 @@ export function blank(kind: Kind, group = ''): Document {
 }
 
 export { workflowsLink, runLink } from '@/api/routes';
+
+export const nameLimit = 120;
 
 export const part = /^[a-z0-9_-]+$/;
 
@@ -190,7 +225,11 @@ export function proposalFor(run: Run, item: Item) {
     prior.some(
       (i) => i.operation === 'approval' && i.position > proposal.position && i.note.trim(),
     );
-  return { text: proposal?.note, approved };
+  const text = proposal?.note;
+  if (item.status === 'blocked')
+    return { text, refusal: 'Mark this task active before applying the specification.' };
+  if (!approved) return { text, refusal: 'The proposed specification needs human approval.' };
+  return { text };
 }
 
 export function approvalFor(run: Run, item: Item) {

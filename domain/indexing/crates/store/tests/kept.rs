@@ -43,6 +43,7 @@ fn code() -> (Graph, Vec<Document>) {
     let used = Reference {
         from: 3.into(),
         line: Line::from(7),
+        span: None,
         name: Name::new("bank.save"),
         target: Target::Declaration { id: 1.into(), file: FileId::from(0), origins: Vec::new() },
         test: false,
@@ -497,7 +498,12 @@ fn embedding_failure_rolls_back_pruning_and_fingerprint() -> Result<()> {
     texts[0].text = "replacement".into();
     let bad = fingerprint("incomplete");
     let replacement = snapshot(&bad, &graph, &texts);
-    assert!(store.keep(&replacement, Some(&Limited(0))).is_err());
+    store.keep(&replacement, Some(&Limited(0))).unwrap_err();
+    let failure = store.about("a", Some(&Limited(0)), 5).unwrap_err();
+    assert_eq!(failure.to_string(), "unexpected number of search vectors");
+    let matches = store.about("keeping", None::<&Letters>, 5)?;
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0].name, "save");
     assert!(store.is_of(&first)?);
     assert_eq!(store.about("a", Some(&LETTERS), 5)?, before);
     Ok(())

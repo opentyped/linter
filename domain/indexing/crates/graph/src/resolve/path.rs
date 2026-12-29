@@ -65,11 +65,15 @@ pub(super) fn declared(
     env: &Environment,
     from: DeclarationId,
     place: &Place,
-    node: DeclarationId,
+    (node, remaining): (DeclarationId, usize),
 ) -> Resolution {
     let declaration = env.units.declaration(node);
     if declaration.syntax.kind != Kind::Module {
-        return Resolution::Declaration(node);
+        return if remaining == 0 {
+            Resolution::Declaration(node)
+        } else {
+            Resolution::Prefix { node, via: declaration.file, remaining }
+        };
     }
     match passed_on(env, from, declaration.file, place) {
         Resolution::File(_) => Resolution::Declaration(node),
@@ -81,7 +85,8 @@ pub(super) fn declared(
 /// What the files of `place`, `own` among them, pass on from others, each looked at once.
 fn passed_on(env: &Environment, from: DeclarationId, own: FileId, place: &Place) -> Resolution {
     match Trail::new(from).follow(env, place) {
-        Some(to) => Resolution::Reexport(own, Export::Declaration(to)),
+        Some((node, 0)) => Resolution::Reexport(own, Export::Declaration(node)),
+        Some((node, remaining)) => Resolution::Prefix { node, via: own, remaining },
         None => Resolution::reexport(own, Trail::new(from).passed(env, place)),
     }
 }
@@ -136,7 +141,7 @@ impl<'a> Trail<'a> {
 
     /// The declaration of another file that what `place` names is, where its files only pass it
     /// on; nothing when that is not one, or not certain.
-    fn follow(&mut self, env: &Environment<'a>, place: &Place) -> Option<DeclarationId> {
+    fn follow(&mut self, env: &Environment<'a>, place: &Place) -> Option<(DeclarationId, usize)> {
         place.files.iter().find_map(|&at| {
             let (language, relay, rest) = self.visit(env, at, place)?;
             let found = self.declarations(env, language, relay, &rest);
@@ -170,7 +175,7 @@ impl<'a> Trail<'a> {
         language: &Language,
         relay: Relay<'a>,
         names: &[String],
-    ) -> Vec<DeclarationId> {
+    ) -> Vec<(DeclarationId, usize)> {
         let (imports, rest) = match relay {
             Relay::Given(given) => (given, &names[1..]),
             Relay::Opened(opens) => (opens, names),
@@ -187,23 +192,22 @@ impl<'a> Trail<'a> {
         language: &Language,
         import: Import,
         rest: &[String],
-    ) -> Option<DeclarationId> {
+    ) -> Option<(DeclarationId, usize)> {
         let site = Site::new(env.units, import.declaration, language);
         let place = locate(&env.modules, &env.borders, site, import.bound(), rest)?;
         self.target(env, &place)
     }
 
     /// A partial module match still has names to resolve through its exports.
-    fn target(&mut self, env: &Environment<'a>, place: &Place) -> Option<DeclarationId> {
+    fn target(&mut self, env: &Environment<'a>, place: &Place) -> Option<(DeclarationId, usize)> {
         let units = env.units;
-        let whole = place.rest.is_empty().then(|| units.root(place.files[0]));
-        if let Some(node) = whole.or_else(|| place.declared(units, &env.table.nested)) {
-            if units.declaration(node).syntax.kind != Kind::Module {
-                return Some(node);
-            }
-            if units.names_of(node).len() == place.rest.len() {
-                return Some(node);
-            }
+        if place.rest.is_empty() {
+            return Some((units.root(place.files[0]), 0));
+        }
+        if let Some((node, remaining)) = place.declared(units, &env.table.nested)
+            && (remaining == 0 || units.declaration(node).syntax.kind != Kind::Module)
+        {
+            return Some((node, remaining));
         }
         self.follow(env, place)
     }

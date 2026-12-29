@@ -4,10 +4,16 @@ import IconButton from '@mui/material/IconButton';
 import { useContext, useEffect, useReducer, useState } from 'react';
 import { useLocation } from 'react-router';
 
-import { DraftNotice, LibraryFrame, NewItem } from '@/_components/library';
+import { DraftNotice, LibraryFrame, type LibraryStatus, NewItem } from '@/_components/library';
 import { Loading, type LoadingLabel } from '@/_components/loading';
 import { Status } from '@/_components/status';
-import { ApiError, deleteAnnotation, listAnnotations } from '@/api/http';
+import {
+  ApiError,
+  deleteAnnotation,
+  listAnnotations,
+  listUnavailable,
+  unavailableTargets,
+} from '@/api/http';
 import { annotationsLink, docsAddress } from '@/api/routes';
 import { draftGuard, useReplace, useRoute } from '@/route';
 import { loadError, ProjectVersion, useResource } from '@/store/app';
@@ -66,9 +72,10 @@ function useLibrary(mode: Mode, { run, id }: Entry, session?: Session) {
   const list = useItems(version, { run, id: requested }, session);
   const { items, selected, filters } = list;
 
-  // A refresh can resolve or remove the selected review while this view stays open.
+  // A refresh or a filter change can move the selection to another note.
   useEffect(() => {
-    if (mode !== 'workspace' || session || !items || !filters.stale || selected === id) return;
+    if (mode !== 'workspace' || session || !items || (!id && !filters.stale) || selected === id)
+      return;
     replace(pathFor(selected, run));
   }, [mode, session, items, filters.stale, selected, id, run, replace]);
 
@@ -117,7 +124,10 @@ function useSelection(mode: Mode, entry: Entry) {
     try {
       const result = await action();
       if (list.filters.stale) show(list.filters.next(list.selected), run);
-      else show(result?.id, result && result.workflow_id !== run ? undefined : run);
+      else {
+        if (result) list.showSaved();
+        show(result?.id, result && result.workflow_id !== run ? undefined : run);
+      }
     } catch (error) {
       if (session && error instanceof ApiError && error.reason === 'stale_source')
         setSession({ ...session, linkedRevision: revision });
@@ -155,20 +165,66 @@ function useSelection(mode: Mode, entry: Entry) {
   };
 }
 
-function useItems(version: number, { run, id }: { run?: number; id?: number }, session?: Session) {
+type SelectionKey = { run?: number; id?: number };
+
+function useLists(version: number, { run, id }: SelectionKey, choice?: LibraryStatus) {
   const { data, error } = useResource(listAnnotations, version);
-  const rows = data?.annotations.filter((item) => !run || item.workflow_id === run);
-  const filters = useFilter(rows, run);
-  const selected = session ? session.base?.id : filters.current(id);
-  // The list includes the full note, status and revision.
-  const item = rows?.find((item) => item.id === selected);
+  const inRun = (item: Annotation) => !run || item.workflow_id === run;
+  const active = data?.annotations.filter(inRun);
+  // Only open recovery for a requested note, an otherwise empty run, or an explicit choice.
+  const missing = active && id && !active.some((row) => row.id === id);
+  const emptyRun = run && active?.length === 0 && !choice;
+  const recover = choice === unavailableTargets || Boolean(missing) || Boolean(emptyRun);
+  const lists = useRecovery(version, recover, active);
+  return { ...lists, hidden: lists.hidden?.filter(inRun), error: error ?? lists.error };
+}
+
+function useRecovery(version: number, requested: boolean, active?: Annotation[]) {
+  // A file can disappear between reads. Keep the correction until the active list refreshes.
+  const [overlapVersion, setOverlapVersion] = useState<number>();
+  const enabled = requested || overlapVersion === version;
+  const { data, error } = useResource(listUnavailable, version, enabled);
+  const hidden = data?.annotations;
+  if (!active || !hidden?.length) return { active, hidden, pending: enabled && !hidden, error };
+
+  const hiddenIds = new Set(hidden.map((row) => row.id));
+  const available = active.filter((row) => !hiddenIds.has(row.id));
+  if (available.length !== active.length && overlapVersion !== version) setOverlapVersion(version);
+  return { active: available, hidden, pending: false, error };
+}
+
+function annotationView({ active, hidden, pending }: ReturnType<typeof useLists>, id?: number) {
+  // Unavailable targets are stale on the server, but never belong in the review queue.
+  const unavailable = hidden?.map((row) => ({ ...row, unavailable: true, stale: false }));
+  const rows: Annotation[] | undefined = active?.concat(unavailable ?? []);
+  const linked = rows?.find((row) => row.id === id);
+  const recovery = linked?.unavailable ?? (!active?.length && hidden?.length);
+  const items = pending ? undefined : rows;
+  return { rows, items, linked, status: recovery ? unavailableTargets : 'all' } as const;
+}
+
+function useItems(version: number, { run, id }: SelectionKey, session?: Session) {
+  const [choice, setChoice] = useState<{ status?: LibraryStatus }>({});
+  // Direct links and drafts need their exact note. A filtered list can advance instead.
+  const requested = session ? session.base?.id : choice.status ? undefined : id;
+  const lists = useLists(version, { run, id: requested }, choice.status);
+  const { rows, items, linked, status } = annotationView(lists, id);
+  const filters = useFilter(rows, run, choice.status ?? status, (status) => {
+    setChoice({ status });
+  });
+  const selected = session ? requested : filters.current(requested, linked);
+  const item = items?.find((item) => item.id === selected);
   const outside = !!item && !filters.matches.includes(item);
-  const missing = rows && selected && !item ? 'Annotation not found in this view.' : undefined;
+  const missing = items && selected && !item ? 'Annotation not found in this view.' : undefined;
   return {
-    items: rows,
+    items,
     selected,
     item,
-    error: error ?? missing,
+    error: lists.error ?? missing,
+    showSaved() {
+      // A later click wins even if the user returned to the original filter.
+      setChoice((current) => (current === choice ? { status: 'all' } : current));
+    },
     filters,
     outside,
   };
@@ -258,7 +314,7 @@ function Selection({ mode, state, draft }: DetailProps & { draft: Draft }) {
   const { item, items, outside } = state.list;
   const { session, version } = state;
   const awaitingItem = !!session?.base && !item;
-  const source = usePreview(draft, version, item, awaitingItem);
+  const source = usePreview(draft, version, item ?? session?.base, awaitingItem);
   if (session)
     return (
       <>

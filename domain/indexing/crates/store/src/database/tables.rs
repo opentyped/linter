@@ -1,4 +1,4 @@
-//! Prove which tables the index may replace inside the current write transaction.
+//! Prove which tables a writer may change inside the current write transaction.
 
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -15,21 +15,25 @@ type Definitions = BTreeMap<String, String>;
 
 /// Let `SQLite` normalize the root schema exactly as it normalizes a project database.
 /// Virtual tables own their shadow tables. `SQLite` manages those with their parent.
-fn current() -> Result<&'static Definitions> {
-    static TABLES: OnceLock<Definitions> = OnceLock::new();
-    if let Some(tables) = TABLES.get() {
+fn expected(
+    section: Schema,
+    cache: &'static OnceLock<Definitions>,
+) -> Result<&'static Definitions> {
+    if let Some(tables) = cache.get() {
         return Ok(tables);
     }
     let empty = Connection::open_in_memory()?;
-    empty.execute_batch(Schema::Index.sql()?)?;
+    empty.execute_batch(section.sql()?)?;
     let definitions = definitions(&empty)?;
-    Ok(TABLES.get_or_init(|| definitions))
+    Ok(cache.get_or_init(|| definitions))
 }
+
+static INDEX: OnceLock<Definitions> = OnceLock::new();
 
 fn definitions(db: &Connection) -> Result<Definitions> {
     let mut statement = db.prepare(
         "SELECT name, sql FROM main.sqlite_schema
-         WHERE type IN ('table', 'view') AND name IN (
+         WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*' AND name IN (
             SELECT name FROM pragma_table_list WHERE schema = 'main' AND type IN ('table', 'virtual', 'view')
          )",
     )?;
@@ -42,22 +46,42 @@ fn conflict() -> Error {
     )
 }
 
-/// Ordinary refreshes must find every current definition, even when `user_version` matches.
-pub(super) fn check_refresh(db: &Connection) -> Result<()> {
-    let expected = current()?;
+/// Log writes and retention may fire triggers or cascade into a project extension.
+pub(crate) fn check_logs(db: &Connection) -> Result<()> {
+    static LOGS: OnceLock<Definitions> = OnceLock::new();
+    let expected = expected(Schema::Logs, &LOGS)?;
     let actual = definitions(db)?;
-    for (name, sql) in expected {
-        let compatible = actual
+    ensure!(
+        expected.iter().all(|(name, sql)| actual.get(name) == Some(sql))
+            && independent(db, |name| expected.contains_key(name))?,
+        Error::failed_precondition(
+            "Cannot update the activity log without affecting unrelated data."
+        )
+    );
+    Ok(())
+}
+
+/// A matching version does not prove that the entire index is still present.
+pub(super) fn has_index(db: &Connection) -> Result<bool> {
+    let expected = expected(Schema::Index, &INDEX)?;
+    let actual = definitions(db)?;
+    Ok(expected.iter().all(|(name, sql)| {
+        actual
             .get(name)
-            .is_some_and(|found| found == sql || (name == EMBEDDING && legacy::owns(name, found)));
-        ensure!(compatible, conflict());
-    }
-    independent(db, |name| expected.contains_key(name))
+            .is_some_and(|found| found == sql || (name == EMBEDDING && legacy::owns(name, found)))
+    }))
+}
+
+/// A second connection can change ownership between opening the project and refreshing it.
+pub(super) fn check_refresh(db: &Connection) -> Result<()> {
+    let expected = expected(Schema::Index, &INDEX)?;
+    ensure!(has_index(db)? && independent(db, |name| expected.contains_key(name))?, conflict());
+    Ok(())
 }
 
 /// Rebuilds can start with an empty database or with old index tables.
 pub(super) fn rebuild(db: &Connection) -> Result<Vec<String>> {
-    let expected = current()?;
+    let expected = expected(Schema::Index, &INDEX)?;
     let mut owned = Vec::new();
     for (name, sql) in definitions(db)? {
         let known = expected.get(&name) == Some(&sql) || legacy::owns(&name, &sql);
@@ -69,7 +93,7 @@ pub(super) fn rebuild(db: &Connection) -> Result<Vec<String>> {
             ensure!(!expected.contains_key(&name.to_ascii_lowercase()), conflict());
         }
     }
-    independent(db, |name| owned.iter().any(|entry| entry == name))?;
+    ensure!(independent(db, |name| owned.iter().any(|entry| entry == name))?, conflict());
     // Current and historical embedding definitions use the same columns and constraints.
     owned.retain(|name| name != EMBEDDING);
     Ok(owned)
@@ -77,7 +101,7 @@ pub(super) fn rebuild(db: &Connection) -> Result<Vec<String>> {
 
 /// A foreign key can cascade a delete or silently follow a recycled row ID.
 /// Include FTS shadow tables in this check. Only `SQLite` may drop them.
-fn independent(db: &Connection, owned: impl Fn(&str) -> bool) -> Result<()> {
+fn independent(db: &Connection, owned: impl Fn(&str) -> bool) -> Result<bool> {
     let mut query = db.prepare(
         "SELECT lower(s.name), lower(f.\"table\")
          FROM main.sqlite_schema AS s, pragma_foreign_key_list(s.name, 'main') AS f
@@ -89,13 +113,15 @@ fn independent(db: &Connection, owned: impl Fn(&str) -> bool) -> Result<()> {
         db.prepare("SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'shadow'")?;
     let names = shadows.query_map([], |row| row.get::<_, String>(0))?;
     let shadows = names.collect::<rusqlite::Result<Vec<_>>>()?;
-    let index = |name: &String| {
+    let affected = |name: &String| {
         owned(name)
             || (shadows.contains(name)
                 && name.rsplit_once('_').is_some_and(|(base, _)| owned(base)))
     };
     while let Some(row) = rows.next()? {
-        ensure!(!index(&row.get(1)?) || index(&row.get(0)?), conflict());
+        if affected(&row.get(1)?) && !affected(&row.get(0)?) {
+            return Ok(false);
+        }
     }
-    Ok(())
+    Ok(true)
 }

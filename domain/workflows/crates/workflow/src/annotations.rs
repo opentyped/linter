@@ -14,7 +14,7 @@ pub fn save(root: &Path, input: &Draft) -> Result<Annotation> {
         let run: Run = serde_json::from_str(content)?;
         ensure!(run.id == id, Error::internal("annotation workflow id mismatch"));
         ensure!(
-            run.mode == "full",
+            run.mode == "full" && run.name != design::SCOPE && run.links.superseded_by.is_none(),
             Error::failed_precondition("a read-only workflow cannot accept new annotations")
                 .with("run", id.to_string())
         );
@@ -28,10 +28,7 @@ pub fn save(root: &Path, input: &Draft) -> Result<Annotation> {
 fn check_link(run: &Run, input: &Draft) -> Result<()> {
     // This task has its own sequential stage. Only handoff responses populate run.ready.
     ensure!(
-        run.current().is_some_and(|item| {
-            item.task.id == design::ANNOTATIONS
-                && matches!(item.status.as_str(), "pending" | "active")
-        }),
+        run.current().is_some_and(|item| item.unblocked() && item.task.id == design::ANNOTATIONS),
         Error::failed_precondition(
             "link annotations only while change/annotations is ready and unblocked"
         )

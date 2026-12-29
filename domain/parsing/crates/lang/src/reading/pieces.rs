@@ -21,14 +21,30 @@ pub(crate) fn pieces(
         Capture::Shape(shape) => Some(shape),
         _ => None,
     });
+    let comments = shaped.iter().filter(|one| one.meaning == Shape::Comment);
+    let code = text.without_comments(comments.map(|one| one.node));
+    let code = Text { text: &code };
+    let said = |one: &Region<Shape>| match one.meaning {
+        Shape::Call => {
+            let called = match one.found.get(Capture::Name) {
+                Some(name) => code.called(name, None),
+                None => code.called(one.node, one.found.get(Capture::Arguments)),
+            };
+            definition.modules.unrooted(&called).0.to_owned()
+        }
+        // Text between tags has what indents it around it.
+        Shape::Literal | Shape::Comment => text.text(one.node).trim().to_owned(),
+        _ => String::new(),
+    };
     let piece = |one: &Region<Shape>| Piece {
         shape: one.meaning,
         parent: parent(&shaped, one),
         declaration: declarations.around(one.node),
+        span: (one.node.start_byte()..one.last.end_byte()).into(),
         lines: lines(one.node, one.last),
         // What an attribute says is said of a declaration, and not by its code.
         attribute: attributes.hold(one.node.byte_range().into()),
-        text: said(definition, text, one),
+        text: said(one),
     };
     shaped.iter().map(piece).collect()
 }
@@ -38,21 +54,4 @@ pub(crate) fn pieces(
 fn parent(shaped: &[Region<Shape>], one: &Region<Shape>) -> Option<u32> {
     let mut around = std::iter::successors(one.parent, |at| shaped[*at as usize].parent);
     around.find(|at| one.meaning != Shape::Arm || shaped[*at as usize].meaning != Shape::Arm)
-}
-
-/// What a piece says: what a call calls, from where it is written (`\\exec` is `exec`) in the
-/// language `definition` defines, or a literal or comment; nothing of other shapes.
-fn said(definition: &Definition, text: Text, one: &Region<Shape>) -> String {
-    match one.meaning {
-        Shape::Call => {
-            let called = match one.found.get(Capture::Name) {
-                Some(name) => text.called(name, None),
-                None => text.called(one.node, one.found.get(Capture::Arguments)),
-            };
-            definition.modules.unrooted(&called).0.to_owned()
-        }
-        // Text between tags has what indents it around it.
-        Shape::Literal | Shape::Comment => text.text(one.node).trim().to_owned(),
-        _ => String::new(),
-    }
 }

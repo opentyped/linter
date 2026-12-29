@@ -4,10 +4,10 @@
 //! slim lines=12 decisions=3 most=80
 //! ```
 //!
-//! At least `most` percent of functions and methods must meet both limits, rounding the required
-//! count up. `lines` counts the full declaration. `decisions` counts branches, matches, loops and
-//! explicit returns. `path` limits the files counted. Tests and files without a package are
-//! skipped.
+//! `most` is the minimum percentage (0–100), rounded up to a whole function. Both limits
+//! apply. `lines` counts the full declaration. `decisions` counts branches, matches, loops
+//! and explicit returns. `path` limits the files counted. Tests and files without a package
+//! are skipped.
 //!
 //! A failing package lists up to five functions over a limit, starting with the most decisions.
 //! Simplify their control flow or extract smaller functions.
@@ -37,6 +37,9 @@ fn check(ctx: &Context) -> Verdict {
     let (lines, decisions, most): (u32, usize, usize) =
         (setting.property("lines")?, setting.property("decisions")?, setting.property("most")?);
     let path: Option<String> = setting.property("path")?;
+    if most > 100 {
+        return Err("`most` must be a percentage from 0 to 100".into());
+    }
     let filter = Filter::from(path);
     let mut found = filter.faults(&area.sources);
     let mut packages: BTreeMap<Path, Vec<Weight>> = BTreeMap::new();

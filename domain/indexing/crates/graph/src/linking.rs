@@ -7,6 +7,7 @@ use itertools::Itertools as _;
 use lang::{
     DeclarationId, Include, Language,
     unit::{
+        Location,
         declaration::{Kind, Param},
         reference::{Role as SyntaxRole, Start},
     },
@@ -17,14 +18,14 @@ use rayon::iter::{IndexedParallelIterator as _, IntoParallelIterator as _, Paral
 use relative_path::RelativePath;
 
 use crate::{
-    Declaration, FileId, Name, ParamType, Reference, Target, Types,
+    Declaration, FileId, Name, ParamType, Reference, Shape, Target, Types,
     file::File,
     module::Modules,
     receiver::{Aliases, Methods},
     resolve::{
         Borders, Environment, Occurrence, Resolution, Role, Site, Want, locate, look, type_named,
     },
-    symbol::{ImportMap, PreludeMap, Table},
+    symbol::{ImportMap, NestedMap, PreludeMap, Table},
     unit::Units,
 };
 
@@ -60,7 +61,7 @@ pub(crate) fn link(
             if let Some(language) = file.language.as_deref()
                 && language.definition.modules.scope.parameter_methods
             {
-                found.parameter_methods(&env, language, &types, &methods);
+                found.receiver_methods(&env, language, &types, &methods);
             }
             (references(&env, FileId::from(at as u32), found), types)
         })
@@ -80,31 +81,83 @@ fn symbol_table<'a>(units: Units<'a>, modules: &Modules, borders: &Borders<'a>) 
     Table::new(units, imports, prelude, |file| borders.bound(file))
 }
 
-/// What `occurrence`, written in `language`, is; `None` when there is nothing to say of it.
+/// Keep the selected import span even when the binding expands to a longer path.
 fn find(env: &Environment, language: &Language, occurrence: Occurrence) -> Option<Reference> {
-    if occurrence.role() == Some(SyntaxRole::Selector) {
-        return None;
-    }
     let site = Site::of(env.units, language, occurrence);
-    let from = env.units.declaration(occurrence.declaration());
-    let (name, lead) = look(env, site, Want::from(occurrence), occurrence.name())?;
-    let lead = if occurrence.start() == Start::Receiver { Resolution::UNKNOWN } else { lead };
-    let member = language.definition.modules.member();
-    let name = if occurrence.is_open() { name.everything(member) } else { name };
-    let target = lead.told(env.units, &env.table.overloads).target(env.units);
-    let (test, imported, called) = match occurrence {
-        Occurrence::Import(import) => (from.test || import.test, true, false),
-        Occurrence::Reference(one) => (from.test, false, one.called),
+    let (name, target) = resolve_name(env, site, occurrence)?;
+    let from = site.from;
+    let test = env.units.declaration(from).test;
+    let (Location { line, span }, test, imported, called) = match occurrence {
+        Occurrence::Import(one) => (one.source.selected, test || one.test, true, false),
+        Occurrence::Reference(one) => {
+            let called = name.suffix == 0 && (one.called || indexed_call(site, one, &target));
+            (one.location, test, false, called)
+        }
     };
-    Some(Reference {
-        from: from.id,
-        line: occurrence.point().line,
-        name,
-        target,
-        test,
-        imported,
-        called,
-    })
+    Some(Reference { from, line, span: Some(span), name, target, test, imported, called })
+}
+
+/// A partially resolved path names its base, leaving the trailing selectors for later.
+fn resolve_name(env: &Environment, site: Site, occurrence: Occurrence) -> Option<(Name, Target)> {
+    let (mut name, lead) = binding(env, site, occurrence)?;
+    let lead = if occurrence.start() == Start::Receiver { Resolution::UNKNOWN } else { lead };
+    if occurrence.is_open() {
+        name = name.everything(site.language.definition.modules.member());
+    }
+    if let Resolution::Prefix { remaining, .. } = lead {
+        name.keep_prefix(site.language, remaining);
+    }
+    Some((name, lead.told(env.units, &env.table.overloads)))
+}
+
+/// Selectors wait for receiver types. A field read cannot fall back to a method.
+fn binding(env: &Environment, site: Site, occurrence: Occurrence) -> Option<(Name, Resolution)> {
+    match occurrence {
+        Occurrence::Reference(one) if one.role == SyntaxRole::Selector => None,
+        Occurrence::Reference(one)
+            if one.role == SyntaxRole::Member
+                && !one.called
+                && NestedMap::separate_fields(site.language) =>
+        {
+            let name = &one.name.text;
+            let id = field(env, site, name)?;
+            Some((Name::new(name), Resolution::Declaration(id)))
+        }
+        _ => look(env, site, Want::from(occurrence), occurrence.name()),
+    }
+}
+
+/// A field read, including a parenthesized function pointer, belongs to the implemented type.
+fn field(env: &Environment, site: Site, name: &str) -> Option<DeclarationId> {
+    let scope = site.upward().find(|node| node.syntax.kind == Kind::Impl)?;
+    let owner = type_named(env, scope.id, &scope.syntax.name)?;
+    let [id] = env.table.members.has(owner, name) else { return None };
+    (env.units.declaration(*id).syntax.kind == Kind::Field).then_some(*id)
+}
+
+/// Match the caller's spelling before import aliases are expanded.
+fn indexed_call(site: Site, one: &lang::Reference, target: &Target) -> bool {
+    let function = |id| site.units.declaration(id).syntax.kind == Kind::Function;
+    let Some(delimiters) = site.language.definition.modules.scope.type_arguments else {
+        return false;
+    };
+    if one.role != SyntaxRole::Value || !target.declaration().is_some_and(function) {
+        return false;
+    }
+    let pieces = &site.file().pieces;
+    let first = pieces.partition_point(|piece| piece.span.start < site.at);
+    let here = pieces[first..].iter().take_while(|piece| piece.span.start == site.at);
+    here.filter(|piece| piece.declaration == site.from && piece.shape == Shape::Call)
+        .any(|piece| instantiates(&piece.text, &one.name.text, delimiters))
+}
+
+/// The first bracket must close at the end of the callee, even for nested types.
+fn instantiates(callee: &str, name: &str, [open, close]: [char; 2]) -> bool {
+    let Some((path, rest)) = callee.split_once(open) else { return false };
+    let Some(arguments) = rest.strip_suffix(close) else { return false };
+    path == name
+        && !arguments.is_empty()
+        && text::parts(rest, close, &[(open, close)]).next() == Some(arguments)
 }
 
 /// What the file at `at` names: `found` of its imports and paths, and the files it names by
@@ -117,7 +170,7 @@ fn references(env: &Environment, at: FileId, found: Found) -> Vec<Reference> {
     let names = found
         .entries
         .into_iter()
-        .filter_map(|(occurrence, reference)| Some((occurrence.point().byte, reference?)));
+        .filter_map(|(occurrence, reference)| Some((occurrence.location().span.start, reference?)));
     let files = env.units.links[at.index()]
         .includes
         .iter()
@@ -136,6 +189,7 @@ fn dependencies(env: &Environment, file: &File) -> Vec<Reference> {
         .map(|one| Reference {
             from,
             line: Line::from(one.line),
+            span: None,
             name: Name::imported(one.called.text().unwrap_or(&one.package).to_owned()),
             target: dependency_target(env, &package.language, one),
             test: false,
@@ -177,6 +231,7 @@ fn beside_file(env: &Environment, file: &File, include: &Include) -> Reference {
     Reference {
         from: *declaration,
         line: point.line,
+        span: None,
         name,
         target,
         test,
@@ -262,7 +317,7 @@ fn lead(env: &Environment, node: DeclarationId, written: &str) -> Option<Target>
     let (text, rooted) = modules.unrooted(modules.plain(written).trim());
     let path = lang::unit::Name { text: text.to_owned(), member: None, rooted };
     let (_, lead) = look(env, site, want, &path)?;
-    Some(lead.told(units, &env.table.overloads).target(units))
+    Some(lead.told(units, &env.table.overloads))
 }
 
 impl<'a> Found<'a> {
@@ -275,8 +330,8 @@ impl<'a> Found<'a> {
         Self { entries }
     }
 
-    /// Local selectors can name methods only once the parameter types are known.
-    fn parameter_methods(
+    /// Parameter and self calls share the project-wide method set.
+    fn receiver_methods(
         &mut self,
         env: &Environment,
         language: &Language,
@@ -284,27 +339,35 @@ impl<'a> Found<'a> {
         methods: &Methods,
     ) {
         for (occurrence, entry) in &mut self.entries {
-            if let Occurrence::Reference(one) = *occurrence
-                && entry.is_none()
-            {
-                let site = Site::of(env.units, language, *occurrence);
-                *entry = methods.parameter_method(env, site, types, one);
+            let Occurrence::Reference(one) = *occurrence else { continue };
+            let site = || Site::of(env.units, language, *occurrence);
+            match entry {
+                None => *entry = methods.parameter_method(env, site(), types, one),
+                Some(member) if one.called && one.role == SyntaxRole::Member => {
+                    methods.check_member(env, site(), types, member);
+                }
+                Some(member) if one.role == SyntaxRole::Type => {
+                    methods.check_associated(env, site(), member);
+                }
+                Some(_) => {}
             }
         }
     }
 
-    /// Whether all that is named in `span`, in `language`, is known to be of nothing of the
-    /// project.
+    /// Unknown names with a project root still count as possible local types.
     fn outside(&self, language: &Language, span: Span) -> bool {
         let system = &language.definition.modules;
-        let ours = |found: &Option<Reference>| {
-            let Some(found) = found else { return false };
-            let start = system.split(&found.name.text, &system.separator);
-            let rooted = start.first().is_some_and(|start| system.roots.contains_key(start));
-            found.target.file().is_some() || (found.target == Target::Unknown && rooted)
-        };
-        let first = self.entries.partition_point(|(one, _)| one.point().byte < span.start);
-        let within = self.entries[first..].iter();
-        !within.take_while(|(one, _)| one.point().byte < span.end).any(|(_, found)| ours(found))
+        let first = self.entries.partition_point(|(one, _)| one.location().span.start < span.start);
+        let within = self.entries[first..]
+            .iter()
+            .take_while(|(one, _)| one.location().span.start < span.end);
+        within.filter_map(|(_, found)| found.as_ref()).all(|found| match &found.target {
+            Target::Declaration { .. } | Target::File { .. } | Target::Several(_) => false,
+            Target::External(_) | Target::Library(_) => true,
+            Target::Unknown => {
+                let parts = system.split(&found.name.text, &system.separator);
+                !parts.first().is_some_and(|first| system.roots.contains_key(first))
+            }
+        })
     }
 }

@@ -18,7 +18,7 @@ pub(crate) struct Options {
     #[arg(long, default_value_t = 0)]
     port: u16,
     #[arg(long, hide = true)]
-    managed: bool,
+    pub(super) managed: bool,
 }
 
 async fn acquire(root: &Path) -> Result<Instance> {

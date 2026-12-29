@@ -8,8 +8,6 @@ use arch::{Arch, catalog::Catalog};
 use serde::Serialize;
 use spec::{Name, Spec};
 
-use crate::lock;
-
 /// Added declarations and the checks that still need configuration.
 #[derive(Debug, Serialize)]
 pub struct Addition {
@@ -28,14 +26,11 @@ pub struct Addition {
 /// # Errors
 ///
 /// Report unavailable entries, conflicts, invalid specs and write or lock failures.
-pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
+pub(crate) fn add(arch: &Arch, names: &[String]) -> Result<Addition> {
     let catalog = Catalog::released()?;
-    let locked = arch.locked()?.is_ok();
-    let added = arch.add(&catalog, names)?.iter().map(|entry| entry.name.clone()).collect();
-    if locked {
-        lock::relock(arch)?;
-    }
-    Ok(Addition::of(added, locked, &arch.text().parse().map_err(arch::invalid_spec)?))
+    let (entries, locked, spec) = arch::extend(arch, &catalog, names)?;
+    let added = entries.iter().map(|entry| entry.name.clone()).collect();
+    Ok(Addition::of(added, locked, &spec))
 }
 
 impl Addition {
@@ -54,8 +49,11 @@ impl Addition {
     /// Resolve missing rules before asking the user to lock the spec.
     fn hint(&self) -> Option<String> {
         if !self.lacking.is_empty() {
-            let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
-            return Some(format!("Add missing rules with `stopslop add {}`.", lacking.join(" ")));
+            let names: Vec<_> = self.lacking.iter().map(|name| format!("{name:?}")).collect();
+            return Some(format!(
+                "Declare {} in stopslop.spec. See `stopslop catalog` for available rules.",
+                names.join(", ")
+            ));
         }
         (!self.locked).then(|| "After reviewing the spec, run `stopslop lock`.".to_owned())
     }
@@ -72,7 +70,7 @@ impl Display for Addition {
             let idle = self.idle.join(" ");
             write!(
                 f,
-                "\nNo checks use {} yet. Run `stopslop describe {idle}` for examples.",
+                "\nDeclared but unused rules include {}. Run `stopslop describe {idle}` for examples.",
                 self.idle.join(", ")
             )?;
         }

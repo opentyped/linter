@@ -6,7 +6,7 @@ use std::{cmp::Reverse, collections::BTreeMap, ops::Deref};
 use anyhow::Result;
 use leiden_rs::{GraphDataBuilder, Leiden, LeidenConfig};
 
-use crate::{FileId, Graph, Target};
+use crate::{FileId, Graph};
 
 /// How often one file names another.
 #[derive(Clone, Copy, Debug)]
@@ -51,11 +51,7 @@ impl Ties {
     pub fn references(graph: &Graph) -> impl Iterator<Item = (FileId, FileId, &crate::Reference)> {
         graph.references.iter().filter(|reference| !reference.test).filter_map(|reference| {
             let from = graph.declarations[reference.from.index()].file;
-            let to = match &reference.target {
-                Target::Declaration { id, .. } => graph.declarations[id.index()].file,
-                Target::File { file, .. } => *file,
-                _ => return None,
-            };
+            let to = graph.defining_file(&reference.target).or_else(|| reference.target.file())?;
             let known = |file: FileId| graph.files[file.index()].language.is_some();
             (to != from && known(from) && known(to)).then_some((from, to, reference))
         })

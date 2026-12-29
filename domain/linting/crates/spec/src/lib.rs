@@ -1,8 +1,9 @@
-//! `stopslop.spec`, read: the modules a codebase is checked with, its layers, and the checks that
-//! apply in them. `glossary.rs` says how one is written.
+//! Read the modules, layers, runtime connections and checks in `stopslop.spec`.
+//! `glossary.rs` says how one is written.
 
 mod add;
 mod address;
+mod connection;
 mod document;
 mod form;
 mod globs;
@@ -27,6 +28,7 @@ mod stored;
 
 pub use add::{Added, add};
 pub use address::Address;
+pub use connection::Connection;
 pub use document::syntax;
 pub use form::format;
 pub use globs::Globs;
@@ -44,5 +46,5 @@ pub use path::Path;
 pub use rule::Rule;
 pub use rules::Rules;
 pub use scope::Scope;
-pub use spec::Spec;
+pub use spec::{Spec, replace};
 pub use stored::Stored;

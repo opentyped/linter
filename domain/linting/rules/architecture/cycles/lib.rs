@@ -50,6 +50,7 @@ fn check(ctx: &Context) -> Verdict {
     let tell = |circle: Vec<String>| {
         let message = format!("is in a circle: {} → {}", circle.join(" → "), circle[0]);
         Finding::at(&Path::from(circle[0].as_str()), None, message)
+            .local()
             .hint("move what both need to a place below them")
     };
     let mut found = grain.faults(&files);

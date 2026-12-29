@@ -53,10 +53,11 @@ text = '''
 (property_declaration (property_element) @of) @public
 (const_declaration (const_element) @of) @public
 (property_promotion_parameter name: (variable_name (name) @of)) @public
-(property_promotion_parameter visibility: (_) @private name: (variable_name (name) @of) (#not-eq? @private "public"))
-((visibility_modifier) @private (#not-eq? @private "public"))
-((property_declaration (visibility_modifier) @private (property_element) @of) (#not-eq? @private "public"))
-((const_declaration (visibility_modifier) @private (const_element) @of) (#not-eq? @private "public"))
+(method_declaration (visibility_modifier ["private" @private "protected" @restricted]))
+(property_promotion_parameter visibility: (visibility_modifier ["private" @private "protected" @restricted])
+  name: (variable_name (name) @of))
+(property_declaration (visibility_modifier ["private" @private "protected" @restricted]) (property_element) @of)
+(const_declaration (visibility_modifier ["private" @private "protected" @restricted]) (const_element) @of)
 (class_declaration attributes: (attribute_list (attribute_group (attribute) @attribute))) @of
 (interface_declaration attributes: (attribute_list (attribute_group (attribute) @attribute))) @of
 (enum_declaration attributes: (attribute_list (attribute_group (attribute) @attribute))) @of

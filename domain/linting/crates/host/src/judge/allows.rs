@@ -1,5 +1,6 @@
 use graph::Graph;
 use spec::Rules;
+use std::collections::BTreeSet;
 
 use super::allow::Allow;
 use crate::finding::Finding;
@@ -38,8 +39,8 @@ impl<'a> Allows<'a> {
         matched
     }
 
-    pub(crate) fn idle(&self, unasked: &[String]) -> impl Iterator<Item = Finding> {
-        self.0.iter().flat_map(|allow| allow.idle(unasked))
+    pub(crate) fn idle(&self, checked: &BTreeSet<&str>) -> impl Iterator<Item = Finding> {
+        self.0.iter().flat_map(|allow| allow.idle(checked))
     }
 }
 
@@ -77,7 +78,10 @@ mod tests {
             finding.firm = is_firm;
             assert!(allows.matches(&finding));
         }
-        Ok(allows.idle(&[]).map(|f| (f.line.map_or(0, u32::from), f.message)).collect())
+        Ok(allows
+            .idle(&std::collections::BTreeSet::from(["whole"]))
+            .map(|f| (f.line.map_or(0, u32::from), f.message))
+            .collect())
     }
 
     #[test]

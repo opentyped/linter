@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
-use graph::{File, Graph, Revision};
+use graph::{File, Graph, Reference, Revision};
 use spec::{
     Path, Spec,
     layer::{self, Places},
@@ -21,6 +21,11 @@ pub struct Repository {
 }
 
 impl Repository {
+    /// Reference positions in a rule's evidence count only sites exposed to that rule.
+    pub(crate) fn references(&self, file: &File) -> impl Iterator<Item = &Reference> {
+        self.graph.references_of(file).iter().filter(|site| !site.test)
+    }
+
     /// Only bytes used for this check can identify a line in a later preview.
     pub(crate) fn revision(&self, path: &str) -> Option<Revision> {
         if path == Spec::FILE {

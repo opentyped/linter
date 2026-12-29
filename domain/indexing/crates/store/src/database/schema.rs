@@ -18,7 +18,8 @@ fn version() -> Result<i32> {
 
 /// Whether the tables are as `schema.sql` makes them.
 pub(crate) fn is_current(on: &Connection) -> Result<bool> {
-    Ok(on.pragma_query_value(None, VERSION, |row| row.get::<_, i32>(0))? == version()?)
+    Ok(on.pragma_query_value(None, VERSION, |row| row.get::<_, i32>(0))? == version()?
+        && tables::has_index(on)?)
 }
 
 /// Drop only the disposable tables. The current schema leaves compatible embeddings in place.

@@ -15,7 +15,7 @@ impl<'a> MemberMap<'a> {
     pub(crate) fn new(units: Units<'a>, overloads: &Overloads) -> Self {
         let mut members: HashMap<_, Vec<DeclarationId>> = HashMap::new();
         for node in units.declarations {
-            if overloads.signature(node.id) {
+            if overloads.hidden(node.id) {
                 continue;
             }
             let lang::Declaration { parent, name, .. } = &node.syntax;

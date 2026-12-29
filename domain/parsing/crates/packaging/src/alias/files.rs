@@ -14,7 +14,10 @@ use crate::{Listing, Pack, wildcard::Wildcard};
 pub struct Files(Vec<FileMap>);
 
 /// The alias files of one kind, by the directory they are in.
-struct FileMap(HashMap<String, File>);
+struct FileMap {
+    files: HashMap<String, File>,
+    sources: HashMap<String, Vec<String>>,
+}
 
 impl Files {
     /// What those in `listing` say that `pack` reads. Where what they name in a package is, `locate`
@@ -24,35 +27,50 @@ impl Files {
         pack: &Pack,
         locate: impl Fn(&str) -> Option<String>,
     ) -> Result<Self> {
+        let mut cache = HashMap::new();
+        let mut read = |path: &str| File::read(listing, pack, &locate, &mut cache, path);
         let kinds = pack.alias_kinds().iter();
-        let kinds = kinds.map(|names| FileMap::read(listing, pack, &locate, names));
+        let kinds = kinds.map(|names| FileMap::read(listing, pack, &mut read, names));
         kinds.collect::<Result<_>>().map(Self)
     }
 
-    /// What `text`, named in the file at `path`, is: of what `find` has at the paths it may be at.
-    /// Where several files say it, and not the same, it is not known.
+    /// Resolve `text` from `path`. Only files without a match try the next kind.
+    /// All matches, including fallbacks, must agree.
     pub fn resolve<T: PartialEq>(
         &self,
         path: &str,
         text: &str,
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        self.0.iter().find_map(|kind| {
-            let speakers = kind.nearest(path)?.speakers(path).into_iter();
-            let mut found =
-                speakers.filter_map(|one| one.paths(text).iter().find_map(|path| find(path)));
-            found.all_equal_value().ok()
-        })
+        let mut known = None;
+        for kind in &self.0 {
+            let Some(file) = kind.nearest(path) else { continue };
+            let from_source = kind.sources.values().flatten().any(|ending| path.ends_with(ending));
+            let sources = from_source.then_some(&kind.sources);
+            let mut missing = false;
+            let matches = file.speakers(path).into_iter().filter_map(|speaker| {
+                let target = speaker.paths(text, sources).iter().find_map(|path| find(path));
+                missing |= target.is_none();
+                target
+            });
+            known = match known.into_iter().chain(matches).all_equal_value() {
+                Ok(target) if !missing => return Some(target),
+                Ok(target) => Some(target),
+                Err(None) => None,
+                Err(Some(_)) => return None,
+            };
+        }
+        known
     }
 }
 
 impl FileMap {
     /// The files in `listing` of the kind called `names`, of which one stands for the next: where a
-    /// directory has several, the first. Where what they name in a package is, `locate` says.
+    /// directory has several, the first.
     fn read(
         listing: Listing,
         pack: &Pack,
-        locate: &impl Fn(&str) -> Option<String>,
+        read: &mut impl FnMut(&str) -> Result<File>,
         names: &[String],
     ) -> Result<Self> {
         let mut all = HashMap::new();
@@ -61,14 +79,21 @@ impl FileMap {
             let Entry::Vacant(first) = all.entry(path::directory(path).to_owned()) else {
                 continue;
             };
-            first.insert(File::read(listing, pack, locate, path)?);
+            first.insert(read(path)?);
         }
-        Ok(Self(all))
+        // Manifest subpaths name runtime files, even for a source importer.
+        let matches = |pattern: Wildcard| names.iter().any(|name| pattern.fit(name).is_some());
+        let sources = if pack.manifest_name().is_some_and(matches) {
+            HashMap::new()
+        } else {
+            pack.language.definition.modules.extensions.sources.clone()
+        };
+        Ok(Self { files: all, sources })
     }
 
     /// The one in the nearest directory above the file at `path` that has one, its own first.
     fn nearest(&self, path: &str) -> Option<&File> {
         let mut above = RelativePath::new(path).ancestors().skip(1);
-        above.find_map(|directory| self.0.get(directory.as_str()))
+        above.find_map(|directory| self.files.get(directory.as_str()))
     }
 }

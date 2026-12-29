@@ -79,16 +79,9 @@ impl<'a> GlobalLookup<'_, 'a> {
 
     /// Search each scope before moving outward. Unknown inheritance blocks external fallback.
     fn within(&self, chase: &mut Chase<'_, 'a>) -> Option<qualified::Match> {
-        let View { env, site } = self.view;
-        let first = self.parts.first()?;
         let mut unknown = false;
-        for around in site.upward() {
-            if let Some(found) = self.view.right_inside(self.want, around, self.parts) {
-                return Some(self.either(found, chase));
-            }
-            if let Some(import) = gives(env, around, first)
-                && let Some(found) = self.follow(chase, import)
-            {
+        for around in self.view.site.upward() {
+            if let Some(found) = self.declared(chase, around) {
                 return Some(found);
             }
             let Some(found) = self.inherited(chase.sources, around) else { continue };
@@ -100,19 +93,17 @@ impl<'a> GlobalLookup<'_, 'a> {
         unknown.then(|| qualified::Match::named(self.parts.to_vec()))
     }
 
-    /// Resolve the remaining path at the import site, excluding cycles and the path itself.
-    fn follow(&self, chase: &mut Chase<'_, 'a>, import: Import<'a>) -> Option<qualified::Match> {
-        if chase.used.contains(&import) {
-            return None;
+    /// Local declarations take priority over imports in the same scope.
+    fn declared(
+        &self,
+        chase: &mut Chase<'_, 'a>,
+        around: &Declaration,
+    ) -> Option<qualified::Match> {
+        if let Some(found) = self.view.right_inside(self.want, around, self.parts) {
+            return Some(self.either(found, chase));
         }
-        let mut path = split(self.view.site, import.bound());
-        if self.want.role == Role::Path && path == self.parts {
-            return None;
-        }
-        chase.used.push(import);
-        path.extend_from_slice(&self.parts[1..]);
-        let view = View { site: self.view.site.import(&import), ..self.view };
-        Some(GlobalLookup { view, want: self.want, parts: &path }.lead(chase))
+        let import = gives(self.view.env, around, self.parts.first()?)?;
+        chase.follow(self, import)
     }
 
     /// A field can share its name with its type. Only an enum member resolves
@@ -250,6 +241,25 @@ struct Wildcards {
 }
 
 impl<'a> Chase<'_, 'a> {
+    /// Resolve the remaining path at the import site, excluding cycles and the path itself.
+    fn follow(
+        &mut self,
+        lookup: &GlobalLookup<'_, 'a>,
+        import: Import<'a>,
+    ) -> Option<qualified::Match> {
+        if self.used.contains(&import) {
+            return None;
+        }
+        let mut path = split(lookup.view.site, import.bound());
+        if lookup.want.role == Role::Path && path == lookup.parts {
+            return None;
+        }
+        self.used.push(import);
+        path.extend_from_slice(&lookup.parts[1..]);
+        let view = View { site: lookup.view.site.import(&import), ..lookup.view };
+        Some(GlobalLookup { view, want: lookup.want, parts: &path }.lead(self))
+    }
+
     fn wildcards(&self, lookup: &GlobalLookup<'_, 'a>) -> Wildcards {
         let View { env, site } = lookup.view;
         let file = site.units.file_of(site.from);

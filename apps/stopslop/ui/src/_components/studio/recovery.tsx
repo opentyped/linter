@@ -7,6 +7,7 @@ import { ApiError, type Schema } from '@/api/http';
 import { approvalFor, type Item, proposalFor, readyTasks, type Run } from './model';
 
 type Draft = { run: number; position: number; snapshot: string; text: string };
+type StoredDraft = Draft & { id: number; earlier: boolean };
 
 function snapshot(run: Run, item: Item) {
   return JSON.stringify([
@@ -22,7 +23,7 @@ function snapshot(run: Run, item: Item) {
 }
 
 function useDrafts() {
-  const [notes, set] = useState<Draft[]>([]);
+  const [notes, set] = useState<StoredDraft[]>([]);
   const [requests, setRequests] = useState<Schema['Start'][]>([]);
 
   function setRequest(name: string, request = '', mode = 'full') {
@@ -32,23 +33,39 @@ function useDrafts() {
     });
   }
 
+  function discard(note: StoredDraft) {
+    set((previous) => previous.filter((entry) => entry !== note));
+  }
+
+  // Only one snapshot of a step is editable. Keep displaced notes read-only
+  // even if the run later returns to the same status and evidence.
   function write(draft: Draft) {
     set((previous) => {
-      const others = previous.filter((n) => n.run !== draft.run || n.snapshot !== draft.snapshot);
-      return draft.text ? [draft, ...others] : others;
+      const others = previous.flatMap((note) => {
+        if (note.earlier || note.run !== draft.run || note.position !== draft.position) return note;
+        return note.snapshot === draft.snapshot ? [] : { ...note, earlier: true };
+      });
+      const id = (previous[0]?.id ?? 0) + 1;
+      return draft.text ? [{ ...draft, id, earlier: false }, ...others] : others;
     });
   }
 
   function submitted(mark: Record<string, unknown>) {
-    set((previous) =>
-      previous.filter(
-        (n) => n.run !== mark.run || n.position !== mark.position || n.text !== mark.note,
-      ),
+    const note = notes.find(
+      (n) => !n.earlier && n.run === mark.run && n.position === mark.position,
     );
+    if (!note) return;
+    if (note.text === mark.note) {
+      discard(note);
+      return;
+    }
+    if (mark.note !== '') return;
+    // Marking active can skip typing in the new snapshot.
+    set((previous) => previous.map((n) => (n === note ? { ...n, earlier: true } : n)));
   }
 
   const unsaved = notes.length > 0 || requests.some((draft) => draft.request);
-  return { notes, write, submitted, requests, setRequest, unsaved };
+  return { notes, write, discard, submitted, requests, setRequest, unsaved };
 }
 
 export const Drafts = createContext<ReturnType<typeof useDrafts> | null>(null);
@@ -64,7 +81,7 @@ export function useRunRequest(name: string) {
 export function useProgressNote(run: Run, item: Item) {
   const drafts = useContext(Drafts);
   const key = snapshot(run, item);
-  const note = drafts?.notes.find((n) => n.run === run.id && n.snapshot === key);
+  const note = drafts?.notes.find((n) => !n.earlier && n.run === run.id && n.snapshot === key);
 
   function write(text: string) {
     drafts?.write({ run: run.id, position: item.position, snapshot: key, text });
@@ -77,13 +94,13 @@ export function EarlierNotes({ run }: { run: Run }) {
   const drafts = useContext(Drafts);
   const live = new Set(readyTasks(run).map((item) => snapshot(run, item)));
   return drafts?.notes
-    .filter((n) => n.run === run.id && !live.has(n.snapshot))
+    .filter((n) => n.run === run.id && (n.earlier || !live.has(n.snapshot)))
     .map((n) => (
       <Alert
         severity="warning"
-        key={n.snapshot}
+        key={n.id}
         onClose={() => {
-          drafts.write({ ...n, text: '' });
+          drafts.discard(n);
         }}
       >
         <details>

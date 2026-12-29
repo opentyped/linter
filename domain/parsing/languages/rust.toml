@@ -74,7 +74,14 @@ text = '''
 ; What a trait asks for is as public as the trait.
 (impl_item trait: (_) body: (declaration_list (function_item) @public))
 
-((visibility_modifier) @public (#not-eq? @public "pub(self)"))
+; Bind visibility to the declaration. Imports have their own scope below.
+(_ (visibility_modifier) @public) @of
+; A tuple field is the next type after its modifier.
+(ordered_field_declaration_list
+  (visibility_modifier) @public . [(line_comment) (block_comment)]* . type: (_) @of)
+; Both pub(self) and pub(in self) keep the default private access.
+(visibility_modifier (self)) @not
+
 (attribute_item (attribute) @attribute)
 ; `#![allow(…)]` is of what it is in.
 (source_file (inner_attribute_item (attribute) @attribute)) @of
@@ -195,12 +202,15 @@ text = '''
   (visibility_modifier [(self) (super) (crate) (scoped_identifier) (identifier)]? @import.scope)? @passed
   name: (_) @import) @import.local
 ; A path starts with a module or a type: no value hides it.
+; The first reference at the same span wins. Look up Device::<T>::save as Device::save.
+(scoped_identifier path: (generic_type type: (_) @type) name: (_) @name @rest) @reference.type
 (scoped_identifier) @reference.type
 (scoped_type_identifier) @reference.type
 (type_identifier) @reference.type
 ; Wherever a value may be: called, passed on, given a name.
 (_expression/identifier) @reference
 (call_expression function: (identifier) @reference)
+(call_expression function: (generic_function function: (identifier) @reference))
 (shorthand_field_initializer (identifier) @reference)
 (field_expression value: (self) field: (field_identifier) @reference.member)
 ; A direct method call uses a dot even though paths use ::. Keep the receiver's own reference.

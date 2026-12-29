@@ -250,7 +250,7 @@ export function Snapshot({ item }: { item: Item }) {
 type Execution = { run: Run; apply: () => void; mark: MarkProps['mark'] };
 
 function Controls({ run, item, apply, mark }: Execution & { item: Item }) {
-  const { text, approved } = proposalFor(run, item);
+  const { text, refusal } = proposalFor(run, item);
   return (
     <>
       {item.operation === 'apply' && (
@@ -259,12 +259,12 @@ function Controls({ run, item, apply, mark }: Execution & { item: Item }) {
             Apply the approved specification to stopslop/stopslop.spec and update the lock.
           </strong>
           <pre>{text}</pre>
-          {approved ? (
+          {refusal ? (
+            <p>{refusal}</p>
+          ) : (
             <Button variant="outlined" onClick={apply}>
               Apply approved specification
             </Button>
-          ) : (
-            <p>Human approval of this proposal is required.</p>
           )}
           <p>Verify the lock and coverage before marking done.</p>
         </S.ItemFields>

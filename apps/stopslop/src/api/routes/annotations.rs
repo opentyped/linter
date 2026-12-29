@@ -5,10 +5,13 @@ use crate::api::{
     state::{AppState, Resources, Work},
 };
 use ::error::Error as Failure;
-use axum::extract::{Path, State, rejection::PathRejection};
+use axum::{
+    extract::{Path, State, rejection::PathRejection},
+    http::Uri,
+};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use store::annotations::{self, Annotation, Draft, List};
+use store::annotations::{self, Annotation, AnnotationFilter, Availability, Draft, List};
 use utoipa::ToSchema;
 use utoipa_axum::routes;
 
@@ -32,18 +35,27 @@ fn id(path: &Id) -> Result<i64, Error> {
 #[schema(as = AnnotationsListResponse)]
 struct ListResponse(List);
 
+fn availability(uri: &Uri) -> Result<Availability, Error> {
+    let Some(query) = uri.query() else { return Ok(Availability::default()) };
+    query.strip_prefix("availability=").and_then(|value| value.parse().ok()).ok_or_else(|| {
+        Error(
+            Failure::invalid_argument("invalid annotation query")
+                .field("availability", "expected active or unavailable"),
+        )
+    })
+}
+
 /// Review annotations in path, scope and line order.
 #[utoipa::path(
     get, path = "/api/annotations", operation_id = "listAnnotations",
+    params(("availability" = inline(Option<Availability>), Query,
+        description = "Defaults to active. Select unavailable to recover notes outside the source tree.")),
     responses((status = 200, body = ListResponse), Error)
 )]
-async fn list(State(state): State<Arc<AppState>>) -> Reply<ListResponse> {
-    json(state, Work::Read, |state| {
-        annotations::list(
-            &workflow::root(&state.directory)?,
-            &annotations::AnnotationFilter::default(),
-        )
-        .map(ListResponse)
+async fn list(State(state): State<Arc<AppState>>, uri: Uri) -> Reply<ListResponse> {
+    let filters = AnnotationFilter { availability: availability(&uri)?, ..Default::default() };
+    json(state, Work::Read, move |state| {
+        annotations::list(&workflow::root(&state.directory)?, &filters).map(ListResponse)
     })
     .await
 }

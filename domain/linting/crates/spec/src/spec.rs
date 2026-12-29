@@ -1,11 +1,14 @@
-use std::str::FromStr;
+use std::{collections::BTreeMap, str::FromStr};
 
 use crate::{
     address::Address,
+    connection::Connection,
     document::Document,
     keyword::Keyword,
     layer::{Chain, Layer, Level},
     layers::Layers,
+    line::Line,
+    literal::Literal,
     mistake::Mistake,
     module::Module,
     node::Node,
@@ -14,14 +17,15 @@ use crate::{
     scope::Scope,
 };
 
-/// What `stopslop.spec` says, as read: the modules it names, its layers, its checks, and what is left out. A check may
-/// call a rule it does not declare, until it is [`finished`](Spec::finished).
+/// The modules, layers, connections, checks and scopes in `stopslop.spec`. A check may
+/// call a rule it does not declare until the spec is [`finished`](Spec::finished).
 #[derive(Clone, Debug, Default)]
 pub struct Spec {
     languages: Vec<Address>,
     architects: Vec<Address>,
     rules: Rules,
     layers: Vec<Layer>,
+    connections: Vec<Connection>,
     checks: Vec<Check>,
     ignores: Vec<Scope>,
     tests: Vec<Scope>,
@@ -54,6 +58,12 @@ impl Spec {
     #[must_use]
     pub fn layers(&self) -> Layers<'_> {
         Layers(&self.layers)
+    }
+
+    /// Declared runtime calls in the order written.
+    #[must_use]
+    pub fn connections(&self) -> &[Connection] {
+        &self.connections
     }
 
     /// Every check, at any depth, in the order written.
@@ -90,55 +100,62 @@ impl Spec {
     ///
     /// # Errors
     ///
-    /// At the first check that does not: `` stopslop.spec:2: no `rule "names" "<url>"` is declared: stopslop add names ``.
+    /// Identify the first check whose rule has no declaration.
     pub fn finished(self) -> Result<Self, Mistake> {
         let mistake = self.undeclared().next().map(|check| {
-            Mistake::new(
-                check.line(),
-                format!("no `rule \"{0}\" \"<url>\"` is declared: stopslop add {0}", check.rule()),
-            )
+            let name = check.rule().as_str();
+            let reason = format!("no `rule {name:?} \"<url>\"` is declared");
+            let reason = if !name.is_empty()
+                && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+            {
+                format!("{reason}. For a bundled rule, run `stopslop add {name}`")
+            } else {
+                reason
+            };
+            Mistake::new(check.line(), reason)
         });
         mistake.map_or(Ok(self), Err)
     }
+}
 
-    /// Reads `nodes`, inside the layers of `around`, the innermost of which that says one is as general as
-    /// `level`; gives the layers among them, beside each other.
-    fn read(
-        &mut self,
-        nodes: &[Node],
-        around: &Chain,
-        level: Option<Level>,
-    ) -> Result<Vec<Layer>, Mistake> {
-        let mut layers: Vec<Layer> = Vec::new();
-        for &node in nodes {
-            match node.keyword() {
-                Some(Keyword::Model) => {
-                    return Err(node.refuse(
-                        "`model` is not said here since 0.1.4, as `search` has its own: remove it",
-                    ));
-                }
-                Some(keyword) if !around.is_top() && !keyword.said_inside() => {
-                    return Err(node.refuse(format!("`{keyword}` belongs outside every layer")));
-                }
-                Some(Keyword::Layer) => {
-                    let layer = Layer::read(node, level)?;
-                    let inner =
-                        self.read(&node.inside(), &around.plus(layer.name()), layer.level())?;
-                    add_layer(&mut layers, node, layer.holding(inner))?;
-                }
-                Some(Keyword::Language) => add_address(&mut self.languages, node)?,
-                Some(Keyword::Architect) => add_address(&mut self.architects, node)?,
-                Some(Keyword::Rule) => self.rules.add(Rule::read(node)?)?,
-                Some(Keyword::Ignore) => self.ignores.push(Scope::justified(node)?),
-                Some(Keyword::Tests) => self.tests.push(Scope::read(node)?),
-                // In a layer, `describe` is what the layer says of itself, and the layer has read it.
-                Some(Keyword::Describe) if !around.is_top() => {}
-                // At the top, `describe` is a check, of a rule nobody declares.
-                Some(Keyword::Describe) | None => self.checks.push(Check::read(node, around)?),
+/// Reads `nodes`, inside the layers of `around`, the innermost of which that says one is as general as
+/// `level`; gives the layers among them, beside each other.
+fn read_nodes(
+    spec: &mut Spec,
+    nodes: &[Node],
+    around: &Chain,
+    level: Option<Level>,
+) -> Result<Vec<Layer>, Mistake> {
+    let mut layers: Vec<Layer> = Vec::new();
+    for &node in nodes {
+        match node.keyword() {
+            Some(Keyword::Model) => {
+                return Err(node.refuse(
+                    "`model` is not said here since 0.1.4, as `search` has its own: remove it",
+                ));
             }
+            Some(keyword) if !around.is_top() && !keyword.said_inside() => {
+                return Err(node.refuse(format!("`{keyword}` belongs outside every layer")));
+            }
+            Some(Keyword::Layer) => {
+                let layer = Layer::read(node, level)?;
+                let inner =
+                    read_nodes(spec, &node.inside(), &around.plus(layer.name()), layer.level())?;
+                add_layer(&mut layers, node, layer.holding(inner))?;
+            }
+            Some(Keyword::Language) => add_address(&mut spec.languages, node)?,
+            Some(Keyword::Architect) => add_address(&mut spec.architects, node)?,
+            Some(Keyword::Rule) => spec.rules.add(Rule::read(node)?)?,
+            Some(Keyword::Ignore) => spec.ignores.push(Scope::justified(node)?),
+            Some(Keyword::Tests) => spec.tests.push(Scope::read(node)?),
+            Some(Keyword::Connect) => Connection::add(&mut spec.connections, node)?,
+            // In a layer, `describe` is what the layer says of itself, and the layer has read it.
+            Some(Keyword::Describe) if !around.is_top() => {}
+            // At the top, `describe` is a check, of a rule nobody declares.
+            Some(Keyword::Describe) | None => spec.checks.push(Check::read(node, around)?),
         }
-        Ok(layers)
     }
+    Ok(layers)
 }
 
 /// Adds the address that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
@@ -165,9 +182,53 @@ impl FromStr for Spec {
     type Err = Mistake;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let document = Document::read(text)?;
-        let mut spec = Self::default();
-        spec.layers = spec.read(&document.nodes(), &Chain::default(), None)?;
-        Ok(spec)
+        parse(&Document::read(text)?.nodes())
     }
+}
+
+fn parse(nodes: &[Node]) -> Result<Spec, Mistake> {
+    let mut spec = Spec::default();
+    spec.layers = read_nodes(&mut spec, nodes, &Chain::default(), None)?;
+    Ok(spec)
+}
+
+/// Replace module addresses once per declaration and return the text and number changed.
+/// Preserve every byte outside the replaced arguments.
+///
+/// # Errors
+/// Reject invalid specs and any result that does not name the intended modules.
+pub fn replace(
+    text: &str,
+    addresses: &BTreeMap<String, String>,
+) -> Result<(String, usize), Mistake> {
+    let document = Document::read(text)?;
+    let nodes = document.nodes();
+    let before = parse(&nodes)?;
+    let edit = |node: Node<'_>| {
+        let ((Keyword::Language, [entry]) | (Keyword::Rule, [_, entry])) =
+            (node.keyword()?, node.kdl.entries())
+        else {
+            return None;
+        };
+        let from = entry.value().as_string()?;
+        let to = addresses.get(from).filter(|to| *to != from)?;
+        let span = entry.span();
+        Some((span.offset()..span.offset() + span.len(), Literal(to)))
+    };
+    let mut result = text.to_owned();
+    let mut changed = 0;
+    // Work backwards so every span still refers to the original bytes.
+    for (range, value) in nodes.into_iter().rev().filter_map(edit) {
+        result.replace_range(range, &value.to_string());
+        changed += 1;
+    }
+    let after = result.parse::<Spec>()?;
+    let expected = before
+        .modules()
+        .map(Module::address)
+        .map(|from| addresses.get(from).map_or(from, String::as_str));
+    if after.modules().map(Module::address).ne(expected) {
+        return Err(Mistake::new(Line::at(text, 0), "module addresses differ after replacement"));
+    }
+    Ok((result, changed))
 }

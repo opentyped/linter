@@ -1,6 +1,6 @@
 //! Member resolution for calls through typed parameters.
 use crate::{
-    Declaration, Name, ParamType, Reference, Types,
+    Declaration, Name, ParamType, Reference, Target, Types,
     resolve::{Environment, Resolution, Site},
     unit::Units,
 };
@@ -32,7 +32,7 @@ impl Competitor {
         actual: Arguments,
         chosen: DeclarationId,
     ) -> bool {
-        self.visible(env, site) && actual.contested(env, self.implementation, self.method, chosen)
+        self.visible(env, site) && self.implementation.competes(env, actual, self.method, chosen)
     }
 
     fn visible(&self, env: &Environment, site: Site) -> bool {
@@ -99,10 +99,11 @@ impl<'a> MethodIndex<'a> {
     }
 }
 
-/// Only a trait impl on a type parameter can compete without a known owner.
+/// Blanket impls and nested references can require an owner check at the call.
 #[derive(Default)]
 pub(crate) struct Methods<'a> {
     inherent: HashMap<DeclarationId, HashMap<&'a str, Vec<DeclarationId>>>,
+    override_owners: HashMap<DeclarationId, DeclarationId>,
     competing: HashMap<(Option<DeclarationId>, &'a str), Vec<Competitor>>,
 }
 
@@ -137,12 +138,79 @@ impl<'a> Methods<'a> {
             Either::Right(overrides.keys().chain(defaults.keys()).unique())
         };
         for &name in names {
-            let Some(&method) = overrides.get(name).or_else(|| defaults.get(name)) else {
-                continue;
-            };
+            let chosen = overrides.get(name);
+            let Some(&method) = chosen.or_else(|| defaults.get(name)) else { continue };
+            if let Some(owner) = owner
+                && chosen.is_some()
+                && inherent.is_some_and(|own| own.contains_key(name))
+            {
+                self.override_owners.insert(method, owner);
+            }
             let other = Competitor { implementation, method };
             self.competing.entry((owner, name)).or_default().push(other);
         }
+    }
+
+    /// A written path can name a trait override while an inherent method
+    /// on the same type is indexed under a different alias.
+    pub(crate) fn check_associated(&self, env: &Environment, site: Site, member: &mut Reference) {
+        let Some(chosen) = member.target.declaration() else { return };
+        let Some(&owner) = self.override_owners.get(&chosen) else { return };
+        let method = env.units.declaration(chosen);
+        let Some(actual) = arguments::associated(env, site, owner, method) else {
+            member.target = Target::Unknown;
+            return;
+        };
+        let candidates = &self.inherent[&owner][method.syntax.name.as_str()];
+        let mut possible = candidates.iter().copied().filter(|&id| {
+            let node = env.units.declaration(id);
+            eligible(env, site, node) && actual.may_match(env, node)
+        });
+        let Some(first) = possible.next() else { return };
+        member.target = if possible.next().is_none()
+            && actual.applicable(env, first).is_some()
+            && visible(env, site, env.units.declaration(first))
+        {
+            Resolution::Declaration(first).target(env.units)
+        } else {
+            Target::Unknown
+        };
+    }
+
+    /// Direct lookup groups impls by name, before specialization and borrow order.
+    pub(crate) fn check_member(
+        &self,
+        env: &Environment,
+        site: Site,
+        types: &[Types],
+        member: &mut Reference,
+    ) {
+        let Some(chosen) = member.target.declaration() else { return };
+        let syntax = &env.units.declaration(chosen).syntax;
+        if syntax.kind != Kind::Method
+            || syntax.signature.is_static
+            || Arguments::implicit(env, site, types).is_some_and(|actual| {
+                actual.applicable(env, chosen).is_none()
+                    || self.contested(env, site, actual, chosen)
+            })
+        {
+            member.target = Target::Unknown;
+        }
+    }
+
+    fn contested(
+        &self,
+        env: &Environment,
+        site: Site,
+        actual: Arguments,
+        chosen: DeclarationId,
+    ) -> bool {
+        let name = env.units.declaration(chosen).syntax.name.as_str();
+        [Some(actual.owner), None]
+            .into_iter()
+            .filter_map(|owner| self.competing.get(&(owner, name)))
+            .flatten()
+            .any(|other| other.precedes(env, site, actual, chosen))
     }
 
     /// The method named by a selector on a parameter, when the receiver is known.
@@ -160,10 +228,19 @@ impl<'a> Methods<'a> {
             return None;
         }
         let target = Resolution::Declaration(id).target(env.units);
-        let (from, line) = (site.from, one.point.line);
+        let (from, line) = (site.from, one.location.line);
         let name = Name::new(&one.name.text);
         let test = site.units.declaration(from).test;
-        Some(Reference { from, line, name, target, test, imported: false, called: one.called })
+        Some(Reference {
+            from,
+            line,
+            span: Some(one.location.span),
+            name,
+            target,
+            test,
+            imported: false,
+            called: one.called,
+        })
     }
 }
 
@@ -217,12 +294,7 @@ impl<'a> Receiver<'a> {
         }
         let actual = Arguments::of(env, self.owner, site.from, self.written?)?;
         let id = ids.filter_map(|id| actual.applicable(env, id)).exactly_one().ok()?;
-        let contested = [Some(self.owner), None]
-            .into_iter()
-            .filter_map(|owner| methods.competing.get(&(owner, name)))
-            .flatten()
-            .any(|other| other.precedes(env, site, actual, id));
-        (!contested).then_some(id)
+        (!methods.contested(env, site, actual, id)).then_some(id)
     }
 }
 
@@ -255,7 +327,7 @@ fn test_root<'a>(env: &Environment<'a>, node: &Declaration) -> Option<(&'a str, 
 
 /// Private methods stay inside their declaring module or package.
 fn visible(env: &Environment, site: Site, method: &Declaration) -> bool {
-    if method.syntax.public {
+    if method.syntax.is_public() {
         return true;
     }
     let from = site.units.file_of(site.from);

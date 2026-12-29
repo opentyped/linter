@@ -6,7 +6,6 @@ mod docs;
 mod project;
 mod search;
 mod server;
-mod ui;
 mod workflow;
 
 use std::{
@@ -66,33 +65,10 @@ enum Task {
 fn main() -> ExitCode {
     let (arguments, command) = match parse() {
         Ok(arguments) => arguments,
-        Err(error) => {
-            // A global flag can follow invalid input, but not the -- separator.
-            let mut flags = std::env::args_os().skip(1).take_while(|arg| arg != "--");
-            if !error.use_stderr() || !flags.any(|arg| arg == "--json") {
-                let success = error.print().is_ok() && !error.use_stderr();
-                return ExitCode::from(if success { 0 } else { 2 });
-            }
-            // UnknownArgument puts raw input in InvalidArg instead of a declared field.
-            let public = if error.kind() != ErrorKind::UnknownArgument
-                && let Some(field) = error.get(ContextKind::InvalidArg)
-            {
-                let reason = match error.get(ContextKind::ValidValue) {
-                    Some(ContextValue::Strings(choices)) if choices.is_empty() => {
-                        "Expected a value".to_owned()
-                    }
-                    Some(choices) => format!("Expected {choices}"),
-                    None => error.kind().to_string(),
-                };
-                Error::invalid_argument(format!("{field}: {reason}"))
-                    .field(field.to_string(), reason)
-            } else {
-                Error::invalid_argument(error.kind().to_string())
-            };
-            return fail(&public, true, 2);
-        }
+        Err(error) => return usage(&error),
     };
     let json = arguments.json;
+    let managed = matches!(&arguments.task, Task::Ui(options) if options.managed);
     let status = if matches!(arguments.task, Task::Search(_)) { 1 } else { 2 };
     // VS Code watches the database and runs annotations read on changes. Logging it would loop.
     let result = if matches!(
@@ -105,10 +81,16 @@ fn main() -> ExitCode {
         Journal::new(Origin::Cli)
             .record(&directory, &command, |link| arguments.run(link).map_err(Error::from))
     };
-    result.unwrap_or_else(|error| fail(&error, json, status))
+    result.unwrap_or_else(|error| {
+        // MCP reads one JSON startup record from stdout and leaves stderr to the server.
+        if managed && json {
+            return fail(stdout().lock(), &error, json, status);
+        }
+        fail(stderr().lock(), &error, json, status)
+    })
 }
 
-fn parse() -> clap::error::Result<(Arguments, String)> {
+fn parse() -> Result<(Arguments, String), clap::Error> {
     let matches = Arguments::command().try_get_matches()?;
     let mut names = Vec::new();
     let mut branch: &ArgMatches = &matches;
@@ -119,8 +101,32 @@ fn parse() -> clap::error::Result<(Arguments, String)> {
     Ok((Arguments::from_arg_matches(&matches)?, names.join(" ")))
 }
 
-fn fail(error: &Error, json: bool, status: u8) -> ExitCode {
-    let mut out = stderr().lock();
+fn usage(error: &clap::Error) -> ExitCode {
+    // A global flag can follow invalid input, but not the -- separator.
+    let mut flags = std::env::args_os().skip(1).take_while(|arg| arg != "--");
+    if !error.use_stderr() || !flags.any(|arg| arg == "--json") {
+        let success = error.print().is_ok() && !error.use_stderr();
+        return ExitCode::from(if success { 0 } else { 2 });
+    }
+    // UnknownArgument puts raw input in InvalidArg instead of a declared field.
+    let public = if error.kind() != ErrorKind::UnknownArgument
+        && let Some(field) = error.get(ContextKind::InvalidArg)
+    {
+        let reason = match error.get(ContextKind::ValidValue) {
+            Some(ContextValue::Strings(choices)) if choices.is_empty() => {
+                "Expected a value".to_owned()
+            }
+            Some(choices) => format!("Expected {choices}"),
+            None => error.kind().to_string(),
+        };
+        Error::invalid_argument(format!("{field}: {reason}")).field(field.to_string(), reason)
+    } else {
+        Error::invalid_argument(error.kind().to_string())
+    };
+    fail(stderr().lock(), &public, true, 2)
+}
+
+fn fail(mut out: impl Write, error: &Error, json: bool, status: u8) -> ExitCode {
     let written = if json {
         serde_json::to_writer(&mut out, error).is_ok() && writeln!(out).is_ok()
     } else {

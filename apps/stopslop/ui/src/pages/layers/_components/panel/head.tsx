@@ -24,7 +24,8 @@ type Props = Actions &
 export function Head({ title, parent, file, box, searching, onClose, onBack, onSelect }: Props) {
   const ref = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
-    if (!searching) ref.current?.focus({ preventScroll: true });
+    if (searching || document.activeElement?.getAttribute('type') === 'search') return;
+    ref.current?.focus({ preventScroll: true });
   }, [searching, title]);
   return (
     <header>

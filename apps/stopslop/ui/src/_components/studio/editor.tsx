@@ -1,6 +1,8 @@
 import { Button } from '@mui/material';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { trimWhitespace } from '@/_components/markdown/whitespace';
+
 import { Fields } from './fields';
 import { Graph } from './graph';
 import {
@@ -8,10 +10,13 @@ import {
   type Catalog,
   type Document,
   type Kind,
+  nameLimit,
+  parallelTasks,
   part,
   records,
-  type Step,
+  type Task,
   validId,
+  type Workflow,
 } from './model';
 import { Start } from './runs';
 import * as S from './styles';
@@ -28,14 +33,22 @@ type Props = {
   dirty: (changed: boolean) => void;
 };
 
-function stageIssue(steps: Step[]) {
+function stageIssue({ id, steps, description }: Workflow, tasks: Task[]) {
   if (!steps.length || steps.some((step) => !step.tasks.length))
     return 'Add at least one task per stage';
   const names = steps.map((step) => step.name);
   if (!names.every((name) => part.test(name)))
     return 'Use lowercase stage names with digits, - or _';
   if (new Set(names).size !== names.length) return 'Use unique stage names';
-  return '';
+  if (names.some((name) => name.length > nameLimit))
+    return `Use at most ${nameLimit} characters per stage name.`;
+  const eligible = new Set(parallelTasks(id, tasks).map((task) => task.id));
+  for (const step of steps) {
+    if (!step.parallel) continue;
+    const ordered = step.tasks.find((task) => !eligible.has(task));
+    if (ordered) return `Turn off parallel execution in ${step.name} or remove ${ordered}.`;
+  }
+  return trimWhitespace(description) ? '' : 'Add a workflow description.';
 }
 
 function useDraft(base: Document, dirty: Props['dirty']) {
@@ -94,11 +107,16 @@ export function Editor({ catalog, kind, original, group, save, remove, start, di
   const workflow = 'steps' in value;
 
   function validate() {
+    if (value.id.length > nameLimit) return `Use at most ${nameLimit} characters for the ID.`;
     if (!validId(value.id, kind)) return 'Enter a valid name';
     if (!original && records(catalog, kind).some((item) => item.id === value.id))
       return 'Name already in use';
-    if ('goal' in value) return taskIssue(value);
-    return workflow ? stageIssue(value.steps) : '';
+    if ('goal' in value) {
+      if (value.id === consolidation && value.delegate)
+        return 'Turn off delegation for the coordinator summary.';
+      return taskIssue(value);
+    }
+    return workflow ? stageIssue(value, catalog.tasks) : '';
   }
 
   const hint = useId();
@@ -140,7 +158,7 @@ export function Editor({ catalog, kind, original, group, save, remove, start, di
               change({ steps });
             }}
           />
-          {original && !changed ? (
+          {original && !changed && !issue ? (
             <Start name={value.id} start={start} />
           ) : (
             <S.Hint>Save the workflow to start a run.</S.Hint>

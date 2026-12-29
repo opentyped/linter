@@ -1,10 +1,10 @@
 //! A spec as `stopslop fmt` writes it: the same spec, in the one form it has. What says the same is in one
-//! place, the most general first: languages, rules, what is left out, the checks of everything, then the
+//! place, the most general first: languages, rules, scopes, connections, the checks of everything, then the
 //! layers. Comments stay with what they are written above, and a line between two things stays one.
 
 use kdl::{KdlDocument, KdlEntry, KdlNode};
 
-use crate::{document::Document, keyword::Keyword, mistake::Mistake, section::Section};
+use crate::{document::Document, keyword::Keyword, mistake::Mistake, node::Node, section::Section};
 
 /// How wide a block written in one line may be, to stay one.
 const WIDE: usize = 120;
@@ -12,35 +12,103 @@ const WIDE: usize = 120;
 /// What is written four spaces further in for each block it is in.
 const INDENT: &str = "    ";
 
-/// `text`, a spec, in the one form it has. It needs only KDL: one that does not read yet has one too.
+/// Group and wrap a spec without resolving its rules. Leave typed or ambiguous input as written.
 ///
 /// # Errors
 ///
-/// When it is no KDL.
+/// When the KDL is malformed.
 pub fn format(text: &str) -> Result<String, Mistake> {
     let document = Document::read(text)?;
-    let nodes: Vec<&KdlNode> = document.nodes().into_iter().map(|node| node.kdl).collect();
-    let first = nodes.first().copied().map(leading).unwrap_or_default();
-    // What is above the first line, and apart from it, is about all of it: it stays at the top.
-    let (header, own) = first.rsplit_once("\n\n").unwrap_or(("", first));
-    // What starts with no keyword is a check.
-    let section =
-        |node: &KdlNode| node.name().value().parse().map_or(Section::Checks, Keyword::section);
-    let mut nodes: Vec<(Section, &str, &KdlNode)> = (nodes.iter().enumerate())
-        .map(|(at, node)| (section(node), if at == 0 { own } else { leading(node) }, *node))
+    let nodes = document.nodes();
+    let mut form = Form::default();
+    let first = nodes.first().map_or("", |node| leading(node.kdl));
+    let (header, own) = split_header(first);
+    let footer = text.len() - document.footer().len();
+    let mut nodes: Vec<_> = nodes
+        .iter()
+        .enumerate()
+        .map(|(at, node)| {
+            let section = node.keyword().map_or(Section::Checks, Keyword::section);
+            let above = if at == 0 { own } else { leading(node.kdl) };
+            // KDL can omit a comment after a closing brace from the parsed terminator.
+            let end = nodes
+                .get(at + 1)
+                .map_or(footer, |next| next.kdl.span().offset() - leading(next.kdl).len());
+            let span = node.kdl.span();
+            (section, above, *node, &text[span.offset() + span.len()..end])
+        })
         .collect();
     nodes.sort_by_key(|(section, ..)| *section);
-    let mut form = Form::default();
-    form.comments(&format!("{header}\n\n"), 0);
-    for (at, (section, above, node)) in nodes.iter().enumerate() {
+    form.comments(header, 0);
+    for (at, &(section, above, node, end)) in nodes.iter().enumerate() {
         // A section is apart from the one before it, and the comments above its first line go with that line.
-        if at > 0 && nodes[at - 1].0 != *section {
+        if at > 0 && nodes[at - 1].0 != section {
             form.gap();
         }
-        form.node(node, above, 0);
+        form.comments(above, 0);
+        form.node(node, end, 0);
     }
-    form.comments(document.footer(), 0);
-    Ok(form.text())
+    form.comments(if nodes.is_empty() { text } else { document.footer() }, 0);
+    let formatted = form.text();
+    if formatted == text {
+        return Ok(formatted);
+    }
+    // A continuation can consume a newly adjacent line, even when every word survived.
+    let same = KdlDocument::parse(&formatted).is_ok_and(|parsed| {
+        parsed.nodes().len() == nodes.len()
+            && nodes
+                .iter()
+                .zip(parsed.nodes())
+                .all(|((_, _, node, _), other)| same_node(node.kdl, other))
+    });
+    Ok(if same { formatted } else { text.to_owned() })
+}
+
+/// Check the last blank line and, if it cuts a comment or disabled node, try the first.
+/// Parsing every prefix of a long block comment would take quadratic time.
+fn split_header(first: &str) -> (&str, &str) {
+    let blank =
+        |&(at, _): &(usize, &str)| first[..at].trim_end_matches([' ', '\t', '\r']).ends_with('\n');
+    let mut lines = first.match_indices('\n').filter(blank);
+    for (at, _) in [lines.next_back(), lines.next()].into_iter().flatten() {
+        let (header, own) = first.split_at(at + 1);
+        if !header.contains("/*") && !header.contains("/-") || KdlDocument::parse(header).is_ok() {
+            return (header, own);
+        }
+    }
+    ("", first)
+}
+
+/// Compare the tree without spacing. Keep typed input verbatim, including typed entries.
+fn same_node(before: &KdlNode, after: &KdlNode) -> bool {
+    let mut entries = before.entries().iter().zip(after.entries());
+    before.name() == after.name()
+        && before.ty().is_none()
+        && after.ty().is_none()
+        && before.entries().len() == after.entries().len()
+        && entries.all(|(a, b)| same_entry(a, b))
+        && match (before.children(), after.children()) {
+            (Some(a), Some(b)) => {
+                a.nodes().len() == b.nodes().len()
+                    && a.nodes().iter().zip(b.nodes()).all(|(a, b)| same_node(a, b))
+            }
+            (None, None) => true,
+            _ => false,
+        }
+}
+
+/// Also compare spelling because KDL equality treats NaN and zero as equal.
+fn same_entry(before: &KdlEntry, after: &KdlEntry) -> bool {
+    before.ty().is_none()
+        && after.ty().is_none()
+        && before.name() == after.name()
+        && before.value() == after.value()
+        && before.format().map(|f| &f.value_repr) == after.format().map(|f| &f.value_repr)
+}
+
+/// Only spacing, continuations and node separators may change.
+fn content(text: &str) -> impl Iterator<Item = char> {
+    text.chars().filter(|ch| !ch.is_whitespace() && !matches!(ch, ';' | '\\'))
 }
 
 /// A spec as it is written in its one form, so far.
@@ -54,35 +122,47 @@ struct Form {
 }
 
 impl Form {
-    /// Adds `node`, `depth` blocks in, with what is `above` it.
-    fn node(&mut self, node: &KdlNode, above: &str, depth: usize) {
-        self.comments(above, depth);
-        let (head, indent) = (words(node), INDENT.repeat(depth));
-        self.start(&wrapped(&head, &indent));
-        if let Some(children) = node.children() {
+    /// Adds `node`, `depth` blocks in.
+    fn node(&mut self, node: Node, end: &str, depth: usize) {
+        let (head, indent) = (words(node.kdl), INDENT.repeat(depth));
+        self.start(&indent);
+        let start = self.text.len();
+        self.text.push_str(&wrapped(&head, &indent));
+        if let Some(children) = node.kdl.children() {
             let line = head.join(" ");
             let width =
                 |inner: &str| indent.len() + line.len() + " { ".len() + inner.len() + " }".len();
             match inline(children).filter(|inner| width(inner) <= WIDE) {
                 Some(inner) => self.text.extend([" { ", &inner, " }"]),
                 None if children.nodes().is_empty() => self.text.push_str(" {}"),
-                None => self.block(children, depth),
+                None => self.block(node, children, depth),
             }
         }
-        // A comment at the end of its line is what ends the node, as a line break is.
-        let end = node.format().map(|it| it.terminator.as_str()).unwrap_or_default();
-        let after = end.split_once('\n').map_or(end, |(line, _)| line).trim();
-        if after.starts_with("//") {
-            self.text.extend([" ", after]);
+        // A comment or disabled entry may have no place in the rebuilt head or inline block.
+        let span = node.kdl.span();
+        let original = &node.text[span.offset()..span.offset() + span.len()];
+        if content(original).ne(content(&self.text[start..])) {
+            self.text.truncate(start);
+            self.text.push_str(original.trim_end_matches([' ', '\t']));
+            // A continued line ending in CR would consume the new LF as part of CRLF.
+            if self.text.ends_with('\r') {
+                self.text.push('\n');
+            }
+        }
+        if end.starts_with("//") {
+            self.text.extend([" ", end.trim_end()]);
         }
         self.text.push('\n');
     }
 
     /// Adds `children`, the lines inside a line `depth` blocks in, each on its own line, in braces.
-    fn block(&mut self, children: &KdlDocument, depth: usize) {
+    fn block(&mut self, node: Node, children: &KdlDocument, depth: usize) {
         self.text.push_str(" {\n");
-        for child in children.nodes() {
-            self.node(child, leading(child), depth + 1);
+        for (at, child) in node.inside().into_iter().enumerate() {
+            let above = leading(child.kdl);
+            self.comments(if at == 0 { above.trim_start() } else { above }, depth + 1);
+            let end = child.kdl.format().map(|it| it.terminator.as_str()).unwrap_or_default();
+            self.node(child, end, depth + 1);
         }
         let trailing = children.format().map(|it| it.trailing.as_str()).unwrap_or_default();
         self.comments(trailing, depth + 1);
@@ -93,10 +173,17 @@ impl Form {
 
     /// Adds the comments in `text`, which is between two lines, `depth` blocks in; a line between them is owed.
     fn comments(&mut self, text: &str, depth: usize) {
-        let mut lines: Vec<&str> = text.split('\n').map(str::trim).collect();
-        // What is after the last line break is no line: the indentation of what comes next.
-        lines.pop();
-        for line in lines {
+        let text = text.trim_end_matches([' ', '\t']);
+        if text.contains("/*") || text.contains("/-") {
+            // Keep the interior, including any blank lines in a disabled node.
+            if text.lines().next().is_some_and(|line| line.trim().is_empty()) {
+                self.gap();
+            }
+            let block = text.strip_suffix('\n').unwrap_or(text).trim_start();
+            self.start(&format!("{}{block}\n", INDENT.repeat(depth)));
+            return;
+        }
+        for line in text.lines().map(str::trim) {
             if line.is_empty() {
                 self.gap();
             } else {
@@ -110,9 +197,9 @@ impl Form {
         self.owed = true;
     }
 
-    /// Starts a line with `text`, after the line between that is owed, but at the start of all or of a block.
+    /// Starts a line with `text`, after the line between that is owed, except at the start.
     fn start(&mut self, text: &str) {
-        if self.owed && !self.text.is_empty() && !self.text.ends_with("{\n") {
+        if self.owed && !self.text.is_empty() && !self.text.ends_with("\n\n") {
             self.text.push('\n');
         }
         self.owed = false;
@@ -139,7 +226,7 @@ fn words(node: &KdlNode) -> Vec<String> {
 /// The `words` of a node, `indent` in, in lines no wider than there is room for: what goes on is a level
 /// further in, after a `\`. A word is never broken.
 fn wrapped(words: &[String], indent: &str) -> String {
-    let mut out = indent.to_owned();
+    let mut out = String::new();
     let mut width = indent.len();
     for (at, word) in words.iter().enumerate() {
         if at > 0 && width + 1 + word.len() + 2 > WIDE {
@@ -165,7 +252,7 @@ fn entry_text(entry: &KdlEntry) -> String {
     }
 }
 
-/// What is in `children` in one line, when it was written so and has no comment, nor has what is inside it.
+/// A candidate for a one-line block. The caller checks it against the original node.
 fn inline(children: &KdlDocument) -> Option<String> {
     let format = children.format();
     let written =
@@ -175,8 +262,7 @@ fn inline(children: &KdlDocument) -> Option<String> {
         return None;
     }
     let each = nodes.iter().map(|node| {
-        let above = leading(node);
-        if above.contains('\n') || above.contains("//") {
+        if leading(node).contains('\n') {
             return None;
         }
         let head = words(node).join(" ");

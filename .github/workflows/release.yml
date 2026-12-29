@@ -87,9 +87,11 @@ jobs:
             arch=${TARGET%%-*}
             if [[ "$arch" == aarch64 ]]; then arch=arm64; fi
             for program in stopslop mcp; do
-              test "$(lipo -archs "$bin/$program")" = "$arch"
+              actual=$(lipo -archs "$bin/$program")
+              test "$actual" = "$arch"
             done
-            if [[ "$arch" != "$(uname -m)" ]]; then
+            host=$(uname -m)
+            if [[ "$arch" != "$host" ]]; then
               echo "Verified $arch binaries. Native execution runs in the installer job."
               exit 0
             fi
@@ -143,11 +145,9 @@ jobs:
       - name: Check the complete release before publishing
         shell: bash
         run: |
-          cp install.sh dist/
-          python3 apps/mcp/plugin/package.py "$GITHUB_REF_NAME" dist
           cd dist
           python3 - <<'PY'
-          import hashlib, json, os, tomllib
+          import hashlib, json, os, struct, tarfile, tomllib
           from pathlib import Path
 
           tag = os.environ["GITHUB_REF_NAME"]
@@ -156,47 +156,81 @@ jobs:
           if catalog["version"] != tag or not catalog["entries"]:
               raise SystemExit(f"Expected a nonempty catalog for {tag}")
 
-          def verify(entry, key, filename):
-              if Path(filename).name != filename or entry[key] != base + filename:
-                  raise SystemExit(f"Expected {base}{filename}, got {entry[key]}")
+          def verify(entry, filename):
+              if Path(filename).name != filename or entry["url"] != base + filename:
+                  raise SystemExit(f"Expected {base}{filename}, got {entry['url']}")
               data = Path(filename).read_bytes()
               if hashlib.sha256(data).hexdigest() != entry["sha256"]:
                   raise SystemExit(f"SHA-256 mismatch for {filename}")
               return data
 
           domain = Path("../domain")
-          expected = {f"rule-{p.name}.wasm" for p in domain.glob("linting/rules/*/*")}
-          expected.update(f"language-{p.name}" for p in domain.glob("parsing/languages/*.toml"))
-          expected.update(f"pack-{p.name}.wasm" for p in domain.glob("parsing/packs/*"))
-          assets = {p.name for p in Path(".").iterdir() if p.suffix in (".wasm", ".toml")}
-          if assets != expected:
-              raise SystemExit(f"Missing assets: {sorted(expected - assets)}, extra: {sorted(assets - expected)}")
+          subjects = {p.name: p.parent.name for p in domain.glob("linting/rules/*/*")}
+          assets = {f"rule-{name}.wasm" for name in subjects}
+          assets.update(f"language-{p.name}" for p in domain.glob("parsing/languages/*.toml"))
+          assets.update(f"pack-{p.name}.wasm" for p in domain.glob("parsing/packs/*"))
+          archives = {
+              f"stopslop-{arch}-{platform}.tar.gz": (arch, platform)
+              for arch in ("x86_64", "aarch64")
+              for platform in ("unknown-linux-gnu", "apple-darwin")
+          }
+          expected = assets | archives.keys() | {"catalog.json"}
+          downloaded = {p.name for p in Path(".").iterdir()}
+          if downloaded != expected:
+              raise SystemExit(f"Missing assets: {sorted(expected - downloaded)}, extra: {sorted(downloaded - expected)}")
 
           for entry in catalog["entries"]:
               name = entry["name"]
               if entry["subject"] != "language":
+                  if entry["subject"] != subjects.get(name):
+                      raise SystemExit(f"Wrong subject for rule {name}")
                   filename = f"rule-{name}.wasm"
                   assets.remove(filename)
-                  verify(entry, "url", filename)
+                  verify(entry, filename)
                   continue
               filename = f"language-{name}.toml"
               assets.remove(filename)
-              definition = verify(entry, "url", filename).decode()
+              definition = verify(entry, filename).decode()
               if entry["definition"] != definition:
                   raise SystemExit(f"Catalog definition differs for {name}")
               source = domain / f"parsing/languages/{name}.toml"
-              original = tomllib.loads(source.read_text()).get("package")
-              package = tomllib.loads(definition).get("package")
-              if original or package:
-                  module = "pack-" + Path(original["module"]).name
+              language = tomllib.loads(source.read_text())
+              if "package" in language:
+                  package = language["package"]
+                  module = "pack-" + Path(package["module"]).name
                   assets.discard(module)  # Languages can share a pack.
-                  verify(package, "module", module)
+                  package["module"] = base + module
+                  package["sha256"] = hashlib.sha256(Path(module).read_bytes()).hexdigest()
+              if tomllib.loads(definition) != language:
+                  raise SystemExit(f"Released definition differs from source for {name}")
           if assets:
               raise SystemExit(f"Uncatalogued assets: {sorted(assets)}")
+
+          def executable(archive, member, arch, platform):
+              if not member.isfile() or not member.mode & 0o100 or member.size <= 64:
+                  return False
+              header = archive.extractfile(member).read(64)
+              if platform == "apple-darwin":
+                  magic, cpu, _, kind = struct.unpack_from("<4I", header)
+                  expected_cpu = 0x0100000C if arch == "aarch64" else 0x01000007
+                  return magic == 0xFEEDFACF and cpu == expected_cpu and kind == 2  # MH_EXECUTE
+              if not header.startswith(b"\x7fELF\x02\x01"):
+                  return False
+              # Both fixed-address and PIE executables have an entry point.
+              kind, machine, _, entry = struct.unpack_from("<HHIQ", header, 16)
+              expected_cpu = 183 if arch == "aarch64" else 62
+              return machine == expected_cpu and kind in (2, 3) and entry != 0
+
+          for filename, (arch, platform) in archives.items():
+              with tarfile.open(filename, "r:gz") as archive:
+                  members = archive.getmembers()
+                  if sorted(m.name for m in members) != ["mcp", "stopslop"] or not all(
+                      executable(archive, m, arch, platform) for m in members
+                  ):
+                      raise SystemExit(f"Expected just the two target executables in {filename}")
           PY
-          for target in {x86_64,aarch64}-{unknown-linux-gnu,apple-darwin}; do
-            test -s "stopslop-$target.tar.gz"
-          done
+          cp ../install.sh .
+          python3 ../apps/mcp/plugin/package.py "$GITHUB_REF_NAME" .
           sha256sum -- * > SHA256SUMS
       - run: gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --generate-notes dist/*
         env: { GH_TOKEN: "${{ github.token }}" }

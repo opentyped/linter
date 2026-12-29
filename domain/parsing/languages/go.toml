@@ -19,6 +19,8 @@ index = ["*"]
 
 [imports.scope]
 parameter_methods = true
+# A function declaration cannot be indexed. F[T]() must instantiate it.
+type_arguments = ["[", "]"]
 
 [imports.names]
 member = "."
@@ -57,6 +59,15 @@ text = '''
 (const_spec name: (identifier) @name @constant)
 (source_file (var_declaration (var_spec name: (identifier) @name @variable type: (_)? @type)))
 (source_file (var_declaration (var_spec_list (var_spec name: (identifier) @name @variable type: (_)? @type))))
+; Replace the name-only span when a single binding owns the type and initializer.
+(source_file (var_declaration [
+  (var_spec . name: (identifier) @name @not . (comment)* . type: (_) @type)
+  (var_spec !type . name: (identifier) @name @not . (comment)* . "=")
+]) @variable)
+(source_file (var_declaration (var_spec_list [
+  (var_spec . name: (identifier) @name @not . (comment)* . type: (_) @type)
+  (var_spec !type . name: (identifier) @name @not . (comment)* . "=")
+] @variable)))
 (field_declaration name: (_) @name @field type: (_) @type)
 ; What is embedded is a field called as its type.
 (field_declaration !name type: (type_identifier) @name @type @field)
@@ -117,7 +128,9 @@ text = '''
 [(expression_case) (type_case) (communication_case) (default_case)] @arm
 (for_statement) @loop
 (func_literal) @closure
-(call_expression arguments: (_) @arguments) @call
+(call_expression function: (_) @name) @call
+; F[T](x) also parses as a conversion. Only a function target makes F a call.
+(type_conversion_expression type: (generic_type type: (_) @reference) @name) @call
 (return_statement) @return
 [(interpreted_string_literal) (raw_string_literal) (rune_literal) (int_literal) (float_literal) (imaginary_literal) (true) (false)] @literal
 (import_spec path: (_) @not)

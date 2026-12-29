@@ -46,10 +46,10 @@ fn check(ctx: &Context) -> Verdict {
         for item in ctx.repository.code(path).declarations() {
             let Some(Some(site)) = uses.get(&item.id) else { continue };
             let count = item.signature.params.len();
-            if item.public
-                || count < minimum
+            if count < minimum
                 || site.path != *path
                 || !matches!(item.symbol.kind, Kind::Function | Kind::Method)
+                || !item.is_private()
             {
                 continue;
             }

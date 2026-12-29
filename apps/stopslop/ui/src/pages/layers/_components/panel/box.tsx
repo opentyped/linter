@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import type { File } from '@/api';
 
@@ -70,9 +70,18 @@ type GroupProps = Links &
   Omit<Connection, 'target'> & {
     target: Connection['target'] | Unit;
     warning?: string;
+    children?: ReactNode;
   };
 
-export function Group({ target, count, references: ties, warning, side, onSelect }: GroupProps) {
+export function Group({
+  target,
+  count,
+  references: ties,
+  warning,
+  side,
+  onSelect,
+  children,
+}: GroupProps) {
   const key = 'path' in target ? target.path : target.key;
   const unit = 'rank' in target;
   const name = 'path' in target ? target.path : unit ? target.label : target.name;
@@ -93,6 +102,7 @@ export function Group({ target, count, references: ties, warning, side, onSelect
         )}
         {!!count && <> · {references(count)}</>}
       </button>
+      {children}
       <Evidence {...{ ties, side, onSelect }} />
     </div>
   );
@@ -114,9 +124,14 @@ function Evidence({ ties, side, onSelect }: Links & { ties: Reference[] }) {
         {`${basename(from) ?? ''} → ${basename(to) ?? ''}${first.sure ? '' : ' (package)'}`}
         {ties.length > 1 && ` +${ties.length - 1}`}
       </summary>
-      {ties.slice(0, limit).map((tie, i) => (
-        <Pair key={i} {...{ tie, side, onSelect }} />
-      ))}
+      {ties.slice(0, limit).map((tie, i) => {
+        const [from, to] = endpoints(tie, side);
+        return (
+          <Pair key={i} {...{ from, to, onSelect }}>
+            {references(tie.count, tie.sure ? '' : 'package ')} to
+          </Pair>
+        );
+      })}
       {limit > 0 && limit < ties.length && (
         <button
           onClick={() => {
@@ -130,12 +145,13 @@ function Evidence({ ties, side, onSelect }: Links & { ties: Reference[] }) {
   );
 }
 
-function endpoints(tie: Reference, side: Direction) {
+export function endpoints(tie: Reference, side: Direction) {
   return side === 'uses' ? ([tie.local, tie.file] as const) : ([tie.file, tie.local] as const);
 }
 
-function Pair({ tie, side, onSelect }: Links & { tie: Reference }) {
-  const [from, to] = endpoints(tie, side);
+type PairProps = Pick<Props, 'onSelect'> & { from: File; to: File; children: ReactNode };
+
+export function Pair({ from, to, onSelect, children }: PairProps) {
   return (
     <div className="pair">
       <button
@@ -145,7 +161,7 @@ function Pair({ tie, side, onSelect }: Links & { tie: Reference }) {
       >
         {from.path}
       </button>
-      <p>{references(tie.count, tie.sure ? '' : 'package ')} to</p>
+      <p>{children}</p>
       <button
         onClick={() => {
           onSelect(to.path);

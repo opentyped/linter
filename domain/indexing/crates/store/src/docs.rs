@@ -2,6 +2,11 @@
 mod create;
 mod entities;
 mod evidence;
+use crate::database::{
+    BUSY_TIMEOUT,
+    ProjectAccess::{ReadOnly, ReadWrite},
+    open_existing_project,
+};
 use crate::{
     folders,
     ranking::{Query, Ranker},
@@ -98,7 +103,7 @@ pub fn templates(root: &Path, id: Option<&str>) -> Result<Value> {
 /// # Errors
 /// Missing template catalog or unreadable project database.
 pub fn all_templates(root: &Path) -> Result<Vec<Template>> {
-    seed::list(crate::database::project(root, false)?.as_ref())
+    seed::list(open_existing_project(root, ReadOnly, BUSY_TIMEOUT)?.as_ref())
 }
 
 /// Check the proposed project goal before asking the owner to approve it.
@@ -177,7 +182,7 @@ pub fn search(
 }
 
 fn load(root: &Path, selection: Selection<'_>) -> Result<Vec<ReviewedDoc>> {
-    let Some(mut db) = crate::database::project(root, false)? else {
+    let Some(mut db) = open_existing_project(root, ReadOnly, BUSY_TIMEOUT)? else {
         return Ok(Vec::new());
     };
     // Read the schema and rows at the same revision even during the first linked save.
@@ -259,24 +264,28 @@ impl Filters<'_> {
 /// # Errors
 /// Invalid input, unsafe or missing files, revision conflicts or storage failures.
 pub fn save(root: &Path, input: Input) -> WriteResult {
-    save_checked(root, input, |_, _, _| Ok(()))
+    save_checked(root, input, |_, _, _, _| Ok(()))
 }
 
 /// Check the canonical id and replacement Markdown in the write transaction.
+/// The last argument carries only a new or reassigned workflow. Omitting the link
+/// or echoing the stored id preserves the document's history.
 ///
 /// # Errors
 /// As for [`save`]. A failed check also rolls back the write.
 pub fn save_checked(
     root: &Path,
     mut input: Input,
-    check: impl FnOnce(&Transaction<'_>, &str, &str) -> Result<()>,
+    check: impl FnOnce(&Transaction<'_>, &str, &str, Option<i64>) -> Result<()>,
 ) -> WriteResult {
     input.normalize()?;
-    write(root, check, |tx| {
+    write(root, |tx| {
         let previous = storage::editable(tx, &input.id)?;
+        let prior = previous.as_ref().and_then(|doc| doc.workflow_id);
+        let assignment = input.workflow_id.filter(|&run| Some(run) != prior);
         input.validate(&Template::named(seed::list(Some(tx))?, &input.template)?)?;
-        let mut sources = Sources::new(root, true)?;
-        ReviewedDoc::replace(previous.as_ref(), input, &mut sources)
+        let doc = ReviewedDoc::replace(previous.as_ref(), input, &mut Sources::new(root, true)?)?;
+        persist(tx, doc, |tx, id, body| check(tx, id, body, assignment))
     })
 }
 
@@ -299,21 +308,26 @@ pub fn append_checked(
     check: impl FnOnce(&Transaction<'_>, &str, &str) -> Result<()>,
 ) -> WriteResult {
     let id = input::slug(id)?;
-    write(root, check, |tx| {
+    write(root, |tx| {
         let mut doc = storage::editable(tx, id)?.with_context(|| missing(id))?;
         let template = Template::named(seed::list(Some(tx))?, &doc.header.template)?;
         let mut sources = Sources::new(root, !doc.evidence.links.folders.is_empty())?;
         doc.append(&template, body, &mut sources)?;
-        Ok(doc)
+        persist(tx, doc, check)
     })
 }
 
-fn write(
-    root: &Path,
+fn persist(
+    tx: &Transaction<'_>,
+    doc: ReviewedDoc,
     check: impl FnOnce(&Transaction<'_>, &str, &str) -> Result<()>,
-    change: impl FnOnce(&Transaction<'_>) -> Result<ReviewedDoc>,
 ) -> WriteResult {
-    let mut db = crate::database::project(root, true)?.context(
+    storage::put(tx, &doc, check)?;
+    Ok(Markdown { summary: doc.summary(&doc.evidence.hashes)?, body: doc.body })
+}
+
+fn write(root: &Path, change: impl FnOnce(&Transaction<'_>) -> WriteResult) -> WriteResult {
+    let mut db = open_existing_project(root, ReadWrite, BUSY_TIMEOUT)?.context(
         Kind::FailedPrecondition
             .message("missing database. Run `stopslop init` then `stopslop seed`"),
     )?;
@@ -321,9 +335,7 @@ fn write(
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(crate::database_error)?;
     storage::install(&tx)?;
-    let doc = change(&tx)?;
-    storage::put(&tx, &doc, check)?;
-    let saved = Markdown { summary: doc.summary(&doc.evidence.hashes)?, body: doc.body };
+    let saved = change(&tx)?;
     tx.commit().map_err(crate::database_error)?;
     Ok(saved)
 }
@@ -333,7 +345,7 @@ fn write(
 /// # Errors
 /// When an existing database or folder membership cannot be read.
 pub fn stale(root: &Path) -> Result<Vec<Stale>> {
-    match crate::database::project(root, false)? {
+    match open_existing_project(root, ReadOnly, BUSY_TIMEOUT)? {
         Some(db) => stale_in(&db, root),
         None => Ok(Vec::new()),
     }
@@ -369,7 +381,7 @@ pub fn create_template(root: &Path, input: CreateTemplate) -> Result<Template> {
     input.validate()?;
     let template = Template::from_input(input);
     template.validate_starter()?;
-    let db = crate::database::project(root, true)?;
+    let db = open_existing_project(root, ReadWrite, BUSY_TIMEOUT)?;
     seed::create(db.as_ref(), &template)?;
     Ok(template)
 }

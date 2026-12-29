@@ -1,16 +1,16 @@
 use std::path::Path;
 
 use anyhow::Result;
-use arch::{Arch, catalog::Catalog};
+use arch::{Arch, PinPolicy, catalog::Catalog};
 use clap::Subcommand;
 use download::Cache;
 use host::Trust;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use spec::DigestMap;
+use spec::{Lock, Stored as _};
 
 use crate::{
-    Output, add, catalog, check, dependencies, describe::Descriptions, format, gaps::Gaps, lock,
+    Output, add, catalog, check, dependencies, describe::Descriptions, format, gaps::Gaps,
     overview::Overview, place::Placement, upgrade,
 };
 
@@ -64,7 +64,7 @@ pub enum Command {
     ///
     /// Try `stopslop add python go nesting`.
     ///
-    /// Apply a rule to files or layers in the spec to run it. An unlocked spec stays unlocked.
+    /// Apply rules to files or layers in the spec. Only a previously matching lock is refreshed.
     Add {
         /// Names from `stopslop catalog`.
         #[arg(required = true)]
@@ -82,7 +82,7 @@ pub enum Command {
         #[serde(default)]
         export: bool,
     },
-    /// Write stopslop.spec in the one form it has, and lock it again: what it says stays as it is.
+    /// Format stopslop.spec. Refresh the lock only if formatting changes the file.
     Fmt {},
     /// Have stopslop.spec name the rules and languages of the release this program is of, and lock it.
     #[schemars(extend("decision" = true))]
@@ -122,18 +122,18 @@ impl Command {
             Self::Describe { names } => {
                 Output::Descriptions(Descriptions::of(directory, cache, names)?)
             }
-            Self::Add { names } => Output::Addition(add::add(&mut open()?, names)?),
+            Self::Add { names } => Output::Addition(add::add(&open()?, names)?),
             Self::Lock { update, export } => {
-                let arch = open()?;
-                if *update {
-                    arch.save(&arch.pin(&DigestMap::default())?)?;
+                let policy = if *update { PinPolicy::Refresh } else { PinPolicy::Preserve };
+                arch::lock(&open()?, policy, *export)?;
+                Output::Message(if *export {
+                    format!("locked and exported {}", Lock::FILE)
                 } else {
-                    lock::relock(&arch)?;
-                }
-                Output::Message(if *export { lock::export(&arch)? } else { "locked".to_owned() })
+                    "locked".to_owned()
+                })
             }
             Self::Upgrade {} => Output::Message(upgrade::upgrade(directory, cache)?),
-            Self::Fmt {} => Output::Message(format::format(&mut open()?)?),
+            Self::Fmt {} => Output::Message(format::format(&open()?)?),
         })
     }
 }

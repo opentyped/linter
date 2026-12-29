@@ -94,23 +94,33 @@
             nativeBuildInputs = [ pkgs.jq ];
             url = "https://github.com/opentyped/stopslop/releases/download/v${version}";
           } ''
-            mkdir "$out" && cd ${self}/domain
+            set -eo pipefail
+            mkdir "$out"
+            cd ${self}/domain
             for dir in parsing/packs/*; do
               name=$(basename "$dir")
               cp "${modules}/$name.wasm" "$out/pack-$name.wasm"
             done
             sha() { sha256sum "$1" | cut -d' ' -f1; }
-            # The file called $1 in an example.
-            file() { awk -v of="-- $1 --" '/^-- .* --$/ { on = $0 == of; next } on' "$2"; }
+            # A named file can be empty, but its marker must be present.
+            file() {
+              awk -v marker="-- $1 --" '
+                /^-- .* --$/ { on = $0 == marker; if (on) seen = 1; next }
+                on { print }
+                END { if (!seen) { print FILENAME ": missing " marker > "/dev/stderr"; exit 1 } }
+              ' "$2"
+            }
 
             rule() {
               name=$(basename "$2")
               cp "${modules}/$name.wasm" "$out/rule-$name.wasm"
+              about=$(sed -n '/^\/\/!/!q; s/^\/\/! \{0,1\}//p' "$2/lib.rs")
+              spec=$(file stopslop/stopslop.spec "$2/example.txt" | sed '/^\(language\|rule\) /d' | sed '/./,$!d')
+              findings=$(file findings "$2/example.txt")
+              digest=$(sha "$out/rule-$name.wasm")
               jq -n --arg name "$name" --arg subject "$1" \
-                --arg about "$(sed -n '/^\/\/!/!q; s/^\/\/! \{0,1\}//p' "$2/lib.rs")" \
-                --arg spec "$(file stopslop/stopslop.spec "$2/example.txt" | sed '/^\(language\|rule\) /d' | sed '/./,$!d')" \
-                --arg findings "$(file findings "$2/example.txt")" \
-                --arg url "$url/rule-$name.wasm" --arg sha256 "$(sha $out/rule-$name.wasm)" \
+                --arg about "$about" --arg spec "$spec" --arg findings "$findings" \
+                --arg url "$url/rule-$name.wasm" --arg sha256 "$digest" \
                 '{ $name, $subject, $about, example: { $spec, $findings }, $url, $sha256 }'
             }
 
@@ -119,19 +129,24 @@
               name=$(basename "$1" .toml)
               pack=$(sed -n 's/^module = ".*\/release\/\(.*\)"$/\1/p' "$1")
               if [ -n "$pack" ]; then
-                sed "s|^module = \".*/release/$pack\"$|module = \"$url/pack-$pack\"\nsha256 = \"$(sha $out/pack-$pack)\"|" "$1"
+                pack_digest=$(sha "$out/pack-$pack")
+                sed "s|^module = \".*/release/$pack\"$|module = \"$url/pack-$pack\"\nsha256 = \"$pack_digest\"|" "$1"
               else
                 cat "$1"
-              fi > $out/language-$name.toml
-              jq -n --arg name "$name" --rawfile definition $out/language-$name.toml \
-                --arg url "$url/language-$name.toml" --arg sha256 "$(sha $out/language-$name.toml)" \
+              fi > "$out/language-$name.toml"
+              digest=$(sha "$out/language-$name.toml")
+              jq -n --arg name "$name" --rawfile definition "$out/language-$name.toml" \
+                --arg url "$url/language-$name.toml" --arg sha256 "$digest" \
                 '{ $name, subject: "language", $definition, $url, $sha256 }'
             }
 
             {
               # A rule's directory is in the one of what it is about.
-              for it in linting/rules/*/*; do rule $(basename $(dirname $it)) $it; done
-              for it in parsing/languages/*.toml; do language $it; done
+              for it in linting/rules/*/*; do
+                subject=''${it%/*}
+                rule "''${subject##*/}" "$it"
+              done
+              for it in parsing/languages/*.toml; do language "$it"; done
             } | jq -s '{ version: "v${version}", entries: . }' > $out/catalog.json
           '';
         });

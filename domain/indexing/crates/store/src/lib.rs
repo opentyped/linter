@@ -26,7 +26,10 @@ pub use code::{
     Declaration, Declarations, Dependents, Directory, File, Files, Fingerprint, Mention, Mentions,
     Reference, References, declaration, dependents, reference,
 };
-pub use database::{WORKFLOW_DEFINITION, WORKFLOW_ID, check_database, database_error};
+pub use database::{
+    ProjectAccess, WORKFLOW_DEFINITION, WORKFLOW_ID, check_database, database_error,
+    open_existing_project,
+};
 pub use document::Document;
 pub use embedding::Encoder;
 pub use local::init;

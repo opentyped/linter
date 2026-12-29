@@ -83,12 +83,44 @@ fn a_forbidden_import_reports_its_line_until_fixed() -> Result<()> {
     let unrelated = graph(&mut agent, &json!({"path":"reports"}))?;
     assert!(!unrelated.contains("wallet.py:2"), "{unrelated}");
 
+    write(&source, "from db.conn import Conn; from rates.tax import Tax\n")?;
+    let allowed = graph(&mut agent, &json!({"path":"db/conn.py"}))?;
+    assert!(allowed.contains("models/wallet.py:1 -> db/conn.py"), "{allowed}");
+    assert!(allowed.starts_with("Dependency findings: 0 open, 0 excepted\n"), "{allowed}");
+    let forbidden = graph(&mut agent, &json!({"path":"rates/tax.py"}))?;
+    assert!(forbidden.contains("wallet.py:1: `models` uses `rates`"), "{forbidden}");
+
     write(source, ALLOWED)?;
     let fixed = graph(&mut agent, &args)?;
     assert!(fixed.starts_with("Dependency findings: 0 open, 0 excepted\n"), "{fixed}");
     assert!(fixed.contains("models -> db"), "{fixed}");
     assert!(!fixed.contains("models -> rates"), "{fixed}");
     assert!(!fixed.contains("wallet.py:2"), "{fixed}");
+    Ok(())
+}
+
+#[test]
+fn one_group_keeps_every_rejected_import_and_its_waiver() -> Result<()> {
+    let place = project("grouped-imports")?;
+    let mut agent = Agent::at(&place)?;
+    write(place.join("rates/vat.py"), "class Vat:\n    pass\n")?;
+    write(place.join("rates/other.py"), "class Other:\n    pass\n")?;
+    let imports = "from rates.tax import Tax\nfrom rates.vat import Vat\n";
+    for (prefix, expected) in [
+        ("", "1 open, 0 excepted"),
+        ("# stopslop:allow uses -- transitional import\n", "0 open, 1 excepted"),
+    ] {
+        write(place.join(WALLET), format!("{prefix}{imports}"))?;
+        for path in [WALLET, "rates", "rates/tax.py", "rates/vat.py"] {
+            let text = graph(&mut agent, &json!({ "path": path }))?;
+            assert!(
+                text.starts_with(&format!("Dependency findings: {expected}\n")),
+                "{path}: {text}"
+            );
+        }
+        let other = graph(&mut agent, &json!({ "path": "rates/other.py" }))?;
+        assert!(other.starts_with("Dependency findings: 0 open, 0 excepted\n"), "{other}");
+    }
     Ok(())
 }
 

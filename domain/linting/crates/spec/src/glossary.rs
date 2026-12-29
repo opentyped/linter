@@ -2,6 +2,7 @@
 //!
 //! ```kdl
 //! language "https://…/rust.toml"
+//!
 //! rule "uses" "https://…/uses.wasm"
 //! rule "flow" "https://…/flow.wasm"
 //! rule "cycles" "https://…/cycles.wasm"
@@ -10,8 +11,12 @@
 //!
 //! ignore "vendor/**" reason="others wrote it"
 //! tests "**/tests/**"
+//!
+//! connect "apps/stopslop/ui/src/api/http.ts" "apps/stopslop/src/api.rs" via="http"
+//!
 //! flow
 //! cycles "files"
+//! answers
 //!
 //! layer "packages" "packages/*" {
 //!     describe std "generic: they know nothing of this project"
@@ -24,12 +29,17 @@
 //!     layer "models" "src/models" { uses }
 //!     layer "api" "src/api" { uses "models" }
 //! }
-//! answers
 //! ```
 //!
 //! - `language` and `rule` name modules, by a URL or a path from the root. `stopslop add <name>`
 //!   writes these lines. A rule runs programs only when `run` says which.
 //! - `architect "<path>"` is preserved for older specs. Workflows use the project catalog.
+//! - At the top level, `connect "app.ts" "tool.rs" via="cli"` declares a runtime call from
+//!   the first file to the second. A resolved import comes from source code. `uses` grants
+//!   permission without declaring a call. Give two distinct, exact project-relative paths
+//!   with `/` separators. The required `via` names the transport, such as `http` or `cli`,
+//!   and matches `[a-z][a-z0-9_-]{0,31}`. An explicit `rule "connect"` keeps that name
+//!   for the custom rule throughout the spec.
 //! - `layer "<name>" "<path>"…` is a set of directories or files; `*` is one name and `**` any
 //!   number of them. Each directory a path matches is an instance of it: with `"apps/*"`, every
 //!   app is one. Layers nest, and those inside have paths from the instance around them. Those
@@ -54,15 +64,14 @@
 //! - `ignore` leaves files out of everything, beside what Git ignores. `tests` says what more is
 //!   test code as a whole: what a language has its tests in, or marks as one, is known already.
 //!
-//! It defines the architecture. A perfect one is where things can be added and removed, and nothing has
-//! to be modified: so it says where things go, how they have to be and from where they may be used, and
-//! lists nothing of what is there today.
+//! Use layer patterns for files that follow the same rules. When a runtime call crosses a
+//! boundary that imports cannot show, keep its declared paths up to date as files move.
 //!
 //! Whatever is written and means nothing is an error or a finding: a misspelled property, a path
 //! that matches no file, an allowance nothing needs.
 //!
-//! A spec has one form, which `stopslop fmt` writes and `check` asks for: languages, rules, what is left out,
-//! the checks of everything, then the layers, each with the comments above it.
+//! `stopslop fmt` groups languages, rules, scopes, connections, global checks and layers in
+//! that order. Comments stay with the lines they introduce. `check` requires this form.
 //!
 //! `stopslop lock` records the current spec and pins each remote module by its SHA-256.
 //! `stopslop check` refuses a changed spec until it is locked again. It reports all current

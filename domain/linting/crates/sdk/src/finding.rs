@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{collections::BTreeMap, fmt};
 
 use crate::{Line, Path, contract};
 
@@ -10,6 +10,31 @@ pub struct Finding {
     message: String,
     hint: Option<String>,
     firm: bool,
+    references: Option<Vec<u32>>,
+}
+
+/// Report the first rejection in each group and preserve all implicated references.
+/// Start a fresh set for each source file so the reference indices stay local.
+pub struct FindingGroups<'a, K> {
+    found: &'a mut Vec<Finding>,
+    positions: BTreeMap<K, usize>,
+}
+
+impl<'a, K: Ord> FindingGroups<'a, K> {
+    /// Append new groups in the order they are first encountered.
+    pub fn new(found: &'a mut Vec<Finding>) -> Self {
+        Self { found, positions: BTreeMap::new() }
+    }
+
+    /// Keep the first location and message, including for comment and spec exceptions.
+    pub fn record(&mut self, group: K, index: u32, first: impl FnOnce() -> Finding) {
+        let position = self.positions.entry(group).or_insert_with(|| {
+            let position = self.found.len();
+            self.found.push(first());
+            position
+        });
+        self.found[*position].include_reference(index);
+    }
 }
 
 /// Where a finding is.
@@ -26,13 +51,19 @@ impl Finding {
     #[must_use]
     pub fn at(path: &Path, line: impl Into<Option<Line>>, message: impl Into<String>) -> Self {
         let location = Location::At(path.clone(), line.into());
-        Self { location, message: message.into(), hint: None, firm: false }
+        Self { location, message: message.into(), hint: None, firm: false, references: None }
     }
 
     /// Something wrong with what the spec says.
     #[must_use]
     pub fn of_spec(message: impl Into<String>) -> Self {
-        Self { location: Location::Spec, message: message.into(), hint: None, firm: false }
+        Self {
+            location: Location::Spec,
+            message: message.into(),
+            hint: None,
+            firm: false,
+            references: None,
+        }
     }
 
     /// That the spec looks at the paths `glob`, and nothing is there: it would pass whatever the code is.
@@ -71,13 +102,33 @@ impl Finding {
         Self { firm: true, ..self }
     }
 
-    /// As it is sent to Stopslop.
-    pub(crate) fn sent(self) -> contract::Finding {
+    /// Mark a finding as confined to its location, with no incoming references.
+    /// Without this or an attached reference, scoped reports warn that evidence is missing.
+    #[must_use]
+    pub fn local(mut self) -> Self {
+        self.references.get_or_insert_default();
+        self
+    }
+
+    /// Include a rejected reference from the same file. Use the index from
+    /// [`crate::Code::sites`] before filtering or grouping references.
+    pub fn include_reference(&mut self, index: u32) {
+        self.references.get_or_insert_default().push(index);
+    }
+
+    pub(crate) fn sent(self) -> contract::Attribution {
         let (path, line) = match self.location {
             Location::Spec => (SPEC.to_owned(), None),
             Location::At(path, line) => (path.text().to_owned(), line.map(u32::from)),
         };
-        contract::Finding { path, line, message: self.message, hint: self.hint, firm: self.firm }
+        let finding = contract::Finding {
+            path,
+            line,
+            message: self.message,
+            hint: self.hint,
+            firm: self.firm,
+        };
+        contract::Attribution { finding, references: self.references }
     }
 }
 

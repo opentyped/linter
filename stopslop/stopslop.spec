@@ -51,6 +51,11 @@ ignore \
     "domain/indexing/crates/graph/tests/programs/*/**/*.{cs,dart,ex,go,java,js,json,kt,mod,php,py,rs,scala,sol,toml,ts,yaml}" \
     reason="repositories of their own: what languages are tested on"
 
+// Calls across process boundaries have no import for the index to resolve.
+connect "apps/stopslop/ui/src/api/http.ts" "apps/stopslop/src/api.rs" via="http"
+connect "apps/stopslop/vscode/src/cli.ts" "apps/stopslop/src/main.rs" via="cli"
+connect "apps/mcp/src/ui.rs" "apps/stopslop/src/main.rs" via="cli"
+
 rustfmt
 clippy
 
@@ -357,6 +362,14 @@ layer "apps" "apps/*" {
         once length=12
         describe "command-line and server entry points"
         uses
+        layer "setup" "project.rs" {
+            describe entrypoint "initializes local project storage and seeds defaults"
+            uses
+        }
+        layer "http" "api" "api.rs" {
+            describe entrypoint "serves the local HTTP API and web application"
+            uses "setup"
+        }
     }
     layer "vscode" "vscode" {
         once length=12
@@ -563,7 +576,7 @@ layer "apps" "apps/*" {
             uses "api" "theme" "navigation" "components" "store" "pages" "shell"
         }
         layer "build" "*.ts" "*.js" "*.mjs" "*.json" "index.html" ".gitignore" ".prettierignore" {
-            describe "client generation, build and development configuration"
+            describe entrypoint "client generation, build and development configuration"
             uses "api"
         }
     }
@@ -572,7 +585,9 @@ layer "apps" "apps/*" {
         once length=12
         describe "agent plugin metadata, server command and guide packaging"
         tree {
-            file "plugin.json" "mcp.json" "package.py" required=#true
+            file "plugin.json" required=#true
+            file "mcp.json" required=#true
+            file "package.py" required=#true
         }
     }
 }

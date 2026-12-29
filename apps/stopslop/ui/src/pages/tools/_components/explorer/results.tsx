@@ -13,6 +13,9 @@ import { toolLabel } from '@/api/tools';
 import { Path } from './location';
 import * as S from './styles';
 
+// The three batch operations share Navigation.targets.maxItems in the public API.
+export const targetLimit = 25;
+
 type Navigation = { selected: string[]; toggle: (target: string) => void; go: Go };
 type RowProps = Navigation & { item: Item; active?: boolean; folder?: string };
 
@@ -44,6 +47,11 @@ function CopyTarget({ target }: { target: string }) {
   );
 }
 
+function checkbox(target: string, selected: string[]) {
+  const checked = selected.includes(target);
+  return { checked, disabled: !checked && selected.length >= targetLimit };
+}
+
 function Signature({ item, selected, toggle, go, active, folder }: RowProps) {
   const { target, label, role } = item;
   const directory = role === 'directory';
@@ -59,7 +67,7 @@ function Signature({ item, selected, toggle, go, active, folder }: RowProps) {
         <input
           type="checkbox"
           aria-label={`Select ${target}`}
-          checked={selected.includes(target)}
+          {...checkbox(target, selected)}
           onChange={() => {
             toggle(target);
           }}

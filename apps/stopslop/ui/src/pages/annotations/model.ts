@@ -1,8 +1,13 @@
 import { trackedIssue, validLine } from '@/_components/path/model';
-import { type Annotation, type AnnotationInput, createAnnotation, putAnnotation } from '@/api/http';
+import {
+  type Annotation as SavedAnnotation,
+  type AnnotationInput,
+  createAnnotation,
+  putAnnotation,
+} from '@/api/http';
 import { sourceRevisionParam } from '@/api/routes';
 
-export type { Annotation };
+export type Annotation = SavedAnnotation & { unavailable?: boolean };
 
 export type Mode = 'workspace' | 'read' | 'save' | 'delete';
 

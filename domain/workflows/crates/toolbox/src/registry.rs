@@ -223,9 +223,14 @@ impl Toolbox {
             }
             Family::Workflow => {
                 let query: Question = tool.decode(arguments)?;
-                if let Question::WorkflowMark { run, position, .. } = &query {
-                    target.run = Some(*run);
-                    target.position = i64::try_from(*position).ok();
+                match &query {
+                    Question::WorkflowMark { run, position, .. } => {
+                        target.run = Some(*run);
+                        target.position = i64::try_from(*position).ok();
+                    }
+                    Question::WorkflowApply(apply) => target.run = Some(apply.run),
+                    Question::WorkflowStatus { run } => target.run = *run,
+                    Question::WorkflowStart(_) => {}
                 }
                 let answer = query.answer(directory)?;
                 target.link(&answer);

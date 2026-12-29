@@ -1,11 +1,13 @@
 //! Source annotations shared by the terminal and tool registry.
 use crate::tool::MOST_BYTES;
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use error::Kind;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use store::annotations::{self, Annotation, AnnotationFilter, AnnotationTarget, Draft, Scope};
+use store::annotations::{
+    self, Annotation, AnnotationFilter, AnnotationTarget, Availability, Draft, Scope,
+};
 
 /// Read, save or delete notes on lines, files or directories.
 #[derive(Deserialize, JsonSchema, clap::Subcommand)]
@@ -35,6 +37,9 @@ pub enum Annotations {
         #[arg(long)]
         #[schemars(range(min = 1))]
         workflow_id: Option<i64>,
+        /// List active notes by default. Select unavailable to recover notes outside the source tree.
+        #[arg(long, value_enum)]
+        availability: Option<Availability>,
         /// Match changed or unchanged targets.
         #[arg(long, num_args = 0..=1, default_missing_value = "true")]
         stale: Option<bool>,
@@ -106,21 +111,36 @@ impl Annotations {
                 scope: Some(scope),
                 group: None,
                 workflow_id: None,
+                availability: None,
                 stale: None,
                 offset: None,
             } => AnnotationTarget::read(root, path, scope).map(AnnotationReply::Target),
             Self::Read { scope: Some(_), .. } => Err(Kind::InvalidArgument
                 .message("to preview a target supply only path and scope")
                 .into()),
-            Self::Read { id, path, group, workflow_id, stale, offset, scope: None } => {
+            Self::Read {
+                id: Some(id),
+                path: None,
+                scope: None,
+                group: None,
+                workflow_id: None,
+                availability: None,
+                stale: None,
+                offset: None,
+            } => Annotation::read(root, id).map(AnnotationReply::Item),
+            Self::Read { id: Some(_), .. } => Err(Kind::InvalidArgument
+                .message("annotation id cannot be combined with filters or offset")
+                .into()),
+            Self::Read { path, group, workflow_id, availability, stale, offset, .. } => {
                 let filters = AnnotationFilter {
                     path: path.as_deref(),
                     group: group.as_deref(),
                     workflow_id,
+                    availability: availability.unwrap_or_default(),
                     stale,
                     ..Default::default()
                 };
-                read(root, id, &filters, offset)
+                page(root, &filters, offset)
             }
             Self::Save(input) => {
                 workflow::annotations::save(root, &input).map(AnnotationReply::Item)
@@ -133,24 +153,11 @@ impl Annotations {
     }
 }
 
-fn read(
+fn page(
     root: &Path,
-    id: Option<i64>,
     filters: &AnnotationFilter<'_>,
     offset: Option<usize>,
 ) -> Result<AnnotationReply> {
-    if let Some(id) = id {
-        ensure!(
-            filters.path.is_none()
-                && filters.group.is_none()
-                && filters.workflow_id.is_none()
-                && filters.stale.is_none()
-                && offset.is_none(),
-            Kind::InvalidArgument
-                .message("annotation id cannot be combined with filters or offset")
-        );
-        return Annotation::read(root, id).map(AnnotationReply::Item);
-    }
     let list = annotations::list(root, filters)?;
     let offset = offset.unwrap_or_default();
     let mut annotations = list.annotations;

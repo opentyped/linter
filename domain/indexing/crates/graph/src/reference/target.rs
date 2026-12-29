@@ -20,8 +20,10 @@ pub enum Target {
     },
     /// A file of the project, and no declaration in it.
     File {
-        /// Which.
+        /// The file named by the caller.
         file: FileId,
+        /// The implementation file when all possible overloads are declared together.
+        defined: Option<FileId>,
         /// What it passes on from outside the project, where it does: one of these.
         origins: Vec<Origin>,
     },

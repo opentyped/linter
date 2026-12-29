@@ -35,7 +35,13 @@ fn target(request: &Request, port: u16) -> Result<Uri, Error> {
         path = rest;
     }
     // A query must never silently turn a miss into a write.
-    let path = uri.query().map_or_else(|| path.to_owned(), |q| format!("{path}%3F{q}"));
+    let path = match uri.query() {
+        Some(query) if request.method() == Method::GET && path == "/api/annotations" => {
+            format!("{path}?{query}")
+        }
+        Some(query) => format!("{path}%3F{query}"),
+        None => path.to_owned(),
+    };
     path.parse().map_err(|cause| {
         Error(
             Failure::invalid_argument("invalid request target")

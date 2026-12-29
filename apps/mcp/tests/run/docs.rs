@@ -518,7 +518,9 @@ fn folder_review_skips_local_database_state_even_without_git_ignores() -> Result
     write(place.join(".gitignore"), "")?;
     write(place.join("stopslop/.gitignore"), "")?;
     write(place.join("stopslop/stopslop.db.apply"), "")?;
-    write(place.join("stopslop/stopslop.db.proposal.53.tmp"), "draft")?;
+    for draft in ["stopslop.db.proposal.53.tmp", "stopslop.spec.tmp", "stopslop.lock.tmp"] {
+        write(place.join("stopslop").join(draft), "draft")?;
+    }
     let mut agent = Agent::at(&place)?;
     for file in [
         "stopslop.db",
@@ -527,6 +529,8 @@ fn folder_review_skips_local_database_state_even_without_git_ignores() -> Result
         "stopslop.db-journal",
         "stopslop.db.apply",
         "stopslop.db.proposal.53.tmp",
+        "stopslop.spec.tmp",
+        "stopslop.lock.tmp",
     ] {
         let mut explicit = note();
         explicit["files"] = json!([format!("stopslop/{file}")]);
@@ -539,6 +543,8 @@ fn folder_review_skips_local_database_state_even_without_git_ignores() -> Result
     let input = json!({"id":"review","template":"process","folders":["."],"body":PROCESS});
     agent.reply("docs_save", &input)?;
     write(place.join("stopslop/stopslop.db.proposal.53.tmp"), "other")?;
+    write(place.join("stopslop/stopslop.spec.tmp"), "later")?;
+    remove_file(place.join("stopslop/stopslop.lock.tmp"))?;
     let read = json!({"id":"review"});
     assert_eq!(agent.reply("docs_read", &read)?["stale"], false);
     write(place.join("stopslop/stopslop.db_helpers.py"), "pass")?;

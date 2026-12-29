@@ -1,5 +1,10 @@
 //! Reconcile the discovery record with the working tree and the evidence it cites.
-use crate::{definition::identifier, design::ANNOTATIONS, setup};
+use crate::{
+    Task,
+    definition::identifier,
+    design::{ANNOTATIONS, DISCOVERY},
+    setup,
+};
 use anyhow::{Context as _, Result, bail, ensure};
 use error::Error;
 use hash::Sha256;
@@ -43,13 +48,14 @@ Range: orders/refund.rs:18-21
 Report: A $60 refund succeeds against $40. Check the balance before issuing credit.
 ```";
 
-pub(super) fn instructions(mode: &str, task: &str) -> &'static str {
-    match (mode, task) {
-        ("full", ANNOTATIONS) => NOTES,
-        ("full", setup::REPORT) => FULL,
-        ("plan", setup::REPORT) => PLAN,
-        _ => "",
-    }
+pub(super) fn add_instructions(name: &str, mode: &str, task: &mut Task) {
+    let record = match (name, mode, task.id.as_str()) {
+        (DISCOVERY, "full", ANNOTATIONS) => NOTES,
+        (DISCOVERY, "full", setup::REPORT) => FULL,
+        (DISCOVERY, "plan", setup::REPORT) => PLAN,
+        _ => return,
+    };
+    task.goal.push_str(record);
 }
 
 fn invalid(message: impl Into<String>) -> Error {
@@ -63,7 +69,25 @@ fn field<'a>(line: Option<&'a str>, label: &str) -> Result<&'a str> {
         .with_context(|| invalid(format!("expected {label} followed by a value")))
 }
 
-pub(super) fn report(note: &str) -> Result<()> {
+// A full review cites the earlier annotation record. Plans carry evidence in the report.
+pub(super) fn submission(
+    mode: &str,
+    task: &str,
+    note: &str,
+    finished: bool,
+) -> Result<Option<&'static str>> {
+    if mode == "full" && task == setup::REPORT {
+        report(note)?;
+    }
+    let required = finished || matches!(task, ANNOTATIONS | setup::REPORT);
+    Ok(match mode {
+        "full" => required.then_some(ANNOTATIONS),
+        "plan" => required.then_some(setup::REPORT),
+        _ => None,
+    })
+}
+
+fn report(note: &str) -> Result<()> {
     let mut lines = note.trim().lines();
     ensure!(
         lines.next() == Some("Evidence: change/annotations"),

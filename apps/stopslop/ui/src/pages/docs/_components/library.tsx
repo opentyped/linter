@@ -45,7 +45,8 @@ export function Library({
   const scoped = run ? documents.filter((doc) => doc.workflow_id === run) : documents;
   const review = scoped.filter((doc) => doc.stale);
   const visible = stale ? review : scoped;
-  const search = useSearch(docsSearch, visible, stale, run, saving);
+  const status = stale ? 'review' : 'all';
+  const search = useSearch(docsSearch, visible, status, run, saving);
   const hasGoal = documents.some((doc) => doc.id === 'goal');
   const choices = templates.filter(
     ({ id }) => id !== workflowTemplate && !(hasGoal && id === 'goal'),
@@ -60,8 +61,10 @@ export function Library({
           <StatusFilter
             all={scoped.length}
             count={review.length}
-            stale={stale}
-            setStale={setStale}
+            status={status}
+            setStatus={(value) => {
+              setStale(value === 'review');
+            }}
           />
         )}
       </Filters>

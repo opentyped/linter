@@ -5,11 +5,13 @@ use std::collections::HashSet;
 use anyhow::{Result, ensure};
 use error::Kind as FailureKind;
 use graph::Kind;
-use source::Root;
+
 use store::{Declaration, Directory, File};
 
-use super::Item;
+use super::{Item, text::Reader};
 use crate::Index;
+
+const MAX_OFFSET: usize = 100_000;
 
 pub(super) fn page(
     index: &Index,
@@ -22,10 +24,18 @@ pub(super) fn page(
         (1..=100).contains(&count),
         FailureKind::InvalidArgument.message("limit must be 1–100")
     );
-    ensure!(start <= 100_000, FailureKind::InvalidArgument.message("narrow the search scope"));
-    let (hits, incomplete) = answer(index, query, within, start + count + 1)?;
+    ensure!(start <= MAX_OFFSET, FailureKind::InvalidArgument.message("narrow the search scope"));
+    // Navigation targets stay repository-relative even when launched in a subdirectory.
+    let directory = index.root().to_owned();
+    let root = source::Root { here: directory.clone(), directory };
+    let scope = root.path(within.unwrap_or_default())?;
+    let (hits, incomplete) = answer(index, query, &scope, start, start + count + 1)?;
     let mut page = super::Page::new(hits, start, count, 6000);
-    if incomplete {
+    if page.next.is_some_and(|offset| offset > MAX_OFFSET) {
+        page.next = None;
+        page.notice =
+            Some("Search reached the last supported offset. Narrow the query or use within.");
+    } else if incomplete {
         page.notice = Some(
             "Literal search skipped large files or reached its scan limit. Use within to narrow the search.",
         );
@@ -33,20 +43,15 @@ pub(super) fn page(
     Ok(page)
 }
 
-fn scope_path(path: &str) -> &str {
-    let scope = path.trim_start_matches("./").trim_end_matches('/');
-    if scope == "." { "" } else { scope }
-}
-
 fn answer(
     index: &Index,
     query: &str,
-    within: Option<&str>,
+    scope: &str,
+    start: usize,
     limit: usize,
 ) -> Result<(Vec<Item>, bool)> {
     let query = query.trim().trim_start_matches("./");
     ensure!(!query.is_empty(), FailureKind::InvalidArgument.message("provide a search query"));
-    let scope = scope_path(within.unwrap_or(""));
     let directory = Directory::from(scope.to_owned());
     if query.contains(['.', ':', '/']) {
         let found = index.store.declarations().find_named(&query.replace("::", "."), &directory)?;
@@ -57,26 +62,29 @@ fn answer(
     let lower = query.to_lowercase();
     let normalized = rank::normalize(&lower);
     let files = index.store.files().find_under(&directory)?;
-    let count = limit.max(64);
+    let selector = rank::selector(query, &normalized);
+    let startup = !selector && rank::startup(&normalized);
+    let count = if selector { limit } else { limit.max(rank::PREFIX) };
     let mut hits = names(index, query, scope, count)?;
     hits.extend(path_matches(&files, &lower));
-    let startup = rank::startup(&normalized);
     if startup {
         hits.extend(programs(index, scope, &normalized)?);
         if normalized != lower {
             hits.extend(names(index, &normalized, scope, count)?);
         }
     }
-    let selector = !startup && rank::selector(query);
+    let rerank = !selector && start < rank::PREFIX && !hits.is_empty();
     let (lines, incomplete) = if hits.is_empty() && !rank::question(&lower) {
-        literal(&index.root, &files, &lower, count)?
+        Reader::scan(&index.root.directory).literal(&files, &lower, limit.max(64))?
     } else {
         (vec![], false)
     };
-    // A subtree filter may discard the first matches from the global index.
-    let window = if scope.is_empty() { count } else { 2000 };
-    let related = if selector { vec![] } else { index.about(&normalized, window)? };
-    Ok((rank::merge(&normalized, scope, hits, lines, &related), incomplete))
+    hits.extend(lines.into_iter().map(|line| (2, line)));
+    let related = |window| {
+        if selector { Ok(vec![]) } else { index.about(&normalized, window) }
+    };
+    let ranking = rank::Ranking { query: &normalized, scope, rerank };
+    Ok((ranking.merge(hits, limit, related)?, incomplete))
 }
 
 fn programs(index: &Index, scope: &str, query: &str) -> Result<Vec<(u8, Item)>> {
@@ -190,59 +198,20 @@ fn qualified(index: &Index, name: &str, scope: &str) -> Result<Vec<(u8, Item)>> 
     Ok(matches.map(|d| (0, Item::declaration(d, "match"))).collect())
 }
 
-/// Search only indexed text, including files without a parser. Bound cold reads on a miss.
-fn literal(root: &Root, files: &[File], query: &str, limit: usize) -> Result<(Vec<Item>, bool)> {
-    let mut scan = super::text::Reader::scan(&root.directory);
-    let mut items = Vec::new();
-    for (i, file) in files.iter().enumerate() {
-        if items.len() >= limit {
-            break;
-        }
-        if i >= 2048 || scan.exhausted() {
-            return Ok((items, true));
-        }
-        if let Some(text) = scan.read(&file.path)? {
-            items.extend(lines(file, &text, query, limit - items.len()));
-        }
-    }
-    Ok((items, scan.incomplete()))
-}
-
-fn lines(file: &File, text: &str, query: &str, limit: usize) -> Vec<Item> {
-    if !text.to_lowercase().contains(query) {
-        return vec![];
-    }
-    let matches = (1_u32..)
-        .zip(text.lines())
-        .filter(|(_, raw)| raw.to_lowercase().contains(query))
-        .take(limit);
-    matches
-        .map(|(line, raw)| Item {
-            path: file.path.clone(),
-            target: format!("{}:{line}", file.path),
-            label: raw.trim().chars().take(160).collect(),
-            role: "match".into(),
-            source: None,
-            revision: None,
-            annotations: Vec::new(),
-            end_line: None,
-            line: Some(line),
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{File, Root, literal};
+    use super::{File, Reader};
     use anyhow::{Context as _, Result};
     use error::{Error as Failure, Kind};
 
     #[test]
     fn missing_indexed_file_fails_literal_search() -> Result<()> {
         let directory = std::env::current_dir()?;
-        let root = Root { here: directory.clone(), directory };
         let file = File { path: "missing-indexed-file.txt".into(), language: None, test: false };
-        let error = literal(&root, &[file], "query", 5).err().context("expected a read error")?;
+        let error = Reader::scan(&directory)
+            .literal(&[file], "query", 5)
+            .err()
+            .context("expected a read error")?;
         assert!(error.is::<std::io::Error>());
         let failure = Failure::from(error);
         assert_eq!(failure.kind, Kind::NotFound);

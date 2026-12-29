@@ -60,6 +60,7 @@ model2vec-rs = { version = "0.6.1", default-features = false, features = ["fancy
 notify = "8.2"
 nodejs-semver = "8.0.1"
 rusqlite = { version = "0.40.1", features = ["bundled"] }
+same-file = "1"
 sea-query = { version = "1.0.2", default-features = false, features = ["backend-sqlite", "derive"] }
 semver = "1"
 # The same as JSON Schema: what an agent is told a question takes.

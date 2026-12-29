@@ -50,16 +50,16 @@ fi
 tar -xzf "$archive" stopslop mcp
 chmod 755 stopslop mcp
 cli=$(./stopslop --version)
+server=$(./mcp --version)
 actual=${cli#stopslop }
-[ "$(./mcp --version)" = "mcp $actual" ] || fail "CLI and server versions differ"
+[ "$server" = "mcp $actual" ] || fail "CLI and server versions differ"
 if [ -n "$version" ] && [ "$version" != "v$actual" ]; then
   fail "Expected $version, got v$actual"
 fi
 
-for program in stopslop mcp; do
-  if [ -d "$bin/$program" ]; then
-    fail "$bin/$program is a directory"
-  fi
+for path in "$bin/stopslop" "$bin/mcp"; do
+  [ ! -L "$path" ] || fail "$path is a symbolic link"
+  [ ! -e "$path" ] || [ -f "$path" ] || fail "$path is not a regular file"
 done
 mv -f stopslop mcp "$bin/"
 echo "Installed stopslop and mcp v$actual in $bin"

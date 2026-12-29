@@ -7,10 +7,13 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { paint } from '@/theme';
 
 import { Diagram } from './rows';
-import { direction, flow, type Unit, type View } from './units';
+import { direction, flow, type Parent, type Unit, type View } from './units';
 
 type Props = {
   visible: Unit[];
+  parents: Parent[];
+  unresolved: boolean;
+  onOpen: (path: Parent[]) => void;
   colors: Map<string, string>;
   unit?: Unit;
   onSelect: (path: string, view: View) => void;
@@ -27,7 +30,17 @@ function neighbors(unit?: Unit) {
   return links;
 }
 
-export function Levels({ visible, unit, colors, onSelect, children }: Props) {
+export function Levels({
+  visible,
+  unit,
+  parents,
+  unresolved,
+  onOpen,
+  colors,
+  onSelect,
+  children,
+}: Props) {
+  const diagram = usePlace(parents);
   const [preview, show] = useState<string>();
   const active = unit ?? visible.find((item) => item.key === preview);
   const links = neighbors(active);
@@ -50,20 +63,40 @@ export function Levels({ visible, unit, colors, onSelect, children }: Props) {
       pick(unit);
     });
   return (
-    <Diagram aria-label="Dependency levels">
+    <Diagram ref={diagram} aria-label="Dependency levels">
+      {unresolved && (
+        <div role="alert">This level is missing or ambiguous. Choose a unit to open.</div>
+      )}
+      {!!parents.length && <Breadcrumbs {...{ parents, onOpen }} />}
       {shown.length ? (
         <>
           <Guide {...{ active, shown, reset }} />
-          <Ranks shown={shown}>
+          <Ranks key={parents.length} shown={shown}>
             {(item) => (
-              <Node
-                key={item.key}
-                {...{ item, active, pick, show }}
-                hue={colors.get(item.layer)}
-                selected={unit}
-                ref={unit === item ? selected : undefined}
-                relation={links.get(item) ?? inactive}
-              />
+              <div className="unit" key={item.key}>
+                <Node
+                  {...{ item, active, pick, show }}
+                  hue={colors.get(item.layer)}
+                  selected={unit}
+                  ref={unit === item ? selected : undefined}
+                  relation={links.get(item) ?? inactive}
+                />
+                {item.parts.length > 0 && (
+                  <button
+                    className="open"
+                    type="button"
+                    data-key={item.key}
+                    aria-label={`Open ${item.label}`}
+                    title={`Open ${item.label}`}
+                    onClick={() => {
+                      show(undefined);
+                      onOpen([...parents, item]);
+                    }}
+                  >
+                    Open
+                  </button>
+                )}
+              </div>
             )}
           </Ranks>
         </>
@@ -72,6 +105,51 @@ export function Levels({ visible, unit, colors, onSelect, children }: Props) {
       )}
     </Diagram>
   );
+}
+
+function Breadcrumbs({ parents, onOpen }: Pick<Props, 'parents' | 'onOpen'>) {
+  return (
+    <nav aria-label="Levels breadcrumb">
+      {['All levels', ...parents.map((item) => item.label)].map((name, depth) =>
+        depth === parents.length ? (
+          <span key={depth} aria-current="page" tabIndex={-1} title={name}>
+            {name}
+          </span>
+        ) : (
+          <button
+            key={depth}
+            type="button"
+            aria-label={name}
+            title={name}
+            onClick={() => {
+              onOpen(parents.slice(0, depth));
+            }}
+          >
+            {name}
+          </button>
+        ),
+      )}
+    </nav>
+  );
+}
+
+function usePlace(parents: Parent[]) {
+  const diagram = useRef<HTMLElement>(null);
+  const previous = useRef(parents);
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = parents;
+    const root = diagram.current;
+    if (!root) return;
+    const current = root.querySelector<HTMLElement>('[aria-current]');
+    current?.scrollIntoView({ block: 'nearest', inline: 'end' });
+    if (before.length === parents.length) return;
+    const opener = before[parents.length];
+    const buttons = root.querySelectorAll<HTMLButtonElement>('.open');
+    const target = [...buttons].find((button) => button.dataset.key === opener?.key);
+    (target ?? current)?.focus();
+  }, [parents]);
+  return diagram;
 }
 
 function Ranks({ shown, children }: { shown: Unit[]; children: (item: Unit) => ReactNode }) {
@@ -97,20 +175,27 @@ function Ranks({ shown, children }: { shown: Unit[]; children: (item: Unit) => R
   );
 }
 
+function count(items: Unit[], shown: Set<Unit>) {
+  const hidden = items.filter((item) => !shown.has(item)).length;
+  return hidden ? `${items.length} (${hidden} hidden)` : items.length;
+}
+
 function Guide({ active, shown, reset }: { active?: Unit; shown: Unit[]; reset?: () => void }) {
-  if (active)
+  if (active) {
+    const visible = new Set(shown);
     return (
       <header>
         <strong>{active.label}</strong>
         <span className="usedBy">
-          {direction.usedBy} {active.usedBy.length}
+          {direction.usedBy} {count(active.usedBy, visible)}
         </span>
         <span className="uses">
-          {direction.uses} {active.uses.length}
+          {direction.uses} {count(active.uses, visible)}
         </span>
         {reset && <Button onClick={reset}>All units</Button>}
       </header>
     );
+  }
   const warnings = new Set(shown.flatMap((item) => item.uses.map((to) => flow(item, to))));
   return (
     <header>
@@ -165,7 +250,7 @@ function Node({ item, active, selected, hue, relation, show, pick, ref }: NodePr
   return (
     <button
       ref={ref}
-      className={relation}
+      className={`trace ${relation}`}
       type="button"
       title={!link && item.label !== item.name ? `${item.label}\n${title}` : title}
       aria-label={item.label}

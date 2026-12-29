@@ -76,8 +76,8 @@ function validFinding(finding: Problem | null) {
   );
 }
 
-function readReport(report: Pick<Schema['Report'], 'findings' | 'unasked'> | null) {
-  const { findings, unasked } = report ?? {};
+function readReport(report: Pick<Schema['Report'], 'findings' | 'unasked'>) {
+  const { findings, unasked } = report;
   if (!Array.isArray(findings) || !findings.every(validFinding))
     throw new Error('Invalid findings in check report');
   if (!Array.isArray(unasked) || !unasked.every((rule) => typeof rule === 'string'))

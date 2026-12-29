@@ -364,7 +364,7 @@ impl Declarations<'_> {
                 graph.signature(node).into(),
                 u32::from(node.syntax.lines.first).into(),
                 u32::from(node.syntax.lines.last).into(),
-                u32::from(node.syntax.lead).into(),
+                u32::from(node.syntax.source.lead).into(),
                 node.test.into(),
                 is_implementing(node).into(),
                 crate::document::entry(graph, node).into(),

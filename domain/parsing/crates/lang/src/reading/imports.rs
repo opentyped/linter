@@ -9,8 +9,9 @@ use crate::{
     definition::{Capture, ModuleSystem, modules::Naming},
     text::{Text, point},
     unit::{
-        Name,
-        import::{Binding, Items},
+        Location, Name,
+        import::{Binding, ImportSource, Items},
+        piece::Shape,
     },
 };
 
@@ -23,6 +24,9 @@ pub(crate) fn imports(
     declarations: &Declarations,
     test_code: &Spans,
 ) -> Vec<Import> {
+    let comments = matches.captured(Capture::Shape(Shape::Comment));
+    let code = text.without_comments(comments.map(|(_, node)| node));
+    let text = Text { text: &code };
     let all = matches.captured(Capture::Import);
     all.flat_map(|found| import(definition, text, found, declarations, test_code)).collect()
 }
@@ -37,16 +41,17 @@ fn import(
     test_code: &Spans,
 ) -> Vec<Import> {
     let modules = &definition.modules;
-    let written = definition.query.unmarked(&text.flat(node)).to_owned();
     let (out, read): (Vec<_>, Vec<_>) =
-        Specifier::read(&written, modules).into_iter().partition(|one| {
+        Specifier::read(definition, text, node).into_iter().partition(|one| {
             one.alias.as_ref().is_some_and(|name| modules.spelling.all.contains(name))
         });
     let selection = Selection::of(modules, text, one, &out);
     let declaration = declarations.around(node);
+    let path = Location::new(point(node), node.end_byte());
+    let selected = one.get(Capture::Name).map(|name| Location::new(point(name), name.end_byte()));
     let import = |specifier: Specifier| Import {
         declaration,
-        point: point(node),
+        source: ImportSource { path, selected: selected.unwrap_or(specifier.selected) },
         binds: selection.binds(modules, &specifier),
         name: Name {
             text: specifier.path,
@@ -76,6 +81,7 @@ fn scope(text: Text, one: &Match) -> Option<String> {
 struct Specifier {
     /// The path, without the joint it starts with where it is rooted.
     path: String,
+    selected: Location,
     /// The name the text gives it: `d` of `c as d`.
     alias: Option<String>,
     /// Whether it is from the root: `::a`.
@@ -85,25 +91,43 @@ struct Specifier {
 }
 
 impl Specifier {
-    /// Every one `text` imports, as `modules` writes them: `a::{b, c as d}` is `a::b` and `a::c`.
-    fn read(text: &str, modules: &ModuleSystem) -> Vec<Self> {
-        let text = modules
-            .spelling
-            .keyword
-            .as_ref()
-            .and_then(|word| text.strip_prefix(word.as_str()))
-            .unwrap_or(text);
+    /// Every path in the captured import, for example `a::{b, c as d}` is `a::b` and `a::c`.
+    fn read(definition: &Definition, text: Text, node: Node) -> Vec<Self> {
+        let modules = &definition.modules;
+        let written = text.text(node);
+        let after_keyword = |word: &str| {
+            let rest = written.strip_prefix(word.trim_end())?;
+            (!word.ends_with(' ') || rest.starts_with(char::is_whitespace)).then_some(rest)
+        };
+        let body = modules.spelling.keyword.as_deref().and_then(after_keyword).unwrap_or(written);
+        let embedded = modules.spelling.groups.is_some() || !modules.spelling.alias.is_empty();
         let mut paths = Vec::new();
+        let mut add = |path: &str, part: &str, end: usize| {
+            let flat = text::flat(path);
+            let path = definition.query.unmarked(&flat);
+            let selected = if embedded {
+                // Use the first token after the final separator, before any alias.
+                let last = part.rsplit(modules.separator.as_str()).next().unwrap_or(part);
+                let start = end - last.trim_start().len();
+                node.descendant_for_byte_range(start, start + 1).unwrap_or(node)
+            } else {
+                node
+            };
+            let selected = Location::new(point(selected), selected.end_byte());
+            let one = Self::one(path, modules, selected);
+            if !one.path.is_empty() {
+                paths.push(one);
+            }
+        };
         match modules.spelling.groups {
-            Some(marks) => spread(marks, "", text, &mut paths),
-            None => paths.push(text.to_owned()),
+            Some(marks) => spread(marks, "", body, node.end_byte() - body.len(), &mut add),
+            None => add(body, body, node.end_byte()),
         }
-        let read = paths.iter().map(|path| Self::one(path, modules));
-        read.filter(|specifier| !specifier.path.is_empty()).collect()
+        paths
     }
 
     /// The one `text` is, without groups.
-    fn one(text: &str, modules: &ModuleSystem) -> Self {
+    fn one(text: &str, modules: &ModuleSystem, selected: Location) -> Self {
         let aliased = modules.spelling.alias.iter().find_map(|word| text.split_once(word.as_str()));
         let (path, alias) = aliased.map_or((text, None), |(path, alias)| (path, Some(alias)));
         let path: String = path.split_whitespace().collect();
@@ -113,27 +137,32 @@ impl Specifier {
         let (path, rooted) = modules.unrooted(all.or(whole).unwrap_or(&path));
         let path = path.to_owned();
         let alias = alias.map(|alias| alias.trim().to_owned());
-        Self { all: all.is_some(), path, rooted, alias }
+        Self { all: all.is_some(), path, rooted, alias, selected }
     }
 }
 
 /// Adds every path of `text` after `before`, its groups opened: each part beside the others is
 /// `before` and itself, or, where it opens a group, what is in the group after its prefix.
+/// Keep the original part and its end byte alongside the expanded path.
 fn spread(
     marks @ [open, next, close]: [char; 3],
     before: &str,
     text: &str,
-    paths: &mut Vec<String>,
+    mut start: usize,
+    add: &mut impl FnMut(&str, &str, usize),
 ) {
     for part in text::parts(text, next, &[(open, close)]) {
+        let end = start + part.len();
+        start = end + next.len_utf8();
         match part.split_once(open) {
             Some((prefix, group)) => {
                 // What the group holds ends at the close that is not of a group inside it.
                 let inside = text::parts(group, close, &[(open, close)]).next().unwrap_or_default();
-                spread(marks, &format!("{before}{}", prefix.trim()), inside, paths);
+                let prefix = format!("{before}{}", prefix.trim());
+                spread(marks, &prefix, inside, end - group.len(), add);
             }
             None if part.trim().is_empty() => {}
-            None => paths.push(format!("{before}{}", part.trim())),
+            None => add(&format!("{before}{}", part.trim()), part, end),
         }
     }
 }
@@ -198,7 +227,8 @@ mod tests {
             ['{', ',', '}'],
             "",
             "crate::{api::State, models::{self, wallet::{Id as W, db}}}",
-            &mut paths,
+            0,
+            &mut |path, _, _| paths.push(path.to_owned()),
         );
         let expected = [
             "crate::api::State",

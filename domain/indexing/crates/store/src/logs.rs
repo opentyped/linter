@@ -1,5 +1,10 @@
 //! A bounded history shared by local CLI, MCP and UI processes. Never stores request bodies.
-use crate::{Schema, database, database_error};
+use crate::database::{
+    self,
+    ProjectAccess::{ReadOnly, ReadWrite},
+    open_existing_project,
+};
+use crate::{Schema, database_error};
 use anyhow::Result;
 use rusqlite::{Connection, TransactionBehavior, params};
 use serde::Serialize;
@@ -36,10 +41,11 @@ pub struct Entry {
 /// # Errors
 /// The database is unavailable, busy or malformed.
 pub fn append(root: &Path, entries: &[Entry]) -> Result<()> {
-    let Some(mut db) = database::open_project(root, true, TIMEOUT)? else { return Ok(()) };
+    let Some(mut db) = open_existing_project(root, ReadWrite, TIMEOUT)? else { return Ok(()) };
     let tx =
         db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(database_error)?;
     tx.execute_batch(Schema::Logs.sql()?).map_err(database_error)?;
+    database::check_logs(&tx).map_err(database_error)?;
     insert(&tx, entries).map_err(database_error)?;
     tx.execute(
         "DELETE FROM activity_log WHERE id <= (SELECT max(id) - ?1 FROM activity_log)",
@@ -66,7 +72,7 @@ fn insert(db: &Connection, entries: &[Entry]) -> rusqlite::Result<()> {
 /// # Errors
 /// Project storage could not be opened or read.
 pub fn list(root: &Path, before: Option<i64>) -> Result<Vec<Entry>> {
-    let Some(db) = database::open_project(root, false, TIMEOUT)? else { return Ok(Vec::new()) };
+    let Some(db) = open_existing_project(root, ReadOnly, TIMEOUT)? else { return Ok(Vec::new()) };
     if !db.table_exists(Some(rusqlite::MAIN_DB), c"activity_log").map_err(database_error)? {
         return Ok(Vec::new());
     }

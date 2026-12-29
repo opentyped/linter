@@ -32,9 +32,9 @@ impl Rule {
             let Ok(texts) = <[String; 2]>::try_from(texts) else {
                 return Err(node.refuse("rule \"<name>\" \"<url>\""));
             };
-            match texts[0].parse::<Keyword>() {
-                Ok(keyword) => Err(node.refuse(format!("`{keyword}` is the spec's own word"))),
-                Err(_) => Ok(texts),
+            match Keyword::resolve(&texts[0], node.connect_rule) {
+                Some(keyword) => Err(node.refuse(format!("`{keyword}` is the spec's own word"))),
+                None => Ok(texts),
             }
         })?;
         let permissions =

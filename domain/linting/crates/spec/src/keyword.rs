@@ -2,7 +2,7 @@ use strum::{Display, EnumString};
 
 use crate::section::Section;
 
-/// A word of the spec's own, which no rule is called by. It is read from, and shown as, that word.
+/// A word of the spec. An explicitly declared rule can still be called `connect`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Display, EnumString)]
 #[strum(serialize_all = "lowercase")]
 pub(crate) enum Keyword {
@@ -16,6 +16,8 @@ pub(crate) enum Keyword {
     Ignore,
     /// `tests`: what more is test code.
     Tests,
+    /// `connect`: a declared runtime call between files.
+    Connect,
     /// `layer`: a part of the repository.
     Layer,
     /// `describe`: what a layer says of itself.
@@ -25,6 +27,11 @@ pub(crate) enum Keyword {
 }
 
 impl Keyword {
+    /// Resolve rule names and statement names alike, regardless of declaration order.
+    pub(crate) fn resolve(word: &str, connect_rule: bool) -> Option<Self> {
+        word.parse().ok().filter(|key| *key != Self::Connect || !connect_rule)
+    }
+
     /// Whether it is said inside a layer.
     pub(crate) fn said_inside(self) -> bool {
         matches!(self, Self::Layer | Self::Describe)
@@ -36,6 +43,7 @@ impl Keyword {
             Self::Language => Section::Languages,
             Self::Rule | Self::Architect => Section::Rules,
             Self::Tests | Self::Ignore => Section::Scopes,
+            Self::Connect => Section::Connections,
             Self::Layer => Section::Layers,
             Self::Describe | Self::Model => Section::Checks,
         }

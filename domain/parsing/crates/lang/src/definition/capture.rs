@@ -5,13 +5,12 @@ use std::str::FromStr;
 use anyhow::bail;
 
 use crate::unit::{
-    declaration::Kind,
+    declaration::{Kind, Visibility},
     locals::{Receiver, Space},
     piece::Shape,
     reference::Role,
 };
 
-// stopslop:allow twins -- what a query can say of code is what a spec can ask of it
 /// What a capture of the query says of the syntax it captures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Capture {
@@ -23,8 +22,7 @@ pub(crate) enum Capture {
     Not,
     Name,
     Alias,
-    Public,
-    Private,
+    Visibility(Visibility),
     StaticMethod,
     Variadic,
     StaticImport,
@@ -76,8 +74,12 @@ pub(crate) enum Capture {
     Include,
     /// A module in a file of its own: test code when what stands before it says so.
     TestModule,
-    /// What a file calls itself what it exports as `@alias`, or without a name.
+    /// The local name of a file export, optionally renamed by `@alias` or `@nameless`.
     Export,
+    /// A binding in file scope that an export list can name.
+    ExportBinding,
+    /// The export exposes only the type, leaving a value of the same name local.
+    TypeExport,
     /// Beside an import or export: it is of the one thing a file exports without a name.
     Nameless,
     /// Beside an import: it is of everything in there.
@@ -104,8 +106,8 @@ impl Capture {
     /// Whether it says something of a declaration.
     pub(crate) const fn says(self) -> bool {
         use Capture::{
-            Attribute, Derives, Implements, Owner, Param, Private, Public, Returns, StaticMethod,
-            Test, Variadic,
+            Attribute, Derives, Implements, Owner, Param, Returns, StaticMethod, Test, Variadic,
+            Visibility,
         };
         matches!(
             self,
@@ -114,8 +116,7 @@ impl Capture {
                 | Implements
                 | Owner
                 | Param
-                | Private
-                | Public
+                | Visibility(_)
                 | Returns
                 | StaticMethod
                 | Variadic
@@ -139,8 +140,10 @@ impl Capture {
 const WORDS: &[(&str, Capture)] = &[
     ("name", Capture::Name),
     ("alias", Capture::Alias),
-    ("public", Capture::Public),
-    ("private", Capture::Private),
+    ("public", Capture::Visibility(Visibility::Public)),
+    ("restricted", Capture::Visibility(Visibility::Restricted)),
+    ("package", Capture::Visibility(Visibility::Package)),
+    ("private", Capture::Visibility(Visibility::Private)),
     ("of", Capture::Of),
     ("owner", Capture::Owner),
     ("impl.owner", Capture::ImplOwner),
@@ -185,6 +188,8 @@ const WORDS: &[(&str, Capture)] = &[
     ("import.local", Capture::LocalImport),
     ("import.scope", Capture::ImportScope),
     ("export", Capture::Export),
+    ("export.binding", Capture::ExportBinding),
+    ("export.type", Capture::TypeExport),
     ("nameless", Capture::Nameless),
     ("import.file", Capture::Include),
     ("test.module", Capture::TestModule),

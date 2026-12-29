@@ -158,6 +158,22 @@
       "get": {
         "summary": "Review annotations in path, scope and line order.",
         "operationId": "listAnnotations",
+        "parameters": [
+          {
+            "name": "availability",
+            "in": "query",
+            "description": "Defaults to active. Select unavailable to recover notes outside the source tree.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which targets to include in a list of source reviews.",
+              "enum": [
+                "active",
+                "unavailable"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -1389,6 +1405,154 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/descriptions/{name}": {
+      "get": {
+        "summary": "Read a rule, language or spec term with any matching bundled example.",
+        "operationId": "getDescription",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescriptionsReadResponse"
                 }
               }
             }
@@ -4871,6 +5035,36 @@
           }
         }
       },
+      "Connection": {
+        "type": "object",
+        "description": "A runtime call with its source line in the architecture spec.",
+        "required": [
+          "from",
+          "to",
+          "via",
+          "line"
+        ],
+        "properties": {
+          "from": {
+            "type": "integer",
+            "description": "Caller index in the map's files.",
+            "minimum": 0
+          },
+          "line": {
+            "type": "integer",
+            "format": "u-int32",
+            "minimum": 0
+          },
+          "to": {
+            "type": "integer",
+            "description": "Receiver index in the map's files.",
+            "minimum": 0
+          },
+          "via": {
+            "type": "string"
+          }
+        }
+      },
       "CreateTemplate": {
         "type": "object",
         "description": "A project document template.",
@@ -4933,6 +5127,9 @@
           }
         ],
         "description": "Definitions are distinguished by their required fields."
+      },
+      "DescriptionsReadResponse": {
+        "$ref": "#/components/schemas/RuleDescription"
       },
       "Details": {
         "type": "object",
@@ -5486,7 +5683,7 @@
       },
       "LayerUnit": {
         "type": "object",
-        "description": "A named layer or one concrete match of a wildcard layer.",
+        "description": "A named layer, folder or file.",
         "required": [
           "name",
           "layer",
@@ -5494,7 +5691,8 @@
           "level",
           "rank",
           "files",
-          "uses"
+          "uses",
+          "parts"
         ],
         "properties": {
           "description": {
@@ -5508,6 +5706,13 @@
             },
             "description": "Indexes into the map's files, excluding tests."
           },
+          "instance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Wildcard path that identifies this layer instance across file changes."
+          },
           "layer": {
             "type": "string"
           },
@@ -5516,6 +5721,13 @@
           },
           "name": {
             "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LayerUnit"
+            },
+            "description": "Expand a group to view dependency order among its folders and files."
           },
           "rank": {
             "type": "integer",
@@ -5528,7 +5740,7 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "Direct dependencies by index in the map's levels."
+            "description": "Direct dependencies by index among this unit's siblings."
           }
         }
       },
@@ -5552,9 +5764,17 @@
           "layers",
           "files",
           "levels",
+          "connections",
           "ties"
         ],
         "properties": {
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Connection"
+            },
+            "description": "Runtime calls explicitly declared in the spec. Excluded from import counts."
+          },
           "files": {
             "type": "array",
             "items": {
@@ -5897,6 +6117,62 @@
               "type": "string"
             },
             "description": "The rules that were not asked, as they run programs: whatever they find is not here."
+          }
+        }
+      },
+      "RuleDescription": {
+        "type": "object",
+        "description": "What one name says of itself: a rule, a language, `stopslop.spec`, or a word of it.",
+        "required": [
+          "name",
+          "about",
+          "example",
+          "note"
+        ],
+        "properties": {
+          "about": {
+            "type": "string",
+            "description": "The complete Markdown reported by this source."
+          },
+          "example": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RuleExample",
+                "description": "A bundled rule's recorded input and findings."
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The requested rule, language or term."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Provenance or the reason for using a bundled fallback."
+          }
+        }
+      },
+      "RuleExample": {
+        "type": "object",
+        "description": "A spec, and what is found with it.",
+        "required": [
+          "spec",
+          "findings"
+        ],
+        "properties": {
+          "findings": {
+            "type": "string",
+            "description": "What is said of the files it is held against."
+          },
+          "spec": {
+            "type": "string",
+            "description": "Its checks, without what names modules."
           }
         }
       },

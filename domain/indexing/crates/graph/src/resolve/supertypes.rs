@@ -5,10 +5,14 @@ use std::collections::HashSet;
 use lang::{
     DeclarationId, Language,
     definition::scope::Inheritance,
-    unit::{Name, declaration::Kind},
+    unit::{
+        Name,
+        declaration::{Kind, Visibility},
+    },
 };
 
-use super::{Environment, Role, Site, Want};
+use super::{Environment, Resolution, Role, Site, Want};
+use crate::{Declaration, unit::Units};
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
@@ -18,6 +22,8 @@ pub(crate) type Look<'l, 'a> = dyn Fn(Site<'a>, Want, &Name) -> Option<Declarati
 pub(crate) enum Supertype {
     /// A type of the project.
     Known(DeclarationId),
+    /// Another part of this class may name its only base class.
+    PossibleInterface,
     /// Something it says it extends that is not here, and may have anything.
     Unknown,
 }
@@ -36,8 +42,6 @@ enum Extended {
     Supertype(Supertype),
     /// An interface a class implements, where a class has only from the first class it extends.
     Interface,
-    /// Nothing more: its list ends, or it is in no language.
-    Nothing,
 }
 
 /// The types a type extends, then theirs, each before what it extends: the nearest first, and
@@ -64,11 +68,15 @@ impl<'r, 'a> Supertypes<'r, 'a> {
     /// known, when one before is not here.
     pub(crate) fn member(self, want: Want, language: &Language, name: &str) -> Option<Member> {
         let (units, table) = (self.env.units, &self.env.table);
-        let mut unknown = false;
+        let mut fallback = None;
         for supertype in self {
-            let Supertype::Known(above) = supertype else {
-                unknown = true;
-                continue;
+            let above = match supertype {
+                Supertype::Known(above) => above,
+                Supertype::Unknown => return Some(Member::Unknown),
+                Supertype::PossibleInterface => {
+                    fallback = Some(Member::Unknown);
+                    continue;
+                }
             };
             let fits =
                 |own: &DeclarationId| want.fits(units.declaration(*own), &table.arity, language);
@@ -77,43 +85,64 @@ impl<'r, 'a> Supertypes<'r, 'a> {
                 return Some(Member::Declared(own));
             }
         }
-        unknown.then_some(Member::Unknown)
+        fallback
     }
 
-    /// What the part `part` says it extends at `at`, as `look` finds it in what `env` knows.
-    fn read(
-        env: &Environment<'a>,
-        look: &Look<'_, 'a>,
-        part: DeclarationId,
-        at: usize,
-    ) -> Extended {
-        let units = env.units;
-        let node = units.declaration(part);
-        let file = &units.files[node.file.index()];
-        let (Some(language), Some(parent)) = (&file.language, node.syntax.parent) else {
-            return Extended::Nothing;
-        };
-        let inherited = language.definition.modules.scope.inheritance;
-        let Some(above) = inherited.of(node.syntax.kind, &node.syntax.signature.implements).get(at)
-        else {
-            return Extended::Nothing;
-        };
-        let above = above.split('(').next().unwrap_or_default();
-        let arity = language.definition.modules.arity(above);
-        let above = language.definition.modules.plain(above);
-        let (text, rooted) = language.definition.modules.unrooted(above.trim());
-        let path = Name { text: text.to_owned(), member: None, rooted };
-        // What it extends is said outside it.
-        let (site, want) = (Site::new(units, parent, language), Want { role: Role::Type, arity });
-        let kind = |id: DeclarationId| units.declaration(id).syntax.kind;
-        let Some(above) = look(site, want, &path).filter(|above| kind(*above).is_type()) else {
-            return Extended::Supertype(Supertype::Unknown);
-        };
-        let first = inherited == Inheritance::First && node.syntax.kind == Kind::Class;
-        if first && kind(above) == Kind::Interface {
-            return Extended::Interface;
+    /// Search the nearest class first. A local name hides outer and imported methods.
+    pub(super) fn method(self, want: Want, name: &str) -> Option<Resolution> {
+        let class = self.entered?;
+        let env = self.env;
+        let mut choice = MethodChoice::new(env.units, self.look, want);
+        let package = env.units.namespace(env.units.file_of(class));
+        let mut same_package = true;
+        for owner in std::iter::once(Supertype::Known(class)).chain(self) {
+            let Supertype::Known(id) = owner else { return Some(Resolution::UNKNOWN) };
+            // A package member lost at an intermediate base is never inherited again.
+            same_package &= env.units.namespace(env.units.file_of(id)) == package;
+            for method in env.table.has(id, name) {
+                let node = env.units.declaration(method);
+                let visible = match node.syntax.visibility {
+                    Visibility::Private => id == class,
+                    Visibility::Package => same_package,
+                    Visibility::Restricted | Visibility::Public => true,
+                };
+                if visible && choice.consider(node) {
+                    return Some(Resolution::Selected(method));
+                }
+            }
         }
-        Extended::Supertype(Supertype::Known(above))
+        choice.result()
+    }
+
+    /// A base type is named in the scope enclosing the declaration.
+    fn resolve_parent(&self, site: Site<'a>, written: &str) -> Option<&'a Declaration> {
+        let modules = &site.language.definition.modules;
+        let base = written.split('(').next()?;
+        let (text, rooted) = modules.unrooted(modules.plain(base).trim());
+        let path = Name { text: text.to_owned(), member: None, rooted };
+        let want = Want { role: Role::Type, arity: modules.arity(base) };
+        let node = site.units.declaration((self.look)(site, want, &path)?);
+        node.syntax.kind.is_type().then_some(node)
+    }
+
+    /// A missing entry ends this part's base list. An unresolved entry can still hide a member.
+    fn read(&self, part: DeclarationId, at: usize) -> Option<Extended> {
+        let units = self.env.units;
+        let syntax = &units.declaration(part).syntax;
+        let language = units.file(part).language.as_deref()?;
+        let inheritance = language.definition.modules.scope.inheritance;
+        let written = inheritance.of(syntax.kind, &syntax.signature.implements).get(at)?;
+        let site = Site::new(units, syntax.parent?, language);
+        let first = inheritance == Inheritance::First && syntax.kind == Kind::Class;
+        Some(match self.resolve_parent(site, written) {
+            Some(node) if first && node.syntax.kind == Kind::Interface => Extended::Interface,
+            Some(node) => Extended::Supertype(Supertype::Known(node.id)),
+            // A partial class can list an interface here and its base class in another part.
+            None if first && self.env.table.partial.of(&part).len() > 1 => {
+                Extended::Supertype(Supertype::PossibleInterface)
+            }
+            None => Extended::Supertype(Supertype::Unknown),
+        })
     }
 }
 
@@ -127,20 +156,87 @@ impl Iterator for Supertypes<'_, '_> {
             let parts = self.env.table.partial.of(&entered).iter().rev();
             self.pending.extend(parts.map(|part| (*part, 0)));
         }
-        loop {
-            let (env, look) = (self.env, self.look);
-            let (part, at) = self.pending.last_mut()?;
-            let extended = Self::read(env, look, *part, *at);
-            *at += 1;
-            match extended {
-                Extended::Supertype(Supertype::Known(above)) => {
+        while let Some((part, at)) = self.pending.pop() {
+            let Some(base) = self.read(part, at) else { continue };
+            self.pending.push((part, at + 1));
+            if let Extended::Supertype(supertype) = base {
+                if let Supertype::Known(above) = supertype {
                     self.entered = Some(above);
-                    return Some(Supertype::Known(above));
                 }
-                Extended::Supertype(Supertype::Unknown) => return Some(Supertype::Unknown),
-                Extended::Interface => {}
-                Extended::Nothing => _ = self.pending.pop(),
+                return Some(supertype);
             }
         }
+        None
+    }
+}
+
+/// Choose between overloads and overrides, from the nearest type outward.
+struct MethodChoice<'r, 'a> {
+    units: Units<'a>,
+    look: &'r Look<'r, 'a>,
+    want: Want,
+    named: bool,
+    nearest: Option<&'a Declaration>,
+    ambiguous: bool,
+}
+
+impl<'r, 'a> MethodChoice<'r, 'a> {
+    fn new(units: Units<'a>, look: &'r Look<'r, 'a>, want: Want) -> Self {
+        Self { units, look, want, named: false, nearest: None, ambiguous: false }
+    }
+
+    /// A fixed zero-argument method wins even if several variadic alternatives fit.
+    fn consider(&mut self, node: &'a Declaration) -> bool {
+        if node.syntax.kind != Kind::Method {
+            return false;
+        }
+        self.named = true;
+        if !self.want.accepts(node) {
+            return false;
+        }
+        if let Some(first) = self.nearest {
+            self.ambiguous |= !self.overrides(first, node);
+        } else {
+            self.nearest = Some(node);
+        }
+        node.syntax.signature.params.is_empty()
+    }
+
+    fn result(self) -> Option<Resolution> {
+        match self.nearest {
+            Some(one) if !self.ambiguous => Some(Resolution::Selected(one.id)),
+            _ => self.named.then_some(Resolution::UNKNOWN),
+        }
+    }
+
+    fn overrides(&self, a: &Declaration, b: &Declaration) -> bool {
+        let (left, right) = (&a.syntax.signature, &b.syntax.signature);
+        a.syntax.parent != b.syntax.parent
+            && left.variadic == right.variadic
+            && left.params.len() == right.params.len()
+            && left.params.iter().zip(&right.params).all(|(x, y)| {
+                let (Some(x), Some(y)) = (&x.written, &y.written) else { return false };
+                x.text == y.text
+                    && self.types(a, x).is_some_and(|ids| Some(ids) == self.types(b, y))
+            })
+    }
+
+    /// Equal spellings may refer to different imports. Primitives have no type references.
+    fn types(
+        &self,
+        method: &Declaration,
+        written: &lang::unit::declaration::WrittenType,
+    ) -> Option<Vec<DeclarationId>> {
+        let span = written.span?;
+        let file = method.file.index();
+        let language = self.units.files[file].language.as_deref()?;
+        let site = Site::new(self.units, method.id, language);
+        let references = &self.units.links[file].references;
+        let first = references.partition_point(|item| item.location.span.start < span.start);
+        references[first..]
+            .iter()
+            .take_while(|item| item.location.span.start < span.end)
+            .map(|item| (self.look)(site, Want::of(Role::Type), &item.name))
+            .collect()
     }
 }

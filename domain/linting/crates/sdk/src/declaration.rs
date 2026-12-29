@@ -32,6 +32,14 @@ pub struct Declaration {
     pub signature: Signature,
 }
 
+impl Declaration {
+    /// Whether only its own scope may use it. A protected or package method has other callers.
+    #[must_use]
+    pub fn is_private(&self) -> bool {
+        code::is_private(self.id.number())
+    }
+}
+
 impl From<code::Declaration> for Declaration {
     fn from(told: code::Declaration) -> Self {
         let signature = Signature {

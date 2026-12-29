@@ -6,11 +6,14 @@ use crate::api::{
 use anyhow::Result;
 use arch::{Arch, Linter};
 use axum::extract::State;
-use graph::{FileId, Tie, Ties};
+use graph::{FileId, Graph, Tie, Ties};
 use host::Repository;
 use itertools::Itertools as _;
 use serde::Serialize;
-use spec::{Layers, Name, layer::Instance};
+use spec::{
+    Layers, Name,
+    layer::{Instance, Places},
+};
 use std::collections::HashMap;
 use std::sync::Arc;
 use utoipa::ToSchema;
@@ -61,25 +64,44 @@ struct ReadResponse {
     files: Vec<File>,
     /// Grouped files and their dependency depth within each declared level.
     levels: Vec<LayerUnit>,
+    /// Runtime calls explicitly declared in the spec. Excluded from import counts.
+    connections: Vec<Connection>,
     /// Which file names which, by their numbers in `files`; how often; and whether it is that very
     /// file, and not only something in its package. Without field names, for there are many.
     #[schema(schema_with=ties_schema)]
     ties: Vec<(usize, usize, u32, bool)>,
 }
 
-/// A named layer or one concrete match of a wildcard layer.
+/// A runtime call with its source line in the architecture spec.
+#[derive(Serialize, ToSchema)]
+struct Connection {
+    /// Caller index in the map's files.
+    from: usize,
+    /// Receiver index in the map's files.
+    to: usize,
+    via: String,
+    line: u32,
+}
+
+/// A named layer, folder or file.
 #[derive(Serialize, ToSchema)]
 struct LayerUnit {
     name: String,
     layer: String,
+    /// Wildcard path that identifies this layer instance across file changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    instance: Option<String>,
     description: String,
     level: String,
     /// Row from the bottom. Members of a dependency cycle share a row.
     rank: usize,
     /// Indexes into the map's files, excluding tests.
     files: Vec<usize>,
-    /// Direct dependencies by index in the map's levels.
+    /// Direct dependencies by index among this unit's siblings.
     uses: Vec<usize>,
+    /// Expand a group to view dependency order among its folders and files.
+    #[schema(no_recursion)]
+    parts: Vec<Self>,
 }
 
 /// A file with code.
@@ -109,9 +131,9 @@ impl ReadResponse {
         let repository = Linter::locked(arch)?.repository()?;
         let places = repository.places();
         let ties = Ties::of(&repository.graph);
-        let units = arch::levels::units(&repository, &places, &ties)?;
-        let Repository { root, spec, graph, .. } = repository;
-        let clusters = ties.clusters(&graph)?;
+        let layout = arch::levels::Layout::new(&repository, &places, &ties)?;
+        let Repository { root, spec, graph, .. } = &repository;
+        let clusters = ties.clusters(graph)?;
         let mut cluster_of = HashMap::new();
         for (at, cluster) in clusters.iter().enumerate() {
             cluster_of.extend(cluster.iter().map(|path| (*path, at)));
@@ -122,20 +144,6 @@ impl ReadResponse {
         let shown: Vec<FileId> = all.filter(code).collect();
         let number: HashMap<FileId, usize> =
             shown.iter().enumerate().map(|(at, file)| (*file, at)).collect();
-        let place = |instance: &Instance| Place {
-            layer: title(instance.around.names().iter().chain([&instance.layer])),
-            instance: instance.path.to_string(),
-        };
-        let file = |at: &FileId| {
-            let file = &graph.files[at.index()];
-            File {
-                path: file.path.clone(),
-                lines: graph.declarations_of(file)[0].syntax.size(),
-                test: file.test,
-                places: places.get(&file.path).into_iter().flatten().map(place).collect(),
-                cluster: cluster_of.get(file.path.as_str()).copied(),
-            }
-        };
         let tie = |tie: &Tie| {
             let (from, to) = (*number.get(&tie.from)?, *number.get(&tie.to)?);
             Some((from, to, tie.count, tie.sure))
@@ -144,10 +152,41 @@ impl ReadResponse {
         Ok(Self {
             name: name.unwrap_or_default(),
             layers: names(spec.layers()),
-            files: shown.iter().map(file).collect(),
-            levels: units.into_iter().map(|unit| LayerUnit::from_unit(unit, &number)).collect(),
+            files: shown.iter().map(|&id| File::new(id, graph, &places, &cluster_of)).collect(),
+            levels: layout
+                .units
+                .into_iter()
+                .map(|unit| LayerUnit::from_unit(unit, &number))
+                .collect(),
+            connections: layout
+                .calls
+                .iter()
+                .map(|call| Connection {
+                    from: number[&call.from],
+                    to: number[&call.to],
+                    via: call.declaration.via.clone(),
+                    line: call.declaration.line.number().into(),
+                })
+                .collect(),
             ties: ties.iter().filter_map(tie).collect(),
         })
+    }
+}
+
+impl File {
+    fn new(id: FileId, graph: &Graph, places: &Places, clusters: &HashMap<&str, usize>) -> Self {
+        let file = &graph.files[id.index()];
+        let place = |instance: &Instance| Place {
+            layer: title(instance.around.names().iter().chain([&instance.layer])),
+            instance: instance.path.to_string(),
+        };
+        Self {
+            path: file.path.clone(),
+            lines: graph.declarations_of(file)[0].syntax.size(),
+            test: file.test,
+            places: places.get(&file.path).into_iter().flatten().map(place).collect(),
+            cluster: clusters.get(file.path.as_str()).copied(),
+        }
     }
 }
 
@@ -164,13 +203,15 @@ fn title<'a>(chain: impl IntoIterator<Item = &'a Name>) -> String {
 impl LayerUnit {
     fn from_unit(unit: arch::levels::Unit, number: &HashMap<FileId, usize>) -> Self {
         Self {
-            name: unit.name,
-            layer: title(unit.chain.names()),
-            description: unit.description,
+            name: unit.boundary.name,
+            layer: title(unit.boundary.chain.names()),
+            instance: unit.boundary.instance,
+            description: unit.description.unwrap_or_default(),
             level: unit.level.map_or_else(|| "unknown".to_owned(), |level| level.to_string()),
             rank: unit.rank,
             files: unit.files.iter().map(|file| number[file]).collect(),
             uses: unit.uses.into_iter().collect(),
+            parts: unit.parts.into_iter().map(|part| Self::from_unit(part, number)).collect(),
         }
     }
 }

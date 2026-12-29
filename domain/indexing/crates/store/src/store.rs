@@ -92,17 +92,17 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// When it cannot be read.
+    /// If the index cannot be read or the encoder fails to return one query vector.
     pub fn about(
         &self,
         question: &str,
         encoder: Option<&impl Encoder>,
         max: usize,
     ) -> Result<Vec<Declaration>> {
-        let meaning = encoder.and_then(|encoder| {
-            let vector = encoder.vectors(&[question.to_owned()]).pop()?;
-            Some((encoder.name(), vector))
-        });
+        let meaning = match encoder {
+            Some(model) => Some((model.name(), model.batch(&[question.to_owned()])?.remove(0))),
+            None => None,
+        };
         let fusion = self.database.read(|on| {
             let mut fusion = Fusion::default();
             fusion.add(Postings::from(on).rank(question, Fusion::PLACES)?);

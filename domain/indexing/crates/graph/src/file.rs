@@ -43,6 +43,13 @@ impl File {
 pub struct FileId(u32);
 
 impl FileId {
+    /// Find a project-relative path in a graph's path-sorted file list.
+    #[must_use]
+    pub fn find(files: &[File], path: &str) -> Option<Self> {
+        let at = files.binary_search_by(|file| file.path.as_str().cmp(path)).ok()?;
+        Some(Self(at as u32))
+    }
+
     /// Its place among the graph's files.
     #[must_use]
     pub const fn index(self) -> usize {

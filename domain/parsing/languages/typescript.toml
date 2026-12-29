@@ -60,23 +60,24 @@ text = '''
 (enum_assignment name: (_) @name) @enum-member @public
 (type_alias_declaration name: (_) @name value: (_) @type) @type-alias
 (internal_module name: (_) @name) @module
-(program (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @constant))
-(program (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable))
-(program (variable_declaration (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable))
+(program (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @constant @export.binding))
+(program (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable @export.binding))
+(program (variable_declaration (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable @export.binding))
 (program (export_statement (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @constant)))
 (program (export_statement (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable)))
+(program (export_statement (variable_declaration (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable)))
 ; Each name of a value that is taken apart.
 (program (lexical_declaration kind: "const" (variable_declarator name: [
   (object_pattern [
-    (shorthand_property_identifier_pattern) @name @constant
-    (object_assignment_pattern left: (shorthand_property_identifier_pattern) @name @constant)
-    (pair_pattern value: [(identifier) @name @constant (assignment_pattern left: (identifier) @name @constant)])
-    (rest_pattern (identifier) @name @constant)
+    (shorthand_property_identifier_pattern) @name @constant @export.binding
+    (object_assignment_pattern left: (shorthand_property_identifier_pattern) @name @constant @export.binding)
+    (pair_pattern value: [(identifier) @name @constant @export.binding (assignment_pattern left: (identifier) @name @constant @export.binding)])
+    (rest_pattern (identifier) @name @constant @export.binding)
   ])
   (array_pattern [
-    (identifier) @name @constant
-    (assignment_pattern left: (identifier) @name @constant)
-    (rest_pattern (identifier) @name @constant)
+    (identifier) @name @constant @export.binding
+    (assignment_pattern left: (identifier) @name @constant @export.binding)
+    (rest_pattern (identifier) @name @constant @export.binding)
   ])
 ])))
 (program (export_statement (lexical_declaration kind: "const" (variable_declarator name: [
@@ -102,22 +103,22 @@ text = '''
 (abstract_method_signature name: (_) @name) @method @public
 (public_field_definition name: (_) @name type: (type_annotation (_) @type)?) @field @public
 ; A constructor's parameter with a modifier is a field.
-(required_parameter (accessibility_modifier) pattern: (identifier) @name @field type: (type_annotation (_) @type)?)
-(required_parameter "readonly" pattern: (identifier) @name @field type: (type_annotation (_) @type)?)
+(formal_parameters (_ [(accessibility_modifier) "readonly"]
+  pattern: (identifier) @name @field @of type: (type_annotation (_) @type)?) @public)
+(formal_parameters (_ (accessibility_modifier ["private" @private "protected" @restricted])
+  pattern: (identifier) @of))
 ; A field that holds a function is called as a method is.
 (public_field_definition name: (_) @name value: [(arrow_function) (function_expression)]) @method @public
 (public_field_definition value: [(arrow_function) (function_expression)] @not)
 (interface_body (property_signature name: (_) @name type: (type_annotation (_) @type)?) @field @public)
-((accessibility_modifier) @private (#not-eq? @private "public"))
+(_ (accessibility_modifier ["private" @private "protected" @restricted])) @of
 (class_body [
   (method_definition name: (private_property_identifier)) @private
   (public_field_definition name: (private_property_identifier)) @private
 ])
-; A constructor's parameter with a modifier says so of itself, not of the constructor.
-(required_parameter (accessibility_modifier) @not)
 
-(export_statement declaration: (_) @public)
-(export_statement declaration: (lexical_declaration (variable_declarator) @public))
+(export_statement declaration: (_) @of @public)
+(export_statement declaration: (_ (variable_declarator) @of @public))
 (decorator (_) @attribute)
 (function_declaration return_type: (type_annotation (_) @returns))
 (generator_function_declaration return_type: (type_annotation (_) @returns))
@@ -179,7 +180,7 @@ text = '''
 [(arrow_function) (function_expression)] @closure
 ; A function that is given a name is declared, not a closure.
 (variable_declarator value: [(arrow_function) (function_expression)] @not)
-(call_expression arguments: (_) @arguments) @call
+(call_expression function: (_) @name) @call
 (new_expression arguments: (_) @arguments) @call
 (return_statement) @return
 [(string) (template_string) (number) (true) (false) (regex)] @literal
@@ -213,8 +214,12 @@ text = '''
 (import_statement
   (import_clause (namespace_import (identifier) @alias))
   source: (string (string_fragment) @import))
-; What is here by one name, and by another to who imports it.
-(export_statement !source (export_clause (export_specifier name: _ @export alias: _ @alias)))
+; Mark the declaring node, as for individual variable bindings above.
+(program (_ name: (_)) @export.binding)
+(program (expression_statement (internal_module) @export.binding))
+(program (ambient_declaration (_ name: (_)) @export.binding))
+(program (export_statement !source ("type" @export.type)?
+  (export_clause (export_specifier ("type" @export.type)? name: _ @export alias: _? @alias))))
 (export_statement "default" @nameless value: (identifier) @export)
 (export_statement "default" @nameless declaration: (_ name: (_) @export))
 (export_statement !declaration (export_clause (export_specifier name: _ @name !alias)) source: (string (string_fragment) @import))
@@ -231,6 +236,10 @@ text = '''
 (object (shorthand_property_identifier) @reference)
 (member_expression object: (identifier)) @reference
 (member_expression object: (this) property: (_) @reference.member)
+; A literal key is a stable member name. Computed keys and interpolated strings are not.
+((subscript_expression object: (this)
+    index: [(string . (string_fragment) @name .) (template_string . (string_fragment) @name .)]) @reference.member
+  (#match? @name "^[\\w$]+$"))
 (decorator (identifier) @reference)
 (type_identifier) @reference.type
 (nested_type_identifier) @reference.type

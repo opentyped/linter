@@ -1,3 +1,6 @@
+#[path = "links.rs"]
+mod links;
+
 use super::{Agent, CONSOLIDATE, DECISION, made};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};

@@ -19,6 +19,9 @@ pub struct Repository {
 }
 
 impl Repository {
+    /// A working tree's per-directory exclusion file.
+    pub const IGNORE: &str = ".gitignore";
+
     /// The one `directory` is in.
     ///
     /// # Errors
@@ -42,6 +45,18 @@ impl Repository {
     #[must_use]
     pub fn top(&self) -> &Path {
         &self.top
+    }
+
+    /// Files outside a project's sources that can add or remove entries without editing a source.
+    /// A linked worktree owns its index and shares the repository's exclusions.
+    #[must_use]
+    pub fn membership_files(&self, project: &Path) -> Vec<PathBuf> {
+        let mut files =
+            vec![self.git.path().join("index"), self.git.commondir().join("info/exclude")];
+        for parent in project.ancestors().skip(1).take_while(|dir| dir.starts_with(&self.top)) {
+            files.push(parent.join(Self::IGNORE));
+        }
+        files
     }
 
     /// Whether Git ignores a path inside this working tree, including later negations.

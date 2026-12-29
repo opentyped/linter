@@ -13,6 +13,8 @@ pub(crate) struct Node<'a> {
     pub(crate) kdl: &'a KdlNode,
     /// The whole text it is in.
     pub(crate) text: &'a str,
+    /// Whether this spec declares a rule named `connect`.
+    pub(crate) connect_rule: bool,
 }
 
 impl<'a> Node<'a> {
@@ -23,7 +25,7 @@ impl<'a> Node<'a> {
 
     /// The keyword it starts with; none when it is a rule's name.
     pub(crate) fn keyword(self) -> Option<Keyword> {
-        self.word().parse().ok()
+        Keyword::resolve(self.word(), self.connect_rule)
     }
 
     /// Its line.
@@ -48,7 +50,7 @@ impl<'a> Node<'a> {
 
     /// The lines inside it.
     pub(crate) fn inside(self) -> Vec<Self> {
-        self.kdl.iter_children().map(|kdl| Self { kdl, text: self.text }).collect()
+        self.kdl.iter_children().map(|kdl| Self { kdl, ..self }).collect()
     }
 
     /// That it is wrong so, at its line.

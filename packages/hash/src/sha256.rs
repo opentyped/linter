@@ -21,6 +21,16 @@ impl Sha256 {
         Self(sha2::Sha256::digest(bytes).into())
     }
 
+    /// Hash a stream without buffering the whole input.
+    ///
+    /// # Errors
+    /// Returns the first read error from the stream.
+    pub fn read(mut source: impl std::io::Read) -> std::io::Result<Self> {
+        let mut digest = sha2::Sha256::new();
+        std::io::copy(&mut source, &mut digest)?;
+        Ok(Self(digest.finalize().into()))
+    }
+
     /// That of `parts`, in their order, each with its length before it in 8 bytes, the most significant
     /// first: bytes moved from one part to the next make another.
     #[must_use]

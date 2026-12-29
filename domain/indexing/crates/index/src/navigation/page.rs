@@ -33,9 +33,11 @@ pub(super) struct Item {
 fn signature(d: &Declaration) -> String {
     let mut label = d.signature.clone();
     if d.qualified() != d.name && !d.name.is_empty() {
-        let needle = format!(" {}", d.name);
-        if let Some(at) = label.find(&needle) {
-            let start = at + 1;
+        let kind = format!("{} ", d.kind);
+        if let Some((_, named)) = label.split_once(&kind)
+            && named.starts_with(&d.name)
+        {
+            let start = label.len() - named.len();
             label.replace_range(start..start + d.name.len(), d.qualified());
         }
     }
@@ -214,7 +216,7 @@ pub struct Page {
     files: Vec<Group>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
-    next: Option<usize>,
+    pub(super) next: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub(super) notice: Option<&'static str>,

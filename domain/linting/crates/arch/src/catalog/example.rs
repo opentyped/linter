@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 /// A spec, and what is found with it.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(as = RuleExample)]
 pub struct Example {
     /// Its checks, without what names modules.
     pub spec: String,

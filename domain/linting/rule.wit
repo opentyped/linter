@@ -191,6 +191,9 @@ interface code {
     /// Repository-wide use sites, excluding imports and test code.
     function-uses: func() -> list<usage>;
 
+    /// A declaration restricted to its own scope. Protected and package access are wider.
+    is-private: func(declaration: u32) -> bool;
+
     /// What a file declares, itself first, in source order. Test code is left out.
     declarations: func(path: string) -> list<declaration>;
     /// What is directly in a declaration, by its id, and, of a type, what is written for it elsewhere:
@@ -313,13 +316,7 @@ interface process {
     run: func(program: string, args: list<string>, directory: string) -> result<output, string>;
 }
 
-/// One rule, one job: say what is wrong.
-world rule {
-    import files;
-    import code;
-    import packages;
-    import process;
-
+interface diagnostics {
     record request {
         /// The rule's line in the spec as JSON: `{name, arguments, properties, inside}`.
         config: string,
@@ -350,9 +347,39 @@ world rule {
         /// Whether nothing lets it off: neither a `stopslop:allow` comment nor an `except`.
         firm: bool,
     }
+}
+
+/// One rule, one job: say what is wrong.
+world rule {
+    import files;
+    import code;
+    import packages;
+    import process;
+
+    use diagnostics.{request, finding};
 
     /// What it is for and how a spec says it, in Markdown: `` `name`: … ``, then a ```kdl block.
     export about: func() -> string;
     /// An error is a mistake in the configuration, not in the code.
     export check: func(request: request) -> result<list<finding>, string>;
+}
+
+/// Optional extra result for queries about incoming dependencies.
+world targets {
+    use diagnostics.{request, finding};
+
+    record attribution {
+        finding: finding,
+        /// Zero-based positions in code.references(finding.path) for this check.
+        /// None means no evidence was supplied. An empty list means the
+        /// finding only concerns its own location.
+        references: option<list<u32>>,
+    }
+
+    export check-with-targets: func(request: request) -> result<list<attribution>, string>;
+}
+
+world component {
+    include rule;
+    include targets with { request as input, finding as diagnostic }
 }

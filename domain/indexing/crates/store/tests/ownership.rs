@@ -223,3 +223,54 @@ INSERT INTO embedding(rowid, digest, model, vector) VALUES(7, zeroblob(32), 'fix
     );
     refresh(&store)
 }
+
+#[test]
+fn log_retention_preserves_project_extensions_during_index_refresh() -> Result<()> {
+    use store::logs::{self, Entry};
+
+    let root = tempfile::tempdir()?;
+    let directory = root.path().join("stopslop");
+    std::fs::create_dir(&directory)?;
+    let path = directory.join(Store::FILE);
+    let store = Store::open(&path)?;
+    let db = Connection::open(&path)?;
+    db.execute_batch(Schema::Logs.sql()?)?;
+    db.execute_batch(
+        "INSERT INTO activity_log(id, timestamp_ms, duration_ms, origin, operation)
+             VALUES (1, 0, 0, 'cli', 'seed'), (5000, 1, 1, 'ui', 'overview');
+         CREATE TABLE bookmark(event INTEGER REFERENCES activity_log(id) ON DELETE CASCADE);
+         INSERT INTO bookmark VALUES (1);",
+    )?;
+    let entries = [Entry {
+        id: 0,
+        timestamp_ms: 2,
+        duration_ms: 3,
+        origin: "mcp".into(),
+        operation: "code_search".into(),
+        workflow_id: None,
+        position: None,
+        error_kind: None,
+    }];
+    let append = || logs::append(root.path(), &entries);
+    let failed = || assert_eq!(Error::from(append().unwrap_err()).kind, Kind::FailedPrecondition);
+    failed();
+    refresh(&store)?;
+    assert!(db.prepare("SELECT 1 FROM bookmark WHERE event=1")?.exists([])?);
+    assert_eq!(logs::list(root.path(), None)?[0].id, 5000);
+
+    db.execute_batch("DROP TABLE bookmark")?;
+    #[cfg(unix)]
+    {
+        let alias = root.path().join("alias");
+        std::fs::hard_link(&path, &alias)?;
+        assert_eq!(Error::from(append().unwrap_err()).kind, Kind::PermissionDenied);
+        std::fs::remove_file(alias)?;
+    }
+    append()?;
+    let page = logs::list(root.path(), None)?;
+    assert_eq!(page.iter().map(|row| row.id).collect::<Vec<_>>(), [5001, 5000]);
+    db.execute_batch("ALTER TABLE activity_log ADD COLUMN private_data TEXT")?;
+    failed();
+    assert_eq!(logs::list(root.path(), None)?[0].id, 5001);
+    Ok(())
+}

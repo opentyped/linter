@@ -1,6 +1,4 @@
-use relative_path::RelativePath;
 use serde::Serialize;
-use spec::Spec;
 use utoipa::ToSchema;
 
 use crate::finding::Finding;
@@ -23,20 +21,8 @@ impl Report {
         if paths.is_empty() {
             return;
         }
-        let asked: Vec<&str> = paths.iter().map(|path| relative(path)).collect();
-        let about = |found: &Finding| {
-            let path = RelativePath::new(relative(&found.path));
-            let near = |asked: &&str| {
-                path.starts_with(asked) || RelativePath::new(asked).starts_with(path)
-            };
-            found.path == Spec::FILE || asked.iter().any(near)
-        };
+        let about = |found: &Finding| paths.iter().any(|path| found.concerns(path));
         self.findings.retain(about);
         self.excepted.retain(about);
     }
-}
-
-/// `path` from the root: the root itself, which is asked as `.`, is empty.
-fn relative(path: &str) -> &str {
-    if path == "." { "" } else { path }
 }

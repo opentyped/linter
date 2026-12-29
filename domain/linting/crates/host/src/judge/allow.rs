@@ -1,6 +1,6 @@
 //! A `stopslop:allow` comment, which lets findings off: `stopslop:allow nesting -- why`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{Comment, File};
 use position::{Line, Lines};
@@ -109,7 +109,7 @@ impl<'a> Allow<'a> {
     }
 
     /// Explain each checked rule that the directive could not suppress.
-    pub(crate) fn idle(&self, unasked: &[String]) -> impl Iterator<Item = Finding> {
+    pub(crate) fn idle(&self, checked: &BTreeSet<&str>) -> impl Iterator<Item = Finding> {
         self.rules.iter().filter_map(|&rule| match self.reached.get(rule) {
             Some(Effect::Suppressed) => None,
             Some(Effect::FirmOnly) => {
@@ -119,7 +119,7 @@ impl<'a> Allow<'a> {
                         .hint("remove this allowance and fix the reported violation"),
                 )
             }
-            None if unasked.iter().any(|it| it == rule) => None,
+            None if !checked.contains(rule) => None,
             None => Some(self.problem(format!("lets `{rule}` off, which finds nothing here"))),
         })
     }

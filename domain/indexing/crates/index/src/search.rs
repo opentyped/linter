@@ -50,6 +50,7 @@ pub enum Query {
         /// How many things to show.
         #[arg(long, default_value_t = defaults::ranking())]
         #[serde(default = "defaults::ranking")]
+        #[schemars(range(min = 1))]
         max: u32,
     },
     /// List what is about a question, the most first, each in one line.
@@ -59,6 +60,7 @@ pub enum Query {
         /// How many to list.
         #[arg(long, default_value_t = defaults::ranking())]
         #[serde(default = "defaults::ranking")]
+        #[schemars(range(min = 1))]
         max: u32,
     },
     /// List what is called so.
@@ -68,6 +70,7 @@ pub enum Query {
         /// How many to list.
         #[arg(long, default_value_t = defaults::matches())]
         #[serde(default = "defaults::matches")]
+        #[schemars(range(min = 1))]
         max: u32,
     },
     /// List what is like something: ask before writing another, and to find what could be one.
@@ -77,6 +80,7 @@ pub enum Query {
         /// How many to list.
         #[arg(long, default_value_t = defaults::ranking())]
         #[serde(default = "defaults::ranking")]
+        #[schemars(range(min = 1))]
         max: u32,
     },
     /// Show a declaration, its dependencies and callers, or an indexed text file.
@@ -145,6 +149,13 @@ impl Query {
     ///
     /// Returns an error for missing or ambiguous selections and unreadable index data.
     pub fn run(&self, index: &Index) -> Result<SearchResult> {
+        if let Self::Explore { max, .. }
+        | Self::About { max, .. }
+        | Self::Find { max, .. }
+        | Self::Like { max, .. } = self
+        {
+            ensure!(*max > 0, Kind::InvalidArgument.message("max must be at least 1"));
+        }
         let _snapshot = crate::lock::Lock::read(&index.storage)?;
         let named = |name: &str| Subject::named(index, name);
         let list = |found: &[Indexed]| SearchResult::Declarations(found.into());
@@ -154,9 +165,15 @@ impl Query {
             Self::Explore { question, max } => {
                 SearchResult::Exploration(explore(index, &about(index, question, *max)?)?)
             }
-            Self::About { question, max } => list(&about(index, question, *max)?),
+            Self::About { question, max } => {
+                let hits = about(index, question, max.saturating_add(1))?;
+                SearchResult::Declarations(Declarations::first(&hits, *max as usize))
+            }
             Self::Find { name, max } => SearchResult::Declarations(find(index, name, *max)?),
-            Self::Like { name, max } => list(&named(name)?.like(*max as usize)?),
+            Self::Like { name, max } => {
+                let hits = named(name)?.like(max.saturating_add(1) as usize)?;
+                SearchResult::Declarations(Declarations::first(&hits, *max as usize))
+            }
             Self::Show { name } => SearchResult::Detail(Box::new(show(index, name)?)),
             Self::Outline { file } => {
                 let found = declarations.find_outline(&index.root.existing(file)?)?;

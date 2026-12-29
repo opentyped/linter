@@ -1,4 +1,5 @@
 //! Register each operation once for both the local server and the CLI export.
+mod assets;
 mod error;
 mod extract;
 mod middleware;
@@ -57,6 +58,6 @@ async fn missing(uri: Uri, _: Payload) -> Result<Response, Error> {
     if uri.path().starts_with("/api/") {
         Err(Error::unknown())
     } else {
-        Ok(crate::ui::asset(uri.path()))
+        Ok(assets::asset(uri.path()))
     }
 }

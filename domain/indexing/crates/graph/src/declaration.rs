@@ -2,12 +2,25 @@
 //! and the whole of it in one line, the same in every language: `pub method save(conn: &Conn, count: u32): u32`,
 //! `pub class Shop is Store { id: u32 }`.
 
+use std::collections::HashMap;
+
 use lang::{
     DeclarationId,
     unit::declaration::{Kind, Param},
 };
 
 use crate::{FileId, Target};
+
+/// Members declared outside the owning type, grouped by the type the linker found.
+pub(crate) fn members(declarations: &[Declaration]) -> HashMap<DeclarationId, Vec<DeclarationId>> {
+    let mut groups = HashMap::<_, Vec<_>>::new();
+    for node in declarations {
+        if let Some(owner) = node.types.owner.filter(|owner| node.syntax.parent != Some(*owner)) {
+            groups.entry(owner).or_default().push(node.id);
+        }
+    }
+    groups
+}
 
 /// A declaration of the project: what its file says of it, numbered among all.
 #[derive(Clone, Debug)]
@@ -71,7 +84,7 @@ pub(crate) fn signature<'a>(
     parts: impl Iterator<Item = &'a lang::Declaration>,
 ) -> String {
     let parts: Vec<String> = parts.map(typed).collect();
-    let seen = if declaration.public { "pub " } else { "" };
+    let seen = if declaration.is_public() { "pub " } else { "" };
     format!("{seen}{}{}", says(declaration), braced(&parts))
 }
 

@@ -34,10 +34,9 @@ impl Code {
             name: name(&origin.name),
             target: target(graph, &self.places, &origin.outside.clone().into()),
         };
-        let declared = reference
-            .target
-            .declaration()
-            .map(|to| graph.path(&graph.declarations[to.index()]).to_owned());
+        let declared = graph
+            .defining_file(&reference.target)
+            .map(|file| graph.files[file.index()].path.clone());
         Reference {
             path: file.path.clone(),
             line: reference.line.into(),
@@ -73,7 +72,7 @@ impl Code {
             path: graph.path(node).to_owned(),
             line: node.syntax.lines.first.into(),
             lines: node.syntax.size(),
-            public: node.syntax.public,
+            public: node.syntax.is_public(),
             params: signature.params.iter().zip(&node.types.params).map(param).collect(),
             returns: signature.returns.clone(),
             makes: node.types.makes.map(|at| declared(graph, at)),
@@ -96,6 +95,14 @@ impl Code {
 }
 
 impl Host for Code {
+    fn is_private(&mut self, declaration: u32) -> bool {
+        self.repository
+            .graph
+            .declarations
+            .get(declaration as usize)
+            .is_some_and(|node| node.syntax.is_private())
+    }
+
     fn function_uses(&mut self) -> Vec<Usage> {
         let graph = &self.repository.graph;
         let uncertain = graph::Unresolved::from(graph);
@@ -151,10 +158,8 @@ impl Host for Code {
     }
 
     fn references(&mut self, path: String) -> Vec<Reference> {
-        let graph = &self.repository.graph;
-        let Some(file) = graph.file(&path) else { return Vec::new() };
-        let references = graph.references_of(file).iter().filter(|reference| !reference.test);
-        references.map(|reference| self.reference(file, reference)).collect()
+        let Some(file) = self.repository.graph.file(&path) else { return Vec::new() };
+        self.repository.references(file).map(|site| self.reference(file, site)).collect()
     }
 
     fn tells(&mut self, path: String, kind: Kind) -> bool {

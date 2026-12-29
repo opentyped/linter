@@ -4,13 +4,12 @@
 
 use std::{
     collections::{BTreeMap, HashSet},
-    iter,
     path::Path,
 };
 
 use anyhow::Result;
 use lang::{DeclarationId, unit::piece::Shape};
-use position::Line;
+use position::{Line, Span};
 
 use crate::{File, Graph, contents};
 
@@ -43,66 +42,78 @@ impl Mention {
 
 /// Those in `file`, which says `text`, of `names`.
 fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<Mention> {
-    let known = resolved_names(graph, file);
     let text = uncommented(file, text);
-    let lines = text.lines().count() as u32;
-    let of = line_owners(graph, file, lines);
+    let known = resolved_names(graph, file, &text);
+    let mut offset = 0;
     let mut found: BTreeMap<(DeclarationId, &str), Mention> = BTreeMap::new();
-    let numbers = iter::successors(Some(Line::from(1)), |line| Some(line.next()));
-    for (line, written) in numbers.zip(text.lines()) {
+    for (number, written) in (1_u32..).zip(text.split_inclusive('\n')) {
+        let line = Line::from(number);
         for (at, name) in text::names(written).filter(|(_, name)| names.contains(name)) {
             let rest = &written[at + name.len()..];
-            if known.contains(&(line, name)) {
+            if known.contains(&(offset + at)) {
                 continue;
             }
             let called = rest.trim_start_matches('!').trim_start().starts_with('(');
-            let from = of[u32::from(line) as usize];
+            let from = owner(graph, file, offset + at);
             let one = || Mention { from, line, name: name.to_owned(), called };
             let before = found.entry((from, name)).or_insert_with(one);
             if called && !before.called {
                 *before = one();
             }
         }
+        offset += written.len();
     }
     found.into_values().collect()
 }
 
 /// `text`, where the comments of `file` are blank.
 fn uncommented(file: &File, text: &str) -> String {
-    let starts: Vec<usize> =
-        iter::once(0).chain(text.match_indices('\n').map(|(at, _)| at + 1)).collect();
     let mut blank = text.to_owned();
     for comment in file.pieces.iter().filter(|it| it.shape == Shape::Comment) {
-        let Some(start) = starts.get(comment.lines.first.index()) else { continue };
-        let Some(at) = text[*start..].find(comment.text.as_str()) else { continue };
-        let own = start + at..start + at + comment.text.len();
-        let spaces = text[own.clone()].bytes().map(|it| if it == b'\n' { '\n' } else { ' ' });
-        blank.replace_range(own, &spaces.collect::<String>());
+        let bytes = comment.span.start..comment.span.end;
+        let Some(written) = text.get(bytes.clone()) else { continue };
+        let spaces = written.bytes().map(|it| if it == b'\n' { '\n' } else { ' ' });
+        blank.replace_range(bytes, &spaces.collect::<String>());
     }
     blank
 }
 
-/// Suppress text matches already accounted for by the graph.
-fn resolved_names<'a>(graph: &'a Graph, file: &'a File) -> HashSet<(Line, &'a str)> {
-    // What is declared on a line, and what is known to be named there.
-    let mut known: HashSet<(Line, &str)> = HashSet::new();
-    for node in graph.declarations_of(file) {
-        known.insert((node.syntax.lines.first, &node.syntax.name));
-    }
-    for (line, to) in
-        graph.references_of(file).iter().filter_map(|it| Some((it.line, it.target.declaration()?)))
-    {
-        known.insert((line, &graph.declarations[to.index()].syntax.name));
-    }
-    known
+/// Skip the exact identifier already explained by a declaration or link. Its other
+/// occurrences on the same line may name an unrelated method.
+fn resolved_names(graph: &Graph, file: &File, text: &str) -> HashSet<usize> {
+    let written = |span: Span, name: &str, suffix: usize| {
+        let mut source = text.get(span.start..span.end)?;
+        // For task.task(), a link to the base must leave the selector unexplained.
+        if suffix > 0 {
+            let tokens: Vec<_> = text::names(source).collect();
+            let (at, _) = tokens.get(tokens.len().checked_sub(suffix)?)?;
+            source = &source[..*at];
+        }
+        if source == name {
+            return Some(span.start);
+        }
+        let (at, _) = text::names(source).filter(|(_, token)| *token == name).last()?;
+        Some(span.start + at)
+    };
+    let declared = graph
+        .declarations_of(file)
+        .iter()
+        .filter_map(|node| written(node.syntax.source.name?, &node.syntax.name, 0));
+    let linked = graph.references_of(file).iter().filter_map(|reference| {
+        let id = reference.target.declaration()?;
+        written(reference.span?, &graph.declarations[id.index()].syntax.name, reference.name.suffix)
+    });
+    declared.chain(linked).collect()
 }
 
-fn line_owners(graph: &Graph, file: &File, lines: u32) -> Vec<DeclarationId> {
-    // Those inside others come after them: the last that takes a line has it.
-    let mut of = vec![DeclarationId::from(file.declarations.start); lines as usize + 1];
-    for node in graph.declarations_of(file) {
-        let (first, last) = (u32::from(node.syntax.lines.first), u32::from(node.syntax.lines.last));
-        of[first.min(lines) as usize..=last.min(lines) as usize].fill(node.id);
+/// Declarations are sorted by start byte, with enclosing declarations first.
+fn owner(graph: &Graph, file: &File, byte: usize) -> DeclarationId {
+    let nodes = graph.declarations_of(file);
+    let after = nodes.partition_point(|node| node.syntax.source.span.start <= byte);
+    let mut node = &nodes[after - 1];
+    while !node.syntax.source.span.holds(byte) {
+        let Some(parent) = node.syntax.parent else { break };
+        node = &graph.declarations[parent.index()];
     }
-    of
+    node.id
 }

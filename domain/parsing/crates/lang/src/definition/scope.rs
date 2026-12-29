@@ -24,6 +24,8 @@ pub struct Scope {
     /// Whether a selector on a parameter names a method of its declared type.
     #[serde(default)]
     pub parameter_methods: bool,
+    /// Type argument delimiters when a call like `F[T]()` can also mean indexing.
+    pub type_arguments: Option<[char; 2]>,
     /// The imported decorator that marks signatures of a following implementation.
     overload: Option<Overload>,
     /// What types are called.

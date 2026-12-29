@@ -15,7 +15,7 @@ import {
 import { useMemo, useRef, useState } from 'react';
 
 import { Instructions, type Selection } from './instructions';
-import { part, type Step, type Task, type Workflow } from './model';
+import { nameLimit, parallelTasks, part, type Step, type Task, type Workflow } from './model';
 import { catalogOptions, TaskPicker } from './picker';
 import * as S from './styles';
 import { consolidation } from './task';
@@ -107,7 +107,7 @@ function StageCard({ data }: NodeProps<Stage>) {
         className="nodrag"
         label="Stage name"
         value={step.name}
-        error={!!step.name && !part.test(step.name)}
+        error={!!step.name && (!part.test(step.name) || step.name.length > nameLimit)}
         onChange={(e) => {
           update({ ...step, name: e.target.value });
         }}
@@ -118,26 +118,21 @@ function StageCard({ data }: NodeProps<Stage>) {
   );
 }
 
-function stageTasks(tasks: Task[]) {
-  const options = tasks.filter((task) => task.id !== consolidation);
-  const parallel = options.filter(
-    (task) => task.delegate && !task.id.startsWith('change/') && task.id !== 'design/approval',
-  );
+function stageTasks(workflow: string, tasks: Task[]) {
   return {
-    ordered: catalogOptions(options),
-    parallel: catalogOptions(parallel),
+    ordered: catalogOptions(tasks.filter((task) => task.id !== consolidation)),
+    parallel: catalogOptions(parallelTasks(workflow, tasks)),
   };
 }
 
 function TaskQueue({ step, tasks, update, preview }: Stage['data']) {
-  const eligible =
-    step.tasks.length > 0 && step.tasks.every((id) => tasks.parallel.summaries.has(id));
+  const ordered = step.tasks.find((id) => !tasks.parallel.summaries.has(id));
   return (
     <>
       <FormControlLabel
         className="nodrag"
         label="Run in parallel"
-        disabled={!step.parallel && !eligible}
+        disabled={!step.parallel && (!step.tasks.length || !!ordered)}
         control={
           <Checkbox
             size="small"
@@ -148,8 +143,10 @@ function TaskQueue({ step, tasks, update, preview }: Stage['data']) {
           />
         }
       />
-      <FormHelperText>
-        Independent, delegated read-only tasks only. No changes or approvals.
+      <FormHelperText error={step.parallel && !!ordered} sx={{ overflowWrap: 'anywhere' }}>
+        {ordered
+          ? `${ordered} requires an ordered stage.`
+          : 'Only independent, delegated read-only tasks can run in parallel.'}
       </FormHelperText>
       <S.Queue className="nowheel">
         {step.tasks.map((name, i) => (
@@ -192,8 +189,8 @@ const pitch = 326;
 type Props = { workflow: Workflow; tasks: Task[]; change: (steps: Step[]) => void };
 
 export function Graph({ workflow, tasks, change }: Props) {
-  const { steps } = workflow;
-  const choices = useMemo(() => stageTasks(tasks), [tasks]);
+  const { id, steps } = workflow;
+  const choices = useMemo(() => stageTasks(id, tasks), [id, tasks]);
   const [preview, show] = useState<Selection>();
   const flow = useRef<ReactFlowInstance<Stage> | null>(null);
   const nodes: Stage[] = steps.map((step, index) => ({

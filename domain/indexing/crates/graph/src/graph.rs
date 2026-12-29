@@ -10,7 +10,7 @@ use packaging::Project;
 use source::Code;
 
 use crate::{
-    Declaration, FileId, Package, Packages, Reference, Workspaces, declaration, file::File,
+    Declaration, FileId, Package, Packages, Reference, Target, Workspaces, declaration, file::File,
     linking, module::Modules, resolve, unit::Units,
 };
 
@@ -39,8 +39,7 @@ impl Graph {
     /// The file at `path`.
     #[must_use]
     pub fn file(&self, path: &str) -> Option<&File> {
-        let at = self.files.binary_search_by(|file| file.path.as_str().cmp(path)).ok()?;
-        Some(&self.files[at])
+        Some(&self.files[FileId::find(&self.files, path)?.index()])
     }
 
     /// What `file` declares, itself first.
@@ -73,13 +72,13 @@ impl Graph {
         self.declarations[own].iter_mut().for_each(|one| one.test = true);
     }
 
-    /// What is written for each type outside of it, by the type: of each declaration, the type
-    /// its types say it is a member of, where that is not what it is in.
-    fn owned(&mut self) {
-        for one in &self.declarations {
-            if let Some(owner) = one.types.owner.filter(|owner| one.syntax.parent != Some(*owner)) {
-                self.owned.entry(owner).or_default().push(one.id);
-            }
+    /// Where the named declaration or its overloads are defined, following re-exports.
+    #[must_use]
+    pub fn defining_file(&self, target: &Target) -> Option<FileId> {
+        match target {
+            Target::Declaration { id, .. } => Some(self.declarations[id.index()].file),
+            Target::File { defined, .. } => *defined,
+            _ => None,
         }
     }
 
@@ -148,7 +147,9 @@ impl From<Code> for Graph {
             graph.push(file, unit.declarations);
         }
         let modules = Modules::new(&graph.files, &namespaces);
-        modules.tests(&test_modules).for_each(|file| graph.test(file));
+        for file in modules.tests(&graph.files, &test_modules) {
+            graph.test(file);
+        }
         let units = Units {
             files: &graph.files,
             declarations: &graph.declarations,
@@ -166,7 +167,7 @@ impl From<Code> for Graph {
             let declarations = &mut graph.declarations[own.start as usize..own.end as usize];
             declarations.iter_mut().zip(types).for_each(|(one, types)| one.types = types);
         }
-        graph.owned();
+        graph.owned = declaration::members(&graph.declarations);
         graph.packages = packages;
         graph.workspaces = workspaces;
         graph

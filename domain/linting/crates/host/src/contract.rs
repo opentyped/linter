@@ -27,8 +27,26 @@ mod wit {
     });
 }
 
+mod targets {
+    #![allow(missing_docs, clippy::all, clippy::pedantic, reason = "generated")]
+
+    wasmtime::component::bindgen!({
+        path: "../../rule.wit",
+        world: "opentyped:linter/targets",
+        with: { "opentyped:linter/diagnostics": super::wit::opentyped::linter::diagnostics },
+    });
+}
+
+pub(crate) use targets::{Attribution, TargetsPre};
 pub(crate) use wit::opentyped::linter::{code, files, packages, process};
 pub(crate) use wit::{Finding, Request, Rule, RulePre};
+
+/// Legacy modules supply locations only.
+impl From<Finding> for Attribution {
+    fn from(finding: Finding) -> Self {
+        Self { finding, references: None }
+    }
+}
 
 /// An enum of `rule.wit` made from its twin read here, case for case; with `<=>`, each from the
 /// other.
