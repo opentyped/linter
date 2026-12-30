@@ -1,0 +1,95 @@
+description: Find problems in an unfamiliar codebase. Review every folder and package against the Goal and relevant skills.
+stages:
+  - name: interview
+    title: Define the scope
+    description: Ask the owner what people need now, what can wait and what would justify adding more.
+    groups:
+      - name: owner
+        objective: Confirm the minimum product, exclusions and evidence needed to expand.
+        tasks: [design/interview]
+        context: report
+  - name: requirements
+    title: Confirm requirements
+    description: Agree on what users should expect and which examples would show that something went wrong.
+    groups:
+      - name: brief
+        objective: Resolve material questions and pass only observable obligations to the designers.
+        tasks: [describe/requirements]
+        context: project
+        publish: [describe/requirements.brief]
+  - name: blind
+    title: Design independently
+    description: Two designers sketch the system from the same brief before seeing the existing code.
+    groups:
+      - name: independent
+        objective: Derive and seal a complete design from the sanitized brief alone.
+        tasks: [design/independent]
+        context: blind
+      - name: primary
+        objective: Confirm domains with the user and freeze the primary model, owners and import rules.
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+        context: blind
+  - name: structure
+    title: Choose a design
+    description: Compare how both designs handle adding and removing the same feature, then choose one.
+    groups:
+      - name: selection
+        objective: Compare both frozen designs on the same addition and removal before choosing owners.
+        tasks: [evaluate/alternatives, design/solution]
+        context: report
+  - name: contracts
+    title: Check the interfaces
+    description: Ask new readers to predict what each function does from its name, inputs and outputs.
+    groups:
+      - name: outline
+        objective: Test the chosen paths and signatures with fresh readers before opening source.
+        tasks: [design/interfaces, evaluate/outline]
+        context: report
+  - name: inventory
+    title: Map the code
+    description: Link each file to a user need and trace where each program starts and what it uses.
+    groups:
+      - name: coverage
+        objective: Map every file to a promised outcome and trace the entrypoints and dependencies.
+        tasks: [describe/inventory, describe/dependencies]
+        context: project
+  - name: review
+    title: Look for problems
+    description: Check every folder and package for code that could prevent users from getting the promised results.
+    groups:
+      - name: architecture
+        objective: Trace existing ownership and import directions to requirements.
+        tasks: [evaluate/architecture]
+        context: project
+      - name: concepts
+        objective: Check whether each type or module owns one coherent decision.
+        tasks: [evaluate/concepts]
+        context: project
+      - name: problems
+        objective: Test every folder and package against the promised outcome and record suspected failures.
+        tasks: [evaluate/problems]
+        context: project
+  - name: challenge
+    title: Test each finding
+    description: Try to disprove each suspected problem, then rank confirmed causes by the harm they do.
+    groups:
+      - name: evidence
+        objective: Try to disprove each suspicion and rank confirmed causes by harm.
+        tasks: [evaluate/evidence]
+        context: project
+  - name: evidence
+    title: Mark the evidence
+    description: Attach each confirmed finding to the exact lines of code that show the problem.
+    groups:
+      - name: annotations
+        objective: Attach only confirmed findings to current source ranges.
+        tasks: [change/annotations]
+        context: project
+  - name: verification
+    title: Verify the findings
+    description: Check that the review covered every file, match findings to notes and recommend the first fix.
+    groups:
+      - name: report
+        objective: Reconcile coverage, finding counts and note IDs and recommend the first repair.
+        tasks: [evaluate/report]
+        context: project

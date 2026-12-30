@@ -1,37 +1,17 @@
 import { trimWhitespace, trimWhitespaceEnd } from '@/_components/markdown/whitespace';
 import type { Schema } from '@/api/http';
 
-export function needsDesigner(id: string) {
-  return id === 'design/independent' || id === 'design/concepts';
-}
-
 export const consolidation = 'evaluate/consolidation';
 
-const summaryLabels = ['Decision:', 'Action:', 'Next:'];
+export const approvalTask = 'design/approval';
 
-export function summaryFields(item: Schema['Item']) {
-  if (item.task.id !== consolidation) return;
-  return {
-    label: 'Coordinator summary',
-    minRows: 3,
-    placeholder: summaryLabels.join(' …\n') + ' …',
-    helperText:
-      'To finish this stage, fill in Decision, Action and Next on three consecutive lines.',
-  };
-}
+export const ownerApproval =
+  'Only the owner can approve this proposal. Review every input before approving.';
 
-export function canMark(item: Schema['Item'], status: string, note: string) {
-  if (status === 'active') return item.status !== 'active';
-  const text = trimWhitespace(note);
-  if (!status || !text) return false;
-  if (status !== 'done' || item.task.id !== consolidation) return true;
-  const lines = text.split('\n').map(trimWhitespace);
+export function requiresApproval(task: Schema['Task']) {
   return (
-    lines.length === summaryLabels.length &&
-    summaryLabels.every((label, index) => {
-      const line = lines[index];
-      return line?.startsWith(label) && trimWhitespace(line.slice(label.length));
-    })
+    task.id === approvalTask ||
+    Object.values(task.outputs).some((output) => output.verify?.includes('approval'))
   );
 }
 
@@ -44,7 +24,7 @@ export const exampleStub = exampleLabels.join(' \n') + ' ';
 
 export const taskSections = [
   { key: 'when', label: 'When' },
-  { key: 'goal', label: 'Instructions' },
+  { key: 'instructions', label: 'Instructions' },
   { key: 'done', label: 'Done when', template: doneStub },
   { key: 'example', label: 'Worked example', template: exampleStub },
 ] as const;
@@ -80,7 +60,7 @@ function validInput(line: string) {
 const indent = 'Indent with 0–3 spaces (no tabs).';
 
 export function taskIssue(task: Schema['Task']) {
-  if (![task.description, task.when, task.goal].every(trimWhitespace))
+  if (![task.description, task.when, task.instructions].every(trimWhitespace))
     return 'Complete the task description, When and Instructions.';
   if (!bullets(sectionText(task, 'done'), doneLabels))
     return `Use two Done when bullets in order (${doneLabels.join(', ')}), one per line. Name the output and how to verify it. ${indent}`;

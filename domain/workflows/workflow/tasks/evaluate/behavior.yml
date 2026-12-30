@@ -1,7 +1,8 @@
+title: Verify behavior after changes
 description: Verify changed behavior and preserved guarantees.
 when: Part or all of a change is ready to test.
 skills: [representation/examples, behavior/lifecycle, structure/auditability, process/refactoring, process/testing, structure/removal]
-goal: |-
+instructions: |-
   1. Replay baseline inputs under equivalent conditions. Exercise new successes and refusals. Break one prerequisite and check for unrequested recovery. Compare
      returned values, side effects and stored state with the agreed outcomes.
   2. Confirm isolated fixtures and cleanup. Trace the real call through to storage or its external effects. Report gaps and any temporary diagnostics left behind.
@@ -17,3 +18,29 @@ example: |-
   - **Input** `api/routes/login.rs` is being retired with `POST /login`. User 7 has the stored name `Jo` and a public profile.
   - **Action** Inspect route registration and the published API schema. Retry login and compare the stored name and `GET /users/7` with the baseline.
   - **Result** Login is unregistered and returns 404. The stored name and profile still say `Jo`. Removal is blocked because the published schema still lists `POST /login`.
+outputs:
+  replay:
+    type: data
+    description: Record observed return values and effects for each expected outcome. If a case cannot run, use the verdict `blocked` and explain why.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [cases, cleanup]
+      properties:
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [input, expected, observed, verdict, reason]
+            anyOf:
+              - properties: {observed: {minItems: 1}}
+              - properties: {verdict: {const: blocked}}
+            properties:
+              input: {type: string, pattern: '\S'}
+              expected: {type: string, pattern: '\S'}
+              observed: {type: array, items: {type: string, pattern: '\S'}}
+              verdict: {type: string, pattern: '\S'}
+              reason: {type: string, pattern: '\S'}
+        cleanup: {type: array, items: {type: string, pattern: '\S'}}

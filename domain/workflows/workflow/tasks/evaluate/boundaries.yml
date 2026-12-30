@@ -1,3 +1,4 @@
+title: Check agreed boundaries
 description: "Verify the finished feature against the agreed boundaries and current requirements."
 when: "After behavior checks and before reporting a feature, fix or refactor complete."
 skills:
@@ -13,7 +14,7 @@ skills:
   - process/independence
   - process/review
   - process/testing
-goal: |-
+instructions: |-
   1. Compare the latest acceptance cases with the original brief. A changed requirement
      blocks completion. Preserve the current design and evidence. Restart from the revised
      brief with fresh readers. Compare all versions only after the new designs are sealed.
@@ -24,7 +25,7 @@ goal: |-
      data survive. Remove one transport on paper and trace every remaining public call.
      Record evidence without deleting live functionality as an experiment.
 
-  4. Write the simplicity review in the run document. Compare every changed path and
+  4. Include the simplicity review in the boundary results. Compare every changed path and
      signature with the Goal, including deletions, unrelated edits and comments. Record
      the outside reading, a shorter name or design tried and what the simpler version loses.
      List each keep, simplify, separate or remove decision. Recheck the final diff.
@@ -39,3 +40,39 @@ example: |-
   - **Input** `src/receipts/pdf.rs` was removed. Customers still need email receipts. An old format option remains in `src/cli.rs`.
   - **Action** Trace PDF selection from startup. List its flag, handler and tests. Send one email receipt and check whether the retired option is still advertised.
   - **Result** Email succeeds but the flag still accepts PDF. Keep the review open until the flag and its exclusive tests are gone and email still works.
+outputs:
+  boundaries:
+    type: data
+    description: Delivered ownership and import changes against the agreed map, including the final simplicity review and evidence for surviving guarantees.
+    verify: [review]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [boundaries, added, removed, simplicity]
+      properties:
+        boundaries:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [agreed, actual, verdict, checks]
+            properties:
+              agreed: {type: string, pattern: '\S'}
+              actual: {type: string, pattern: '\S'}
+              verdict: {type: string, pattern: '\S'}
+              checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        added: {type: array, items: {type: string, pattern: '\S'}}
+        removed: {type: array, items: {type: string, pattern: '\S'}}
+        simplicity:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, signatures, predictions, alternative, decision]
+            properties:
+              path: {type: string, pattern: '\S'}
+              signatures: {type: array, items: {type: string, pattern: '\S'}}
+              predictions: {type: array, items: {type: string, pattern: '\S'}}
+              alternative: {type: string, pattern: '\S'}
+              decision: {type: string, pattern: '\S'}

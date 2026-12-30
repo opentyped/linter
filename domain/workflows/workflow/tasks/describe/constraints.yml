@@ -1,7 +1,8 @@
+title: Identify design constraints
 description: Identify binding limits and where they apply.
 when: Policy, compatibility or operating conditions may restrict a design.
 skills: [purpose/requirements, process/review, process/asking, process/compliance]
-goal: |-
+instructions: |-
   1. Compare the brief with the agreed goal, architecture, supported versions and deployment rules. For a new project, use the request and flag missing decisions.
   2. Trace data needs, external services, compatibility promises and cost limits to their sources. State who or what each limit covers. Leave solution choices open.
   3. Keep evidence and internal restrictions with the coordinator. Only unavoidable external constraints belong in the sanitized blind brief.
@@ -12,3 +13,25 @@ example: |-
   - **Input** `docs/depot.md` promises eight hours of offline counting. A handheld queues 9 MiB of counts per hour.
   - **Action** Compare eight hours of queued counts with the 64 MiB limit in the handheld storage policy. Check what happens after sync.
   - **Result** Each handheld needs 72 MiB at that rate, 8 MiB over its limit. The policy leaves retention after sync undecided.
+outputs:
+  limits:
+    type: data
+    description: Obligations by affected case, their authority and what would break them.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [obligations, assumptions, undecided]
+      properties:
+        obligations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [case, limit, source, violation]
+            properties:
+              case: {type: string, minLength: 1}
+              limit: {type: string, minLength: 1}
+              source: {type: string, minLength: 1}
+              violation: {type: string, minLength: 1}
+        assumptions: {type: array, items: {type: string, minLength: 1}}
+        undecided: {type: array, items: {type: string, minLength: 1}}

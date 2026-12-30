@@ -1,7 +1,8 @@
+title: Correct and simplify documentation
 description: Correct misleading documents and cut text that obscures a decision.
 when: Documentation needs review, a correction or an update after a code change.
 skills: [representation/requirements, representation/examples, structure/simplicity, representation/bearing, representation/documentation, representation/naming]
-goal: |-
+instructions: |-
   1. Review all agreed documents, including current ones. Trace changed files and folders to linked documents. Check project-wide staleness and flag out-of-scope corrections as blockers.
   2. Check one document at a time against its template, example and source changes, including additions and deletions. Verify each owned entity and its parts.
      Give each changed business or domain outcome its own `use-case` document. Connect it to
@@ -16,3 +17,28 @@ example: |-
   - **Input** `routes/books.ts` now returns an empty list for a search with no matches. The search guide still promises a 404.
   - **Action** Check the route test for `quartz` against an empty catalog. Revise the guide's example and migration advice, then verify its link to the handler.
   - **Result** The saved guide links to `routes/books.ts` and reads “With no matches, `GET /books?q=quartz` returns `200 OK` and `[]`. Clients that handled 404 should check the list length.”
+outputs:
+  revisions:
+    type: data
+    description: List each reviewed document once. Use its saved revision and word counts at stage start and now, including headings and code. Use zero for new documents. A blocked review cannot pass.
+    verify: [documents]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [documents, blocked]
+      properties:
+        documents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision, before, after, disposition, usage, checks]
+            properties:
+              id: {type: string, minLength: 1}
+              revision: {type: string, minLength: 1}
+              before: {type: integer, minimum: 0}
+              after: {type: integer, minimum: 0}
+              disposition: {type: string, minLength: 1}
+              usage: {type: array, items: {type: string, minLength: 1}}
+              checks: {type: array, minItems: 1, items: {type: string, minLength: 1}}
+        blocked: {type: array, items: {type: string, minLength: 1}}

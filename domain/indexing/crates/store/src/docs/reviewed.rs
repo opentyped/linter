@@ -21,7 +21,7 @@ pub(super) struct DocHeader {
 }
 
 #[derive(Serialize)]
-pub(super) struct DocumentMatch {
+pub(crate) struct DocumentMatch {
     #[serde(flatten)]
     header: DocHeader,
     title: String,
@@ -60,6 +60,10 @@ impl Candidate {
 
     fn review(self, sources: &mut Sources<'_>) -> Reviewed<DocumentMatch> {
         let stale = self.violation || sources.observe(&self.evidence) != self.evidence.hashes;
+        self.reviewed(stale)
+    }
+
+    pub(super) fn reviewed(self, stale: bool) -> Reviewed<DocumentMatch> {
         let target = DocumentMatch {
             header: self.header,
             title: self.title,
@@ -75,7 +79,7 @@ impl Candidate {
 pub struct Summary {
     #[serde(flatten)]
     header: DocHeader,
-    /// Linked workflow run, including for authored documents attached to a run.
+    /// Workflow run linked to this document, if any.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workflow_id: Option<i64>,
     #[serde(flatten)]
@@ -84,6 +88,7 @@ pub struct Summary {
     links: Links,
     /// True for changed sources or a violation of the current template.
     pub stale: bool,
+    /// Linked files or directories whose review markers no longer match.
     changed: Vec<String>,
     /// First unsatisfied template constraint, independent of changed paths.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -97,8 +102,6 @@ pub(super) struct ReviewedDoc {
     pub(super) header: DocHeader,
     pub(super) body: String,
     pub(super) evidence: Evidence,
-    pub(super) generation: i64,
-    // Omitting an absent link preserves revisions issued before workflow links existed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) workflow_id: Option<i64>,
     // The revision covers authored text and its sources. A diagnostic can change without either.
@@ -107,13 +110,8 @@ pub(super) struct ReviewedDoc {
 }
 
 impl ReviewedDoc {
-    fn revision(&self, live: &Hashes) -> Result<String> {
-        // The runner advances generation atomically with the body and its preview.
-        let bytes = if self.evidence.workflow.is_some() {
-            serde_json::to_vec(&(&self.header.id, self.workflow_id, self.generation))?
-        } else {
-            serde_json::to_vec(&(self, live))?
-        };
+    pub(super) fn revision(&self, live: &Hashes) -> Result<String> {
+        let bytes = serde_json::to_vec(&(self, live))?;
         Ok(Sha256::of(&bytes).to_string())
     }
 
@@ -132,28 +130,14 @@ impl ReviewedDoc {
     }
 
     pub(super) fn preview(&self) -> DocPreview {
-        self.evidence.workflow.clone().unwrap_or_else(|| DocPreview::from_body(&self.body))
-    }
-
-    pub(super) fn from_row(row: &rusqlite::Row<'_>) -> Result<Self> {
-        Ok(Self {
-            header: DocHeader { id: row.get(0)?, template: row.get(1)? },
-            body: row.get(2)?,
-            evidence: Evidence::decode(row.get_ref(3)?.as_str()?)?,
-            generation: row.get(4)?,
-            workflow_id: row.get(5)?,
-            template_violation: None,
-        })
+        DocPreview::from_body(&self.body)
     }
 
     pub(super) fn check_template(&mut self, template: Option<&Template>) {
-        if self.evidence.workflow.is_some() {
-            return;
-        }
         let links = &self.evidence.links;
         self.template_violation = match template {
             None => Some("Document template is missing.".into()),
-            Some(t) if !t.folder_allowed && !links.folders.is_empty() => {
+            Some(t) if !t.limits.folder_allowed && !links.folders.is_empty() => {
                 Some("This template cannot track a folder.".into())
             }
             Some(t) => t
@@ -171,14 +155,12 @@ impl ReviewedDoc {
     ) -> Result<()> {
         self.check_template(Some(template));
         self.require_current(sources)?;
-        template.text(body)?;
+        template.limits.text(body)?;
         if !self.body.ends_with('\n') && !body.starts_with('\n') {
             self.body.push('\n');
         }
         self.body.push_str(body);
-        template.validate(&self.header.id, self.evidence.links.files.len(), &self.body)?;
-        self.generation = self.next_revision()?;
-        Ok(())
+        template.validate(&self.header.id, self.evidence.links.files.len(), &self.body)
     }
 
     fn require_current(&self, sources: &mut Sources<'_>) -> Result<()> {
@@ -200,7 +182,11 @@ impl ReviewedDoc {
         input: Input,
         sources: &mut Sources<'_>,
     ) -> Result<Self> {
-        let generation = Self::next_generation(previous, &input, sources)?;
+        if let Some(doc) = previous {
+            doc.review(&input, &sources.observe(&doc.evidence))?;
+        } else {
+            ensure!(input.revision.is_none(), Rejection::UnexpectedRevision.document(&input.id));
+        }
         let location = input.location.unwrap_or_else(|| {
             previous.map_or_else(|| ".".to_owned(), |doc| doc.evidence.links.location.clone())
         });
@@ -209,25 +195,12 @@ impl ReviewedDoc {
             header: DocHeader { id: input.id, template: input.template },
             body: input.body,
             evidence,
-            generation,
             workflow_id: input.workflow_id.or_else(|| previous.and_then(|doc| doc.workflow_id)),
             template_violation: None,
         })
     }
 
-    fn next_generation(
-        previous: Option<&Self>,
-        input: &Input,
-        sources: &mut Sources<'_>,
-    ) -> Result<i64> {
-        if let Some(doc) = previous {
-            return doc.review(input, &sources.observe(&doc.evidence));
-        }
-        ensure!(input.revision.is_none(), Rejection::UnexpectedRevision.document(&input.id));
-        Ok(1)
-    }
-
-    fn review(&self, input: &Input, live: &Hashes) -> Result<i64> {
+    fn review(&self, input: &Input, live: &Hashes) -> Result<()> {
         self.check_revision(input, live)?;
         let changed = !self.evidence.links.files.iter().eq(input.distinct_files())
             || self.evidence.links.folders != input.folders;
@@ -237,11 +210,7 @@ impl ReviewedDoc {
                 Rejection::UncorrectedDocument.document(&self.header.id)
             );
         }
-        self.next_revision()
-    }
-
-    fn next_revision(&self) -> Result<i64> {
-        self.generation.checked_add(1).context("revision overflow")
+        Ok(())
     }
 
     fn check_revision(&self, input: &Input, live: &Hashes) -> Result<()> {

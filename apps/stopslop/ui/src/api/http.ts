@@ -16,6 +16,12 @@ export type Tool = Schema['Tool'];
 
 export type Annotation = Schema['Annotation'];
 
+export type TemplateComparison = Schema['TemplateComparison'];
+
+export type Consolidation = Schema['Consolidate'];
+
+export type OutputRequest = Schema['ReadOutput'];
+
 export type AnnotationInput = Schema['AnnotationInput'];
 
 const client = createClient<paths>();
@@ -43,13 +49,11 @@ export function getProblems(signal: AbortSignal, reuse: boolean) {
   return responseBody(client.GET(PROBLEMS, { signal, headers }));
 }
 
-export function listLogs(signal: AbortSignal, before?: number) {
-  return before === undefined
-    ? responseBody(client.GET('/api/logs', { signal }))
-    : responseBody(
-        client.GET('/api/logs/before/{id}', { signal, params: { path: { id: before } } }),
-      );
-}
+export const listLogs = (
+  signal: AbortSignal,
+  query: operations['listLogs']['parameters']['query'] = {},
+): Promise<Schema['LogsListResponse']> =>
+  responseBody(client.GET('/api/logs', { signal, params: { query } }));
 
 export const getArchitecture = (signal: AbortSignal) =>
   responseBody(client.GET('/api/architecture', { signal }));
@@ -59,10 +63,11 @@ export const listTools = (signal: AbortSignal) =>
 
 export const getCatalog = () => responseBody(client.GET('/api/catalog'));
 
-export const listRuns = () => responseBody(client.GET('/api/runs'));
-
-export const getRun = (id: number) =>
-  responseBody(client.GET('/api/runs/{id}', { params: { path: { id } } }));
+export const getCatalogComparison = (
+  kind: Kind,
+  id: string,
+): Promise<Schema['CatalogComparison']> =>
+  responseBody(client.GET('/api/catalog/{kind}/{id}', { params: { path: { kind, id } } }));
 
 export const saveCatalogItem = (
   kind: Kind,
@@ -87,14 +92,70 @@ export async function deleteCatalogItem(kind: Kind, id: string) {
 export const previewStage = (body: Schema['WorkflowPreviewRequest'], signal: AbortSignal) =>
   responseBody(client.POST('/api/workflow-previews', { body, signal }));
 
-export const startRun = (body: Schema['Start']) =>
-  responseBody(client.POST('/api/run/start', { body }));
+export const listRuns = (): Promise<Schema['RunSummary'][]> =>
+  responseBody(client.GET('/api/runs'));
 
-export const markRun = (body: Schema['Mark']) =>
-  responseBody(client.POST('/api/run/mark', { body }));
+export const getRun = (id: number): Promise<Schema['Run']> =>
+  responseBody(client.GET('/api/runs/{id}', { params: { path: { id } } }));
 
-export const applyRun = (body: Schema['Apply']) =>
-  responseBody(client.POST('/api/run/apply', { body }));
+export const startRun = (body: Schema['Start']): Promise<Schema['Run']> =>
+  responseBody(client.POST('/api/runs', { body }));
+
+export const cancelRun = (id: number): Promise<Schema['Run']> =>
+  responseBody(client.DELETE('/api/runs/{id}', { params: { path: { id } } }));
+
+export const previewRun = (id: number, stage: string): Promise<Schema['StagePreview']> =>
+  responseBody(client.GET('/api/runs/{id}/previews/{stage}', { params: { path: { id, stage } } }));
+
+export const runBrief = (assignment: string): Promise<Schema['Brief']> =>
+  responseBody(
+    client.GET('/api/assignments/{assignment}/brief', { params: { path: { assignment } } }),
+  );
+
+export const claimRun = (body: Schema['Claim']): Promise<Schema['Brief']> =>
+  responseBody(
+    client.POST('/api/assignments/{assignment}/claims', {
+      params: { path: { assignment: body.assignment } },
+      body,
+    }),
+  );
+
+export const submitRun = (body: Schema['Submit']): Promise<Schema['Run']> =>
+  responseBody(
+    client.POST('/api/assignments/{assignment}/submissions', {
+      params: { path: { assignment: body.assignment } },
+      body,
+    }),
+  );
+
+export const consolidateRun = (body: Consolidation): Promise<Schema['Run']> =>
+  responseBody(
+    client.POST('/api/assignments/{assignment}/consolidations', {
+      params: { path: { assignment: body.assignment } },
+      body,
+    }),
+  );
+
+export const approveRun = (body: Schema['Approve']): Promise<Schema['Run']> =>
+  responseBody(
+    client.POST('/api/assignments/{assignment}/approvals', {
+      params: { path: { assignment: body.assignment } },
+      body,
+    }),
+  );
+
+export const applyRun = (body: Schema['Apply']): Promise<Schema['Run']> =>
+  responseBody(
+    client.POST('/api/runs/{id}/applications', { params: { path: { id: body.run } }, body }),
+  );
+
+export const runDiff = (body: Schema['Changes']): Promise<Schema['WorkflowPage']> =>
+  responseBody(client.POST('/api/runs/{id}/diffs', { params: { path: { id: body.run } }, body }));
+
+export const runOutput = (body: OutputRequest): Promise<Schema['WorkflowPage']> =>
+  responseBody(
+    client.POST('/api/outputs/{id}/pages', { params: { path: { id: body.output } }, body }),
+  );
 
 export const catalogSave = 'catalog_save';
 
@@ -139,6 +200,22 @@ export const createTemplate = (
   body: Schema['TemplatesCreateRequest'],
 ): Promise<Schema['TemplatesCreateResponse']> =>
   responseBody(client.POST('/api/templates', { body }));
+
+export const getTemplateComparison = (id: string, signal: AbortSignal) =>
+  responseBody(client.GET('/api/templates/{id}', { params: { path: { id } }, signal }));
+
+export const putTemplate = (body: Schema['EditTemplate']) =>
+  responseBody(
+    client.PUT('/api/templates/{id}', { params: { path: { id: body.template.id } }, body }),
+  );
+
+export const deleteTemplate = ({ current, revision }: TemplateComparison) =>
+  responseBody(
+    client.DELETE('/api/templates/{id}', {
+      params: { path: { id: current.id } },
+      body: { revision },
+    }),
+  );
 
 export const getDescription = (name: string, signal: AbortSignal) =>
   responseBody(client.GET('/api/descriptions/{name}', { params: { path: { name } }, signal }));

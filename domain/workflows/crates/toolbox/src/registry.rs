@@ -1,26 +1,21 @@
 use crate::{
-    Tool,
+    Annotations, Docs, Tool,
     activity::{Journal, Origin, Target},
     architecture::Inquiry,
     catalog::Operation,
+    scope::{Projects, Scope},
     search::{Lookup, Search},
     tool::MOST_BYTES,
 };
+use anyhow::Result;
+use download::Cache;
+use index::{CodePage, Navigation, Navigator};
+use serde_json::{Map, Value};
 use std::{
     path::{Path, PathBuf},
     sync::LazyLock,
 };
-
-use anyhow::{Context as _, Result, ensure};
-use download::Cache;
-use error::Kind;
-use index::{CodePage, Navigation, Navigator};
-use serde_json::{Map, Value};
-use workflow::{Definition, Question};
-
-/// What a tool can be told of where it is asked.
-const DIRECTORY: &str = "directory";
-const WHERE: &str = "The repository, or a directory in it: an absolute path";
+use workflow::{Definition, Project, Question};
 
 /// MCP advertises this operation but owns its session and dispatch.
 pub const UI_START: &str = "ui_start";
@@ -49,10 +44,16 @@ enum Family {
     Search,
 }
 
+impl Family {
+    const fn uses_checkout(self) -> bool {
+        !matches!(self, Self::Workflow)
+    }
+}
+
 struct Invocation<'a> {
     tool: &'a Tool,
     family: Family,
-    directory: &'a Path,
+    scope: Scope<'a>,
     arguments: Map<String, Value>,
 }
 
@@ -62,8 +63,8 @@ static PUBLIC: LazyLock<Vec<(Tool, Family)>> = LazyLock::new(|| {
     for (family, entries) in [
         (Family::Code, Tool::of::<Navigation>()),
         (Family::Spec, Tool::of::<Inquiry>()),
-        (Family::Docs, Tool::of::<crate::Docs>()),
-        (Family::Annotations, Tool::of::<crate::Annotations>()),
+        (Family::Docs, Tool::of::<Docs>()),
+        (Family::Annotations, Tool::of::<Annotations>()),
         (Family::Workflow, Tool::of::<Question>()),
         (Family::Catalog, Tool::of::<Operation>()),
         (Family::Search, Tool::of::<Search>()),
@@ -86,12 +87,13 @@ pub fn validate_task_prose(item: &Definition) -> error::Result<()> {
     [
         (Tool::DESCRIPTION, &task.description),
         ("when", &task.when),
-        ("goal", &task.goal),
+        ("instructions", &task.instructions),
         ("done", &task.done),
         ("example", &task.example),
     ]
     .into_iter()
-    .try_for_each(|(field, prose)| check_prose(field, prose))
+    .try_for_each(|(field, prose)| check_prose(field, prose))?;
+    task.outputs.values().try_for_each(|output| check_prose("outputs", &output.description))
 }
 
 fn check_prose(field: &str, prose: &str) -> error::Result<()> {
@@ -132,8 +134,7 @@ fn file_stem(before: &str, after: &str) -> bool {
 
 /// All tools, for one repository or for any.
 pub struct Toolbox {
-    /// Where the repository is; without it, each call has to say.
-    directory: Option<PathBuf>,
+    projects: Projects,
     cache: Cache,
     navigator: Navigator,
     search: Lookup,
@@ -146,7 +147,7 @@ impl Toolbox {
     #[must_use]
     pub const fn new(directory: Option<PathBuf>, cache: Cache) -> Self {
         Self {
-            directory,
+            projects: Projects::new(directory),
             cache,
             navigator: Navigator::new(),
             search: Lookup::new(),
@@ -154,16 +155,39 @@ impl Toolbox {
         }
     }
 
-    /// Every tool.
+    /// Bind one independent delegate to a fixed project.
+    ///
+    /// # Errors
+    /// The project must contain the live claim made by the harness.
+    pub fn assigned(directory: &Path, cache: Cache, assignment: String) -> Result<Self> {
+        let root = workflow::root(directory)?;
+        let mut tools = Self::new(Some(root), cache);
+        tools.projects.assignment = Some(assignment);
+        tools.projects.access()?;
+        Ok(tools)
+    }
+
+    /// The fixed assignment, if this client is a delegate.
+    #[must_use]
+    pub fn assignment(&self) -> Option<&str> {
+        self.projects.assignment.as_deref()
+    }
+
+    /// Every tool permitted for this client.
     #[must_use]
     pub fn tools(&self) -> Vec<Tool> {
-        PUBLIC.iter().map(|(tool, _)| self.scoped(tool.clone())).collect()
+        let Ok(access) = self.projects.access() else { return Vec::new() };
+        PUBLIC
+            .iter()
+            .filter(|(tool, _)| access.is_none_or(|a| a.allows(&tool.name)))
+            .map(|(tool, family)| self.projects.describe(tool.clone(), family.uses_checkout()))
+            .collect()
     }
 
     /// Apply this server's repository policy to a transport-specific tool.
     #[must_use]
     pub fn scoped(&self, tool: Tool) -> Tool {
-        if self.directory.is_none() { tool.with(DIRECTORY, WHERE) } else { tool }
+        self.projects.describe(tool, false)
     }
 
     /// Consume the directory argument using the same policy as discovery.
@@ -171,7 +195,10 @@ impl Toolbox {
     /// # Errors
     /// Reject a missing or relative path in anywhere mode and overrides in fixed mode.
     pub fn directory(&self, arguments: &mut Map<String, Value>) -> error::Result<PathBuf> {
-        self.place(arguments.remove(DIRECTORY).as_ref()).map_err(error::Error::from)
+        if self.assignment().is_some() {
+            return Err(error::Error::permission_denied("project root unavailable to delegates"));
+        }
+        self.projects.directory(arguments)
     }
 
     /// Execute exactly one advertised tool. JSON pages must never be truncated as text.
@@ -191,9 +218,17 @@ impl Toolbox {
         name: &str,
     ) -> Option<impl FnOnce(Map<String, Value>) -> error::Result<String> + '_> {
         let (tool, family) = PUBLIC.iter().find(|(tool, _)| tool.name == name)?;
+        if self.projects.access().ok()?.is_some_and(|access| !access.allows(name)) {
+            return None;
+        }
         Some(move |mut arguments: Map<String, Value>| {
-            let directory = self.directory(&mut arguments)?;
-            let invocation = Invocation { tool, family: *family, directory: &directory, arguments };
+            if let Some(id) = self.assignment() {
+                crate::delegation::bind(&tool.name, id, &mut arguments);
+            }
+            let (directory, assignment) =
+                self.projects.select(&mut arguments, family.uses_checkout())?;
+            let scope = Scope { directory: &directory, assignment: assignment.as_deref() };
+            let invocation = Invocation { tool, family: *family, scope, arguments };
             self.journal.record(&directory, &tool.name, |target| {
                 self.dispatch(invocation, target).map_err(error::Error::from)
             })
@@ -201,53 +236,67 @@ impl Toolbox {
     }
 
     fn dispatch(&self, invocation: Invocation<'_>, target: &mut Target) -> Result<String> {
-        let Invocation { tool, family, directory, arguments } = invocation;
+        let Invocation { tool, family, scope, arguments } = invocation;
+        target.assignment = scope.assignment.and_then(|id| id.parse().ok());
         match family {
             Family::Code => {
                 let query: Navigation = tool.decode(arguments)?;
-                Ok(serde_json::to_string(&self.navigator.answer(directory, &self.cache, query)?)?)
+                let directory = scope.resolve(false)?;
+                let page = self.navigator.answer(&directory, &self.cache, query)?;
+                Ok(serde_json::to_string(&page)?)
             }
             Family::Spec => {
                 let query: Inquiry = tool.decode(arguments)?;
-                query.answer(directory, &self.cache).map(fitting)
+                query.answer(&scope.resolve(false)?, &self.cache).map(fitting)
             }
             Family::Docs => {
-                let query: crate::Docs = tool.decode(arguments)?;
-                let answer = query.answer(&workflow::root(directory)?)?;
+                let query: Docs = tool.decode(arguments)?;
+                let write = !matches!(query, Docs::Read(_) | Docs::TemplatesRead { .. });
+                let (root, run) = scope.notes(write)?;
+                target.run = run;
+                let answer = query.in_run(&root, run)?;
                 target.link(&answer);
                 Ok(serde_json::to_string(&answer)?)
             }
             Family::Annotations => {
-                let query: crate::Annotations = tool.decode(arguments)?;
-                Ok(serde_json::to_string(&query.answer(&workflow::root(directory)?)?)?)
+                let query: Annotations = tool.decode(arguments)?;
+                query.execute(&scope, target)
             }
             Family::Workflow => {
-                let query: Question = tool.decode(arguments)?;
-                match &query {
-                    Question::WorkflowMark { run, position, .. } => {
-                        target.run = Some(*run);
-                        target.position = i64::try_from(*position).ok();
-                    }
-                    Question::WorkflowApply(apply) => target.run = Some(apply.run),
-                    Question::WorkflowStatus { run } => target.run = *run,
-                    Question::WorkflowStart(_) => {}
-                }
-                let answer = query.answer(directory)?;
-                target.link(&answer);
-                Ok(serde_json::to_string(&answer)?)
+                let query = tool.decode(arguments)?;
+                self.workflow(query, &scope, target)
             }
             Family::Catalog => {
                 let action: Operation = tool.decode(arguments)?;
                 if let Operation::Save { item } = &action {
                     validate_task_prose(item)?;
                 }
-                Ok(serde_json::to_string(&action.answer(directory)?)?)
+                let write = !matches!(action, Operation::Read { .. });
+                Ok(serde_json::to_string(&action.answer(&scope.resolve(write)?)?)?)
             }
             Family::Search => {
                 let search = tool.decode(arguments)?;
-                Ok(serde_json::to_string(&self.search.answer(directory, &self.cache, search)?)?)
+                let directory = scope.resolve(false)?;
+                Ok(serde_json::to_string(&self.search.answer(&directory, &self.cache, search)?)?)
             }
         }
+    }
+
+    fn workflow(&self, query: Question, scope: &Scope<'_>, target: &mut Target) -> Result<String> {
+        target.question(&query);
+        let root = workflow::root(scope.directory)?;
+        let answer = if let Some(id) = scope.assignment {
+            let project = Project::open(&root)?;
+            Question::delegate(&project, id)?.answer(query)?
+        } else {
+            query.answer(&root)?
+        };
+        if let Some(assignment) = answer[Question::ASSIGNMENT].as_str() {
+            self.projects.remember(root, assignment);
+        }
+        target.run = answer["id"].as_i64().or(target.run);
+        target.link(&answer);
+        Ok(serde_json::to_string(&answer)?)
     }
 
     /// Navigate the server's fixed project, sharing the MCP index and refresh policy.
@@ -255,33 +304,8 @@ impl Toolbox {
     /// # Errors
     /// Missing project binding, invalid selection or unavailable index.
     pub fn navigate(&self, query: Navigation) -> Result<CodePage> {
-        self.navigator.answer(&self.place(None)?, &self.cache, query)
+        self.navigator.answer(&self.directory(&mut Map::new())?, &self.cache, query)
     }
-
-    /// A fixed project cannot be overridden by tool arguments.
-    fn place(&self, supplied: Option<&Value>) -> Result<PathBuf> {
-        match (&self.directory, supplied) {
-            (Some(directory), None) => Ok(directory.clone()),
-            (None, Some(value)) => absolute(value),
-            (Some(_), Some(_)) => {
-                Err(Kind::PermissionDenied.message("directory is fixed by the server").into())
-            }
-            (None, None) => Err(Kind::InvalidArgument
-                .message("which repository? `directory` is its absolute path")
-                .into()),
-        }
-    }
-}
-
-fn absolute(value: &Value) -> Result<PathBuf> {
-    let path = value
-        .as_str()
-        .context(Kind::InvalidArgument.message("`directory` must be a path string"))?;
-    ensure!(
-        Path::new(path).is_absolute(),
-        Kind::InvalidArgument.message("`directory` must be an absolute path")
-    );
-    Ok(path.into())
 }
 
 #[cfg(test)]
@@ -326,7 +350,11 @@ mod tests {
         let tools = Toolbox::new(Some(std::env::current_dir()?), Cache::locate()?);
         for (name, args, field) in [
             ("arch_check", json!({"no_run": false}), "no_run"),
-            ("workflow_apply", json!({"run": 1, "spec": "private"}), "spec"),
+            (
+                "workflow_submit",
+                json!({"assignment": "1", "position": 1, "note": "private"}),
+                "note",
+            ),
             ("docs_read", json!({"stale": "private"}), "docs_read"),
             ("code_search", json!({}), "query"),
             ("code_search", json!({"query": []}), "code_search"),

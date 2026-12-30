@@ -77,10 +77,6 @@ pub enum Command {
         #[schemars(extend("decision" = true))]
         #[serde(default)]
         update: bool,
-        /// Also write stopslop/stopslop.lock for CI. Share it with the matching spec.
-        #[arg(long)]
-        #[serde(default)]
-        export: bool,
     },
     /// Format stopslop.spec. Refresh the lock only if formatting changes the file.
     Fmt {},
@@ -123,14 +119,10 @@ impl Command {
                 Output::Descriptions(Descriptions::of(directory, cache, names)?)
             }
             Self::Add { names } => Output::Addition(add::add(&open()?, names)?),
-            Self::Lock { update, export } => {
+            Self::Lock { update } => {
                 let policy = if *update { PinPolicy::Refresh } else { PinPolicy::Preserve };
-                arch::lock(&open()?, policy, *export)?;
-                Output::Message(if *export {
-                    format!("locked and exported {}", Lock::FILE)
-                } else {
-                    "locked".to_owned()
-                })
+                arch::lock(&open()?, policy)?;
+                Output::Message(format!("locked {}", Lock::FILE))
             }
             Self::Upgrade {} => Output::Message(upgrade::upgrade(directory, cache)?),
             Self::Fmt {} => Output::Message(format::format(&open()?)?),

@@ -1,4 +1,4 @@
-//! Rebuild the code index in place and preserve cached embeddings.
+//! Rebuild the code index in place.
 
 use anyhow::Result;
 use hash::Sha256;
@@ -22,7 +22,7 @@ pub(crate) fn is_current(on: &Connection) -> Result<bool> {
         && tables::has_index(on)?)
 }
 
-/// Drop only the disposable tables. The current schema leaves compatible embeddings in place.
+/// Drop only the disposable tables. The model and code index share one version.
 pub(crate) fn remake(on: &Connection) -> Result<()> {
     for table in tables::rebuild(on)? {
         on.execute(&Table::drop().table(Alias::new(table)).build(SqliteQueryBuilder), [])?;

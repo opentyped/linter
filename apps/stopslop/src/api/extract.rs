@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn rejected_requests_name_fields_without_returning_values() -> anyhow::Result<()> {
         for (body, field) in [
-            (json!({"name":"private"}), "request"),
+            (json!({"request":"private"}), "name"),
             (json!({"name":"private","request":"start","human":true}), "human"),
             (json!({"name":"private","request":"start","bad\nkey":true}), "body"),
             (json!({"name":"design","request":"start","mode":["private"]}), "mode"),

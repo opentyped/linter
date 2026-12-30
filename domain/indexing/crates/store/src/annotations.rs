@@ -4,19 +4,21 @@ mod source;
 mod storage;
 
 use crate::{
-    database::{BUSY_TIMEOUT, ProjectAccess::ReadWrite, open_existing_project},
-    database_error,
-    ranking::{Query, Ranker, Reviewed},
+    embedding::DigestMap,
+    ranking::{ANNOTATION, Query, Ranker, Record, Reviewed, SOURCE_REVISION},
+    resources,
 };
-use anyhow::{Context as _, Result};
-use error::Error;
+use anyhow::Result;
 pub use input::{AnnotationFilter, Availability, Draft, Feedback, Scope, SourceRange};
-use rusqlite::{Transaction, TransactionBehavior};
 use serde::Serialize;
+use serde_json::json;
 use source::{Inventory, SourceTree};
 use std::{collections::BTreeSet, path::Path};
-pub use storage::{Annotation, Content};
-use storage::{AnnotationRow, snapshot};
+use storage::AnnotationRow;
+pub use storage::{Annotation, Content, FOLDER, path};
+
+/// Local lock file shared by annotation writers.
+pub const LOCK: &str = "annotations.lock";
 
 /// A destination can be reviewed before it has any annotations.
 #[derive(Debug, Serialize, utoipa::ToSchema)]
@@ -52,41 +54,38 @@ pub struct List {
 /// Read matching notes, evaluating each file once.
 ///
 /// # Errors
-/// Invalid filters or an unreadable repository or database.
+/// Invalid filters or an unreadable repository.
 pub fn list(root: &Path, filters: &AnnotationFilter<'_>) -> Result<List> {
-    let (sources, rows) = matching(root, filters)?;
+    filters.validate()?;
+    let mut rows = storage::load(root, filters)?;
+    let sources = available(root, filters.availability, &mut rows, |row| &row.content.range)?;
     Ok(List { annotations: observe(sources, rows, filters.stale)? })
 }
 
-// Filter before paging or ranking so unavailable notes never crowd out active hits.
-// Use the same source inventory to check revisions, reading only the ranked candidates.
-fn matching<'a>(
+// Use the same inventory for selection and review. A hidden note stays in the
+// shared cache, but cannot crowd out active hits before the result limit.
+fn available<'a, T>(
     root: &'a Path,
-    filters: &AnnotationFilter<'_>,
-) -> Result<(SourceTree<'a>, Vec<AnnotationRow>)> {
-    filters.validate()?;
-    let mut rows = snapshot(root, |db| storage::load(db, None, filters))?.unwrap_or_default();
+    wanted: Availability,
+    rows: &mut Vec<T>,
+    target: impl Fn(&T) -> &SourceRange,
+) -> Result<SourceTree<'a>> {
     if rows.is_empty() {
-        return Ok((SourceTree::empty(root), rows));
+        return Ok(SourceTree::empty(root));
     }
     let mut inventory = Inventory::read(root)?;
-    rows.retain(|row| inventory.availability(&row.content.range) == filters.availability);
-    Ok((inventory.sources, rows))
+    rows.retain(|row| inventory.availability(target(row)) == wanted);
+    Ok(inventory.sources)
 }
 
-/// Check a run's notes and any earlier IDs it cites under the workflow's write lock.
+/// Check a run's notes and any earlier IDs it cites.
 ///
 /// # Errors
 /// Unreadable annotations or repository.
-pub fn for_workflow(
-    db: &Transaction<'_>,
-    root: &Path,
-    run: i64,
-    reused: &BTreeSet<i64>,
-) -> Result<Vec<Annotation>> {
+pub fn for_workflow(root: &Path, run: i64, reused: &BTreeSet<i64>) -> Result<Vec<Annotation>> {
+    input::valid_run(run)?;
     let workflow_id = reused.is_empty().then_some(run);
-    let mut rows =
-        storage::load(db, None, &AnnotationFilter { workflow_id, ..Default::default() })?;
+    let mut rows = storage::load(root, &AnnotationFilter { workflow_id, ..Default::default() })?;
     rows.retain(|row| row.content.workflow_id == Some(run) || reused.contains(&row.content.id));
     // A missing target must still invalidate the workflow's evidence.
     if rows.is_empty() {
@@ -96,7 +95,7 @@ pub fn for_workflow(
 }
 
 #[derive(Serialize)]
-struct Location {
+pub(crate) struct Location {
     id: i64,
     group: String,
     #[serde(flatten)]
@@ -113,13 +112,67 @@ pub fn search(
     query: &Query<'_>,
     filter: &AnnotationFilter<'_>,
 ) -> Result<serde_json::Value> {
-    let (sources, rows) = matching(root, filter)?;
-    let records = rows.into_iter().map(AnnotationRow::record).collect();
-    let result = ranker.reviewed(query, records, filter.stale, |rows| {
-        let notes = observe(sources, rows, None)?;
-        Ok(notes.into_iter().map(Location::reviewed).collect())
-    })?;
-    Ok(serde_json::to_value(result)?)
+    filter.validate()?;
+    let snapshot = || {
+        let mut inputs = DigestMap::default();
+        let records = index(root, &mut inputs, Some(filter))?;
+        Ok((inputs, records))
+    };
+    query.reconciled(root, ANNOTATION, snapshot, |query, records| {
+        if let Some(records) = records {
+            return Ok(serde_json::to_value(ranker.reviewed(query, records, filter.stale, Ok)?)?);
+        }
+        let mut rows = storage::load(root, filter)?;
+        let sources = available(root, filter.availability, &mut rows, |row| &row.content.range)?;
+        let records = rows.into_iter().map(|row| row.content.record().map(|()| row)).collect();
+        let hits = ranker.reviewed(query, records, filter.stale, |rows| {
+            let notes = observe(sources, rows, None)?;
+            Ok(notes.into_iter().map(Location::reviewed).collect())
+        })?;
+        Ok(serde_json::to_value(hits)?)
+    })
+}
+
+pub(crate) fn index(
+    root: &Path,
+    inputs: &mut DigestMap,
+    filter: Option<&AnnotationFilter<'_>>,
+) -> Result<Vec<Record<Reviewed<Location>>>> {
+    let rows = storage::load(root, &AnnotationFilter::default())?;
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut inventory = Inventory::read(root)?;
+    // Keep unavailable and filtered notes in the cache. Only rank the requested subset.
+    let selected = rows
+        .iter()
+        .map(|row| {
+            filter.is_some_and(|f| {
+                row.content.matches(f)
+                    && inventory.availability(&row.content.range) == f.availability
+            })
+        })
+        .collect::<Vec<_>>();
+    let mut records = Vec::new();
+    for (note, selected) in observe(inventory.sources, rows, None)?.into_iter().zip(selected) {
+        let item = &note.content;
+        let record = item.record();
+        let mut source = serde_json::to_value(&item.range)?;
+        source["kind"] = json!(ANNOTATION);
+        source["id"] = json!(record.id);
+        source["resource"] = json!(path(item.id));
+        source["revision"] = json!(note.revision);
+        source["stale"] = json!(note.stale);
+        source["group"] = json!(item.group);
+        if let Some(revision) = &note.source_revision {
+            source[SOURCE_REVISION] = json!(revision);
+        }
+        inputs.passages(&record, source);
+        if selected {
+            records.push(record.map(|()| Location::reviewed(note)));
+        }
+    }
+    Ok(records)
 }
 
 impl Location {
@@ -161,58 +214,57 @@ fn observe(
         .collect())
 }
 
-fn write<T>(
-    root: &Path,
-    change: impl FnOnce(&Transaction<'_>, &mut SourceTree<'_>) -> Result<T>,
-) -> Result<T> {
-    let mut db = open_existing_project(root, ReadWrite, BUSY_TIMEOUT)?
-        .context(Error::failed_precondition("run `stopslop init` before saving annotations"))?;
-    let tx =
-        db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(database_error)?;
-    // Both membership and file evidence must reflect any wait for the writer lock.
-    let result = change(&tx, &mut SourceTree::new(root)?)?;
-    tx.commit().map_err(database_error)?;
-    Ok(result)
-}
-
 /// Create or replace one reviewed annotation.
 ///
 /// # Errors
-/// Reject invalid lines, missing sources, unknown workflow runs and conflicting edits.
+/// Reject invalid lines, missing sources and conflicting edits.
 pub fn save(root: &Path, input: &Draft) -> Result<Annotation> {
-    save_checked(root, input, |_, _| Ok(()))
+    save_checked(root, input, |_| Ok(()))
 }
 
-/// Check a new or changed link against the run's stored snapshot in the write transaction.
+/// Check a new or changed link before publishing the annotation.
 ///
 /// # Errors
-/// As for [`save`]. A refused link rolls back the entire edit.
+/// As for [`save`]. A refused link leaves the annotation untouched.
 pub fn save_checked(
     root: &Path,
     input: &Draft,
-    check: impl FnOnce(i64, &str) -> Result<()>,
+    check: impl FnOnce(i64) -> Result<()>,
 ) -> Result<Annotation> {
     input.validate()?;
-    write(root, |db, sources| {
-        let previous = input.id.map(|id| AnnotationRow::lookup(db, id)).transpose()?;
-        let linked = previous.as_ref().and_then(|row| row.content.workflow_id);
-        if let Some(row) = &previous
-            && input.range.scope != Scope::Lines
-        {
+    let _lock = resources::lock(root, LOCK)?;
+    let mut sources = SourceTree::new(root)?;
+    let (file, id, previous) = if let Some(id) = input.id {
+        let (file, row) = storage::lookup(root, id)?;
+        if input.range.scope != Scope::Lines {
             sources.reserve_lines(&row.content.range);
         }
-        let source = sources.load(&input.range.path, input.range.scope)?;
-        let changed = if let Some(row) = previous {
-            let old = row.before_edit(&input.range, sources, &source)?;
-            old.authorize(db, input.revision.as_deref().unwrap_or_default())?;
-            old.stale || !old.content.range.matches(&input.range)
-        } else {
-            false
-        };
-        let digest = source.review(input, changed)?;
-        storage::check_link(db, linked, input.feedback.workflow_id, check)?;
-        storage::put(db, input, &digest)?.observe(Some(&source))
-    })
+        (file, id, Some(row))
+    } else {
+        let (file, id) = storage::allocate(root)?;
+        (file, id, None)
+    };
+    crate::tracked::reject_self_link(
+        &path(id),
+        &input.range.path,
+        input.range.scope == Scope::Directory,
+    )
+    .map_err(|error| error.at("path"))?;
+    let source = sources.load(&input.range.path, input.range.scope)?;
+    let (changed, generation, linked) = if let Some(row) = previous {
+        let generation = row.generation;
+        let old = row.before_edit(&input.range, &mut sources, &source)?;
+        old.authorize(input.revision.as_deref().unwrap_or_default())?;
+        let changed = old.stale || !old.content.range.matches(&input.range);
+        (changed, generation, old.content.workflow_id)
+    } else {
+        (false, 1, None)
+    };
+    let digest = source.review(input, changed)?;
+    if let Some(run) = input.feedback.workflow_id.filter(|&run| Some(run) != linked) {
+        check(run)?;
+    }
+    storage::put(file, id, input, digest, generation)?.observe(Some(&source))
 }
 
 /// Delete one note using the revision that was actually reviewed.
@@ -221,9 +273,8 @@ pub fn save_checked(
 /// Invalid or unknown id, changed revision or storage failure.
 pub fn delete(root: &Path, id: i64, revision: &str) -> Result<()> {
     input::valid_id(id)?;
-    write(root, |db, sources| {
-        AnnotationRow::lookup(db, id)?.current(sources)?.authorize(db, revision)?;
-        db.execute("DELETE FROM annotation WHERE id = ?1", [id]).map_err(database_error)?;
-        Ok(())
-    })
+    let _lock = resources::lock(root, LOCK)?;
+    let (file, row) = storage::lookup(root, id)?;
+    row.current(&mut SourceTree::new(root)?)?.authorize(revision)?;
+    file.remove()
 }

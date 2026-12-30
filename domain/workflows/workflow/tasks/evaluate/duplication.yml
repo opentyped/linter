@@ -1,7 +1,8 @@
+title: Find duplicate logic
 description: Find repeated rules and choose an owner for each.
 when: A review covers duplicate logic or similar implementations.
 skills: [structure/concepts, structure/packages, process/review]
-goal: |-
+instructions: |-
   1. For each substantive function and type, look across packages for the rule it implements,
      including differently named versions. Record the search scope and gaps.
   2. Read each pair. Trace both sets of callers and tests with the same boundary inputs. Explain
@@ -15,3 +16,27 @@ example: |-
   - **Input** `src/refunds.ts` and checkout both convert fractional cents to whole cents. The contract rounds ties to the nearest even integer.
   - **Action** Trace 2.5 and 3.5 cents through refunds and the checkout function `roundCents` in `src/money.ts`. Compare the assertions for both ties.
   - **Result** The refund code returns 3 and 4. Checkout returns the expected 2 and 4. Review the one-cent fix separately. After migrating refunds to `roundCents`, both callers must return 2 and 4.
+outputs:
+  duplicates:
+    type: data
+    description: Search coverage and ranked pairs of repeated rules, with differences, owner, callers and preservation checks.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [examined, gaps, pairs]
+      properties:
+        examined: {type: array, items: {type: string, minLength: 1}}
+        gaps: {type: array, items: {type: string, minLength: 1}}
+        pairs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [locations, rule, differences, owner, callers, checks]
+            properties:
+              locations: {type: array, items: {type: string, minLength: 1}}
+              rule: {type: string, minLength: 1}
+              differences: {type: array, items: {type: string, minLength: 1}}
+              owner: {type: string, minLength: 1}
+              callers: {type: array, items: {type: string, minLength: 1}}
+              checks: {type: array, items: {type: string, minLength: 1}}

@@ -1,3 +1,4 @@
+title: Plan the order of changes
 description: "Order the smallest independently verifiable edits."
 when: "The structure is agreed and an implementation plan is needed."
 skills:
@@ -8,7 +9,7 @@ skills:
   - structure/architecture
   - structure/extension
   - process/testing
-goal: |-
+instructions: |-
   Start from the selected owners and dependency order. Name the files, prerequisite, change
   and observable check for each step. Include callers, migration, tests and removal.
   For a split, plan a runnable example per part and the combined flow. Schedule fresh
@@ -21,3 +22,25 @@ example: |-
   - **Input** `src/desk.rs` and `src/import.rs` each check occupancy of A7.
   - **Action** Plan the shared check first, then switch the desk and import separately.
   - **Result** Test `src/booking/availability.rs` with A7 taken. Switch the desk and verify 409. Switch import and verify one rejected row. Delete both old checks.
+outputs:
+  plan:
+    type: data
+    description: Ordered edits that each leave callers working, with an observable check and retirement conditions.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [paths, requires, edit, checks, retire]
+            properties:
+              paths: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              requires: {type: array, items: {type: string, pattern: '\S'}}
+              edit: {type: string, pattern: '\S'}
+              checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              retire: {type: array, items: {type: string, pattern: '\S'}}

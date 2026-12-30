@@ -54,7 +54,7 @@ async fn rejection_precedes_body_parsing_and_unknown_routes() -> anyhow::Result<
         ("HEAD", "/api/tools", "", 403, ""),
         ("GET", "/api/run/start", "", 404, "unknown API route"),
         ("POST", "/api/missing", "{", 400, "EOF while parsing an object"),
-        ("POST", "/api//api/tools/absent", "{}", 404, "tool unavailable"),
+        ("POST", "/api//api/tools/absent", "{}", 404, "unknown API route"),
         ("POST", "/api/tools/missing", "", 400, "EOF while parsing a value"),
         ("GET", "/api/tools?other", "", 404, "unknown API route"),
         ("GET", "/missing", "", 404, "not here"),

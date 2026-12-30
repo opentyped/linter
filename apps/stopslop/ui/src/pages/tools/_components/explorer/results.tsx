@@ -3,13 +3,14 @@ import Copy from '@mui/icons-material/ContentCopy';
 import Folder from '@mui/icons-material/FolderOutlined';
 import File from '@mui/icons-material/InsertDriveFileOutlined';
 import Button from '@mui/material/Button';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import Source from '@/_components/source';
 import { code, follow, type Go, type Group, type Item, type Page, sourceWindow } from '@/api/code';
 import { annotateLink } from '@/api/routes';
 import { toolLabel } from '@/api/tools';
 
+import { Checkout } from './checkout';
 import { Path } from './location';
 import * as S from './styles';
 
@@ -154,7 +155,7 @@ function List({ page, targets, ...nav }: Panel & { targets: string[] }) {
 }
 
 function Annotate({ path, item, start = item.line }: { path: string; item: Item; start?: number }) {
-  if (!item.source || !start || !item.line) return null;
+  if (useContext(Checkout) || !item.source || !start || !item.line) return null;
   const end = item.end_line ?? item.line + sourceWindow(item).count - 1;
   return <Button href={annotateLink(path, start, end, item.revision)}>Annotate</Button>;
 }

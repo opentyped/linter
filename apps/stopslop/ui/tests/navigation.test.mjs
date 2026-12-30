@@ -45,20 +45,32 @@ const documents = ['first', 'sdk/guide'].map((id) => ({
 const task = {
   id: 'ui/check',
   description: 'saved task',
-  goal: 'Check',
+  instructions: 'Check',
+  outputs: { result: { type: 'data', description: 'Check result', schema: { type: 'string' } } },
   example: 'Open Help and press Escape. The dialog closes.',
   when: 'Before saving',
   done: 'Checked',
-  delegate: false,
   skills: [],
 };
 const catalog = {
+  origins: {
+    'workflow/alpha': 'project',
+    'workflow/beta': 'project',
+    'task/ui/check': 'project',
+    'skill/ui/edit': 'project',
+  },
   skills: [{ id: 'ui/edit', body: 'saved skill' }],
   tasks: [task],
   workflows: ['alpha', 'beta'].map((id) => ({
     id,
     description: 'saved ' + id,
-    steps: [{ name: 'edit', tasks: [task.id] }],
+    stages: [
+      {
+        name: 'edit',
+        consolidation: 'combine',
+        groups: [{ name: 'edit', objective: 'Check entries', context: 'report', tasks: [task.id] }],
+      },
+    ],
   })),
 };
 const resources = {
@@ -74,16 +86,45 @@ const resources = {
     description: name,
     inputSchema: {},
   })),
-  '/api/runs': [{ id: 3, name: 'alpha', status: 'pending' }],
+  '/api/runs': [
+    {
+      id: 3,
+      name: 'alpha',
+      status: 'active',
+      request: 'selected run',
+      stage: 'edit',
+      mode: 'full',
+      completed: 0,
+      total: 1,
+      started_at: 1,
+    },
+  ],
   '/api/runs/3': {
     id: 3,
     name: 'alpha',
     request: 'selected run',
-    marks: ['done'],
-    items: [{ position: 1, stage: 'edit', status: 'pending', task, note: '', lessons: [] }],
+    status: 'active',
+    mode: 'full',
+    started_at: 1,
+    baseline: 'a'.repeat(40),
+    stages: [
+      {
+        position: 1,
+        name: 'edit',
+        baseline: 'a'.repeat(40),
+        status: 'active',
+        consolidation: 'combine',
+        assignments: [],
+      },
+    ],
   },
 };
 
+resources['/api/templates/note'] = {
+  current: resources['/api/templates'][0],
+  origin: 'builtin',
+  revision: '1',
+};
 const transport = { write: null, requests: [] };
 globalThis.fetch = async (request) => {
   if (request.method === 'PUT') return transport.write.promise;
@@ -250,7 +291,7 @@ test('a pending document save keeps the draft and error when tool navigation fai
   assert.match(find('[role="alert"]').textContent, /write failed/);
   state.accept = true;
   await selectTool('arch_check');
-  assert.equal(find('h3').textContent, 'arch_check');
+  assert.equal(find('h3').textContent, 'Run checks');
   assert.equal(unload(), false);
 });
 
@@ -269,7 +310,7 @@ test('Back and Forward restore the tool and its group after discarding a draft',
   await traverse(-1);
   assert.equal(location.hash, '#/tools/arch_check');
   assert.equal(toolGroup('architecture').getAttribute('aria-expanded'), 'true');
-  assert.equal(find('h3').textContent, 'arch_check');
+  assert.equal(find('h3').textContent, 'Run checks');
   await traverse(1);
   assert.equal(location.hash, '#/tools/docs_save');
   assert.equal(toolGroup('documents').getAttribute('aria-expanded'), 'true');
@@ -334,11 +375,7 @@ test('workflow arguments, internal replacements and direct hashes keep distinct 
   assert.equal(description().value, 'edited');
   assert.equal(unload(), true);
   state.accept = true;
-  await act(async () =>
-    [...document.querySelectorAll('button')]
-      .find((b) => b.firstChild?.textContent === 'beta')
-      .click(),
-  );
+  await act(async () => find('button[aria-label="beta"]').click());
   assert.equal(location.hash, '#/workflows/beta');
   assert.equal(state.prompts, 2);
   await change(description(), 'edited beta');
@@ -354,7 +391,7 @@ test('workflow arguments, internal replacements and direct hashes keep distinct 
   await until(() => description()?.value === 'saved alpha');
   assert.equal(state.prompts, 4);
   await change(description(), 'unsaved');
-  await click('Reset');
+  await click('Discard edits');
   assert.equal(unload(), false);
   await visit('#/workflows/run:3');
   await until(() => document.body.textContent.includes('selected run'));
@@ -386,109 +423,22 @@ test('replacing a hash in place cancels without reloading or adding a history en
   assert.equal(state.prompts, 2);
 });
 
-test('the suggested package review links once and respects unsaved run notes', async (t) => {
-  const completed = { id: 4, name: 'beta', status: 'complete' };
-  resources['/api/runs'].push(completed);
-  resources['/api/runs/4'] = { ...completed, items: [], marks: [], next_workflow: 'packages' };
-  catalog.workflows.push({ id: 'packages', description: 'Package review', steps: [] });
-  t.after(() => {
-    resources['/api/runs'].pop();
-    delete resources['/api/runs/4'];
-    catalog.workflows.pop();
-  });
-  const state = await mount(t, '#/workflows/run:3');
-  await until(description);
-  const selector = 'a[href="#/workflows/packages"]';
-  assert.equal(find(selector), null);
-  await change(description(), 'draft evidence');
-  await click('#4 · betaComplete');
-  await until(() => find(selector));
-  assert.equal(document.querySelectorAll(selector).length, 1);
-  const review = find(selector);
-  assert.equal(review.textContent, 'Review reusable code');
-  assert.equal(review.previousElementSibling.textContent, 'Run annotations');
-  await visit(review.getAttribute('href'));
-  assert.equal(state.prompts, 1);
-  assert.equal(location.hash, '#/workflows/runs/4');
-  await click('#3 · alphapending');
-  await until(() => description()?.value === 'draft evidence');
-  state.accept = true;
-  await visit('#/workflows/packages');
-  await until(() => description()?.value === 'Package review');
-  assert.equal(state.prompts, 2);
-});
-
-test('local workflow links retain run notes and guard task drafts on departure', async (t) => {
-  const state = await mount(t, '#/workflows/run:3');
-  await until(description);
-  await change(description(), 'evidence');
+test('run details link back to the definition and keep task drafts protected on departure', async (t) => {
+  const state = await mount(t, '#/workflows/runs/3');
+  await until(() => find('a[href="#/workflows/alpha"]'));
+  assert.ok(find('a[href="#/workflows/alpha"]'));
   await sidebar('Tasks');
-  assert.equal(find('nav a[aria-current=page]').textContent, 'Tasks');
-  assert.equal(location.hash, '#/workflows/tasks/ui/check');
-  assert.equal(description().value, 'saved task');
-  assert.equal(state.prompts, 0);
+  await until(description);
   await change(description(), 'in progress');
-  await sidebar('Skills');
+  await sidebar('Runs');
   assert.equal(state.prompts, 1);
   assert.equal(description().value, 'in progress');
-  await click('Reset');
-  await sidebar('Runs');
-  await until(() => description()?.value === 'evidence');
-  assert.equal(find('nav a[aria-current=page]').textContent, 'Runs');
-  assert.equal(state.prompts, 1);
-  await sidebar('Skills');
-  assert.equal(state.prompts, 2);
-  assert.equal(description().value, 'evidence');
   assert.equal(unload(), true);
-  await change(description(), '');
-  assert.equal(unload(), false);
-});
-
-test('a pending skill save holds navigation and a failure preserves the draft and error', async (t) => {
-  const state = await mount(t, '#/skills');
-  await until(editor);
-  await editMarkdown();
-  const original = editor();
-  await sidebar('Skills');
-  assert.equal(state.prompts, 0);
-  assert.ok(editor() === original);
-  await click('Save skill');
-  await sidebar('Documents');
-  assert.equal(location.hash, '#/skills/ui/edit');
-  assert.equal(unload(), true);
-  assert.equal(state.prompts, 0);
-  await act(async () => state.write.reject(new Error('write failed')));
-  assert.match(find('[role="alert"]').textContent, /write failed/);
-  assert.equal(state.prompts, 0);
-  await sidebar('Documents');
-  assert.equal(state.prompts, 1);
-  assert.ok(editor() === original);
-  assert.equal(editor().textContent, 'draft saved skill');
-  assert.match(find('[role="alert"]').textContent, /write failed/);
   state.accept = true;
-  await sidebar('Documents');
-  await until(() => editor()?.textContent === 'saved first');
-  assert.equal(state.prompts, 2);
+  await sidebar('Runs');
+  await until(() => document.body.textContent.includes('selected run'));
+  assert.equal(find('nav a[aria-current=page]').textContent, 'Runs');
   assert.equal(unload(), false);
-});
-
-test('Back racing a failed skill save keeps the draft without asking to discard it', async (t) => {
-  const state = await mount(t, '#/docs/first');
-  await until(editor);
-  await sidebar('Skills');
-  await until(() => editor()?.textContent === 'saved skill');
-  await editMarkdown();
-  await click('Save skill');
-  await act(async () => {
-    history.back();
-    state.write.reject(new Error('write failed'));
-    await setImmediate();
-  });
-  assert.equal(state.prompts, 0);
-  assert.equal(location.hash, '#/skills/ui/edit');
-  assert.equal(editor().textContent, 'draft saved skill');
-  assert.match(find('[role="alert"]').textContent, /write failed/);
-  assert.equal(unload(), true);
 });
 
 const newDocument = { ...documents[0], id: 'sdk/new', body: 'draft ' };

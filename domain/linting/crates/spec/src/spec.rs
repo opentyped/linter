@@ -34,7 +34,7 @@ pub struct Spec {
 impl Spec {
     /// Its path, from the root.
     // stopslop:allow once -- a rule is compiled apart, and knows nothing of this
-    pub const FILE: &str = "stopslop/stopslop.spec";
+    pub const FILE: &str = ".stopslop/stopslop.spec";
 
     /// The languages, in the order written.
     #[must_use]

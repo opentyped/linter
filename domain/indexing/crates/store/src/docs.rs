@@ -1,38 +1,36 @@
 //! Reviewed project documents and the file contents they describe.
+mod catalog;
 mod create;
 mod entities;
 mod evidence;
-use crate::database::{
-    BUSY_TIMEOUT,
-    ProjectAccess::{ReadOnly, ReadWrite},
-    open_existing_project,
-};
-use crate::{
-    folders,
-    ranking::{Query, Ranker},
-};
 mod input;
+mod outline;
 mod rejection;
 mod reviewed;
-mod seed;
 mod storage;
 mod template;
 
+use crate::{
+    embedding::DigestMap,
+    folders,
+    ranking::{DOCUMENT, Query, Ranker, Record, Reviewed},
+    resources::Resource,
+};
 use anyhow::{Context as _, Result, ensure};
 use error::{Error, Kind};
-use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::path::Path;
 
+pub use catalog::{
+    EditTemplate, TemplateComparison, TemplateOrigin, delete_template, edit_template,
+};
 pub use create::CreateTemplate;
 use evidence::Sources;
-pub use input::Input;
-use reviewed::{Candidate, ReviewedDoc};
+pub use input::{FOLDER, Input, path};
+use reviewed::{Candidate, DocumentMatch, ReviewedDoc};
 pub use reviewed::{STALE_DOCUMENT, Summary};
-pub use seed::{seed_in, seeded};
-use storage::Selection;
-pub use storage::{next_workflow_document, record_workflow, workflow_document};
+pub use storage::LOCK;
 pub use template::Template;
 
 /// A successful document edit returns the complete Markdown and its new revision.
@@ -57,13 +55,30 @@ pub struct Markdown {
 }
 
 impl Markdown {
+    fn publish(file: Resource<'_>, doc: ReviewedDoc) -> WriteResult {
+        let summary = doc.summary(&doc.evidence.hashes)?;
+        let body = storage::put(file, doc)?;
+        Ok(Self { summary, body })
+    }
+
+    /// Count body words in a previous Git revision, excluding the YAML header.
+    ///
+    /// # Errors
+    /// The previous document has missing or incomplete front matter.
+    pub fn words(source: &str) -> Result<usize> {
+        let (_, body) = storage::split(source)?;
+        Ok(body.split_whitespace().count())
+    }
+
     /// Read one document and check its current dependencies.
     ///
     /// # Errors
-    /// Invalid or unknown ID, unreadable project or database.
+    /// Invalid or unknown ID, unreadable project.
     pub fn read(root: &Path, id: &str) -> Result<Self> {
         let id = input::slug(id)?;
-        let doc = load(root, Selection::Read(id))?.pop().with_context(|| missing(id))?;
+        let mut doc = storage::open(root, id)?.1.with_context(|| missing(id))?;
+        let templates = all_templates(root)?;
+        doc.check_template(templates.iter().find(|t| t.id == doc.header.template));
         let mut sources = Sources::new(root, !doc.evidence.links.folders.is_empty())?;
         let live = sources.observe(&doc.evidence);
         Ok(Self { summary: doc.summary(&live)?, body: doc.body })
@@ -86,10 +101,10 @@ pub struct Stale {
     pub template_violation: Option<String>,
 }
 
-/// List built-in document templates or return one template by id.
+/// List bundled and project document templates or return one template by id.
 ///
 /// # Errors
-/// Unknown template, missing catalog or storage failure.
+/// Unknown template, invalid catalog or storage failure.
 pub fn templates(root: &Path, id: Option<&str>) -> Result<Value> {
     let templates = all_templates(root)?;
     match id {
@@ -98,12 +113,12 @@ pub fn templates(root: &Path, id: Option<&str>) -> Result<Value> {
     }
 }
 
-/// Return all seeded templates in display order.
+/// Return bundled and project templates in display order.
 ///
 /// # Errors
-/// Missing template catalog or unreadable project database.
+/// Unreadable or invalid project template.
 pub fn all_templates(root: &Path) -> Result<Vec<Template>> {
-    seed::list(open_existing_project(root, ReadOnly, BUSY_TIMEOUT)?.as_ref())
+    catalog::list(root)
 }
 
 /// Check the proposed project goal before asking the owner to approve it.
@@ -115,19 +130,19 @@ pub fn check_goal(root: &Path, body: &str) -> Result<()> {
 }
 
 /// Read Markdown within the project template's UTF-8 byte limit.
-/// The save transaction rechecks the current template and revision.
+/// The save operation rechecks the current template and revision.
 ///
 /// # Errors
 /// Unknown template, unreadable input, invalid encoding or excessive size.
 pub fn read_body(root: &Path, template: &str, source: impl std::io::Read) -> Result<String> {
-    Template::named(all_templates(root)?, template)?.decode(source)
+    Template::named(all_templates(root)?, template)?.limits.decode(source)
 }
 
 impl DocumentList {
     /// List documents and available folders.
     ///
     /// # Errors
-    /// When the database or repository cannot be read.
+    /// When the repository cannot be read.
     pub fn load(root: &Path) -> Result<Self> {
         Filters::default().list(root, None)
     }
@@ -136,7 +151,7 @@ impl DocumentList {
 /// Reads one document or lists summaries and folders.
 ///
 /// # Errors
-/// Invalid filters, missing id or database errors.
+/// Invalid filters, missing id or storage errors.
 pub fn read(
     root: &Path,
     id: Option<&str>,
@@ -152,12 +167,12 @@ pub fn read(
     Ok(serde_json::to_value(filters.list(root, None)?)?)
 }
 
-/// List the managed document and authored documents linked to one workflow run.
+/// List authored documents linked to one workflow run.
 ///
 /// # Errors
 /// Nonpositive run id or unreadable project storage.
 pub fn for_workflow(root: &Path, workflow_id: i64) -> Result<Value> {
-    storage::valid_run(workflow_id)?;
+    input::valid_run(Some(workflow_id))?;
     Ok(serde_json::to_value(Filters::default().list(root, Some(workflow_id))?)?)
 }
 
@@ -172,32 +187,56 @@ pub fn search(
     stale: Option<bool>,
     workflow_id: Option<i64>,
 ) -> Result<Value> {
-    if let Some(run) = workflow_id {
-        storage::valid_run(run)?;
-    }
-    let documents = load(root, Selection::Search(workflow_id))?;
-    let records = documents.into_iter().map(Candidate::record).collect();
-    let result = ranker.reviewed(query, records, stale, |rows| Candidate::observe(root, rows))?;
-    Ok(serde_json::to_value(result)?)
-}
-
-fn load(root: &Path, selection: Selection<'_>) -> Result<Vec<ReviewedDoc>> {
-    let Some(mut db) = open_existing_project(root, ReadOnly, BUSY_TIMEOUT)? else {
-        return Ok(Vec::new());
+    input::valid_run(workflow_id)?;
+    let snapshot = || {
+        let mut inputs = DigestMap::default();
+        let records = index(root, &mut inputs)?;
+        Ok((inputs, records))
     };
-    // Read the schema and rows at the same revision even during the first linked save.
-    let tx = db.transaction().map_err(crate::database_error)?;
-    let docs = reviewed(&tx, selection)?;
-    tx.commit().map_err(crate::database_error)?;
-    Ok(docs)
+    query.reconciled(root, DOCUMENT, snapshot, |query, records| {
+        let Some(mut records) = records else {
+            let candidates = load(root, workflow_id)?.into_iter().map(Candidate::record).collect();
+            let hits =
+                ranker.reviewed(query, candidates, stale, |rows| Candidate::observe(root, rows))?;
+            return Ok(serde_json::to_value(hits)?);
+        };
+        if workflow_id.is_some() {
+            records.retain(|record| record.metadata.workflow_id == workflow_id);
+        }
+        Ok(serde_json::to_value(ranker.reviewed(query, records, stale, Ok)?)?)
+    })
 }
 
-fn reviewed(db: &Connection, selection: Selection<'_>) -> Result<Vec<ReviewedDoc>> {
-    let mut docs = selection.load(db)?;
-    if docs.iter().any(|doc| doc.evidence.workflow.is_none()) && seeded(db)? {
-        let templates = seed::list(Some(db))?;
-        for doc in &mut docs {
+pub(crate) fn index(
+    root: &Path,
+    inputs: &mut DigestMap,
+) -> Result<Vec<Record<Reviewed<DocumentMatch>>>> {
+    let docs = load(root, None)?;
+    let folders = docs.iter().any(|doc| !doc.evidence.links.folders.is_empty());
+    let mut sources = Sources::new(root, folders)?;
+    let mut records = Vec::with_capacity(docs.len());
+    for doc in docs {
+        let live = sources.observe(&doc.evidence);
+        let stale = doc.template_violation.is_some() || live != doc.evidence.hashes;
+        let source = json!({
+            "kind": DOCUMENT, "id": doc.header.id, "path": path(&doc.header.id),
+            "revision": doc.revision(&live)?, "stale": stale,
+        });
+        let record = Candidate::record(doc);
+        inputs.passages(&record, source);
+        records.push(record.map(|candidate| candidate.reviewed(stale)));
+    }
+    Ok(records)
+}
+
+fn load(root: &Path, workflow_id: Option<i64>) -> Result<Vec<ReviewedDoc>> {
+    let templates = all_templates(root)?;
+    let mut docs = Vec::new();
+    for id in storage::ids(root)? {
+        let Some(mut doc) = storage::open(root, &id)?.1 else { continue };
+        if workflow_id.is_none() || doc.workflow_id == workflow_id {
             doc.check_template(templates.iter().find(|t| t.id == doc.header.template));
+            docs.push(doc);
         }
     }
     Ok(docs)
@@ -237,7 +276,7 @@ impl Filters<'_> {
         self.validate()?;
         let mut sources = Sources::new(root, true)?;
         let mut documents = Vec::new();
-        for doc in load(root, Selection::List(workflow_id))? {
+        for doc in load(root, workflow_id)? {
             if let Some(summary) = self.summary(&doc, &mut sources)? {
                 documents.push(summary);
             }
@@ -250,11 +289,10 @@ impl Filters<'_> {
         {
             return Ok(None);
         }
-        let live = sources.observe(&doc.evidence);
-        if self.path.is_some_and(|path| !doc.evidence.covers(&live, path)) {
+        if self.path.is_some_and(|path| !sources.covers(&doc.evidence.links, path)) {
             return Ok(None);
         }
-        let summary = doc.summary(&live)?;
+        let summary = doc.summary(&sources.observe(&doc.evidence))?;
         Ok(self.stale.is_none_or(|wanted| wanted == summary.stale).then_some(summary))
     }
 }
@@ -264,124 +302,90 @@ impl Filters<'_> {
 /// # Errors
 /// Invalid input, unsafe or missing files, revision conflicts or storage failures.
 pub fn save(root: &Path, input: Input) -> WriteResult {
-    save_checked(root, input, |_, _, _, _| Ok(()))
+    save_checked(root, input, |_, _, _| Ok(()))
 }
 
-/// Check the canonical id and replacement Markdown in the write transaction.
+/// Check the canonical id and replacement Markdown under the document lock.
 /// The last argument carries only a new or reassigned workflow. Omitting the link
 /// or echoing the stored id preserves the document's history.
 ///
 /// # Errors
-/// As for [`save`]. A failed check also rolls back the write.
+/// As for [`save`]. A failed check leaves the file untouched.
 pub fn save_checked(
     root: &Path,
     mut input: Input,
-    check: impl FnOnce(&Transaction<'_>, &str, &str, Option<i64>) -> Result<()>,
+    check: impl FnOnce(&str, &str, Option<i64>) -> Result<()>,
 ) -> WriteResult {
     input.normalize()?;
-    write(root, |tx| {
-        let previous = storage::editable(tx, &input.id)?;
-        let prior = previous.as_ref().and_then(|doc| doc.workflow_id);
-        let assignment = input.workflow_id.filter(|&run| Some(run) != prior);
-        input.validate(&Template::named(seed::list(Some(tx))?, &input.template)?)?;
-        let doc = ReviewedDoc::replace(previous.as_ref(), input, &mut Sources::new(root, true)?)?;
-        persist(tx, doc, |tx, id, body| check(tx, id, body, assignment))
-    })
+    let _lock = storage::lock(root)?;
+    let (file, previous) = storage::open(root, &input.id)?;
+    let prior = previous.as_ref().and_then(|doc| doc.workflow_id);
+    let assignment = input.workflow_id.filter(|&run| Some(run) != prior);
+    input.validate(&Template::named(all_templates(root)?, &input.template)?)?;
+    let doc = ReviewedDoc::replace(previous.as_ref(), input, &mut Sources::new(root, true)?)?;
+    check(&doc.header.id, &doc.body, assignment)?;
+    Markdown::publish(file, doc)
 }
 
 /// Append Markdown to the current reviewed text without replacing any links.
 ///
 /// # Errors
-/// Missing, stale or managed document, invalid Markdown or storage failure.
+/// Missing or stale document, invalid Markdown or storage failure.
 pub fn append(root: &Path, id: &str, body: &str) -> WriteResult {
-    append_checked(root, id, body, |_, _, _| Ok(()))
+    append_checked(root, id, body, |_, _| Ok(()))
 }
 
-/// Check the canonical id and complete Markdown after appending in the write transaction.
+/// Check the canonical id and complete Markdown after appending under the document lock.
 ///
 /// # Errors
-/// As for [`append`]. A failed check also rolls back the write.
+/// As for [`append`]. A failed check leaves the file untouched.
 pub fn append_checked(
     root: &Path,
     id: &str,
     body: &str,
-    check: impl FnOnce(&Transaction<'_>, &str, &str) -> Result<()>,
+    check: impl FnOnce(&str, &str) -> Result<()>,
 ) -> WriteResult {
     let id = input::slug(id)?;
-    write(root, |tx| {
-        let mut doc = storage::editable(tx, id)?.with_context(|| missing(id))?;
-        let template = Template::named(seed::list(Some(tx))?, &doc.header.template)?;
-        let mut sources = Sources::new(root, !doc.evidence.links.folders.is_empty())?;
-        doc.append(&template, body, &mut sources)?;
-        persist(tx, doc, check)
-    })
+    let _lock = storage::lock(root)?;
+    let (file, previous) = storage::open(root, id)?;
+    let mut doc = previous.with_context(|| missing(id))?;
+    let template = Template::named(all_templates(root)?, &doc.header.template)?;
+    let mut sources = Sources::new(root, !doc.evidence.links.folders.is_empty())?;
+    doc.append(&template, body, &mut sources)?;
+    check(id, &doc.body)?;
+    Markdown::publish(file, doc)
 }
 
-fn persist(
-    tx: &Transaction<'_>,
-    doc: ReviewedDoc,
-    check: impl FnOnce(&Transaction<'_>, &str, &str) -> Result<()>,
-) -> WriteResult {
-    storage::put(tx, &doc, check)?;
-    Ok(Markdown { summary: doc.summary(&doc.evidence.hashes)?, body: doc.body })
-}
-
-fn write(root: &Path, change: impl FnOnce(&Transaction<'_>) -> WriteResult) -> WriteResult {
-    let mut db = open_existing_project(root, ReadWrite, BUSY_TIMEOUT)?.context(
-        Kind::FailedPrecondition
-            .message("missing database. Run `stopslop init` then `stopslop seed`"),
-    )?;
-    let tx = db
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(crate::database_error)?;
-    storage::install(&tx)?;
-    let saved = change(&tx)?;
-    tx.commit().map_err(crate::database_error)?;
-    Ok(saved)
-}
-
-/// Lists invalidated documents without preparing or creating a database.
+/// Lists invalidated documents without changing project storage.
 ///
 /// # Errors
-/// When an existing database or folder membership cannot be read.
+/// When the documents or folder membership cannot be read.
 pub fn stale(root: &Path) -> Result<Vec<Stale>> {
-    match open_existing_project(root, ReadOnly, BUSY_TIMEOUT)? {
-        Some(db) => stale_in(&db, root),
-        None => Ok(Vec::new()),
-    }
-}
-
-/// Checks evidence within the caller's existing transaction.
-///
-/// # Errors
-/// When the document table or folder membership cannot be read.
-pub fn stale_in(db: &Connection, root: &Path) -> Result<Vec<Stale>> {
-    let mut result = Vec::new();
-    let docs = reviewed(db, Selection::Stale)?;
+    let docs = load(root, None)?;
     let mut sources =
         Sources::new(root, docs.iter().any(|doc| !doc.evidence.links.folders.is_empty()))?;
-    for doc in docs {
+    Ok(docs.into_iter().filter_map(|doc| Stale::observe(doc, &mut sources)).collect())
+}
+
+impl Stale {
+    fn observe(doc: ReviewedDoc, sources: &mut Sources<'_>) -> Option<Self> {
         let changed = doc.evidence.changed(&sources.observe(&doc.evidence));
-        if !changed.is_empty() || doc.template_violation.is_some() {
-            result.push(Stale {
-                id: doc.header.id,
-                changed,
-                template_violation: doc.template_violation,
-            });
-        }
+        let template_violation = doc.template_violation;
+        (!changed.is_empty() || template_violation.is_some()).then_some(Self {
+            id: doc.header.id,
+            changed,
+            template_violation,
+        })
     }
-    Ok(result)
 }
 
 /// Add an outline without replacing an existing template.
 ///
 /// # Errors
-/// Invalid outline, duplicate id, missing catalog or storage failure.
+/// Invalid outline, duplicate id, invalid catalog or storage failure.
 pub fn create_template(root: &Path, input: CreateTemplate) -> Result<Template> {
-    input.validate()?;
     let template = Template::from_input(input);
-    template.validate_starter()?;
-    let db = open_existing_project(root, ReadWrite, BUSY_TIMEOUT)?;
-    seed::create(db.as_ref(), &template)?;
+    template.validate_definition()?;
+    catalog::create(root, &template)?;
     Ok(template)
 }

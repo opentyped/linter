@@ -1,7 +1,8 @@
+title: Flag misleading names
 description: Find names that mislead readers or conflict with domain terms.
 when: A review covers identifiers, terminology or overall readability.
 skills: [representation/naming, process/independence, process/review, structure/concepts]
-goal: |-
+instructions: |-
   1. Give a fresh reader only qualified identifiers, from package to item. Withhold tools, history,
      bodies, comments and hints. Block if an isolated reading is unavailable.
   2. Record every prediction before comparing it with declarations and consumers. Search the
@@ -15,3 +16,25 @@ example: |-
   - **Input** `orders/queries.ts` exports `orders.findByEmail` and `orders.getById`. Orders 7 and 9 share the same email address.
   - **Action** Give a fresh reader only the two qualified names. Record predicted result counts, then trace both lookups, their consumers and exported uses.
   - **Result** The reader expects one order from each. The email lookup returns `[7, 9]` and the ID lookup returns at most one. `orders.listByEmail` matches other list names and has no collision. A direct rename would break existing imports.
+outputs:
+  vocabulary:
+    type: data
+    description: Domain definitions and predicted versus observed meanings, with caller evidence for naming decisions.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [definitions, identifiers]
+      properties:
+        definitions: {type: array, maxItems: 10, items: {type: string, minLength: 1}}
+        identifiers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, prediction, meaning, callers, decision]
+            properties:
+              name: {type: string, minLength: 1}
+              prediction: {type: string, minLength: 1}
+              meaning: {type: string, minLength: 1}
+              callers: {type: array, items: {type: string, minLength: 1}}
+              decision: {type: string, minLength: 1}

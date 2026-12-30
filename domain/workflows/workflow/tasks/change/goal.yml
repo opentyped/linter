@@ -1,17 +1,47 @@
-description: Save the exact approved business Goal and verify the stored document.
-when: The owner approved this run's Goal and any proposed instruction edits.
+title: Save the approved goal
+description: Save the exact approved Goal and use cases and verify every revision.
+when: The owner approved this run's Goal and complete set of use-case drafts.
 skills: [representation/requirements, representation/bearing, purpose/business, purpose/value, representation/documentation]
-goal: |-
+instructions: |-
   1. Find the final proposed Goal in this run and the owner's decision on that version. Before the first write, check the revisions and dependencies of both the Goal and all approved guidance. Block if a decision, source or reviewed revision has changed.
   2. Compare the current document and template. Keep relevant business evidence linked. Preserve the location and valid dependencies unless the approved change replaces them. An empty project can start without sources.
   3. Save the complete approved text under `goal`. Use the reviewed revision for updates. Avoid rewriting an identical current document. On conflict, reread and reconcile with the owner.
-  4. For each approved business or domain requirement, save its separate `use-case` draft
-     with the current revision. Preserve its ID and evidence. Leave undecided drafts in the run.
-  5. Read it back. Account for any instructions still awaiting updates. Keep code, policy and unrelated documents unchanged.
+  4. Save every approved draft once under its proposed ID with template `use-case`.
+     Preserve its evidence. Use the exact title and section text in the approved layout
+     `# {title}\n\n## What\n{what}\n\n## How\n{how}\n\n## Why\n{why}\n`.
+     Each `\n` stands for one newline. Leave other documents unchanged.
+  5. Read back the Goal and each use case. Compare every character with the proposal.
+     Record each saved revision even when unchanged. List the Goal's linked files and
+     folders in `evidence` and any instruction edits still pending in `pending`.
 done: |-
-  - **Deliverable** The IDs and revisions of the approved use cases and the stored Goal identifier, verified revision and linked evidence, or its unchanged current revision.
-  - **Check** The saved text matches the approved proposal, satisfies the template and has no stale links. No speculative feature became a commitment.
+  - **Deliverable** The Goal ID and revision, its linked paths, every approved use-case ID and revision, and outstanding instruction edits.
+  - **Check** The saved text matches the approved proposal, satisfies the template and has no stale links.
 example: |-
-  - **Input** `src/counts.rs` is only planned. The depot approved offline counting and excluded cloud sync. Sales to other depots remain untested.
-  - **Action** Save the approved Goal without linking the planned file. Compare the result and revision with the proposal.
-  - **Result** The current Goal describes one depot, offline counting, internal savings and a second-depot pilot before expansion. Sync remains excluded. No missing file is linked.
+  - **Input** `src/counts.rs` is only planned. The depot approved offline counting and excluded cloud sync.
+  - **Action** Keep the matching Goal and save the approved `offline-count` use case without linking the planned file.
+  - **Result** The unchanged Goal still excludes sync. The saved case covers counting during an outage and retaining the total. Both revisions are recorded and the Goal has no linked files.
+outputs:
+  goal:
+    type: document
+    template: goal
+    description: ID of the current Goal matching the approved text and linked evidence, including an identical existing revision.
+  revisions:
+    type: data
+    description: Verified Goal revision and evidence, approved use-case revisions and outstanding instruction edits.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [revision, evidence, cases, pending]
+      properties:
+        revision: {type: string, minLength: 1}
+        evidence: {type: array, items: {type: string, minLength: 1}}
+        cases:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision]
+            properties:
+              id: {type: string, minLength: 1}
+              revision: {type: string, minLength: 1}
+        pending: {type: array, items: {type: string, minLength: 1}}

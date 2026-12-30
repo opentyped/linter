@@ -1,8 +1,8 @@
 import { Button } from '@mui/material';
-import { lazy, Suspense, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
-import { Loading } from '@/_components/loading';
 import { trimWhitespace } from '@/_components/markdown/whitespace';
+import { Contracts, contracts, outputIssue, outputRows } from '@/_components/studio/contracts';
 import { Fields } from '@/_components/studio/fields';
 import {
   blank,
@@ -10,67 +10,51 @@ import {
   type Document,
   type Kind,
   records,
-  type Step,
   validId,
 } from '@/_components/studio/model';
-import { consolidation, needsDesigner, taskIssue } from '@/_components/studio/task';
+import { Sequence } from '@/_components/studio/sequence';
+import { taskIssue } from '@/_components/studio/task';
+import { stageIssue } from '@/_components/studio/workflow';
 
 import type { Submit } from './model';
 import * as S from './styles';
 
-const Graph = lazy(async () => ({ default: (await import('@/_components/studio/graph')).Graph }));
+type Rows = ReturnType<typeof outputRows>;
 
-type Draft = { value: Document; original?: Document };
+type Draft = { value: Document; original?: Document; rows: Rows };
 
-function modified({ value, original }: Draft, kind: Kind) {
-  return JSON.stringify(value) !== JSON.stringify(original ?? blank(kind));
+function initial(kind: Kind, original?: Document): Draft {
+  const value = original ?? blank(kind);
+  return { value, original, rows: outputRows('outputs' in value ? value.outputs : {}) };
 }
 
-function stageIssue(steps: Step[]) {
-  if (!steps.length) return 'Add at least one stage.';
-  const names = new Set<string>();
-  for (const step of steps) {
-    if (!validId(step.name, 'workflow') || step.name.length > 120)
-      return 'Use 1–120 lowercase letters, digits, - or _ for each stage name.';
-    if (names.has(step.name)) return 'Use a different name for each stage.';
-    names.add(step.name);
-    if (!step.tasks.length) return 'Add a task to ' + step.name + '.';
-  }
+function modified(draft: Draft, kind: Kind) {
+  const base = initial(kind, draft.original);
+  return (
+    JSON.stringify(draft.value) !== JSON.stringify(base.value) ||
+    JSON.stringify(draft.rows) !== JSON.stringify(base.rows)
+  );
 }
 
-function issueFor({ value, original }: Draft, catalog: Catalog, kind: Kind) {
+function issueFor({ value, original, rows }: Draft, catalog: Catalog, kind: Kind) {
   if (!validId(value.id, kind)) return 'Enter a valid ' + kind + ' ID.';
   if (value.id.length > 120) return 'Use at most 120 characters for the ID.';
   if (!original && records(catalog, kind).some((item) => item.id === value.id))
     return 'This ID is in use. Select the existing definition above to edit it.';
   if ('body' in value) return trimWhitespace(value.body) ? '' : 'Write the skill instructions.';
-  if ('steps' in value)
-    return trimWhitespace(value.description) ? stageIssue(value.steps) : 'Describe the workflow.';
-  if (value.id === consolidation && value.delegate) return 'The coordinator must handle this task.';
-  return taskIssue(value);
-}
-
-function updated<T extends Document>(items: T[], saved: T) {
-  return [...items.filter((item) => item.id !== saved.id), saved].sort((a, b) =>
-    a.id.localeCompare(b.id),
-  );
-}
-
-function include(catalog: Catalog, saved: Document) {
-  if ('body' in saved) return { ...catalog, skills: updated(catalog.skills, saved) };
-  if ('steps' in saved) return { ...catalog, workflows: updated(catalog.workflows, saved) };
-  return { ...catalog, tasks: updated(catalog.tasks, saved) };
+  if ('stages' in value) return stageIssue(value, catalog.tasks);
+  return taskIssue(value) || outputIssue(rows);
 }
 
 export function useDefinitions() {
   const [kind, choose] = useState<Kind>('skill');
   const [drafts, set] = useState<Partial<Record<Kind, Draft>>>({});
-  const draft = drafts[kind] ?? { value: blank(kind) };
+  const draft = drafts[kind] ?? initial(kind);
   const changed = modified(draft, kind);
   const unsaved = Object.entries(drafts).some(([key, entry]) => modified(entry, key as Kind));
 
   function select(original?: Document) {
-    set((all) => ({ ...all, [kind]: { original, value: original ?? blank(kind) } }));
+    set((all) => ({ ...all, [kind]: initial(kind, original) }));
   }
 
   function change(patch: Partial<Document>) {
@@ -80,18 +64,22 @@ export function useDefinitions() {
     });
   }
 
-  function save(submit: Submit, catalog: Catalog, replace: (catalog: Catalog) => void) {
+  function update(rows: Rows) {
+    set((all) => ({ ...all, [kind]: { ...(all[kind] ?? draft), rows } }));
+  }
+
+  function save(submit: Submit, catalog: Catalog, refresh: () => void) {
     const { value } = draft;
     if (!changed || issueFor(draft, catalog, kind)) return;
     if (!confirm('Save ' + value.id + '? This affects future runs only.')) return;
-    const item = 'goal' in value && needsDesigner(value.id) ? { ...value, delegate: true } : value;
+    const item = 'outputs' in value ? { ...value, outputs: contracts(draft.rows) } : value;
     submit({ item }, () => {
-      replace(include(catalog, item));
+      refresh();
       select(item);
     });
   }
 
-  return { kind, choose, draft, changed, unsaved, select, change, save };
+  return { kind, choose, draft, changed, unsaved, select, change, update, save };
 }
 
 type Props = ReturnType<typeof useDefinitions> & {
@@ -106,6 +94,7 @@ export function DefinitionFields({
   changed,
   select,
   change,
+  update,
   catalog,
   saving,
   onSave,
@@ -118,16 +107,17 @@ export function DefinitionFields({
     <>
       <S.Editing>
         <Fields {...{ kind, value, change, catalog, resetVersion }} existing={!!original} />
-        {'steps' in value && (
-          <Suspense fallback={<Loading label="Loading stages…" />}>
-            <Graph
-              workflow={value}
-              tasks={catalog.tasks}
-              change={(steps) => {
-                change({ steps });
-              }}
-            />
-          </Suspense>
+        {'outputs' in value && <Contracts rows={draft.rows} change={update} />}
+        {'stages' in value && (
+          <Sequence
+            key={resetVersion}
+            creating={!original}
+            workflow={value}
+            tasks={catalog.tasks}
+            change={(stages) => {
+              change({ stages });
+            }}
+          />
         )}
       </S.Editing>
       {changed && issue && (

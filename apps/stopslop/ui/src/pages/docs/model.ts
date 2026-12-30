@@ -23,6 +23,8 @@ export { getDoc as read, listDocs as list, listTemplates as templates };
 
 export const slug = (id: string) => id.trim().replace(/\.md$/, '');
 
+export const staleRevision = 'stale_revision';
+
 export const workflowTemplate = 'workflow';
 
 export function managedRun({ template, workflow_id }: Summary | Draft) {
@@ -65,7 +67,7 @@ export async function save(session: Session) {
     if (
       !base ||
       error.kind !== 'aborted' ||
-      error.reason !== 'stale_revision' ||
+      error.reason !== staleRevision ||
       error.details.metadata?.id !== base.id
     )
       throw error;
@@ -206,10 +208,14 @@ export function problem({ draft, base }: Session, template: Template, catalog: C
 export function associationIssue(draft: Draft, template: Template, catalog: Catalog) {
   if (draft.location !== '.' && !catalog.folders.includes(draft.location))
     return 'Choose a directory.';
-  if (draft.folders.length && !template.folder_allowed) return 'Notes can only link to one file.';
+  if (draft.folders.length && !template.folder_allowed)
+    return 'This template does not allow directories.';
   if (draft.folders.some((path) => !catalog.folders.includes(path)))
     return 'Remove or replace the missing folder.';
-  if (draft.files.length < template.min_files) return 'Link one file.';
+  if (draft.files.length < template.min_files)
+    return template.min_files === 1
+      ? 'Link one file.'
+      : `Link at least ${template.min_files} files.`;
   if (draft.files.length > template.max_files) return 'Too many linked files.';
   if (draft.files.some((path) => !validPath(path)))
     return 'Remove or replace the invalid file path.';

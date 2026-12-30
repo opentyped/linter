@@ -1,12 +1,10 @@
 import { Alert, Button, MenuItem, TextField } from '@mui/material';
-import { useContext, useState } from 'react';
+import { useState } from 'react';
 
 import { progress } from '@/_components/loading';
-import { trimWhitespace } from '@/_components/markdown/whitespace';
-import { Status } from '@/_components/status';
+import { Status, unassigned } from '@/_components/status';
 import { useRead } from '@/_components/studio/history';
 import {
-  current,
   readCatalog,
   type Run,
   runLink,
@@ -14,8 +12,8 @@ import {
   type Workflow,
 } from '@/_components/studio/model';
 import { CatalogLabel } from '@/_components/studio/picker';
-import { Drafts, useRunRequest } from '@/_components/studio/recovery';
-import { getRun, listRuns } from '@/api/http';
+import { getRun, listRuns, type Schema } from '@/api/http';
+import { draftGuard } from '@/route';
 
 import type { Controls } from './model';
 import * as S from './styles';
@@ -61,18 +59,20 @@ export function RunSelect({ runs, id, select, label = 'Run', empty = 'Choose a r
 }
 
 function revisable(run: Run, name: string) {
-  const item = current(run);
   return (
-    run.name === name && run.superseded_by === undefined && (!item || item.status === 'blocked')
+    run.name === name &&
+    (run.status !== 'active' ||
+      run.stages.some(
+        (stage) =>
+          stage.status === 'active' && stage.assignments.some((item) => item.status === 'blocked'),
+      ))
   );
 }
 
 function useRevision(name: string, revision: number, clear: () => void) {
   const [id, select] = useState<number>();
   const list = useRead(listRuns, name ? revision : undefined);
-  const runs = list.data?.filter(
-    (row) => row.name === name && (row.status === 'complete' || row.status === 'blocked'),
-  );
+  const runs = list.data?.filter((row) => row.name === name);
   const eligible = runs?.some((row) => row.id === id);
   const detail = useRead(getRun, eligible ? id : undefined, revision);
   const run = detail.data;
@@ -121,8 +121,8 @@ function Previous({
         <Alert severity={ready ? 'info' : 'warning'}>
           <a href={runLink(run.id)}>Run #{run.id}</a>{' '}
           {ready
-            ? `${current(run) ? 'will be archived' : 'stays complete'}. The new run uses ${run.mode} mode. No prior decisions or approvals carry over.`
-            : 'cannot be revised. Refresh the list or choose another run.'}
+            ? `stays in history. A new ${run.mode} run supersedes pending work. No decisions or approvals carry over.`
+            : 'must finish or have a blocked assignment before you can revise it.'}
         </Alert>
       )}
     </>
@@ -189,37 +189,37 @@ function Mode({ name, mode, change }: ModeProps) {
   );
 }
 
-function requestIssue(request: string) {
-  if (request && !trimWhitespace(request)) return 'Describe your request.';
-}
+type RequestDraft = { request: string; mode: string };
 
-// A run can be replaced while its draft is hidden. Keep the text reachable
-// even after the run disappears from the list of eligible revisions.
+type Drafts = Record<string, RequestDraft>;
+
+const emptyDraft = { request: '', mode: 'full' };
+
 function OtherRequests({
   active,
+  drafts,
   open,
 }: {
   active: string;
+  drafts: Drafts;
   open: (workflow: string, previous?: number) => void;
 }) {
-  const drafts = useContext(Drafts)?.requests.filter(
-    ({ name, request }) => request && name !== active,
-  );
-  if (!drafts?.length) return null;
+  const others = Object.keys(drafts).filter((key) => key !== active && drafts[key]?.request);
+  if (!others.length) return null;
   return (
     <S.Links role="group" aria-label="Other request drafts">
       <small>Other drafts</small>
-      {drafts.map(({ name }) => {
-        const [workflow = '', previous] = name.split('/');
+      {others.map((key) => {
+        const [workflow = '', previous] = key.split('/');
         return (
           <Button
             size="small"
-            key={name}
+            key={key}
             onClick={() => {
               open(workflow, Number(previous) || undefined);
             }}
           >
-            {workflow}
+            {workflow || unassigned}
             {previous && ' · Run #' + previous}
           </Button>
         );
@@ -228,69 +228,96 @@ function OtherRequests({
   );
 }
 
-export function Start({ revision, submit, clear }: Controls) {
+function useStart({ revision, submit, clear }: Controls) {
   const catalog = useRead(readCatalog, revision);
   const [name, select] = useState('');
   const prior = useRevision(name, revision, clear);
-  // A slash cannot occur in a workflow name. Keep each revision's request separate.
   const key = prior.id ? `${name}/${prior.id}` : name;
-  const draft = useRunRequest(key);
-  const { request, setRequest } = draft;
-  const mode = prior.run?.mode ?? draft.mode;
-  if (!catalog.data) return <Status error={catalog.error} label="Loading workflows…" />;
-  const { workflows } = catalog.data;
-  const workflow = workflows.find((item) => item.id === name);
-  const issue = requestIssue(request);
-  const valid = workflow && prior.ready && request && !issue;
+  const [drafts, set] = useState<Drafts>({});
+  const { request, mode: chosen } = drafts[key] ?? emptyDraft;
+  const mode = prior.run?.mode ?? chosen;
+  const workflows = catalog.data?.workflows;
+  const workflow = workflows?.find((item) => item.id === name);
+  const dirty = Object.values(drafts).some((draft) => !!draft.request);
+  const unchanged = request === prior.run?.request;
+  const valid = workflow && prior.ready && request.trim() && !unchanged;
+
+  function edit(request: string, mode: string) {
+    clear();
+    set({ ...drafts, [key]: { request, mode } });
+  }
 
   function start() {
     if (!valid) return;
-    submit({ name, request, mode, previous_run: prior.id }, () => {
-      setRequest?.(key);
+    submit({ name, request, mode, previous_run: prior.id } satisfies Schema['Start'], () => {
+      set({ ...drafts, [key]: emptyDraft });
       prior.select(undefined);
     });
   }
 
+  function change(next: string) {
+    clear();
+    if (!name && request && !drafts[next]?.request) {
+      set({ ...drafts, [next]: { request, mode }, '': emptyDraft });
+    }
+    prior.select(undefined);
+    select(next);
+  }
+
+  function open(workflow: string, previous?: number) {
+    select(workflow);
+    prior.choose(previous);
+  }
+
+  return {
+    choice: workflows && { name, workflows, workflow, change },
+    error: catalog.error,
+    other: { active: key, drafts, open },
+    prior,
+    name,
+    dirty,
+    valid,
+    start,
+    draft: { request, mode, unchanged, edit },
+  };
+}
+
+export function Start(props: Controls & { busy: boolean }) {
+  const { choice, error, other, prior, name, dirty, valid, start, draft } = useStart(props);
+  const { request, mode, unchanged, edit } = draft;
   return (
     <>
-      <WorkflowSelect
-        {...{ name, workflows, workflow }}
-        change={(next) => {
-          clear();
-          if (!name) {
-            setRequest?.(next, request, mode);
-            setRequest?.('');
-          }
-          prior.select(undefined);
-          select(next);
-        }}
-      />
+      <draftGuard.UnsavedChanges dirty={dirty} saving={props.busy} />
+      {choice ? (
+        <WorkflowSelect {...choice} />
+      ) : (
+        <Status error={error} label="Loading workflows…" />
+      )}
       {name && <Previous {...prior} />}
       {!prior.id && (
-        <Mode name={name} mode={mode} change={(next) => setRequest?.(key, request, next)} />
+        <Mode
+          name={name}
+          mode={mode}
+          change={(next) => {
+            edit(request, next);
+          }}
+        />
       )}
       <TextField
         required
         label={prior.id ? 'New requirements' : 'Request and constraints'}
-        error={!!issue}
-        helperText={issue}
+        helperText={request && unchanged ? 'Change the previous requirements.' : undefined}
         multiline
         minRows={3}
         value={request}
         onChange={(event) => {
-          setRequest?.(key, event.target.value, mode);
+          edit(event.target.value, mode);
         }}
       />
       <Button variant="contained" disabled={!valid} onClick={start}>
         {prior.id ? 'Start revision' : 'Start run'}
       </Button>
-      <OtherRequests
-        active={key}
-        open={(workflow, previous) => {
-          select(workflow);
-          prior.choose(previous);
-        }}
-      />
+      <OtherRequests {...other} />
     </>
   );
 }

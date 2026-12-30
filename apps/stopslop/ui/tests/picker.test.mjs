@@ -1,198 +1,446 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
-import { Window } from 'happy-dom';
-import { act, createElement } from 'react';
-import { studio } from './studio.mjs';
+import { test } from 'node:test';
+import {
+  api,
+  button,
+  change,
+  click,
+  field,
+  finishGroup,
+  finishStage,
+  reviewRun,
+  select,
+  setup,
+  studio,
+  summary,
+  until,
+} from './studio.mjs';
 
-const window = new Window();
-Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
-for (const key of [
-  'Node',
-  'HTMLElement',
-  'DocumentFragment',
-  'MutationObserver',
-  'ResizeObserver',
-  'Element',
-  'getComputedStyle',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-])
-  globalThis[key] = window[key];
-globalThis.Request = class extends Request {
-  constructor(input, options) {
-    super(typeof input === 'string' ? new URL(input, 'http://localhost') : input, options);
-  }
-};
-after(() => window.happyDOM.close());
-const { createRoot } = await import('react-dom/client');
-let respond;
-globalThis.fetch = (request) => respond(request);
+const renderComponent = await setup();
 const vite = await studio();
 const { Actions } = await vite.ssrLoadModule('/src/pages/tools/_components/actions/index.tsx');
-const button = (label) =>
-  [...document.querySelectorAll('button')].find((el) => el.textContent === label);
-const click = (label) => act(async () => button(label).click());
-async function select(id, index = 0) {
-  const input = document.querySelectorAll('input[aria-hidden="true"]')[index];
-  assert.ok(input, 'expected a run selector');
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(
-      input,
-      String(id),
-    );
-    input.dispatchEvent(new window.Event('change', { bubbles: true }));
+
+async function mount(t, action, result, fixture = reviewRun()) {
+  const { run, brief } = fixture;
+  const latest = reviewRun(9).run;
+  const rows = [summary(latest), summary(run)];
+  const tool = { name: 'workflow_' + action, description: 'Workflow test', inputSchema: {} };
+  const path = '/api/tools/' + tool.name;
+  const calls = api(t, async (url, body) => {
+    if (url === '/api/runs') return rows.map((row) => summary(row.id === run.id ? run : latest));
+    if (url === '/api/runs/7') return run;
+    if (url === '/api/runs/9') return latest;
+    if (url === '/api/assignments/' + brief.assignment + '/brief') return brief;
+    if (url === path) {
+      const value = await result(body);
+      return value instanceof Response ? value : { result: JSON.stringify(value) };
+    }
   });
+  const render = renderComponent(t, Actions);
+  await render({ tool, onProjectChange: t.mock.fn() });
+  await until(() => document.querySelector('[role=combobox]'));
+  return { calls, rows, ...fixture };
 }
 
-async function mount(t, action = 'status') {
-  const tool = { name: 'workflow_' + action, description: 'Workflow test' };
-  const calls = [];
-  const ids = [9, 7];
-  const workflow = (id) => (action === 'apply' && id === 7 ? 'start_existing' : 'design');
-  const step = {};
-  respond = async (request) => {
-    const path = new URL(request.url).pathname;
-    calls.push(path);
-    if (path === '/api/runs')
-      return Response.json(ids.map((id) => ({ id, name: workflow(id), status: 'pending' })));
-    if (path === '/api/runs/7' || path === '/api/runs/9') {
-      const id = Number(path.split('/').at(-1));
-      const done = (operation, position) => ({
-        operation,
-        position,
-        status: 'done',
-        note: 'fixture',
-      });
-      return Response.json({
-        id,
-        name: workflow(id),
-        request: 'Saved run',
-        marks: ['active'],
-        items: [
-          done('proposal', 1),
-          done('approval', 2),
-          {
-            position: 3,
-            operation: action,
-            status: 'pending',
-            stage: 'test',
-            ...step,
-            task: {
-              id: 'test/run',
-              when: 'On edit',
-              goal: 'Check',
-              done: 'Checked',
-              example: 'A **new route** has a test.',
-            },
-          },
-        ],
-      });
-    }
-    if (path === '/api/tools/' + tool.name) {
-      const body = await request.json();
-      calls.push(body);
-      return Response.json({ result: 'Result for ' + (body.run ?? 'latest') });
-    }
-    throw new Error(path);
-  };
-  const root = createRoot(document.body);
-  t.after(async () => {
-    await act(() => root.unmount());
-  });
-  await act(async () => root.render(createElement(Actions, { tool, onProjectChange: () => {} })));
-  return { calls, ids, step };
+const list = ['GET', '/api/runs', null];
+const detail = ['GET', '/api/runs/7', null];
+const read = ['GET', '/api/assignments/dialog-7/brief', null];
+const post = (name, args) => ['POST', '/api/tools/workflow_' + name, args];
+const fill = (name, value) => change(field(name), value);
+const check = (name) =>
+  click(
+    [...document.querySelectorAll('label')]
+      .find((label) => label.textContent === name)
+      ?.querySelector('input'),
+  );
+async function choose(id = 'dialog-7') {
+  await select('Run', 7);
+  await assignment(id);
+}
+
+async function assignment(id) {
+  await until(() => document.querySelectorAll('[role=combobox]').length === 2);
+  await select('Assignment', id);
+  await until(
+    () =>
+      button('Submit outputs') ||
+      button('Read brief') ||
+      button('Claim assignment') ||
+      button('Consolidate stage') ||
+      document.body.textContent.includes('Assignment changed'),
+  );
 }
 
 test('a missing selection cannot submit Latest until it is explicitly chosen', async (t) => {
-  const { calls, ids } = await mount(t);
-  await select(7);
-  ids.pop();
+  const { calls, rows } = await mount(t, 'status', () => reviewRun(9).run);
+  await select('Run', 7);
+  rows.pop();
   await click('Refresh');
-  assert.match(document.body.textContent, /#7.*unavailable/i);
-  assert(!button('View status') || button('View status').disabled);
-  assert.deepEqual(calls, ['/api/runs', '/api/runs']);
-  await select('');
+  await until(() => /#7.*unavailable/i.test(document.body.textContent));
+  assert.ok(button('View status').disabled);
+  assert.deepEqual(calls, [list, list]);
+  await select('Run', '');
   await click('View status');
-  assert.deepEqual(calls.slice(2), ['/api/tools/workflow_status', {}]);
+  assert.match(document.body.textContent, /Open run #9/);
+  assert.deepEqual(calls, [list, list, post('status', {})]);
 });
 
-test('a status read leaves the list alone and changing runs clears old output', async (t) => {
-  const { calls } = await mount(t);
-  await select(7);
+test('status shows stage progress and accepted evidence until the run changes', async (t) => {
+  const { calls } = await mount(t, 'status', () => reviewRun().run);
+  await select('Run', 7);
   await click('View status');
-  assert.match(document.body.textContent, /Result for 7/);
-  assert.deepEqual(calls, ['/api/runs', '/api/tools/workflow_status', { run: 7 }]);
-  await select(9);
-  assert.doesNotMatch(document.body.textContent, /Result for 7/);
+  assert.match(document.body.textContent, /Open run #7 · dialogs/);
+  assert.match(document.body.textContent, /0\/1 stages complete/);
+  assert.match(document.body.textContent, /opener · passed/);
+  assert.match(document.body.textContent, /edit · patch · Output #20/);
+  assert.match(document.body.textContent, /repair · pending/);
+  await select('Run', 9);
+  assert.doesNotMatch(document.body.textContent, /Open run #7|Output #20/);
+  assert.deepEqual(calls, [list, post('status', { run: 7 })]);
 });
 
-for (const [action, label] of [
-  ['mark', 'Mark progress'],
-  ['apply', 'Apply specification and lock'],
-]) {
-  test(`${action} requires the selected run to be present and reloads it on restoration`, async (t) => {
-    const { calls, ids } = await mount(t, action);
-    await select(7);
-    assert.ok(button(label));
-    if (action === 'apply') assert.match(document.body.textContent, /#7 · start_existing/);
-    ids.pop();
-    await click('Refresh');
-    assert.match(document.body.textContent, /#7.*unavailable/i);
-    assert(!button(label));
-    ids.push(7);
-    await click('Refresh');
-    assert.ok(button(label));
-    assert.deepEqual(calls, ['/api/runs', '/api/runs/7', '/api/runs', '/api/runs', '/api/runs/7']);
+test('restoring an active run reloads the assignment and refuses a brief for a different occurrence', async (t) => {
+  const { calls, rows, brief } = await mount(t, 'submit');
+  await choose();
+  assert.ok(button('Submit outputs'));
+  const row = rows.pop();
+  await click('Refresh');
+  await until(() => /#7.*unavailable/i.test(document.body.textContent));
+  assert.ok(!button('Submit outputs'));
+  rows.push(row);
+  brief.position = 1;
+  await click('Refresh');
+  assert.ok(!button('Submit outputs'));
+  await assignment('dialog-7');
+  assert.match(document.body.textContent, /Assignment changed/);
+  assert.ok(!button('Submit outputs'));
+  brief.position = 2;
+  await click('Refresh');
+  await assignment('dialog-7');
+  assert.ok(button('Submit outputs'));
+  assert.deepEqual(calls, [list, detail, read, list, list, detail, read, list, detail, read]);
+});
+
+test('read a group brief with its worked example, frozen inputs and scoped checkout link', async (t) => {
+  const { calls, brief } = await mount(t, 'brief', () => brief);
+  await select('Run', 7);
+  await until(() => button('Read brief'));
+  assert.ok(button('Read brief').disabled);
+  await assignment('dialog-7');
+  await click('Read brief');
+  await until(() => document.body.textContent.includes('Worked example'));
+  assert.match(document.body.textContent, /Focus returns to Help/);
+  assert.match(document.body.textContent, /repair.dialog.before.trace · Output #21 · 28 bytes/);
+  assert.match(document.body.textContent, /Scope · src\/\*\*/);
+  assert.match(document.body.textContent, /Dialog changes/);
+  assert.equal(
+    document.querySelector('a[href*="code_search"]').getAttribute('href'),
+    '#/tools/code_search?assignment=dialog-7',
+  );
+  assert.deepEqual(calls, [list, detail, post('brief', { assignment: 'dialog-7' })]);
+});
+
+test('a failed verification keeps the draft guarded until a corrected submission advances the group', async (t) => {
+  const omitted = { report: 'No remaining concerns.' };
+  const fixture = reviewRun();
+  const { calls, group } = await mount(
+    t,
+    'submit',
+    ({ outputs }) => {
+      if (!outputs.result.focus) {
+        const reason = 'output result does not satisfy /required';
+        fixture.group.tasks[1].attempts.push({
+          id: 12,
+          at: fixture.run.started_at + 200,
+          verdict: 'rejected',
+          verification: { reason },
+          outputs: [],
+        });
+        return Response.json({ kind: 'invalid_argument', message: reason }, { status: 400 });
+      }
+      finishGroup(fixture);
+      return fixture.run;
+    },
+    fixture,
+  );
+  await choose();
+  assert.match(document.body.textContent, /Checks · scope, tests/);
+  assert.match(document.body.textContent, /Git captures this patch/);
+  assert.match(document.body.textContent, /report · review/);
+  await fill('result', '{');
+  await fill('findings', '15, 18');
+  await check('Omit report');
+  assert.ok(button('Submit outputs').disabled);
+  await fill('result', '{}');
+  assert.ok(button('Submit outputs').disabled, 'omissions require a reason');
+  await fill('Reason for omitting report', omitted.report);
+  await fill('result', '{');
+  assert.ok(button('Submit outputs').disabled, 'result must be JSON');
+  await fill('findings', '15, 15');
+  await fill('result', '{}');
+  assert.ok(button('Submit outputs').disabled);
+  await fill('findings', '15, 18');
+  assert.equal(button('Submit outputs').disabled, false);
+  await click('Submit outputs');
+  assert.match(document.body.textContent, /output result does not satisfy/);
+  const confirm = t.mock.method(window, 'confirm', () => false);
+  await click('Refresh');
+  await select('Run', 9);
+  assert.equal(confirm.mock.callCount(), 2);
+  assert.equal(field('result').value, '{}');
+  assert.equal(field('findings').value, '15, 18');
+  assert.equal(field('Reason for omitting report').value, omitted.report);
+  await fill('result', '{"focus":"Help"}');
+  await fill('findings', '');
+  assert.ok(button('Submit outputs').disabled, 'blank findings are missing');
+  assert.match(document.body.textContent, /\[\] for no annotations/);
+  await fill('findings', ' [] ');
+  assert.equal(button('Submit outputs').disabled, false);
+  await click('Submit outputs');
+  await until(() => document.body.textContent.includes('No eligible assignment'));
+  assert.match(document.body.textContent, /repair · passed/);
+  assert.match(document.body.textContent, /result · data · Output #22/);
+  assert.match(document.body.textContent, /coordinator · ready/);
+  assert.ok(!button('Submit outputs'));
+  for (const alert of document.querySelectorAll('[role=alert]'))
+    assert.doesNotMatch(alert.textContent, /output result does not satisfy/);
+  const history = JSON.parse(document.querySelector('details pre').textContent);
+  assert.deepEqual(
+    history.stages[0].assignments[0].tasks[1].attempts.map((a) => a.verdict),
+    ['rejected', 'passed'],
+  );
+  const submit = (result, findings) =>
+    post('submit', {
+      assignment: group.id,
+      position: 2,
+      outputs: { result, findings },
+      omitted,
+    });
+  assert.deepEqual(calls, [
+    list,
+    detail,
+    read,
+    submit({}, [15, 18]),
+    submit({ focus: 'Help' }, []),
+    list,
+    detail,
+  ]);
+  await select('Run', 9);
+  assert.equal(confirm.mock.callCount(), 2);
+  assert.doesNotMatch(document.body.textContent, /Output #22/);
+});
+
+test('reporting a blocker sends only its reason, without partial outputs or omissions', async (t) => {
+  const reason = 'Missing test fixture for Help.';
+  const { calls, group, run } = await mount(t, 'submit', () => {
+    group.status = 'blocked';
+    group.tasks[1].attempts.push({
+      id: 12,
+      at: run.started_at + 200,
+      verdict: 'blocked',
+      verification: { reason },
+      outputs: [],
+    });
+    return run;
   });
+  await choose();
+  await fill('result', '{"focus":null}');
+  await check('Omit report');
+  await check('Report a blocker');
+  assert.ok(button('Pause assignment').disabled);
+  await fill('What is blocking this task?', 'é'.repeat(2049));
+  assert.ok(button('Pause assignment').disabled);
+  await fill('What is blocking this task?', reason);
+  await click('Pause assignment');
+  await until(() => document.body.textContent.includes('No eligible assignment'));
+  assert.match(document.body.textContent, /dialog · blocked/);
+  assert.ok(!button('Pause assignment'));
+  assert.deepEqual(calls, [
+    list,
+    detail,
+    read,
+    post('submit', { assignment: group.id, position: 2, blocked: reason }),
+    list,
+    detail,
+  ]);
+});
+
+test('inspect a group snapshot on an inactive run and follow server byte offsets without losing scope', async (t) => {
+  const fixture = reviewRun();
+  fixture.run.status = 'cancelled';
+  const { calls } = await mount(
+    t,
+    'diff',
+    (args) => (args.offset ? { text: 'src/help.ts' } : { text: 'M\té\n', next: 5 }),
+    fixture,
+  );
+  await select('Run', 7);
+  await until(() => button('Inspect changes'));
+  await select('Compare changes', '1');
+  await check('Show only file names and status');
+  await fill('Page size in bytes', '3');
+  assert.ok(button('Inspect changes').disabled);
+  await fill('Page size in bytes', '5');
+  await click('Inspect changes');
+  await click('Next page · Byte 5');
+  assert.match(document.body.textContent, /Byte offset 5/);
+  assert.match(document.body.textContent, /src\/help.ts/);
+  const args = { run: 7, assignment: 'button-7', summary: true, limit: 5 };
+  assert.deepEqual(calls, [list, detail, post('diff', args), post('diff', { ...args, offset: 5 })]);
+  await select('Compare changes', '');
+  assert.doesNotMatch(document.body.textContent, /Byte offset 5|src\/help.ts/);
+  assert.equal(field('Page size in bytes').value, '');
+});
+
+function comparison() {
+  const fixture = reviewRun();
+  finishGroup(fixture);
+  const { coordinator, brief, run, group, other } = fixture;
+  Object.assign(brief, {
+    assignment: coordinator.id,
+    position: 1,
+    inputs: {
+      ...brief.inputs,
+      'repair.button.opener.edit': other.tasks[0].attempts[0].outputs[0],
+      'repair.dialog.repair.result': group.tasks[1].attempts[0].outputs[0],
+    },
+    scope: [],
+    worktree: null,
+    objective: coordinator.objective,
+    task: {
+      ...brief.task,
+      id: 'evaluate/consolidation',
+      description: 'Verify the selected repair.',
+      instructions: 'Review the competing changes and account for both.',
+      outputs: {
+        handoff: {
+          type: 'data',
+          description: 'Reconciled result',
+          schema: { type: 'object', required: ['decision', 'action', 'next'] },
+        },
+      },
+    },
+    instruction: 'Review every alternative and settle the stage.',
+  });
+  return fixture;
 }
 
-const field = () => document.querySelector('textarea:not([aria-hidden])');
-async function typeNote(text) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(
-      field(),
-      text,
-    );
-    field().dispatchEvent(new window.Event('input', { bubbles: true }));
-  });
-}
-
-test('refresh and switching runs retain only the matching draft until submitted', async (t) => {
-  const { calls } = await mount(t, 'mark');
-  await select(7);
-  for (let i = 0; i < 100 && !document.body.textContent.includes('Worked example'); i++)
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-  assert.match(document.body.textContent, /Worked example/);
-  assert.match(document.body.textContent, /A new route has a test/);
-  assert.equal(field().value, '');
-  await typeNote('seven');
-  await click('Refresh');
-  assert.equal(field().value, 'seven');
-  await select(9);
-  assert.equal(field().value, '');
-  await typeNote('nine');
-  await select(7);
-  assert.equal(field().value, 'seven');
-  await select('active', 1);
-  await click('Mark progress');
-  assert.ok(calls.some((body) => body.run === 7 && body.note === 'seven'));
-  assert.equal(field().value, '');
-  await select(9);
-  assert.equal(field().value, 'nine');
+test('claiming a comparison requires a new agent and an explicit choice of group', async (t) => {
+  const fixture = comparison();
+  const { coordinator, brief } = fixture;
+  const { calls } = await mount(
+    t,
+    'claim',
+    ({ agent, select }) => {
+      Object.assign(coordinator, { agent, selected: select, status: 'active' });
+      brief.worktree = '.stopslop/local/worktrees/' + coordinator.id;
+      return brief;
+    },
+    fixture,
+  );
+  await choose(coordinator.id);
+  await fill('Agent identity', 'reader');
+  assert.match(document.body.textContent, /already owns another assignment/);
+  assert.ok(button('Claim assignment').disabled);
+  await fill('Agent identity', 'lead');
+  assert.ok(button('Claim assignment').disabled);
+  await select('Selected alternative', 'dialog');
+  await click('Claim assignment');
+  await until(() => document.querySelectorAll('[role=combobox]').length === 2);
+  assert.match(document.body.textContent, /Verify the selected repair/);
+  assert.match(document.body.textContent, /repair.button.opener.edit · Output #20/);
+  assert.match(document.body.textContent, /repair.dialog.repair.result · Output #22/);
+  assert.deepEqual(calls, [
+    list,
+    detail,
+    ['GET', '/api/assignments/decision-7/brief', null],
+    post('claim', { assignment: coordinator.id, agent: 'lead', select: 'dialog' }),
+    list,
+    detail,
+  ]);
 });
 
-test('changed evidence or completion leaves a proposal available only for copying', async (t) => {
-  const { step } = await mount(t, 'mark');
-  step.operation = 'proposal';
-  await select(7);
-  await typeNote('draft spec');
-  step.note = 'saved elsewhere';
+test('the comparison coordinator reviews both groups before publishing the chosen handoff', async (t) => {
+  const fixture = comparison();
+  const { coordinator, run } = fixture;
+  Object.assign(coordinator, { status: 'active', selected: 'dialog', agent: 'lead' });
+  const { calls } = await mount(
+    t,
+    'consolidate',
+    () => {
+      finishStage(fixture);
+      return run;
+    },
+    fixture,
+  );
+  await choose(coordinator.id);
+  assert.match(document.body.textContent, /Selected alternative · dialog/);
+  const reviews = { dialog: 'Passes Tab and Escape.', button: 'Misses keyboard activation.' };
+  const handoff = {
+    decision: 'Use the dialog handler.',
+    action: 'Verified both paths.',
+    next: 'Owner reviews the patch.',
+  };
+  await fill('Review · dialog', reviews.dialog);
+  await fill('Decision and rationale', handoff.decision);
+  await fill('Work completed and verified', handoff.action);
+  await fill('Next owner and input or final outcome', handoff.next);
+  assert.ok(button('Consolidate stage').disabled);
+  await fill('Review · button', reviews.button);
+  await click('Consolidate stage');
+  await until(() => document.body.textContent.includes('1/1 stages complete'));
+  assert.match(document.body.textContent, /handoff · data · Output #25/);
+  await until(() => document.querySelector('[role=combobox]'));
+  assert.ok(!button('Consolidate stage'));
+  assert.equal(document.querySelector('[role=combobox]').textContent, '#7 · dialogs · review');
+  assert.match(document.body.textContent, /review · full/);
+  assert.ok(
+    [...document.querySelectorAll('a[href="#/workflows/runs/7"]')].some(
+      (link) => link.textContent === 'Open run #7 · dialogs',
+    ),
+  );
+  assert.doesNotMatch(document.body.textContent, /unavailable/i);
   await click('Refresh');
-  assert.equal(field().value, '');
-  assert.equal(document.querySelector('details pre').textContent, 'draft spec');
-  await typeNote('another draft');
-  step.status = 'done';
-  await click('Refresh');
-  assert.equal(field(), null);
-  assert.match(document.body.textContent, /another draft/);
+  await until(() => document.querySelector('[role=combobox]'));
+  assert.equal(
+    document.querySelector('a[href="#/workflows/runs/7"]').textContent,
+    'Open run #7 for review',
+  );
+  assert.ok(!button('Consolidate stage'));
+  assert.doesNotMatch(document.body.textContent, /unavailable/i);
+  assert.deepEqual(calls, [
+    list,
+    detail,
+    ['GET', '/api/assignments/decision-7/brief', null],
+    post('consolidate', { assignment: coordinator.id, reviews, handoff }),
+    list,
+    list,
+  ]);
+});
+
+test('inspect project paths in the claimed assignment without fetching the main checkout', async (t) => {
+  const tool = {
+    name: 'arch_check',
+    description: 'Check project paths.',
+    inputSchema: { properties: { paths: { type: 'array' }, assignment: { type: 'string' } } },
+  };
+  const calls = api(t, (path) =>
+    path === '/api/tools/arch_check' ? { result: 'Checked the dialog handler.' } : undefined,
+  );
+  const changed = t.mock.fn();
+  await renderComponent(t, Actions)({ tool, assignment: '713', onProjectChange: changed });
+  await fill('Project paths', 'src/help.ts\n../unrelated');
+  assert.match(document.body.textContent, /Path 2 · Use a repository-relative path/);
+  assert.ok(button('Check project').disabled);
+  await fill('Project paths', 'src/help.ts\n\n src/dialog.ts ');
+  await click('Check project');
+  assert.match(document.body.textContent, /Checked the dialog handler/);
+  assert.deepEqual(calls, [
+    [
+      'POST',
+      '/api/tools/arch_check',
+      { paths: ['src/help.ts', 'src/dialog.ts'], assignment: '713' },
+    ],
+  ]);
+  assert.equal(changed.mock.callCount(), 0);
 });

@@ -1,40 +1,103 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { runnerImport } from 'vite';
+import { mountHistory } from './run-history.mjs';
+import { button, click, reviewRun, setup, summary, until } from './studio.mjs';
 
-const {
-  module: { rejectedMark },
-} = await runnerImport('./src/_components/studio/recovery.tsx', {
-  resolve: { alias: { '@': process.cwd() + '/src' } },
-});
+const renderComponent = await setup();
 
-const mark = { run: 7, position: 3, status: 'done', note: 'approved for step 3' };
-const stale = {
-  kind: 'aborted',
-  reason: 'stale_position',
-  message: 'another editor finished this step',
-  details: { metadata: { run: '7', expected: '4' } },
-};
+test('a stale approval requires a matching brief and a new review before another decision', async (t) => {
+  const task = 'design/approval';
+  const assignment = 'approval-7';
+  const { run, stage } = reviewRun();
+  stage.consolidation = 'combine';
+  stage.assignments = [
+    {
+      id: assignment,
+      name: 'owner',
+      objective: 'Review the proposed changes',
+      context: 'project',
+      role: 'group',
+      scope: [],
+      status: 'ready',
+      tasks: [{ position: 1, task, alias: task, attempts: [] }],
+    },
+  ];
+  const brief = {
+    assignment,
+    run: run.id,
+    stage: stage.name,
+    position: 1,
+    task: { id: task },
+    approval: 'a'.repeat(64),
+    inputs: {
+      proposal: { id: 21, name: 'proposal', kind: 'data', size: 14, object: '1'.repeat(64) },
+    },
+  };
+  const writes = [];
+  const pages = [];
+  const { onProjectChange } = await mountHistory(
+    t,
+    renderComponent,
+    run.id,
+    (path, body, method) => {
+      if (path === '/api/runs') return Response.json([summary(run)]);
+      if (path === '/api/runs/7') return Response.json(run);
+      if (path === '/api/assignments/approval-7/brief') return Response.json(brief);
+      if (path === '/api/outputs/21/pages' || path === '/api/outputs/22/pages') {
+        pages.push([path, body]);
+        return Response.json({ text: body.output === 21 ? 'First proposal' : 'Revised proposal' });
+      }
+      writes.push([method, path, body]);
+      if (writes.length === 1)
+        return Response.json(
+          { kind: 'aborted', message: 'Review the exact proposal before approving' },
+          { status: 409 },
+        );
+      stage.assignments[0].status = 'complete';
+      return Response.json(run);
+    },
+  );
 
-test('the rejected note stays on the old step and never carries an approval action', () => {
-  for (const error of [
-    stale,
-    { ...stale, reason: 'already_active' },
-    { ...stale, reason: 'run_complete', kind: 'failed_precondition' },
-  ]) {
-    assert.deepEqual(rejectedMark(error, mark), {
-      run: 7,
-      position: 3,
-      note: mark.note,
-      message: stale.message,
-    });
-  }
-});
+  await until(() => button('Review proposal'));
+  await click('Review proposal');
+  await until(() => document.body.textContent.includes('First proposal'));
+  await click('Approve exact proposal');
+  assert.match(document.querySelector('[role=alert]').textContent, /Review the exact proposal/);
+  assert.ok(button('Approve exact proposal').disabled);
+  assert.deepEqual(writes, [
+    ['POST', '/api/assignments/approval-7/approvals', { assignment, digest: brief.approval }],
+  ]);
+  assert.equal(onProjectChange.mock.callCount(), 0);
+  await click('Close');
 
-test('only a typed conflict for the selected run should replace the form', () => {
-  assert.equal(rejectedMark(stale, { ...mark, run: 8 }), undefined);
-  assert.equal(rejectedMark({ ...stale, details: {} }, mark), undefined);
-  assert.equal(rejectedMark({ ...stale, kind: 'invalid_argument' }, mark), undefined);
-  assert.equal(rejectedMark({ ...stale, reason: 'stale_document' }, mark), undefined);
-  assert.equal(rejectedMark(stale, { run: 7 }), undefined);
+  brief.run = 8;
+  await click('Refresh status');
+  await until(() => document.body.textContent.includes('Assignment changed'));
+  assert.equal(button('Review proposal'), undefined);
+  assert.equal(button('Agent instructions'), undefined);
+  brief.run = run.id;
+  brief.approval = 'b'.repeat(64);
+  brief.inputs.proposal = { ...brief.inputs.proposal, id: 22, object: '2'.repeat(64), size: 16 };
+  await click('Refresh status');
+  await until(() => button('Review proposal'));
+  assert.equal(writes.length, 1);
+  assert.equal(pages.length, 1);
+  await click('Review proposal');
+  await until(() => document.body.textContent.includes('Revised proposal'));
+  assert.doesNotMatch(document.body.textContent, /First proposal/);
+  assert.deepEqual(pages, [
+    ['/api/outputs/21/pages', { output: 21, offset: 0 }],
+    ['/api/outputs/22/pages', { output: 22, offset: 0 }],
+  ]);
+  assert.equal(writes.length, 1);
+  await click('Approve exact proposal');
+  await until(() => document.querySelector('[data-state=complete]'));
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1], [
+    'POST',
+    '/api/assignments/approval-7/approvals',
+    { assignment, digest: brief.approval },
+  ]);
+  assert.equal(button('Review proposal'), undefined);
+  assert.equal(onProjectChange.mock.callCount(), 1);
 });

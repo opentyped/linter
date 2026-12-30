@@ -4,7 +4,7 @@ autotests = false
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "What is kept of a repository in `stopslop/`, and holding it to that"
+description = "What is kept of a repository in `.stopslop/`, and holding it to that"
 
 [[test]]
 name = "run"
@@ -22,7 +22,6 @@ hash.workspace = true
 host.workspace = true
 lang.workspace = true
 pathfinding.workspace = true
-rusqlite.workspace = true
 same-file.workspace = true
 serde.workspace = true
 serde_json.workspace = true

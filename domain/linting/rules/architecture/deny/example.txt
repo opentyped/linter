@@ -1,4 +1,4 @@
--- stopslop/stopslop.spec --
+-- .stopslop/stopslop.spec --
 language "rust"
 language "typescript"
 language "php"

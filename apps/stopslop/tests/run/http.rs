@@ -1,5 +1,5 @@
 //! Real loopback UI with separate connection, Host and Origin controls.
-use super::{STOPSLOP, background::Background};
+use super::{STOPSLOP, background::Background, workflow::cli};
 use anyhow::{Context as _, Result, ensure};
 use serde_json::{Value, json};
 use std::{
@@ -108,70 +108,87 @@ fn activity_logs_share_only_cli_and_ui_operation_metadata() -> Result<()> {
     let directory = super::repository("activity")?;
     let root = directory.path();
     workflow::Project::init(root)?;
-    workflow::Project::seed(root)?;
     let server = Server::start(root)?;
     let api = server.api();
-    let logs = || api.ask("GET", "logs", &Value::Null, 200);
-    assert_eq!(logs()?, json!([]));
+    let logs = || api.ask("GET", "logs?target=activity", &Value::Null, 200);
+    assert_eq!(logs()?, json!({"logs":[],"next_cursor":null}));
 
-    let cli = Command::new(STOPSLOP)
-        .current_dir(root)
-        .args(["--json", "workflow", "start", "refactor", "Private CLI request"])
-        .output()?;
-    ensure!(cli.status.success(), "{}", String::from_utf8_lossy(&cli.stderr));
-    let brief: Value = serde_json::from_slice(&cli.stdout)?;
-    let cli_id = brief["run"].as_i64().context("missing CLI run id")?;
-    let rejected = Command::new(STOPSLOP)
-        .current_dir(root)
-        .args(["--json", "workflow", "apply", &cli_id.to_string()])
-        .output()?;
-    assert_eq!(rejected.status.code(), Some(2));
-    assert_eq!(serde_json::from_slice::<Value>(&rejected.stderr)?["kind"], "failed_precondition");
+    let started = cli(root, &["start", "start_new", "Private CLI request"], None, 0)?;
+    let cli_id = started["id"].as_i64().context("missing CLI run id")?;
+    let rejected = cli(root, &["apply", &cli_id.to_string(), "unreviewed"], None, 2)?;
+    assert_eq!(rejected["kind"], "failed_precondition");
+
     let start = json!({"name":"refactor","request":"Private UI request"});
-    let run = api.ask("POST", "run/start", &start, 200)?;
+    let run = api.ask("POST", "runs", &start, 200)?;
     let ui_id = run["id"].as_i64().context("missing UI run id")?;
     assert_ne!(cli_id, ui_id);
-    let rejected = api.ask("POST", "run/apply", &json!({"run":ui_id}), 422)?;
+    let apply = json!({"run":ui_id,"snapshot":run["baseline"]});
+    let rejected = api.ask("POST", &format!("runs/{ui_id}/applications"), &apply, 422)?;
     assert_eq!(rejected["kind"], "failed_precondition");
-    let stale = json!({"run":cli_id,"position":2,"status":"active","note":"Private note"});
-    assert_eq!(api.ask("POST", "run/mark", &stale, 409)?["kind"], "aborted");
+    let group = started["stages"][0]["assignments"][0]["id"].as_str().context("interview")?;
+    let claim = json!({"assignment":group,"agent":"Private agent"});
+    api.ask("POST", &format!("assignments/{group}/claims"), &claim, 200)?;
+    let stale = json!({"assignment":group,"position":2,"blocked":"Private note"});
+    let failure = api.ask("POST", &format!("assignments/{group}/submissions"), &stale, 409)?;
+    assert_eq!(failure["kind"], "aborted");
 
-    // The UI writes follow the initial GET in the queue, so any self-logging is visible too.
     let deadline = Instant::now() + Duration::from_secs(5);
-    let mut events = logs()?;
-    while events[0]["operation"] != "workflow_mark" {
-        ensure!(Instant::now() < deadline, "timed out waiting for activity: {events}");
+    let mut page = logs()?;
+    while page["logs"][0]["fields"]["operation"] != "workflow_submit" {
+        ensure!(Instant::now() < deadline, "timed out waiting for activity: {page}");
         std::thread::sleep(Duration::from_millis(10));
-        events = logs()?;
+        page = logs()?;
     }
-    assert_eq!(logs()?, events);
-    assert_eq!(
-        activity_metadata(events)?,
-        json!([
-            {"origin":"ui","operation":"workflow_mark","workflow_id":cli_id,
-             "position":2,"error_kind":"aborted"},
-            {"origin":"ui","operation":"workflow_apply","workflow_id":ui_id,
-             "position":null,"error_kind":"failed_precondition"},
-            {"origin":"ui","operation":"workflow_start","workflow_id":ui_id,
-             "position":null,"error_kind":null},
-            {"origin":"cli","operation":"workflow apply","workflow_id":cli_id,
-             "position":null,"error_kind":"failed_precondition"},
-            {"origin":"cli","operation":"workflow start","workflow_id":cli_id,
-             "position":null,"error_kind":null}
-        ])
-    );
+    assert_eq!(logs()?, page);
+    assert!(!page.to_string().contains("Private"));
+    let events = page["logs"].as_array().context("activity list")?;
+    assert_eq!(events.len(), 6, "{page}");
+    check_activity_fields(events, cli_id, ui_id, group)?;
+    check_activity_cursors(&api, events, cli_id, group)
+}
+
+fn check_activity_cursors(api: &Api<'_>, events: &[Value], cli_id: i64, group: &str) -> Result<()> {
+    let first = api.ask("GET", &format!("logs?assignment={group}&limit=1"), &Value::Null, 200)?;
+    assert_eq!(first["logs"], json!([events[0]]));
+    assert_eq!(first["next_cursor"], events[0]["id"]);
+    let older = format!("logs?assignment={group}&before={}", first["next_cursor"]);
+    assert_eq!(api.ask("GET", &older, &Value::Null, 200)?["logs"], json!([events[1]]));
+    let recent = format!("logs?run={cli_id}&after={}", events[5]["id"]);
+    let recent = api.ask("GET", &recent, &Value::Null, 200)?;
+    assert_eq!(recent["logs"], json!([events[4], events[1]]));
     Ok(())
 }
 
-// Only numeric cursors and timings vary. Keep every other field so a leaked payload fails equality.
-fn activity_metadata(mut events: Value) -> Result<Value> {
-    for event in events.as_array_mut().context("expected activity list")? {
-        let fields = event.as_object_mut().context("expected activity entry")?;
-        for key in ["id", "timestamp_ms", "duration_ms"] {
-            ensure!(fields.remove(key).is_some_and(|v| v.is_u64()), "invalid {key}");
+fn check_activity_fields(events: &[Value], cli_id: i64, ui_id: i64, group: &str) -> Result<()> {
+    let expected = [
+        ("ui", "workflow_submit", None, Some(group), Some("aborted")),
+        ("ui", "workflow_claim", Some(cli_id), Some(group), None),
+        ("ui", "workflow_apply", Some(ui_id), None, Some("failed_precondition")),
+        ("ui", "workflow_start", Some(ui_id), None, None),
+        ("cli", "workflow apply", Some(cli_id), None, Some("failed_precondition")),
+        ("cli", "workflow start", Some(cli_id), None, None),
+    ];
+    for (event, (origin, operation, run, assignment, error)) in events.iter().zip(expected) {
+        assert_eq!(event["run_id"], json!(run.map(|id| id.to_string())));
+        assert_eq!(event["assignment_id"], json!(assignment));
+        assert_eq!(event["target"], "activity");
+        assert_eq!(event["level"], if error.is_some() { "error" } else { "info" });
+        assert_eq!(event["message"], if error.is_some() { "Failed" } else { "Completed" });
+        let mut fields = event["fields"].clone();
+        let duration = fields.as_object_mut().context("event fields")?.remove("duration_ms");
+        ensure!(
+            duration.as_ref().and_then(Value::as_str).is_some_and(|s| s.parse::<u64>().is_ok())
+        );
+        let mut public = json!({"operation":operation,"origin":origin});
+        if let Some(kind) = error {
+            public["error_kind"] = json!(kind);
         }
+        if operation == "workflow_submit" {
+            public["position"] = json!("2");
+        }
+        assert_eq!(fields, public);
     }
-    Ok(events)
+    Ok(())
 }
 
 #[test]
@@ -247,7 +264,7 @@ fn occupied_port_reports_recovery_without_replacing_the_listener() -> Result<()>
 }
 
 fn record(root: &Path) -> Result<Value> {
-    Ok(serde_json::from_slice(&fs::read(root.join("stopslop/ui.json"))?)?)
+    Ok(serde_json::from_slice(&fs::read(root.join(".stopslop/local/ui.json"))?)?)
 }
 
 fn check_owner(root: &Path, server: &Server) -> Result<()> {
@@ -323,5 +340,29 @@ fn ui_help_reports_automatic_port_by_default() -> Result<()> {
     let help = String::from_utf8(output.stdout)?;
     let port = help.split_once("--port").context("missing --port help")?.1;
     ensure!(port.split("--").next().is_some_and(|text| text.contains("[default: 0]")), "{help}");
+    Ok(())
+}
+
+#[test]
+fn query_strings_are_limited_to_filtered_reads() -> Result<()> {
+    let project = super::repository("query-routes")?;
+    let root = project.path();
+    workflow::Project::init(root)?;
+    let server = Server::start(root)?;
+    let api = server.api();
+    api.ask("GET", "logs?limit=1", &Value::Null, 200)?;
+    api.ask("GET", "annotations?availability=active", &Value::Null, 200)?;
+    for path in ["api/logs?limit=1", "api/annotations", "runs?limit=1", "catalog?kind=task"] {
+        api.ask("GET", path, &Value::Null, 404)?;
+    }
+    let item = json!({"id":"review/check","body":"Review carefully"});
+    let path = "catalog/skill/review/check";
+    api.ask("PUT", path, &item, 200)?;
+    let query = format!("{path}?ignored=1");
+    api.ask("DELETE", &query, &Value::Null, 404)?;
+    api.ask("PUT", &query, &json!({"id":"review/check","body":"Replaced"}), 404)?;
+    api.ask("POST", "runs?limit=1", &json!({"name":"start_new","request":"Launch"}), 404)?;
+    assert_eq!(api.ask("GET", "runs", &Value::Null, 200)?, json!([]));
+    assert_eq!(api.ask("GET", path, &Value::Null, 200)?["current"], item);
     Ok(())
 }

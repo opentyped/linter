@@ -6,6 +6,8 @@ import { loadError, type Resource } from '@/store/app';
 
 import { Loading, type LoadingLabel } from './loading';
 
+export const unassigned = 'Unassigned';
+
 export const scrollable = 'scrollable';
 
 export const draftActions = { keep: 'Keep editing my draft', discard: 'Discard draft' };

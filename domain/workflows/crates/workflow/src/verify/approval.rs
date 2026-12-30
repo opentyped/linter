@@ -1,0 +1,248 @@
+//! Recheck the owner's published proposals against the checkout, including unchanged files.
+use super::resources::{current, latest};
+use crate::{Artifact, Project, Run, Task, brief, builtin, run::Frozen};
+use anyhow::{Context as _, Result, ensure};
+use error::Error;
+use serde_json::Value;
+use spec::{Lock, Spec, Stored as _};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
+
+pub(super) struct Review<'a> {
+    pub project: &'a Project,
+    pub run: &'a Run,
+    pub frozen: &'a Frozen,
+    pub dir: &'a Path,
+}
+
+pub(super) fn check(
+    review: &Review<'_>,
+    task: &Task,
+    outputs: &BTreeMap<String, Value>,
+) -> Result<BTreeSet<String>> {
+    match task.id.as_str() {
+        builtin::GOAL => goal(review, outputs),
+        builtin::APPLY => review.policy(),
+        _ => Ok(BTreeSet::new()),
+    }
+}
+
+fn approved(review: &Review<'_>, proposals: &[&Artifact]) -> Result<()> {
+    let (stage, (owner, consent)) = review
+        .run
+        .stages
+        .iter()
+        .rev()
+        .find_map(|stage| Some((stage, stage.owner_consent()?)))
+        .context(Error::failed_precondition("missing owner approval for this proposal"))?;
+    let inputs = brief::Inputs::collect(review.run, review.frozen, stage, owner)?;
+    let saved = consent.read_json(&review.project.root)?;
+    ensure!(
+        saved["digest"] == inputs.digest(review.run, stage, owner),
+        Error::failed_precondition("consent does not match the owner's approval brief")
+    );
+    for proposal in proposals {
+        ensure!(
+            inputs.artifacts.values().any(|a| a.id == proposal.id && a.object == proposal.object),
+            Error::failed_precondition(format!("publish {} before owner approval", proposal.name))
+        );
+    }
+    Ok(())
+}
+
+fn goal(review: &Review<'_>, outputs: &BTreeMap<String, Value>) -> Result<BTreeSet<String>> {
+    let Review { run, project, .. } = *review;
+    let proposal = latest(run, builtin::GOAL_DRAFT, "goal")
+        .context(Error::failed_precondition("missing proposed Goal"))?;
+    let drafts = latest(run, builtin::GOAL_DRAFT, "drafts")
+        .context(Error::failed_precondition("missing proposed use cases"))?;
+    approved(review, &[proposal, drafts])?;
+    ensure!(
+        outputs.get("goal").is_some_and(|id| id == "goal"),
+        Error::failed_precondition("submit the approved document under the ID goal")
+    );
+    let revisions =
+        outputs.get("revisions").context(Error::invalid_argument("missing revisions"))?;
+    review.check_goal(proposal, revisions)?;
+    let drafts = drafts.read_json(&project.root)?;
+    let mut paths = cases(review, array(&drafts, "cases")?, array(revisions, "cases")?)?;
+    paths.insert(builtin::GOAL_FILE.into());
+    Ok(paths)
+}
+
+impl Review<'_> {
+    fn check_goal(&self, proposal: &Artifact, revisions: &Value) -> Result<()> {
+        let saved = current(self.dir, self.frozen, "goal", Some("goal"))?;
+        ensure!(
+            saved["body"] == proposal.read_json(&self.project.root)?["text"]
+                && saved["revision"] == revisions["revision"],
+            Error::failed_precondition("check the approved Goal text and saved goal revision")
+        );
+        let mut evidence = array(&saved, "files")?.iter().chain(array(&saved, "folders")?);
+        let reported = array(revisions, "evidence")?;
+        ensure!(
+            evidence.clone().count() == reported.len() && evidence.all(|v| reported.contains(v)),
+            Error::failed_precondition("report the saved goal's linked files and folders")
+        );
+        Ok(())
+    }
+}
+
+fn array<'a>(value: &'a Value, key: &str) -> Result<&'a [Value]> {
+    value[key]
+        .as_array()
+        .map(Vec::as_slice)
+        .with_context(|| Error::invalid_argument(format!("missing {key} array")))
+}
+
+fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
+    value[key]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .with_context(|| Error::invalid_argument(format!("missing {key}")))
+}
+
+fn case_body(draft: &Value) -> Result<String> {
+    let title = field(draft, "title")?;
+    let what = field(draft, "what")?;
+    let how = field(draft, "how")?;
+    let why = field(draft, "why")?;
+    Ok(format!("# {title}\n\n## What\n{what}\n\n## How\n{how}\n\n## Why\n{why}\n"))
+}
+
+fn use_cases(drafts: &[Value]) -> Result<BTreeMap<&str, String>> {
+    let mut expected = BTreeMap::new();
+    for draft in drafts {
+        let id = field(draft, "id")?;
+        ensure!(
+            id != "goal" && expected.insert(id, case_body(draft)?).is_none(),
+            Error::failed_precondition(format!("use a distinct use-case ID for {id}"))
+        );
+    }
+    Ok(expected)
+}
+
+fn cases(review: &Review<'_>, drafts: &[Value], revisions: &[Value]) -> Result<BTreeSet<String>> {
+    let mut expected = use_cases(drafts)?;
+    let mut paths = BTreeSet::new();
+    for row in revisions {
+        let id = field(row, "id")?;
+        let body = expected.remove(id).with_context(|| {
+            Error::failed_precondition(format!("unapproved or duplicate use case {id}"))
+        })?;
+        review.check_case(id, &body, &row["revision"])?;
+        paths.insert(store::docs::path(id));
+    }
+    if let Some(id) = expected.keys().next() {
+        return Err(Error::failed_precondition(format!("missing approved use case {id}")).into());
+    }
+    Ok(paths)
+}
+
+impl Review<'_> {
+    fn check_case(&self, id: &str, body: &str, revision: &Value) -> Result<()> {
+        let saved = current(self.dir, self.frozen, id, Some("use-case"))?;
+        ensure!(
+            saved["body"] == body && &saved["revision"] == revision,
+            Error::failed_precondition(format!(
+                "check the full approved text and revision of {id}"
+            ))
+        );
+        Ok(())
+    }
+}
+
+fn saved_text(dir: &Path, path: &str) -> Result<String> {
+    let required = || Error::failed_precondition(format!("expected a regular file at {path}"));
+    let bytes = source::read_source(dir, path).with_context(required)?.with_context(required)?;
+    String::from_utf8(bytes)
+        .with_context(|| Error::failed_precondition(format!("invalid text at {path}")))
+}
+
+// A conditional approval belongs only to the proposal in the immediately preceding stage.
+fn skipped(run: &Run, proposal: &Artifact) -> bool {
+    run.stages.windows(2).any(|pair| {
+        pair[1].status == "unchanged"
+            && pair[0]
+                .assignments
+                .iter()
+                .flat_map(|group| &group.tasks)
+                .filter_map(|task| task.attempts.last())
+                .flat_map(|attempt| &attempt.outputs)
+                .any(|output| output.id == proposal.id)
+    })
+}
+
+struct Policy {
+    text: String,
+    pins: String,
+    lock: Lock,
+}
+
+impl Policy {
+    fn read(dir: &Path) -> Result<Self> {
+        let text = saved_text(dir, Spec::FILE)?;
+        let pins = saved_text(dir, Lock::FILE)?;
+        let lock = pins.parse().context(Error::failed_precondition("invalid policy lock"))?;
+        arch::pinned(&text, &lock)?;
+        Ok(Self { text, pins, lock })
+    }
+
+    fn changes(&self, review: &Review<'_>) -> Result<BTreeSet<String>> {
+        let git = review.project.git()?;
+        let base = &review.run.current()?.baseline;
+        let files = git.files(base)?;
+        let mut paths = BTreeSet::new();
+        for (path, body) in [(Spec::FILE, &self.text), (Lock::FILE, &self.pins)] {
+            if !files.iter().any(|p| p == path) || git.file(base, path)? != body.as_bytes() {
+                paths.insert(path.to_owned());
+            }
+        }
+        Ok(paths)
+    }
+
+    fn matches(&self, proposal: &Value, changed: &BTreeSet<String>) -> Result<()> {
+        ensure!(
+            proposal["text"] == self.text,
+            Error::failed_precondition("stopslop.spec must match the complete proposed text")
+        );
+        if let Some(expected) = proposal.get("lock") {
+            ensure!(
+                expected == &self.pins,
+                Error::failed_precondition("stopslop.lock differs from the proposal")
+            );
+        } else if !changed.is_empty() {
+            self.require_empty_lock(changed)?;
+        }
+        Ok(())
+    }
+
+    fn require_empty_lock(&self, changed: &BTreeSet<String>) -> Result<()> {
+        ensure!(
+            changed.contains(Spec::FILE)
+                && self.lock.digests().iter().next().is_none()
+                && self.pins == self.lock.to_string(),
+            Error::failed_precondition("include the exact lock in the proposal for owner review")
+        );
+        Ok(())
+    }
+}
+
+impl Review<'_> {
+    fn policy(&self) -> Result<BTreeSet<String>> {
+        let policy = Policy::read(self.dir)?;
+        let changes = policy.changes(self)?;
+        let proposal = latest(self.run, builtin::PROPOSAL, builtin::POLICY_OUTPUT);
+        if changes.is_empty() && proposal.is_none() && self.run.header.name == "refactor" {
+            return Ok(changes);
+        }
+        let proposal = proposal.context(Error::failed_precondition("missing proposed policy"))?;
+        policy.matches(&proposal.read_json(&self.project.root)?, &changes)?;
+        if !changes.is_empty() || !skipped(self.run, proposal) {
+            approved(self, &[proposal])?;
+        }
+        Ok(changes)
+    }
+}

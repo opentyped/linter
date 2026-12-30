@@ -1,16 +1,15 @@
 //! Read, search and edit the current project's definitions.
-use self::Operation::{Read, Save};
 use anyhow::Result;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::Path;
 use workflow::{Definition, Project};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) enum Operation {
-    /// For a workflow menu use kind workflow and omit id. Returns project-specific IDs and descriptions. Read one full definition by kind and id before editing. Skill and task IDs include a group, e.g. structure/api.
+    /// For a workflow menu use kind workflow and omit id. Lists built-ins with project definitions and overrides applied. Read one full definition by kind and id before editing. Skill and task IDs include a group, e.g. structure/api.
     #[serde(rename = "catalog_read")]
     Read {
         /// skill, task or workflow. Omit both fields to list all.
@@ -18,22 +17,36 @@ pub(super) enum Operation {
         /// Exact ID. Supply kind too.
         id: Option<String>,
     },
-    /// Create or replace a complete definition. Use group/name for skills and tasks, name for workflows. Keep tasks independent of tools. Give two Done lines (`- **Deliverable**`, `- **Check**`) and three example lines (`- **Input**`, `- **Action**`, `- **Result**`). Begin Input with a relative file in backticks followed by the case. Edits apply to future runs.
+    /// Save a complete project definition or override a built-in. Use group/name for skills and tasks, name for workflows. Give tasks tool-independent instructions and named outputs with verification criteria. Give two Done lines (`- **Deliverable**`, `- **Check**`) and three example lines (`- **Input**`, `- **Action**`, `- **Result**`). Begin Input with a relative file in backticks followed by the case. Edits apply to future runs.
     #[serde(rename = "catalog_save")]
     Save {
         /// The complete skill, task or workflow object returned by `catalog_read`, without a kind wrapper.
         item: Definition,
     },
+    /// Remove a project definition or reset an override to the built-in version. Built-ins cannot be deleted. Existing runs keep their frozen definitions.
+    #[serde(rename = "catalog_delete")]
+    Delete {
+        /// skill, task or workflow.
+        kind: String,
+        /// Exact ID from `catalog_read`.
+        id: String,
+    },
 }
 
 impl Operation {
     pub(super) fn answer(self, dir: &Path) -> Result<Value> {
-        let mut project = Project::open(dir)?;
+        let project = Project::open(dir)?;
         match self {
-            Read { kind, id } => project.catalog()?.inspect(kind.as_deref(), id.as_deref()),
-            Save { item } => {
-                project.save(&item)?;
+            Self::Read { kind, id } => {
+                project.library().catalog()?.inspect(kind.as_deref(), id.as_deref())
+            }
+            Self::Save { item } => {
+                project.library().save(&item)?;
                 Ok(serde_json::to_value(item)?)
+            }
+            Self::Delete { kind, id } => {
+                project.library().delete(&kind, &id)?;
+                Ok(json!({}))
             }
         }
     }

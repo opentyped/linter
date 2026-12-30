@@ -6,9 +6,11 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, ensure};
+use download::Cache;
 use error::Kind;
 use io::RootedError;
 use position::Lines;
+use wasm::module::Pin;
 
 use crate::{Excerpt, Repository};
 
@@ -114,6 +116,28 @@ impl Root {
             Kind::FailedPrecondition
                 .message(format!("expected a regular file without links at `{path}`"))
         })
+    }
+
+    /// Load a module locally or from its pinned address. A nested worktree may
+    /// borrow a missing build from the checkout containing it.
+    ///
+    /// # Errors
+    ///
+    /// When the module cannot be read or its digest does not match.
+    pub fn load_module(&self, pin: &Pin, cache: &Cache) -> Result<Vec<u8>> {
+        let loaded = pin.load(&self.directory, cache);
+        let (Pin::File { path, sha256 }, Err(cause)) = (pin, &loaded) else { return loaded };
+        let missing = cause.downcast_ref::<std::io::Error>();
+        if missing.is_some_and(|e| e.kind() == ErrorKind::NotFound)
+            && let Some((top, file)) = Repository::worktree_build(&self.directory, path)
+            && let Some(bytes) = read_source(&top, &file)?
+        {
+            if let Some(digest) = sha256 {
+                digest.check(&bytes).with_context(|| path.clone())?;
+            }
+            return Ok(bytes);
+        }
+        loaded
     }
 
     /// The text of the file at `path`, from it.

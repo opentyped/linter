@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
@@ -11,12 +11,11 @@ use wasm::module::{Location, Pin, PinMap};
 
 use crate::{
     catalog::{Catalog, Entry, Kind as EntryKind},
-    database,
     errors::{NoLock, classify, directory_error, invalid_spec},
-    files::{filesystem, metadata},
+    files::metadata,
     pinning::{PinPolicy, pin, pinned, repin},
-    publication::{Export, SpecWriter},
-    upgrade::OLD_SPEC,
+    publication::SpecWriter,
+    storage,
 };
 
 /// A repository's location and spec, with access to its lock and module cache.
@@ -42,7 +41,7 @@ impl Arch {
         Ok(Self { root, text, cache: cache.clone() })
     }
 
-    /// That of the repository `directory` is in: the nearest above it, or itself, that has a `stopslop/stopslop.spec`.
+    /// That of the repository `directory` is in: the nearest above it, or itself, that has a `.stopslop/stopslop.spec`.
     /// What its spec names is fetched into `cache`.
     ///
     /// # Errors
@@ -61,24 +60,25 @@ impl Arch {
     ///
     /// # Errors
     ///
-    /// When its spec cannot be read, or is where it was before 0.1.4.
+    /// When its spec cannot be read, or its directory is invalid.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
         // Only a missing marker permits a search higher in the tree.
         let marker = |above: &Path| {
-            above.join("stopslop").is_symlink() || !matches!(metadata(above, Spec::FILE), Ok(None))
+            above.join(store::local::PROJECT).is_symlink()
+                || !matches!(metadata(above, Spec::FILE), Ok(None))
         };
         let Some(root) = Root::nearest(directory, marker)? else {
-            check_legacy(directory)?;
             return Ok(None);
         };
-        store::local::inspect(&root.directory.join("stopslop"))?;
-        let text = root.text(Spec::FILE)?;
+        let text = crate::files::existing(&root.directory)?.context(error::Error::not_found(
+            "stopslop.spec disappeared while opening the project",
+        ))?;
         Ok(Some(Self { root, text, cache: cache.clone() }))
     }
 
     /// Writes a spec to begin with in `directory`, in the languages of its files, from `catalog`, and locks it: the
     /// modules of the release as it was built with them, the others as they answer. Nothing is written when one of
-    /// them does not, not even `stopslop/`.
+    /// them does not, not even `.stopslop/`.
     ///
     /// # Errors
     ///
@@ -91,8 +91,7 @@ impl Arch {
         let root = Root { directory: directory.clone(), here: directory };
         let arch = Self { root, text, cache: cache.clone() };
         let lock = arch.pin(&catalog.digests())?;
-        fs::create_dir_all(arch.root.directory.join("stopslop")).map_err(filesystem)?;
-        SpecWriter::acquire(&arch.root.directory)?.install(None, &arch.text, &lock, None)?;
+        SpecWriter::acquire(&arch.root.directory)?.install(None, &arch.text, &lock)?;
         Ok(arch)
     }
 
@@ -102,16 +101,16 @@ impl Arch {
         &self.text
     }
 
-    /// Reads the database record for `T`, falling back to its legacy file only when absent.
+    /// Reads the versioned file for `T`.
     ///
     /// # Errors
     ///
     /// When it is there, but cannot be read, or does not read as a `T`.
     pub fn read<T: Stored>(&self) -> Result<Option<T>> {
-        database::load(&self.root.directory)
+        storage::load(&self.root.directory)
     }
 
-    /// Replaces only the database record for `T`.
+    /// Replaces the versioned file for `T`.
     ///
     /// # Errors
     ///
@@ -121,9 +120,9 @@ impl Arch {
         if T::FILE == Lock::FILE {
             let lock = file.to_string().parse::<Lock>()?;
             pinned(&self.text, &lock)?;
-            return writer.install(Some(&self.text), &self.text, &lock, None);
+            return writer.install(Some(&self.text), &self.text, &lock);
         }
-        database::store(&self.root.directory, file, || Ok(()))
+        storage::store(&self.root.directory, file, || Ok(()))
     }
 
     /// What its spec is locked to: the lock of its very text, or why there is none.
@@ -208,21 +207,17 @@ fn additions<'c>(
     Ok((text, added, spec))
 }
 
-/// Lock the current spec, optionally refreshing all pins or exporting them for CI.
+/// Lock the current spec, optionally refreshing all pins.
 ///
 /// # Errors
 /// If another writer changes the spec, preparation fails or storage refuses the update.
-pub fn lock(arch: &Arch, policy: PinPolicy, export: bool) -> Result<()> {
+pub fn lock(arch: &Arch, policy: PinPolicy) -> Result<()> {
     let writer = SpecWriter::acquire(&arch.root.directory)?;
     let lock = match policy {
         PinPolicy::Refresh => arch.pin(&DigestMap::default())?,
         PinPolicy::Preserve => repin(&arch.cache, arch.text(), arch.read::<Lock>()?.as_ref())?,
     };
-    if export {
-        writer.export(&lock, Export::Approve)
-    } else {
-        writer.install(Some(arch.text()), arch.text(), &lock, None)
-    }
+    writer.install(Some(arch.text()), arch.text(), &lock)
 }
 
 /// Replace the opened spec and preserve its pins for addresses still used.
@@ -232,7 +227,7 @@ pub fn lock(arch: &Arch, policy: PinPolicy, export: bool) -> Result<()> {
 pub fn relock(arch: &Arch, text: &str) -> Result<()> {
     let writer = SpecWriter::acquire(&arch.root.directory)?;
     let lock = repin(&arch.cache, text, arch.read::<Lock>()?.as_ref())?;
-    writer.install(Some(arch.text()), text, &lock, None)
+    writer.install(Some(arch.text()), text, &lock)
 }
 
 /// Add declarations and refresh pins only when this project had approved the opened text.
@@ -251,7 +246,7 @@ pub fn extend<'c>(
     let approved = if let Some(lock) = previous {
         pinned(arch.text(), lock)?;
         let lock = repin(&arch.cache, &text, Some(lock))?;
-        writer.install(Some(arch.text()), &text, &lock, None)?;
+        writer.install(Some(arch.text()), &text, &lock)?;
         true
     } else {
         writer.rewrite(arch.text(), &text)?;
@@ -259,21 +254,6 @@ pub fn extend<'c>(
         prior.as_ref().is_some_and(|lock| pinned(&text, lock).is_ok())
     };
     Ok((entries, approved, spec))
-}
-
-fn check_legacy(directory: &Path) -> Result<()> {
-    let old = Root::nearest(directory, |above| {
-        above.join(OLD_SPEC).is_file()
-            || above.join(store::local::LEGACY_SPEC).is_file()
-            || above.join(store::local::LEGACY_DATABASE).is_file()
-    })?
-    .is_some();
-    ensure!(
-        !old,
-        Kind::FailedPrecondition
-            .message("Legacy project found. Run `stopslop upgrade` to move it to stopslop/")
-    );
-    Ok(())
 }
 
 fn ensure_new(directory: &Path) -> Result<()> {
@@ -313,7 +293,8 @@ pub(crate) fn module(arch: &Arch, pins: &PinMap, location: &str) -> Result<Vec<u
     {
         return Ok(bytes.to_vec());
     }
-    pin.load(&arch.root.directory, &arch.cache)
+    arch.root
+        .load_module(&pin, &arch.cache)
         .map_err(|e| classify(e, Kind::Unavailable, "cannot load a module named in stopslop.spec"))
 }
 

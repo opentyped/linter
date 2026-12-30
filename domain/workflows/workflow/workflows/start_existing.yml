@@ -1,0 +1,107 @@
+description: Establish architecture around existing code and report violations.
+stages:
+  - name: interview
+    title: Define the scope
+    description: Ask the owner what people need now, what can wait and what would justify adding more.
+    groups:
+      - name: owner
+        objective: Confirm the minimum product, exclusions and evidence needed to expand.
+        tasks: [design/interview]
+        context: report
+  - name: requirements
+    title: Confirm requirements
+    description: Agree on the results people rely on today and fill in any gaps in the project brief.
+    groups:
+      - name: brief
+        objective: Resolve material questions and pass only observable obligations to the designers.
+        tasks: [describe/requirements]
+        context: project
+        publish: [describe/requirements.brief]
+  - name: blind
+    title: Design independently
+    description: Two designers sketch the system from the same brief before seeing the existing code.
+    groups:
+      - name: independent
+        objective: Derive and seal a complete design from the sanitized brief alone.
+        tasks: [design/independent]
+        context: blind
+      - name: primary
+        objective: Confirm domains with the user and freeze the primary model, owners and import rules.
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+        context: blind
+  - name: structure
+    title: Choose a design
+    description: Compare how both designs handle adding and removing the same feature, then choose one.
+    groups:
+      - name: selection
+        objective: Compare both frozen designs on the same addition and removal before choosing owners.
+        tasks: [evaluate/alternatives, design/solution]
+        context: report
+  - name: contracts
+    title: Check the interfaces
+    description: Ask new readers to predict what each function does from its name, inputs and outputs.
+    groups:
+      - name: outline
+        objective: Test the chosen paths and signatures with fresh readers before opening source.
+        tasks: [design/interfaces, evaluate/outline]
+        context: report
+  - name: discovery
+    title: Map existing programs
+    description: Review the project files and trace what starts each program and what it needs to run.
+    groups:
+      - name: programs
+        objective: Account for repository contents and follow each existing program to its callers and dependencies.
+        tasks: [describe/scope, describe/project, describe/dependencies]
+        context: project
+  - name: purpose
+    title: Draft the project goal
+    description: Describe what the project must deliver and which limits the team has to work within.
+    groups:
+      - name: goal
+        objective: Reconcile binding constraints and confirmed outcomes in the first Goal draft.
+        tasks: [describe/constraints, design/goal]
+        context: project
+  - name: assessment
+    title: Review the design
+    description: Check how the existing code divides the work and whether each part serves the project goal.
+    groups:
+      - name: architecture
+        objective: Trace existing ownership and import directions to requirements.
+        tasks: [evaluate/architecture]
+        context: project
+      - name: concepts
+        objective: Check whether each type or module owns one coherent decision.
+        tasks: [evaluate/concepts]
+        context: project
+  - name: architecture
+    title: Define the rules
+    description: Decide which parts can depend on others and check that the rules support the project goal.
+    groups:
+      - name: proposal
+        objective: Choose dependencies and reconcile the complete policy proposal with the final Goal.
+        tasks: [describe/alternatives, design/ports, design/specification, design/goal]
+        context: project
+  - name: approval
+    title: Get owner approval
+    description: Ask the owner to review and approve the full project goal and rules before setup begins.
+    groups:
+      - name: consent
+        objective: Present the complete Goal and policy and wait for the owner to approve this version.
+        tasks: [design/approval]
+        context: report
+  - name: apply
+    title: Set up checks
+    description: Save the project goal and set up checks that enforce the exact rules the owner approved.
+    groups:
+      - name: setup
+        objective: Save the approved Goal, prepare repository checks and lock the exact policy.
+        tasks: [change/goal, change/setup, change/specification]
+        context: project
+  - name: verification
+    title: Verify the rules
+    description: Check which rules the project enforces and report violations separately from missing checks.
+    groups:
+      - name: enforcement
+        objective: Verify active policy coverage and report violations separately from missing checks.
+        tasks: [evaluate/compliance, evaluate/report]
+        context: project

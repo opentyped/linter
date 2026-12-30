@@ -51,7 +51,9 @@ function Review({ session, change, catalog }: Pick<Props, 'session' | 'change' |
             {paths.length > 0 && (
               <details>
                 <summary>
-                  Review {paths.length} changed {paths.length === 1 ? 'file' : 'files'}
+                  {paths.length === 1
+                    ? 'Review 1 changed path'
+                    : `Review ${paths.length} changed paths`}
                 </summary>
                 {paths.map((path) => (
                   <code key={path}>{path}</code>
@@ -63,7 +65,7 @@ function Review({ session, change, catalog }: Pick<Props, 'session' | 'change' |
       )}
       {incoming && (
         <div className="docs-conflict">
-          <b>The saved document or its files changed. Compare before saving your draft.</b>
+          <b>The document or a linked path changed. Compare before saving your draft.</b>
           <details>
             <summary>Compare with latest saved version</summary>
             <p>Template · {incoming.template}</p>

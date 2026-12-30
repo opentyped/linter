@@ -13,7 +13,7 @@ mod section;
 use std::fmt::{self, Display, Formatter};
 
 use anyhow::Result;
-use arch::{Arch, DATABASE, Linter};
+use arch::{Arch, Linter};
 use graph::File;
 use host::Repository;
 use spec::{Lock, Spec, Stored, layer::Instance};
@@ -34,8 +34,7 @@ impl Gaps {
         let repository = Linter::locked(arch)?.repository()?;
         let places = repository.places();
         let Repository { spec, graph, .. } = repository;
-        // Keep old project files out of coverage gaps without opening them.
-        let own = [Spec::FILE, Lock::FILE, DATABASE, "stopslop/stopslop.accepted"];
+        let own = [Spec::FILE, Lock::FILE];
         let described = graph.files.iter().filter_map(|file| Some((file, places.get(&file.path)?)));
         let described: Vec<(&File, &[Instance])> =
             described.filter(|(file, _)| !own.contains(&&*file.path)).collect();

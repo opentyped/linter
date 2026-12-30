@@ -8,7 +8,7 @@ macro_rules! suites {
     };
 }
 
-suites!(init, installed, lock, languages, manifests, replace, rules, upgrade);
+suites!(init, installed, lock, languages, manifests, replace, rules);
 
 #[test]
 fn every_suite_is_registered() -> std::io::Result<()> {

@@ -1,3 +1,4 @@
+title: Plan test scenarios
 description: "Plan the deepest public scenario that proves each changed outcome."
 when: "A feature, correction, migration or refactor needs verification."
 skills:
@@ -8,7 +9,7 @@ skills:
   - process/refactoring
   - structure/extension
   - structure/transactions
-goal: |-
+instructions: |-
   Trace a real request through the entry point, use case, models, packages and external
   effects. Find existing scenarios covering these paths. Extend the fewest that distinguish
   the changed outcomes. Include a refusal and a retry or failed write where relevant.
@@ -24,3 +25,27 @@ example: |-
   - **Input** `tests/reservations.rs` checks only the first reservation of A7. Replaying a request could write a second booking.
   - **Action** Plan two requests with key K9 through the router. Seed show 4 and A7 on a dedicated test database. Read back the bookings, then discard the database.
   - **Result** Expect 201 then 200, the same booking ID twice and exactly one row. A duplicate write fails even if the status codes match.
+outputs:
+  scenarios:
+    type: data
+    description: Public scenarios for uncovered outcomes, with isolated setup, observable effects and cleanup. List temporary probes separately.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [scenarios, probes]
+      properties:
+        scenarios:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [guarantee, entrypoint, fixture, effects, failure, cleanup, retain]
+            properties:
+              guarantee: {type: string, minLength: 1}
+              entrypoint: {type: string, minLength: 1}
+              fixture: {type: array, items: {type: string, minLength: 1}}
+              effects: {type: array, items: {type: string, minLength: 1}}
+              failure: {type: string, minLength: 1}
+              cleanup: {type: array, items: {type: string, minLength: 1}}
+              retain: {type: string, minLength: 1}
+        probes: {type: array, items: {type: string, minLength: 1}}

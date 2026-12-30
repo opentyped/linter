@@ -2,7 +2,7 @@
   "name": "stopslop",
   "displayName": "Stopslop",
   "description": "Leave review notes on code, files and folders. See project findings in Problems and share feedback with your agent.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "publisher": "opentyped",
   "private": true,
   "repository": {

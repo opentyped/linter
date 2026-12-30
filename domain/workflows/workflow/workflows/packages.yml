@@ -1,0 +1,87 @@
+description: Find reusable code across all domains and packages. Cite source ranges in plans and annotate candidates in full reviews.
+stages:
+  - name: requirements
+    title: Confirm requirements
+    description: Agree on what each package must still do if it starts sharing code with others.
+    groups:
+      - name: brief
+        objective: Resolve material questions and pass only observable obligations to the designers.
+        tasks: [describe/requirements]
+        context: project
+        publish: [describe/requirements.brief]
+  - name: blind
+    title: Design independently
+    description: Two designers sketch how the packages could work together before reading the existing code.
+    groups:
+      - name: independent
+        objective: Derive and seal a complete design from the sanitized brief alone.
+        tasks: [design/independent]
+        context: blind
+      - name: primary
+        objective: Confirm domains with the user and freeze the primary model, owners and import rules.
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+        context: blind
+  - name: structure
+    title: Choose a design
+    description: Compare how both designs handle adding and removing the same feature, then choose one.
+    groups:
+      - name: selection
+        objective: Compare both frozen designs on the same addition and removal before choosing owners.
+        tasks: [evaluate/alternatives, design/solution]
+        context: report
+  - name: contracts
+    title: Check the interfaces
+    description: Ask new readers to predict what each function does from its name, inputs and outputs.
+    groups:
+      - name: outline
+        objective: Test the chosen paths and signatures with fresh readers before opening source.
+        tasks: [design/interfaces, evaluate/outline]
+        context: report
+  - name: inventory
+    title: Map the code
+    description: Count the files in each package, then list each file’s functions or explain why it has none.
+    groups:
+      - name: coverage
+        objective: Submit inventory and counts for every package. Account for each file with signatures or a reason it has none.
+        tasks: [describe/inventory]
+        context: project
+  - name: review
+    title: Find reusable code
+    description: Check which functions other packages could use and which rules need to stay in their own package.
+    groups:
+      - name: architecture
+        objective: Trace existing ownership and import directions to requirements.
+        tasks: [evaluate/architecture]
+        context: project
+      - name: concepts
+        objective: Check whether each type or module owns one coherent decision.
+        tasks: [evaluate/concepts]
+        context: project
+      - name: generality
+        objective: Match every inventoried signature and give each portable operation a unique span and group.
+        tasks: [evaluate/generality]
+        context: project
+  - name: evidence
+    title: Mark the evidence
+    description: Mark the exact lines of reusable code before grouping similar operations together.
+    groups:
+      - name: annotations
+        objective: Preserve each portable operation at its exact source range before grouping candidates.
+        tasks: [change/annotations]
+        context: project
+  - name: proposal
+    title: Choose what to share
+    description: Decide what to share or keep in place and point to the code behind each decision.
+    groups:
+      - name: extraction
+        objective: Decide every candidate once. Cite note IDs for a full review or ledger spans for a plan.
+        tasks: [design/extraction]
+        context: project
+  - name: verification
+    title: Verify the findings
+    description: Check that every proposal has evidence and identify the first safe place to use shared code.
+    groups:
+      - name: report
+        objective: Reconcile signatures, candidates and decisions using notes or plan ranges. Identify the first safe caller migration.
+        tasks: [evaluate/report]
+        context: project

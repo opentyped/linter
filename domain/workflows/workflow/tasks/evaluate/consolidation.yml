@@ -1,16 +1,17 @@
+title: Review group results
 description: Turn one stage’s evidence into a decision and a verified next step.
 when: Every assignment in this stage has a result or a justified skip.
-goal: |-
+instructions: |-
   Read the stage’s submissions. Recheck conflicting evidence against the agreed requirements.
   Keep independent proposals sealed until both designs are complete. Never infer approval.
   Apply the agreed action only within this stage’s authority. In a review, record the repair
   and owner. In an implementation, integrate approved edits and verify the combined behavior.
   Block on a missing decision, unresolved conflict or failed check.
 
-  Record three lines. Start each with the exact label below.
-  - `Decision:` what stands and why, including the disposition of disagreements.
-  - `Action:` what changed or was verified, with evidence.
-  - `Next:` the next owner and input, or the final outcome and remaining risks.
+  Return the handoff with these three fields.
+  - `decision` what stands and why, including the disposition of disagreements.
+  - `action` what changed or was verified, with evidence.
+  - `next` the next owner and input, or the final outcome and remaining risks.
 done: |-
   - **Deliverable** One decision, the action taken and the next step for the stage.
   - **Check** Account for every result and skip. Verify the decision follows the evidence, fits the approved scope and leaves no unresolved prerequisite.
@@ -19,3 +20,15 @@ example: |-
   - **Action** Compare both traces with the approved refund rule. Replay order 42 after its full refund.
   - **Result** `Decision: Refunded orders need a credit note.` `Action: Confirmed order 42 emits a second receipt instead.` `Next: Billing must issue one credit note and verify no receipt is sent.`
 skills: []
+outputs:
+  handoff:
+    type: data
+    description: Stage decision with rationale, action supported by evidence and next owner or final outcome.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [decision, action, next]
+      properties:
+        decision: {type: string, minLength: 1}
+        action: {type: string, minLength: 1}
+        next: {type: string, minLength: 1}

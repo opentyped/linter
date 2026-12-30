@@ -1,0 +1,308 @@
+import { Alert, Button, DialogActions, DialogContent, DialogTitle } from '@mui/material';
+import { type ReactNode, useCallback, useState } from 'react';
+
+import { applyRun, approveRun, runDiff, runOutput, type Schema } from '@/api/http';
+import { useResource } from '@/store/app';
+
+import { DialogButton } from '../dialog-button';
+import { useRunAction } from '../history';
+import type { Artifact, Brief, Run } from '../model';
+import { Actions } from '../styles';
+import { Evidence, Reference } from './evidence';
+import { changedFiles, type Continuation, parsePatch, Patch, PatchTools } from './patch';
+import { Review, Stack } from './styles';
+
+type Source = { outputs: [string, Artifact][] } | { changes: Schema['Changes'] };
+type Cursor = { index: number; offset: number; start?: Continuation };
+type Consent = { label: string; send: () => Promise<Run>; accept: (run: Run) => void };
+
+type Props = {
+  source: Source;
+  title: string;
+  children?: ReactNode;
+  consent?: Consent;
+  close: () => void;
+};
+
+function usePageRead(source: Source, { index, offset }: Cursor) {
+  const entry = 'outputs' in source ? source.outputs[index] : undefined;
+  const [version, retry] = useState(0);
+  const read = useCallback(() => {
+    if ('changes' in source) return runDiff({ ...source.changes, offset });
+    if (!entry) return Promise.reject(new Error('No proposal outputs are available for review.'));
+    return runOutput({ output: entry[1].id, offset });
+  }, [source, entry, offset]);
+  const { data, error } = useResource(read, version);
+  return {
+    entry,
+    data,
+    error,
+    retry: () => {
+      retry(version + 1);
+    },
+  };
+}
+
+function pagePatch(source: Source, cursor: Cursor, text?: string) {
+  if (!text) return;
+  if ('changes' in source) return parsePatch(text, !!source.changes.summary, cursor.start);
+  if (source.outputs[cursor.index]?.[1].kind === 'patch')
+    return parsePatch(text, false, cursor.start);
+}
+
+function usePage(source: Source) {
+  // Offsets are byte positions returned by the server, not JS string lengths.
+  const [trail, move] = useState<Cursor[]>([]);
+  const cursor = trail.at(-1) ?? { index: 0, offset: 0 };
+  const { index, offset } = cursor;
+  const { entry, data, error, retry } = usePageRead(source, cursor);
+  const patch = pagePatch(source, cursor, data?.text);
+  const more = 'outputs' in source && index + 1 < source.outputs.length;
+  const next = data?.next;
+  const forward =
+    next != null
+      ? { index, offset: next, start: patch?.end }
+      : more
+        ? { index: index + 1, offset: 0 }
+        : undefined;
+
+  return {
+    entry,
+    patch,
+    number: trail.length + 1,
+    data,
+    error,
+    index,
+    offset,
+    retry,
+    previous: trail.length
+      ? () => {
+          move(trail.slice(0, -1));
+        }
+      : undefined,
+    advance:
+      forward && data
+        ? () => {
+            move([...trail, forward]);
+          }
+        : undefined,
+    last: !!data && !forward,
+  };
+}
+
+type PageProps = { page: ReturnType<typeof usePage> };
+
+function Content({ page, wrap }: PageProps & { wrap: boolean }) {
+  const { entry, data, offset, patch } = page;
+  if (page.error)
+    return (
+      <Alert severity="error" action={<Button onClick={page.retry}>Retry</Button>}>
+        {page.error}
+      </Alert>
+    );
+  if (!data) return <span role="status">Loading…</span>;
+  if (!data.text) return <div>{entry ? 'Empty output' : 'No changes'}</div>;
+  if (patch) return <Patch patch={patch} wrap={wrap} />;
+  // Only interpret a complete data output. Partial pages stay verbatim.
+  const complete = entry?.[1].kind === 'data' && offset === 0 && data.next == null;
+  return <Evidence text={data.text} name={complete ? entry[1].name : undefined} />;
+}
+
+function OutputPosition({
+  page,
+  total,
+  proposal,
+}: PageProps & { total: number; proposal: boolean }) {
+  const { entry, index } = page;
+  if (!entry) return null;
+  const [label, output] = entry;
+  return (
+    <div>
+      {proposal && <strong>{label}</strong>}
+      <Actions>
+        <small>
+          Output {proposal && `${index + 1} of ${total} · `}#<code>{output.id}</code> ·{' '}
+          {output.kind} · {output.size} bytes
+        </small>
+        <Reference label="Object" value={output.object} />
+      </Actions>
+    </div>
+  );
+}
+
+function PageView({ page, source, proposal }: PageProps & { source: Source; proposal: boolean }) {
+  const [wrap, setWrap] = useState(true);
+  const { data, offset, patch } = page;
+  const paged = page.number > 1 || data?.next != null;
+  return (
+    <>
+      {'outputs' in source && (
+        <OutputPosition page={page} total={source.outputs.length} proposal={proposal} />
+      )}
+      {(paged || patch) && (
+        <Actions>
+          <small aria-live="polite">
+            Page {page.number} · Byte offset {offset}
+            {data?.next != null && `–${data.next - 1}`}
+            {patch?.continued && ' · Continued line'}
+          </small>
+          {patch && <PatchTools patch={patch} wrap={wrap} setWrap={setWrap} />}
+        </Actions>
+      )}
+      <Content key={page.number} page={page} wrap={wrap} />
+    </>
+  );
+}
+
+function Pages({ source, title, children, consent, close }: Props) {
+  const page = usePage(source);
+  const wide = 'changes' in source || page.entry?.[1].kind === 'patch';
+  const { busy, error, submit } = useRunAction((run) => {
+    consent?.accept(run);
+    close();
+  });
+  return (
+    <Review open fullWidth maxWidth={wide ? 'lg' : 'md'} onClose={busy ? undefined : close}>
+      <DialogTitle>{title}</DialogTitle>
+      <DialogContent dividers>
+        <Stack style={{ gap: 8 }}>
+          {children}
+          <PageView page={page} source={source} proposal={!!consent} />
+        </Stack>
+      </DialogContent>
+      {error && (
+        <Alert severity="error">{error} Close and refresh status before trying again.</Alert>
+      )}
+      <DialogActions disableSpacing>
+        <Button disabled={busy} onClick={close} sx={{ mr: 'auto' }}>
+          Close
+        </Button>
+        <Button disabled={!page.previous || busy} onClick={page.previous}>
+          Previous
+        </Button>
+        {page.advance && (
+          <Button onClick={page.advance} variant="outlined">
+            {page.data?.next != null ? 'Next page' : 'Next output'}
+          </Button>
+        )}
+        {consent && (
+          <Button
+            loading={busy}
+            disabled={!page.last || !!error}
+            variant="contained"
+            onClick={() => {
+              void submit(consent.send);
+            }}
+          >
+            {consent.label}
+          </Button>
+        )}
+      </DialogActions>
+    </Review>
+  );
+}
+
+export function Output({ output, label = output.name }: { output: Artifact; label?: string }) {
+  return (
+    <DialogButton size="small" label={label + ' · ' + output.kind}>
+      {(close) => <Pages title={label} source={{ outputs: [[label, output]] }} close={close} />}
+    </DialogButton>
+  );
+}
+
+const diffViews = [
+  { action: 'files', title: changedFiles, summary: true },
+  { action: 'diff', title: 'Patch', summary: false },
+];
+
+type DiffProps = { label: string; name: string; changes: Schema['Changes'] };
+
+export function Diff({ label, name, changes }: DiffProps) {
+  return (
+    <Actions role="group" aria-label={label + ' changes · ' + name}>
+      {diffViews.map(({ action, title, summary }) => (
+        <DialogButton key={action} variant="outlined" size="small" label={label + ' ' + action}>
+          {(close) => (
+            <Pages
+              title={label + ' · ' + name + ' · ' + title}
+              source={{ changes: { ...changes, summary } }}
+              close={close}
+            />
+          )}
+        </DialogButton>
+      ))}
+    </Actions>
+  );
+}
+
+type ReviewProps = { run: Run; accept: (run: Run) => void };
+
+export function Approve({ run, brief, accept }: ReviewProps & { brief: Brief }) {
+  const { assignment, approval: digest } = brief;
+  if (!digest) return null;
+  const send = () => approveRun({ assignment, digest });
+  return (
+    <DialogButton variant="contained" label="Review proposal">
+      {(close) => (
+        <Pages
+          key={digest}
+          title={`Approve proposal · ${run.name}`}
+          close={close}
+          source={{ outputs: Object.entries(brief.inputs).sort((a, b) => a[1].id - b[1].id) }}
+          consent={{ label: 'Approve exact proposal', send, accept }}
+        >
+          <strong>{brief.objective}</strong>
+          {['start_new', 'start_existing'].includes(run.name) && (
+            <Alert severity="info">
+              Check the final Goal and complete architecture specification, including dependencies
+              and exclusions. Applying changes requires a separate review.
+            </Alert>
+          )}
+          {run.name === 'scope' && (
+            <Alert severity="info">
+              Approval covers guidance only. It never authorizes code removal.
+            </Alert>
+          )}
+          <Actions>
+            <span>Review all inputs before approving.</span>
+            <Reference label="Proposal digest" value={digest} />
+            <small>
+              Run #<code>{run.id}</code>
+            </small>
+          </Actions>
+        </Pages>
+      )}
+    </DialogButton>
+  );
+}
+
+export function Apply({ run, accept }: ReviewProps) {
+  const snapshot = run.stages.at(-1)?.snapshot;
+  if (run.mode !== 'full' || run.status !== 'review' || !snapshot) return null;
+  const send = () => applyRun({ run: run.id, snapshot });
+  return (
+    <DialogButton variant="contained" label="Review and apply">
+      {(close) => (
+        <Pages
+          key={snapshot}
+          title={`Apply changes · ${run.name}`}
+          close={close}
+          source={{ changes: { run: run.id, summary: false } }}
+          consent={{ label: 'Apply unstaged', send, accept }}
+        >
+          <Actions>
+            <small>
+              Run #<code>{run.id}</code>
+            </small>
+            <Reference label="Baseline" value={run.baseline} />
+            <Reference label="Final snapshot" value={snapshot} />
+          </Actions>
+          <Alert severity="info">
+            Review the complete patch. Changes will be applied to your original checkout and left
+            unstaged.
+          </Alert>
+        </Pages>
+      )}
+    </DialogButton>
+  );
+}

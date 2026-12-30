@@ -115,7 +115,7 @@
               name=$(basename "$2")
               cp "${modules}/$name.wasm" "$out/rule-$name.wasm"
               about=$(sed -n '/^\/\/!/!q; s/^\/\/! \{0,1\}//p' "$2/lib.rs")
-              spec=$(file stopslop/stopslop.spec "$2/example.txt" | sed '/^\(language\|rule\) /d' | sed '/./,$!d')
+              spec=$(file .stopslop/stopslop.spec "$2/example.txt" | sed '/^\(language\|rule\) /d' | sed '/./,$!d')
               findings=$(file findings "$2/example.txt")
               digest=$(sha "$out/rule-$name.wasm")
               jq -n --arg name "$name" --arg subject "$1" \

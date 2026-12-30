@@ -1,3 +1,4 @@
+title: Compare code with the model
 description: Decide which types, traits and modules represent one clear concept.
 when: Existing types and modules need comparison with the model derived from requirements.
 skills:
@@ -6,7 +7,7 @@ skills:
   - structure/models
   - process/independence
   - process/review
-goal: |-
+instructions: |-
   1. Use the caller questions and primary model recorded before source review. Compare the agreed owners with actual declarations. Inventory every type, trait and module before
      judging any.
   2. Start with simple values. Define each concept in one domain sentence or explain why it lacks
@@ -27,3 +28,30 @@ example: |-
   - **Input** `billing/invoice.py` defines four types. An invoice totals two $10 lines with 5% tax and paginates them for printing.
   - **Action** Trace the fields read by `total()` and `paginate()`. Change the page capacity from two rows to one and compare the totals and page counts.
   - **Result** Three of four types have one responsibility. The total stays $21 while the page count rises from one to two. Split printing into a layout that owns page size and font. Keep tax on the invoice.
+outputs:
+  concepts:
+    type: data
+    description: Count reviewed and simple concepts. Cite retained owners and rank mismatches with replacement calls and checks.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [reviewed, simple, retained, mismatches]
+      anyOf:
+        - properties: {retained: {minItems: 1}}
+        - properties: {mismatches: {minItems: 1}}
+      properties:
+        reviewed: {type: integer, minimum: 1}
+        simple: {type: integer, minimum: 0}
+        retained: {type: array, items: {type: string, pattern: '\S'}}
+        mismatches:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [concept, evidence, decision, repair, calls]
+            properties:
+              concept: {type: string, pattern: '\S'}
+              evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              decision: {type: string, pattern: '\S'}
+              repair: {type: string, pattern: '\S'}
+              calls: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

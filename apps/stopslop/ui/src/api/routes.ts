@@ -23,6 +23,8 @@ export const annotationsPath = '/docs/' + annotationSection;
 
 export const templatesPath = '/docs/templates';
 
+export const assignmentParam = 'assignment';
+
 export const sourceRevisionParam = 'source_revision';
 
 export function validDocumentId(id: string) {

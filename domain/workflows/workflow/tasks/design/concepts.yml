@@ -1,3 +1,4 @@
+title: Model the core concepts
 description: "Derive the primary model from requirements and confirmed ownership."
 when: "After agreeing on domain responsibilities, before comparing proposals or reading implementation."
 skills:
@@ -6,7 +7,7 @@ skills:
   - structure/concepts
   - representation/naming
   - process/independence
-goal: |-
+instructions: |-
   Give a separate fresh designer the brief and the user's domain decisions. Keep the
   blind proposal and current code closed. Trace one request in the user's terms. Classify values,
   entities, collections, indexes, relations and processes. Reject names with no required behavior.
@@ -25,3 +26,41 @@ example: |-
   - **Input** `contracts/seats.txt` says the same seat can be booked for two different shows. The readers receive names only.
   - **Action** Test `Seat` with two readers. If location and availability conflict, test `SeatNumber` and `ShowReservations` with fresh readers.
   - **Result** Both readers assign identity to the number and booking to the show. Reserving A7 at noon leaves it free tonight.
+outputs:
+  model:
+    type: data
+    description: Primary concept definitions, composition and dependency order with the two independent name readings.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [concepts, order, flows, readings]
+      properties:
+        concepts:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, definition, decision, state, parts, operations, failures]
+            properties:
+              name: {type: string, pattern: '\S'}
+              definition: {type: string, pattern: '\S'}
+              decision: {type: string, pattern: '\S'}
+              state: {type: array, items: {type: string, pattern: '\S'}}
+              parts: {type: array, items: {type: string, pattern: '\S'}}
+              operations: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              failures: {type: array, items: {type: string, pattern: '\S'}}
+        order: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        flows: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        readings:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items:
+            type: object
+            additionalProperties: false
+            required: [reader, predictions, revisions]
+            properties:
+              reader: {type: string, pattern: '\S'}
+              predictions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              revisions: {type: array, items: {type: string, pattern: '\S'}}

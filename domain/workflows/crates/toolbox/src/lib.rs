@@ -14,6 +14,8 @@ pub use annotations::{AnnotationReply, Annotations};
 
 mod architecture;
 mod catalog;
+mod delegation;
 mod registry;
-mod search;
+mod scope;
+pub mod search;
 pub use registry::{Toolbox, UI_START, validate_task_prose};

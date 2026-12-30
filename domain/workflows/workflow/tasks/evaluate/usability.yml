@@ -1,7 +1,8 @@
+title: Test usability in the browser
 description: Verify that a new user can finish each important job in a browser without coaching.
 when: Establishing the baseline or verifying a UI change before reporting.
 skills: [representation/bearing, representation/interface, representation/layout, process/testing]
-goal: |-
+instructions: |-
   Give a fresh reviewer a realistic goal, safe data and the starting page. Withhold click
   instructions. Record the first click, predicted result, confusion and actual outcome.
   Reproduce each failure. Check the visible result against saved state after reload.
@@ -17,3 +18,37 @@ example: |-
   - **Input** `ui/orders/detail.tsx` shows order 42. A reviewer needs to cancel a refund and return to overdue orders.
   - **Action** Open `/orders?due=late` at 375, 1366 and 3200 pixels. Follow the reviewer’s choices. Cancel, go back and reload.
   - **Result** The phone loses the filter after Back. Desktop preserves it. Keep the query in the return link, then verify all three widths and confirm no refund was saved.
+outputs:
+  journeys:
+    type: data
+    description: Browser evidence for each job and viewport, including first wrong turns, user consequences, owners and retest outcomes.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [journeys, failures]
+      properties:
+        journeys:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [job, viewport, steps, evidence, outcome]
+            properties:
+              job: {type: string, minLength: 1}
+              viewport: {type: string, minLength: 1}
+              steps: {type: array, items: {type: string, minLength: 1}}
+              evidence: {type: array, items: {type: string, minLength: 1}}
+              outcome: {type: string, minLength: 1}
+        failures:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [job, viewport, turn, consequence, owner, retest]
+            properties:
+              job: {type: string, minLength: 1}
+              viewport: {type: string, minLength: 1}
+              turn: {type: string, minLength: 1}
+              consequence: {type: string, minLength: 1}
+              owner: {type: string, minLength: 1}
+              retest: {type: string, minLength: 1}

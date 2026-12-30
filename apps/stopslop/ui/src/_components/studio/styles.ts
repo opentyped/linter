@@ -13,6 +13,9 @@ export const Root = styled.div`
   button {
     white-space: nowrap;
   }
+  [data-list='hidden'] &[data-catalog='workflow'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .MuiButton-root {
     flex-shrink: 0;
   }
@@ -20,6 +23,9 @@ export const Root = styled.div`
     display: flex;
     flex-direction: column;
     min-height: 780px;
+    &[data-catalog='workflow'] {
+      min-height: 0;
+    }
   }
 `;
 
@@ -60,6 +66,9 @@ export const Side = styled(Column)`
   border-right: 1px solid var(--line);
   @media (max-width: 760px) {
     height: 216px;
+    [data-catalog='workflow'] > & {
+      flex: 0 0 min(38dvh, 256px);
+    }
     border-bottom: 1px solid var(--line);
     gap: 6px;
   }
@@ -134,15 +143,24 @@ export const Entry = styled.button`
 
 export const Bar = styled.div`
   ${row}
-  padding: 12px 20px;
+  padding: 10px 20px;
+  flex-wrap: wrap;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
+  &[data-kind='workflow'] {
+    border-bottom: 0;
+    padding-block: 8px 0;
+    @media (max-width: 760px) {
+      > div:has(> button:disabled:only-child) {
+        display: none;
+      }
+    }
+  }
   h2 {
     font-size: 16px;
     font-weight: 650;
   }
   @media (max-width: 760px) {
-    flex-wrap: wrap;
     padding: 10px;
   }
 `;
@@ -153,7 +171,7 @@ export const Actions = styled.div`
 `;
 
 export const Hint = styled.div`
-  padding: 8px 20px;
+  padding: 5px 20px;
   color: var(--soft);
   font-size: 12px;
   &:empty {
@@ -199,7 +217,25 @@ export const Fields = styled(Grid)`
     &:has(> :nth-child(2)) {
       grid-template-columns: minmax(145px, 25%) 1fr;
     }
-    padding: 18px 20px 0;
+    padding: 14px 20px 10px;
+    &:has(> :only-child) {
+      padding-block: 0 8px;
+      label {
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+      }
+      .MuiInput-root {
+        margin-top: 0;
+        color: var(--soft);
+        &:not(:hover):before {
+          border: 0;
+        }
+        &:focus-within {
+          color: var(--ink);
+        }
+      }
+    }
     max-width: none;
     @media (max-width: 760px) {
       &:has(> :nth-child(2)) {
@@ -210,57 +246,19 @@ export const Fields = styled(Grid)`
   }
 `;
 
-export const TaskOptions = styled.div`
-  ${row}
-  flex-wrap: wrap;
-  column-gap: 22px;
-  .MuiAutocomplete-root {
-    flex: 1 1 240px;
-    min-width: 0;
-    .MuiAutocomplete-inputRoot .MuiAutocomplete-input {
-      min-width: min(9ch, 100%);
-    }
-  }
-  .MuiFormControlLabel-root {
-    margin-right: 0;
-  }
-`;
-
-export const Flow = styled.div`
-  flex: 1;
-  min-height: 355px;
-  background: var(--plane);
-  border-bottom: 1px solid var(--line);
-  --xy-controls-button-background-color: var(--surface);
-  --xy-controls-button-color: var(--ink);
-`;
-
-const panel = css`
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-`;
-
-export const Card = styled.div`
-  ${panel}
-  width: 274px;
-  box-shadow: 0 2px 6px #0b23440a;
-  padding: 12px;
-  &:has(.MuiTabs-root) {
-    padding-top: 0;
-  }
-  .react-flow__handle {
-    top: 22px;
-    background: var(--accent);
-    width: 9px;
-    height: 9px;
-  }
-`;
-
-export const CardBar = styled(Bar)`
-  padding: 9px 0;
-  border: none;
+export const Origin = styled.span`
+  background: var(--selected);
   color: var(--accent);
+  font-size: 11px;
+  font-weight: 550;
+  padding: 2px 6px;
+  border-radius: 4px;
+`;
+
+export const Counts = styled.span`
+  color: var(--soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 `;
 
 export const ViewTask = styled.button`
@@ -283,41 +281,11 @@ export const ViewTask = styled.button`
   }
 `;
 
-export const ViewStage = styled(ViewTask)`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  strong {
-    color: var(--ink);
-  }
-  span {
-    font-weight: 550;
-  }
-`;
-
-export const Queue = styled.div`
-  margin: 10px 0;
-  max-height: 32vh;
-  overflow: auto;
-`;
-
-export const Row = styled.div`
-  ${row}
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  padding: 4px 0;
-  > span:first-of-type {
-    color: var(--soft);
-    font-variant-numeric: tabular-nums;
-  }
-`;
-
 export const Order = styled.span`
   ${buttons}
   button {
     min-width: 24px;
+    color: inherit;
   }
   margin-left: auto;
   display: flex;
@@ -325,71 +293,8 @@ export const Order = styled.span`
   font-size: 14px;
 `;
 
-export const Sheet = styled(Grid)`
-  gap: 8px;
-`;
-
 export const SheetBar = styled(Bar)`
   padding: 0 0 8px;
   border: none;
   flex-wrap: wrap;
-  > strong {
-    margin-left: auto;
-  }
-`;
-
-const prose = css`
-  white-space: pre-wrap;
-  line-height: 1.6;
-`;
-
-export const Request = styled.p`
-  ${prose}
-  margin: 10px 0;
-`;
-
-export const Item = styled.details`
-  ${panel}
-  > summary {
-    padding: 11px 14px;
-    cursor: pointer;
-    strong {
-      float: right;
-      font-size: 12px;
-      color: var(--soft);
-    }
-  }
-  &[data-current='true'] {
-    border-color: var(--accent);
-    > summary {
-      color: var(--accent);
-      background: var(--selected);
-      border-radius: 9px;
-    }
-  }
-  pre {
-    ${prose}
-    padding: 12px;
-    background: var(--plane);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-  }
-`;
-
-export const ItemFields = styled(Fields)`
-  padding: 14px 16px;
-  border-top: 1px solid var(--line);
-  gap: 12px;
-`;
-
-export const Snapshot = styled.div`
-  ${prose}
-  display: grid;
-  gap: 10px;
-  padding: 16px;
-  summary {
-    padding: 0;
-    color: var(--accent);
-    cursor: pointer;
-  }
 `;

@@ -53,7 +53,7 @@ fn setup_offers_templates_and_accepts_a_goal_before_source_exists() -> Result<()
     assert_eq!(saved.get("folders"), Some(&json!([])));
     assert_eq!(saved["stale"], false);
     assert_eq!(agent.reply("docs_read", &json!({"id":"goal.md"}))?, saved);
-    assert!(!place.join("stopslop/stopslop.spec").exists());
+    assert!(!place.join(".stopslop/stopslop.spec").exists());
     Ok(())
 }
 
@@ -290,63 +290,68 @@ fn rebuilding_the_code_index_preserves_the_review_baseline() -> Result<()> {
 }
 
 #[test]
-fn a_full_run_cannot_finish_or_skip_past_a_stale_document() -> Result<()> {
-    check_finish("docs-finish", note(), "bank.py", "Payment callers reviewed.")
+fn a_stale_document_blocks_submission_until_review() -> Result<()> {
+    check_finish("docs-finish", note(), "bank.py", "bank.py", "Payment callers reviewed.")
 }
 
 #[test]
-fn a_new_folder_file_blocks_the_last_workflow_item_until_review() -> Result<()> {
+fn a_new_folder_file_blocks_submission_until_review() -> Result<()> {
     let revised = format!("{PROCESS}Review refunds too.");
-    check_finish("docs-folder-finish", folder_doc(), "apps/bank/fees/src/refund.rs", &revised)
+    check_finish("docs-folder-finish", folder_doc(), "apps/bank/fees/src/refund.rs", BANK, &revised)
 }
 
-fn check_finish(name: &str, mut args: Value, path: &str, body: &str) -> Result<()> {
+fn check_finish(
+    name: &str,
+    mut args: Value,
+    path: &str,
+    dependency: &str,
+    body: &str,
+) -> Result<()> {
     let place = made(name)?;
     folders(&place)?;
     let mut agent = Agent::at(&place)?;
-    let task = json!({
-        "id":"review/bank","description":"Review payments","when":"Payments change",
-        "goal":"Trace pay","done":"- **Deliverable** A list of payment callers.\n- **Check** Every entry links to the exact call.","skills":[],"delegate":false,
-        "example":"- **Input** `bank.ts` exports pay.\n- **Action** Trace the checkout.\n- **Result** checkout.ts:18 calls pay."
+    let outputs = json!({
+        "guide":{"type":"document","template":args["template"],"description":"Reviewed guide."}
     });
-    let flow = json!({
-        "id":"audit","description":"Check payments",
-        "steps":[{"name":"review","tasks":["review/bank"]}]
-    });
-    for item in [task, flow] {
-        agent.reply("catalog_save", &json!({"item":item}))?;
-    }
-    agent.reply("docs_save", &args)?;
-    let start = json!({"name":"audit","mode":"full","request":"Review payments."});
-    let first = agent.reply("workflow_start", &start)?;
-    assert_eq!(first["checklist"].as_array().context("missing checklist")?.len(), 2);
+    let task = super::task("review/bank", &outputs);
+    agent.reply("catalog_save", &json!({"item":task}))?;
+    let original = agent.reply("docs_save", &args)?;
     write(place.join(path), if path == "bank.py" { "balance = 2" } else { "pub fn refund() {}" })?;
-    let id = args["id"].as_str().context("missing document id")?;
-    let run = &first["run"];
-    let mut mark = json!({"run":run,"position":1,"note":"Payment callers reviewed."});
-    for status in ["done", "skipped"] {
-        mark["status"] = json!(status);
-        let (text, failed) = agent.call("workflow_mark", &mark)?;
-        assert!(failed && text.contains(id));
-        let error: Value = serde_json::from_str(&text)?;
-        assert_eq!(error["kind"], "failed_precondition");
-        assert_eq!(error["reason"], "stale_document");
-        assert_eq!(error["details"]["metadata"]["id"], id);
-        let current = agent.reply("workflow_status", &json!({"run":run}))?;
-        assert_eq!(current["checklist"], first["checklist"]);
-        assert_eq!(current["current"], first["current"]);
-    }
+    let run = agent.start_flow(&json!([{"name":"review","groups":[
+        {"name":"guide","objective":"Check the guide.","tasks":["review/bank"]}
+    ]}]))?;
+    let review = &run["stages"][0];
+    let assignment = &review["assignments"][0]["id"];
+    let brief = agent.claim(assignment, "writer")?;
+    let id = args["id"].as_str().context("missing document id")?.to_owned();
+    let mut submit = json!({"assignment":assignment,"position":brief["position"],
+                            "outputs":{"guide":id}});
+    agent.refused("workflow_submit", &submit, &format!("document {id}"))?;
+    submit["outputs"] = json!({});
+    submit["omitted"] = json!({"guide":"Skip review."});
+    agent.refused("workflow_submit", &submit, "optional")?;
+    let progress = agent.reply("workflow_status", &json!({"run":run["id"]}))?;
+    let current = &progress["stages"][0]["assignments"][0];
+    assert_eq!(current["status"], "active");
+    let attempts = current["tasks"][0]["attempts"].as_array().context("attempts")?;
+    assert_eq!(attempts.len(), 2);
+    assert!(attempts.iter().all(|a| a["verdict"] == "rejected"));
 
-    let stale = agent.reply("docs_read", &json!({"id":id}))?;
+    let read = json!({"assignment":assignment,"id":id});
+    let stale = agent.reply("docs_read", &read)?;
+    assert_eq!(stale["changed"], json!([dependency]));
+    args["assignment"].clone_from(assignment);
     args["revision"].clone_from(&stale["revision"]);
     args["body"] = json!(body);
-    agent.reply("docs_save", &args)?;
-    mark["status"] = json!("done");
-    let finished = agent.reply("workflow_mark", &mark)?;
-    assert_eq!(finished["checklist"][0]["status"], "done");
-    assert_eq!(finished["current"]["task"]["id"], super::CONSOLIDATE);
-    let closing = json!({"run":run,"position":2, "status":"done","note":super::DECISION});
-    assert!(agent.reply("workflow_mark", &closing)?["current"].is_null());
+    assert_eq!(agent.reply("docs_save", &args)?["stale"], false);
+    let corrected = json!({"assignment":assignment,"position":brief["position"],
+                           "outputs":{"guide":id}});
+    agent.reply("workflow_submit", &corrected)?;
+    let finished = agent.finish_stage(review, &json!({"guide":"Checked the changed source."}))?;
+    assert_eq!(finished["status"], "review");
+    let untouched = agent.reply("docs_read", &json!({"id":id}))?;
+    assert_eq!(untouched["body"], original["body"]);
+    assert_eq!(untouched["stale"], true);
     Ok(())
 }
 
@@ -360,7 +365,7 @@ fn folders(place: &Path) -> Result<()> {
         let root = place.join(directory);
         create_dir_all(root.join("src"))?;
         let manifest =
-            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n");
         write(root.join("Cargo.toml"), manifest)?;
         write(root.join("src/lib.rs"), SOURCE)?;
     }
@@ -446,7 +451,7 @@ fn folder_review_includes_nested_manifests_and_skips_ignored_files() -> Result<(
     write(place.join(nested), "pub fn fee() {}")?;
     let page = agent.reply("docs_read", &json!({"path":nested,"stale":true}))?;
     assert_eq!(page["documents"][0]["id"], "payments");
-    assert_eq!(page["documents"][0]["changed"], json!([nested]));
+    assert_eq!(page["documents"][0]["changed"], json!([BANK]));
     Ok(())
 }
 
@@ -461,7 +466,7 @@ fn folder_review_tracks_edits_deletions_and_new_visible_files() -> Result<()> {
     write(place.join(LIB), SOURCE.replace('1', "2"))?;
     let edited = agent.reply("docs_read", &read)?;
     assert_eq!(edited["stale"], true);
-    assert_eq!(edited["changed"], json!([LIB]));
+    assert_eq!(edited["changed"], json!([BANK]));
     assert_ne!(edited["revision"], saved["revision"]);
     remove_file(place.join(LIB))?;
     let deleted = agent.reply("docs_read", &read)?;
@@ -479,7 +484,7 @@ fn folder_review_tracks_edits_deletions_and_new_visible_files() -> Result<()> {
     args["revision"].clone_from(&reverted["revision"]);
     agent.refused("docs_save", &args, "revision")?;
     let latest = agent.reply("docs_read", &read)?;
-    assert_eq!(latest["changed"], json!([added]));
+    assert_eq!(latest["changed"], json!([BANK]));
     args["revision"].clone_from(&latest["revision"]);
     let reviewed = agent.reply("docs_save", &args)?;
     assert_eq!(reviewed["stale"], false);
@@ -489,9 +494,9 @@ fn folder_review_tracks_edits_deletions_and_new_visible_files() -> Result<()> {
 }
 
 #[test]
-fn tracked_source_beside_the_database_is_searchable_and_reviewable() -> Result<()> {
+fn tracked_source_beside_local_storage_is_searchable_and_reviewable() -> Result<()> {
     let place = made("docs-database-neighbor")?;
-    let file = "stopslop/stopslop.db_helpers.py";
+    let file = ".stopslop/local_helpers.py";
     write(place.join(file), "def ledger_total(): return 1\n")?;
     let repo = git2::Repository::open(&place)?;
     let mut index = repo.index()?;
@@ -516,10 +521,10 @@ fn tracked_source_beside_the_database_is_searchable_and_reviewable() -> Result<(
 fn folder_review_skips_local_database_state_even_without_git_ignores() -> Result<()> {
     let place = made("docs-visible-state")?;
     write(place.join(".gitignore"), "")?;
-    write(place.join("stopslop/.gitignore"), "")?;
-    write(place.join("stopslop/stopslop.db.apply"), "")?;
+    write(place.join(".stopslop/.gitignore"), "")?;
+    write(place.join(".stopslop/local/stopslop.db.apply"), "")?;
     for draft in ["stopslop.db.proposal.53.tmp", "stopslop.spec.tmp", "stopslop.lock.tmp"] {
-        write(place.join("stopslop").join(draft), "draft")?;
+        write(place.join(".stopslop/local").join(draft), "draft")?;
     }
     let mut agent = Agent::at(&place)?;
     for file in [
@@ -533,7 +538,7 @@ fn folder_review_skips_local_database_state_even_without_git_ignores() -> Result
         "stopslop.lock.tmp",
     ] {
         let mut explicit = note();
-        explicit["files"] = json!([format!("stopslop/{file}")]);
+        explicit["files"] = json!([format!(".stopslop/local/{file}")]);
         let (error, rejected) = agent.call("docs_save", &explicit)?;
         assert!(rejected, "{file}");
         let failure: Value = serde_json::from_str(&error)?;
@@ -542,16 +547,16 @@ fn folder_review_skips_local_database_state_even_without_git_ignores() -> Result
     }
     let input = json!({"id":"review","template":"process","folders":["."],"body":PROCESS});
     agent.reply("docs_save", &input)?;
-    write(place.join("stopslop/stopslop.db.proposal.53.tmp"), "other")?;
-    write(place.join("stopslop/stopslop.spec.tmp"), "later")?;
-    remove_file(place.join("stopslop/stopslop.lock.tmp"))?;
+    write(place.join(".stopslop/local/stopslop.db.proposal.53.tmp"), "other")?;
+    write(place.join(".stopslop/local/stopslop.spec.tmp"), "later")?;
+    remove_file(place.join(".stopslop/local/stopslop.lock.tmp"))?;
     let read = json!({"id":"review"});
     assert_eq!(agent.reply("docs_read", &read)?["stale"], false);
-    write(place.join("stopslop/stopslop.db_helpers.py"), "pass")?;
-    assert_eq!(
-        agent.reply("docs_read", &read)?["changed"],
-        json!(["stopslop/stopslop.db_helpers.py"])
-    );
+    write(place.join(".stopslop/local_helpers.py"), "pass")?;
+    // Root reviews exclude the project's own resources, including the review itself.
+    assert_eq!(agent.reply("docs_read", &read)?["changed"], json!([]));
+    write(place.join("local_helpers.py"), "pass")?;
+    assert_eq!(agent.reply("docs_read", &read)?["changed"], json!(["."]));
     Ok(())
 }
 
@@ -563,7 +568,7 @@ fn a_broken_link_points_to_the_submitted_position() -> Result<()> {
     for (files, expected) in [
         (json!(["bank.py", "bank.py", "z.py", "a.py"]), "files[2]"),
         (json!(["bank.py", "../private", "a.py"]), "files[1]"),
-        (json!(["bank.py", "stopslop/stopslop.db"]), "files[1]"),
+        (json!(["bank.py", ".stopslop/local/stopslop.db"]), "files[1]"),
     ] {
         input["files"] = files;
         let (text, failed) = agent.call("docs_save", &input)?;

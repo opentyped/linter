@@ -1,0 +1,83 @@
+description: Review or improve a running user interface. Verify page priorities, navigation, shared controls and complete journeys in a browser.
+stages:
+  - name: requirements
+    title: Confirm requirements
+    description: Agree on the tasks people need to complete and what success looks like on each screen.
+    groups:
+      - name: brief
+        objective: Resolve material questions and pass only observable obligations to the designers.
+        tasks: [describe/requirements]
+        context: project
+        publish: [describe/requirements.brief]
+  - name: blind
+    title: Design independently
+    description: Two designers sketch how the interface should work from the same brief before reading the code.
+    groups:
+      - name: independent
+        objective: Derive and seal a complete design from the sanitized brief alone.
+        tasks: [design/independent]
+        context: blind
+      - name: primary
+        objective: Confirm domains with the user and freeze the primary model, owners and import rules.
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+        context: blind
+  - name: structure
+    title: Choose a design
+    description: Compare how both designs handle adding and removing the same feature, then choose one.
+    groups:
+      - name: selection
+        objective: Compare both frozen designs on the same addition and removal before choosing owners.
+        tasks: [evaluate/alternatives, design/solution]
+        context: report
+  - name: contracts
+    title: Check the interfaces
+    description: Ask new readers to predict what each function does from its name, inputs and outputs.
+    groups:
+      - name: outline
+        objective: Test the chosen paths and signatures with fresh readers before opening source.
+        tasks: [design/interfaces, evaluate/outline]
+        context: report
+  - name: browser
+    title: Try the main tasks
+    description: Walk through the main tasks in a browser and record what each page shows before reading the code.
+    groups:
+      - name: journeys
+        objective: Record rendered pages and reproduce priority jobs before inspecting the implementation.
+        tasks: [describe/screens, evaluate/usability]
+        context: project
+  - name: ownership
+    title: Review responsibilities
+    description: Trace which part of the code controls each interaction and how the parts work together.
+    groups:
+      - name: architecture
+        objective: Trace existing ownership and import directions to requirements.
+        tasks: [evaluate/architecture]
+        context: project
+      - name: concepts
+        objective: Check whether each type or module owns one coherent decision.
+        tasks: [evaluate/concepts]
+        context: project
+  - name: layout
+    title: Plan the layout
+    description: Decide what each page should highlight, how people move between pages and which controls to share.
+    groups:
+      - name: interactions
+        objective: Choose navigation, page priorities and shared controls and order the changes.
+        tasks: [design/navigation, design/components, design/changes]
+        context: project
+  - name: implementation
+    title: Make the changes
+    description: Build the approved interactions, connect them to the app and remove the controls they replace.
+    groups:
+      - name: interface
+        objective: Implement approved interactions, connect callers and remove obsolete UI paths.
+        tasks: [change/implementation, change/integration, change/removal, change/documentation]
+        context: project
+  - name: verification
+    title: Verify the changes
+    description: Repeat the main tasks in a browser and check that other features still work as expected.
+    groups:
+      - name: journeys
+        objective: Retest browser journeys and preserved behavior, then report contract and boundary checks.
+        tasks: [evaluate/usability, evaluate/behavior, evaluate/interfaces, evaluate/boundaries, evaluate/report]
+        context: project

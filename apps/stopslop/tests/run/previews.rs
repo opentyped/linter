@@ -8,14 +8,14 @@ const PREVIEWS: &str = "workflow-previews";
 fn check_repeated_assignments(draft: &Value) -> Result<()> {
     let items = draft["assignments"].as_array().context("draft tasks")?;
     assert_eq!(items.len(), 6);
-    assert_eq!(items[5]["item"]["task"]["id"], "evaluate/consolidation");
+    assert_eq!(items[5]["task"]["id"], "evaluate/consolidation");
     let items = &items[2..];
-    assert_eq!(items[0]["item"]["position"], 18);
-    assert_eq!(items[0]["item"]["task"]["id"], "evaluate/duplication");
-    assert!(items[0]["item"]["task"]["example"].as_str().is_some_and(|s| s.contains("**Result**")));
-    assert_eq!(items[2]["item"]["position"], 20);
-    assert_eq!(items[2]["item"]["task"], items[0]["item"]["task"]);
-    assert!(items[1]["item"]["lessons"][0]["body"].is_string());
+    assert_eq!(items[0]["position"], 3);
+    assert_eq!(items[0]["task"]["id"], "evaluate/duplication");
+    assert!(items[0]["task"]["example"].as_str().is_some_and(|s| s.contains("**Result**")));
+    assert_eq!(items[2]["position"], 5);
+    assert_eq!(items[2]["task"], items[0]["task"]);
+    assert!(items[1]["lessons"][0]["body"].is_string());
     Ok(())
 }
 
@@ -24,10 +24,9 @@ fn preview_matches_the_agent_and_leaves_no_run_or_draft() -> Result<()> {
     let directory = repository("preview")?;
     let root = directory.path();
     Project::init(root)?;
-    Project::seed(root)?;
     let server = Server::start(root)?;
     let api = server.api();
-    let mut project = Project::open(root)?;
+    let project = Project::open(root)?;
     let original = api.ask("GET", "catalog", &Value::Null, 200)?;
     let workflow = original["workflows"]
         .as_array()
@@ -35,33 +34,42 @@ fn preview_matches_the_agent_and_leaves_no_run_or_draft() -> Result<()> {
         .iter()
         .find(|flow| flow["id"] == "packages")
         .context("packages workflow")?;
-    let mut input = json!({"workflow":workflow, "stage":"blind", "mode":"full"});
+    let mut input = json!({"workflow":workflow, "stage":"requirements", "mode":"full"});
     let preview = api.ask("POST", PREVIEWS, &input, 200)?;
 
     input["stage"] = json!("review");
-    let steps = input["workflow"]["steps"].as_array_mut().context("stages")?;
-    let review = steps.iter_mut().find(|step| step["name"] == "review").context("review")?;
-    assert_eq!(review["parallel"], true);
-    review["parallel"] = json!(false);
-    review["tasks"] = json!([
-        "evaluate/architecture",
-        "evaluate/concepts",
-        "evaluate/duplication",
-        "evaluate/generality",
-        "evaluate/duplication"
-    ]);
+    let stages = input["workflow"]["stages"].as_array().context("stages")?;
+    let index = stages.iter().position(|stage| stage["name"] == "review").context("review")?;
+    let review = &mut input["workflow"]["stages"][index];
+    assert_eq!(review["groups"].as_array().context("review groups")?.len(), 3);
+    review["groups"] = json!([{
+        "name":"combined","objective":"Compare ownership and duplication.",
+        "tasks":["evaluate/architecture","evaluate/concepts","evaluate/duplication",
+                 "evaluate/generality","evaluate/duplication"]
+    }]);
+    assert_eq!(api.ask("POST", PREVIEWS, &input, 400)?["kind"], "invalid_argument");
+    input["workflow"]["stages"][index]["groups"][0]["tasks"][4] =
+        json!({"task":"evaluate/duplication","as":"recheck"});
     let draft = api.ask("POST", PREVIEWS, &input, 200)?;
     check_repeated_assignments(&draft)?;
 
-    input["stage"] = json!("missing");
-    assert_eq!(api.ask("POST", PREVIEWS, &input, 400)?["kind"], "invalid_argument");
+    input["mode"] = json!("plan");
+    input["stage"] = json!("evidence");
+    let excluded = api.ask("POST", PREVIEWS, &input, 200)?;
+    assert_eq!(excluded["assignments"], json!([]));
     assert_eq!(original, api.ask("GET", "catalog", &Value::Null, 200)?);
     assert!(project.runs()?.is_empty());
 
-    let brief = project.start("packages", "Review src".into(), "full".into())?.brief();
-    assert_eq!(preview["scope"], brief["scope"]);
-    assert_eq!(preview["assignments"][0]["item"], brief["current"]);
-    assert_eq!(preview["assignments"][0]["action"], brief["action"]);
+    let request = json!({"name":"packages","request":"Review src"});
+    let run = api.ask("POST", "runs", &request, 200)?;
+    let id = run["id"].as_i64().context("run id")?;
+    let frozen = api.ask("GET", &format!("runs/{id}/previews/requirements"), &Value::Null, 200)?;
+    assert_eq!(preview, frozen);
+    let group = run["stages"][0]["assignments"][0]["id"].as_str().context("group")?;
+    let brief = project.brief(group)?;
+    assert_eq!(preview["assignments"][0]["task"], json!(brief.current.task));
+    assert_eq!(preview["assignments"][0]["lessons"], json!(brief.current.skills));
+    assert!(brief.workspace.worktree.is_none());
     Ok(())
 }
 
@@ -70,7 +78,6 @@ fn a_task_write_requires_an_example_and_preserves_the_last_definition_on_error()
     let directory = repository("task-example")?;
     let root = directory.path();
     Project::init(root)?;
-    Project::seed(root)?;
     let server = Server::start(root)?;
     let api = server.api();
     let path = "catalog/task/design/extraction";
@@ -84,7 +91,7 @@ fn a_task_write_requires_an_example_and_preserves_the_last_definition_on_error()
         .clone();
     for (field, invalid) in [
         ("done", "All good"),
-        ("goal", "Use `code_expand` to find the method."),
+        ("instructions", "Use `code_expand` to find the method."),
         (
             "example",
             "- **Input** `../src/pay.rs` opens a file.\n- **Action** Trace checkout.\n- **Result** One caller.",
@@ -99,7 +106,7 @@ fn a_task_write_requires_an_example_and_preserves_the_last_definition_on_error()
     }
     edit.as_object_mut().context("task")?.remove("example");
     let error = api.ask("PUT", path, &edit, 400)?;
-    assert_eq!(error["details"]["fields"][0]["field"], "example");
+    assert_eq!(error["details"]["fields"][0]["field"], "body");
     for malformed in [
         "  \n ",
         "x",
@@ -112,6 +119,8 @@ fn a_task_write_requires_an_example_and_preserves_the_last_definition_on_error()
         "\t- **Input** A\n\t- **Action** B\n\t- **Result** C",
     ] {
         edit["example"] = json!(malformed);
+        let error = api.ask("PUT", path, &edit, 400)?;
+        assert_eq!(error["details"]["fields"][0]["field"], "example");
         assert_eq!(error, api.ask("POST", "tools/catalog_save", &json!({"item":edit}), 400)?);
     }
     assert_eq!(before, api.ask("GET", "catalog", &Value::Null, 200)?);
@@ -119,8 +128,10 @@ fn a_task_write_requires_an_example_and_preserves_the_last_definition_on_error()
         "- **Input** `src/lines.rs` counts newlines in two readers.\n- **Action** Compare offsets.\n- **Result** Share the line lookup in position."
     );
     assert_eq!(api.ask("PUT", path, &edit, 200)?, edit);
-    let restored =
-        Project::open(root)?.catalog()?.inspect(Some("task"), Some("design/extraction"))?;
+    let restored = Project::open(root)?
+        .library()
+        .catalog()?
+        .inspect(Some("task"), Some("design/extraction"))?;
     assert_eq!(restored, edit);
     Ok(())
 }

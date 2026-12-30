@@ -90,7 +90,7 @@ async fn put(State(state): State<Arc<AppState>>, path: Id, body: Payload) -> Rep
     let key = id(path)?;
     change(state, "docs_save", move |state, _| {
         let input = body.decode::<PutRequest>()?.validate(&key)?;
-        workflow::goal::save(&workflow::root(&state.directory)?, input).map(PutResponse)
+        toolbox::Docs::write(&workflow::root(&state.directory)?, None, input).map(PutResponse)
     })
     .await
 }

@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   createHashRouter,
   type Location,
@@ -35,6 +43,8 @@ function useAddress() {
     [location],
   );
 }
+
+export const libraryId = 'resource-list';
 
 export function useRoute() {
   const { location, hash } = useAddress();
@@ -141,17 +151,31 @@ export function useNavigationGuard() {
     // History state can be cleared between router initialization and first mount.
     if (historyIndex() === undefined) window.history.replaceState(entry().state, '');
   }, []);
-  const active = useRef<DraftStatus>(null);
+  const [active, setActive] = useState<DraftStatus>(null);
   const pending = useRef<DraftStatus>(null);
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
     const selection =
       historyAction === NavigationType.Replace && nextLocation.state === session(currentLocation);
-    if (selection || !active.current) return false;
+    if (selection || !active) return false;
     // A write may settle before React renders the blocked navigation.
-    pending.current = active.current;
+    pending.current = active;
     return true;
   });
-  return { active, pending, blocker };
+
+  // A dialog and the editor behind it share one blocker. Decide once, even
+  // when a successful save unmounts the dialog before navigation resumes.
+  useEffect(() => {
+    if (!pending.current || blocker.state !== 'blocked') return;
+    if (active === 'saving') {
+      pending.current = 'saving';
+      return;
+    }
+    const dirty = active === 'dirty';
+    if (pending.current === 'saving' ? !dirty : canLeave(dirty)) blocker.proceed();
+    else blocker.reset();
+    pending.current = null;
+  }, [active, blocker]);
+  return { setActive, pending };
 }
 
 export const Navigation = createContext<ReturnType<typeof useNavigationGuard> | null>(null);
@@ -161,31 +185,20 @@ function canLeave(dirty: boolean) {
 }
 
 function UnsavedChanges({ dirty, saving }: { dirty: boolean; saving: boolean }) {
-  const { active, pending, blocker } = useContext(Navigation) ?? {};
+  const setActive = useContext(Navigation)?.setActive;
   const enabled = dirty || saving;
   useLayoutEffect(() => {
     if (!enabled) return;
-    if (active) active.current = saving ? 'saving' : 'dirty';
+    setActive?.(saving ? 'saving' : 'dirty');
     const prevent = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
     window.addEventListener('beforeunload', prevent);
     return () => {
-      if (active) active.current = null;
+      setActive?.(null);
       window.removeEventListener('beforeunload', prevent);
     };
-  }, [active, enabled, saving]);
-
-  useEffect(() => {
-    if (!pending || blocker?.state !== 'blocked') return;
-    if (saving) {
-      pending.current = 'saving';
-      return;
-    }
-    if (pending.current === 'saving' ? !dirty : canLeave(dirty)) blocker.proceed();
-    else blocker.reset();
-    pending.current = null;
-  }, [blocker, dirty, saving, pending]);
+  }, [setActive, enabled, saving]);
   return null;
 }
 

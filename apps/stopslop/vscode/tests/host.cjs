@@ -216,7 +216,7 @@ async function invalidation({ root, cli, editor, file, source }) {
 }
 
 async function diagnostics({ root, cli }) {
-  const spec = vs.Uri.file(path.join(root, 'stopslop', 'stopslop.spec'));
+  const spec = vs.Uri.file(path.join(root, '.stopslop', 'stopslop.spec'));
   async function checkUntil(matches, message) {
     await run('check');
     const deadline = Date.now() + timeoutMs;

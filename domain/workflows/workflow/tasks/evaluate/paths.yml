@@ -1,7 +1,8 @@
+title: Check file paths for clarity
 description: Check whether each path predicts its file’s purpose.
 when: A review covers file placement or directory layout.
 skills: [representation/naming, process/independence, process/review, process/compliance, structure/modules]
-goal: |-
+instructions: |-
   1. Give a fresh reader only the path inventory. Withhold tools, history and hints. Block if an
      isolated reading is unavailable.
   2. Before opening files, record the reader’s prediction for every path and how each segment relates
@@ -16,3 +17,25 @@ example: |-
   - **Input** `src/checkout/helpers/date.ts` is the only file in `helpers/`. It holds a refund cutoff table and `deadlineFor`.
   - **Action** Show a fresh reader only the path. Record the prediction before checking imports, the cutoff table and the proposed path `src/checkout/refund_deadline.ts`.
   - **Result** The reader predicts date formatting. Only checkout uses the table and `deadlineFor`. Project rules place the proposed file in checkout. Moving both items there empties `helpers/`.
+outputs:
+  placements:
+    type: data
+    description: Predicted and observed file purposes, with declaration and caller evidence for proposed moves or retained locations.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [paths, blocked]
+      properties:
+        paths:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, prediction, purpose, evidence, decision]
+            properties:
+              path: {type: string, minLength: 1}
+              prediction: {type: string, minLength: 1}
+              purpose: {type: string, minLength: 1}
+              evidence: {type: array, items: {type: string, minLength: 1}}
+              decision: {type: string, minLength: 1}
+        blocked: {type: array, items: {type: string, minLength: 1}}

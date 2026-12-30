@@ -1,38 +1,28 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
-import { Window } from 'happy-dom';
+import { test } from 'node:test';
 import { act, createElement, createRef } from 'react';
-import { studio } from './studio.mjs';
+import {
+  api,
+  button,
+  change,
+  click,
+  field,
+  reviewRun,
+  select,
+  setup,
+  studio,
+  summary,
+  until,
+} from './studio.mjs';
 
-const window = new Window({ url: 'http://localhost/' });
-const { document } = window;
-Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
-for (const key of [
-  'Node',
-  'HTMLElement',
-  'DocumentFragment',
-  'Element',
-  'getComputedStyle',
-  'MutationObserver',
-  'ResizeObserver',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-  'FormData',
-])
-  globalThis[key] = window[key];
-globalThis.Request = class extends Request {
-  constructor(input, options) {
-    super(typeof input === 'string' ? new URL(input, window.location.href) : input, options);
-  }
-};
-const { createRoot } = await import('react-dom/client');
+const renderComponent = await setup();
+globalThis.FormData = window.FormData;
 const { EditorView } = await import('@codemirror/view');
 const { createMemoryRouter, RouterProvider, useParams } = await import('react-router');
 const vite = await studio();
-after(() => window.happyDOM.close());
 
 const tools = [
-  'workflow_mark',
+  'workflow_submit',
   'workflow_start',
   'catalog_save',
   'arch_check',
@@ -48,44 +38,53 @@ const task = {
   id: 'ui/check',
   description: 'Check a dialog',
   when: 'Review',
-  example: '',
-  goal: 'Review',
-  done: 'Checked',
+  example:
+    '- **Input** `src/help.ts` opens Help.\n- **Action** Press Escape.\n- **Result** Help closes.',
+  instructions: 'Press Escape',
+  done: '- **Deliverable** A keyboard test.\n- **Check** Focus returns.',
   skills: [],
+  outputs: {
+    report: { type: 'data', description: 'Focus after Escape', schema: { type: 'object' } },
+  },
 };
+const group = { name: 'keyboard', objective: 'Check focus', tasks: [task.id] };
 const catalog = {
   skills: [],
   tasks: [task],
+  origins: { 'task/ui/check': 'project', 'workflow/alpha': 'project', 'workflow/beta': 'project' },
   workflows: ['alpha', 'beta'].map((id) => ({
     id,
     description: id,
-    steps: [{ name: 'review', tasks: [task.id] }],
+    stages: [{ name: 'review', groups: [group], consolidation: 'combine' }],
   })),
 };
-const run = {
-  id: 7,
-  name: 'alpha',
-  request: 'Saved request',
-  marks: ['done'],
-  items: [{ position: 1, stage: 'review', task, status: 'pending', note: '', lessons: [] }],
+const { run, group: assignment, brief } = reviewRun();
+run.name = 'alpha';
+const note = {
+  id: 'note',
+  description: 'A short note about one file.',
+  starter: '',
+  sections: [],
+  shape: 'sections',
+  rules: ['Explain the constraint.'],
+  min_files: 1,
+  max_files: 1,
+  max_chars: 2000,
+  folder_allowed: false,
 };
 const reads = {
   '/api/catalog': catalog,
-  '/api/runs': [{ id: run.id, name: run.name, status: 'pending' }],
+  '/api/runs': [summary(run)],
   '/api/runs/7': run,
-};
-let write;
-globalThis.fetch = async (request) => {
-  const path = new URL(request.url).pathname;
-  if (request.method !== 'GET') return write(path, await request.json());
-  assert.ok(reads[path], path);
-  return Response.json(reads[path]);
+  '/api/assignments/dialog-7/brief': brief,
+  '/api/templates': [note],
 };
 
 const { draftGuard, Navigation, useNavigationGuard } = await vite.ssrLoadModule('/src/route.ts');
 const { Studio } = await vite.ssrLoadModule('/src/_components/studio/index.tsx');
 const { Tools } = await vite.ssrLoadModule('/src/pages/tools/page.tsx');
-const { NewTemplate } = await vite.ssrLoadModule('/src/pages/docs/_components/new-template.tsx');
+const { TemplateDialog } = await vite.ssrLoadModule('/src/pages/docs/_components/new-template.tsx');
+const { Docs } = await vite.ssrLoadModule('/src/pages/docs/page.tsx');
 
 const switchView = createRef();
 const changeView = (view) => act(async () => switchView.current(view));
@@ -100,34 +99,15 @@ function Page() {
       switchView,
       views: ['workflow', 'task', 'run'],
     });
-  else if (tool === 'template') page = createElement(NewTemplate, { onCreated() {} });
+  else if (tool === 'template') page = createElement(TemplateDialog, { onSaved() {} });
+  else if (tool === 'templates' || tool === 'save') page = createElement(Docs, { mode: tool });
   else page = createElement(Tools, { active: tool, tools: { data: tools }, onProjectChange() {} });
   return createElement(Navigation, { value: guard }, page);
 }
 
 const find = (selector) => document.querySelector(selector);
-const button = (name) =>
-  [...document.querySelectorAll('button')].find((b) => b.textContent === name);
-const click = (name) => act(async () => button(name).click());
 const unload = () => !window.dispatchEvent(new window.Event('beforeunload', { cancelable: true }));
-const textarea = (index = 0) => document.querySelectorAll('textarea:not([aria-hidden])')[index];
-
-function change(input, value, event = 'input') {
-  return act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
-    input.dispatchEvent(new window.Event(event, { bubbles: true }));
-  });
-}
-
-function select(value, index = 0) {
-  return change(document.querySelectorAll('input[aria-hidden=true]')[index], value, 'change');
-}
-
-async function ready(selector) {
-  for (let i = 0; i < 100 && !find(selector); i++)
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-  assert.ok(find(selector), selector);
-}
+const ready = (selector) => until(() => find(selector));
 
 async function markdown(value, label) {
   const selector = label ? '.cm-content[aria-label="' + label + '"]' : '.cm-content';
@@ -138,24 +118,27 @@ async function markdown(value, label) {
   });
 }
 
-async function mount(t, tool) {
+async function mount(t, tool, resources = {}) {
   const state = { discard: false, prompts: 0 };
   globalThis.confirm = window.confirm = (message) => {
     if (message.startsWith('Save ')) return true;
     state.prompts++;
     return state.discard;
   };
-  write = (path) => assert.fail(path);
+  state.write = (path) => assert.fail(path);
+  state.reads = { ...reads, ...resources };
+  state.calls = api(t, (path, body, method) =>
+    method === 'GET' ? state.reads[path] : state.write(path, body),
+  );
   const router = createMemoryRouter([{ path: '/tools/:tool', Component: Page }], {
     initialEntries: ['/tools/' + tool],
   });
-  const root = createRoot(document.body);
-  t.after(async () => {
-    await act(async () => root.unmount());
+  const render = renderComponent(t, RouterProvider);
+  t.after(() => {
     router.dispose();
     assert.equal(unload(), false);
   });
-  await act(async () => root.render(createElement(RouterProvider, { router })));
+  await render({ router });
   await ready('button');
   state.leave = () => act(async () => router.navigate('/tools/arch_check'));
   return state;
@@ -183,7 +166,7 @@ for (const [tool, label, loading, match, href] of [
     const result = () => find(`a[href="${href}"]`);
     const requests = [];
     const pending = Promise.withResolvers();
-    write = async (path, body) => {
+    state.write = async (path, body) => {
       requests.push([path, body]);
       await pending.promise;
       const matches = [{ ...match, stale: body.stale ?? false, excerpt: 'SDK setup' }];
@@ -195,16 +178,16 @@ for (const [tool, label, loading, match, href] of [
     assert.equal(find('[role=status]').textContent, loading);
     await act(async () => pending.resolve());
     assert.match(result().textContent, /SDK setup/);
-    await select('current');
+    await select('Review status', 'current');
     assert.equal(result(), null);
     await click(label);
-    await select('stale');
-    await select('7', 1);
+    await select('Review status', 'stale');
+    await select('Linked run', '7');
     await click(label);
     assert.match(result().textContent, /Needs review/);
-    await select('', 1);
+    await select('Linked run', '');
     assert.equal(result(), null);
-    await select('all');
+    await select('Review status', 'all');
     await click(label);
     const path = '/api/tools/' + tool;
     assert.deepEqual(requests, [
@@ -219,16 +202,16 @@ for (const [tool, label, loading, match, href] of [
 }
 
 test('catalog search validates the query and sends only the selected definition type', async (t) => {
-  await mount(t, 'catalog_search');
+  const state = await mount(t, 'catalog_search');
   const input = find('input[type=search]');
   const search = t.mock.fn(() => Response.json({ result: '{"ranking":"text","matches":[]}' }));
-  write = search;
+  state.write = search;
   await change(input, '!!!');
   assert.ok(button('Search catalog').disabled);
   await change(input, 'a'.repeat(1025));
   assert.ok(button('Search catalog').disabled);
   await change(input, '  review  ');
-  await select('task');
+  await select('Definition type', 'task');
   await act(async () => {
     input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   });
@@ -239,119 +222,187 @@ test('catalog search validates the query and sends only the selected definition 
   assert.match(document.body.textContent, /No matches/);
 });
 
-test('run requests stay with their workflow through edits, saves, view changes and a failed start', async (t) => {
+test('workflow edits block switching until discarded or saved and a failed start keeps the request', async (t) => {
   const state = await mount(t, 'studio');
-  await change(textarea(1), 'run alpha');
-  await select('plan');
-  await change(textarea(), 'edited');
+  await change(field('Workflow description'), 'unsaved');
   assert.equal(button('Start run'), undefined);
-  await click('Reset');
-  assert.equal(textarea(1).value, 'run alpha');
-  await change(textarea(), 'edited');
-  write = (_, body) => Response.json(body);
-  await click('Save workflow');
-  assert.equal(textarea(1).value, 'run alpha');
-  await act(async () => document.querySelectorAll('button[aria-current]')[1].click());
-  assert.equal(textarea(1).value, '');
   await changeView('run');
-  await changeView('workflow');
-  assert.equal(textarea(1).value, 'run alpha');
-  assert.equal(find('input[aria-hidden=true]').value, 'plan');
-  assert.equal(unload(), true);
-  await state.leave();
   assert.equal(state.prompts, 1);
-  write = () => {
+  assert.equal(field('Workflow description').value, 'unsaved');
+  await click('Discard edits');
+  assert.equal(unload(), false);
+  assert.equal(field('Workflow description').value, 'alpha');
+  await change(field('Workflow description'), 'edited');
+  const saved = { ...catalog.workflows[0], description: 'edited' };
+  state.reads['/api/catalog'] = { ...catalog, workflows: [saved, catalog.workflows[1]] };
+  state.write = (_, body) => body;
+  await click('Save workflow');
+  await until(() => button('Start run'));
+  assert.deepEqual(
+    state.calls.filter(([method]) => method === 'PUT'),
+    [['PUT', '/api/catalog/workflow/alpha', saved]],
+  );
+  assert.equal(field('Workflow description').value, 'edited');
+  assert.equal(unload(), false);
+  await click(find('button[aria-current=false]'));
+  assert.equal(field('Workflow description').value, 'beta');
+  await changeView('run');
+  await until(() => button('Agent instructions'));
+  await changeView('workflow');
+  await until(() => button('Start run'));
+  assert.equal(field('Workflow description').value, 'edited');
+  await click('Start run');
+  await until(() => button('Resume #7'));
+  const start = () => click(button('Start run', find('[role=dialog]')));
+  await change(field('Run request'), 'run alpha');
+  await select('Mode', 'plan');
+  state.write = () => {
     throw new Error('start failed');
   };
-  await click('Start run');
-  assert.equal(textarea(1).value, 'run alpha');
-  assert.equal(unload(), true);
-  const start = t.mock.fn(() => Response.json(run));
-  write = start;
-  await click('Start run');
-  assert.deepEqual(start.mock.calls[0].arguments, [
-    '/api/run/start',
-    { name: 'alpha', request: 'run alpha', mode: 'plan' },
-  ]);
+  await start();
+  assert.match(find('[role=dialog]').textContent, /start failed/);
+  assert.equal(unload(), true, 'A failed start must keep the request protected from unloading');
+  await state.leave();
+  assert.equal(state.prompts, 2);
+  assert.equal(field('Run request').value, 'run alpha');
+  const next = reviewRun(8);
+  const started = { ...next.run, name: 'alpha', mode: 'plan', request: 'run alpha' };
+  state.reads['/api/assignments/dialog-8/brief'] = { ...next.brief, request: started.request };
+  state.reads['/api/runs/8'] = started;
+  state.reads['/api/runs'] = [summary(started), summary(run)];
+  state.write = () => started;
+  await start();
+  await until(() => find('h2')?.textContent === 'alpha · #8');
+  assert.deepEqual(
+    state.calls.filter(([method]) => method === 'POST'),
+    Array(2).fill(['POST', '/api/runs', { name: 'alpha', request: 'run alpha', mode: 'plan' }]),
+  );
   assert.equal(unload(), false);
   await changeView('workflow');
-  assert.equal(textarea(1).value, '');
+  await until(() => button('Start run'));
+  await click('Start run');
+  assert.equal(field('Run request').value, '');
 });
 
-test('switching tools keeps a progress note and a failed mark guards a pending departure', async (t) => {
-  const state = await mount(t, 'workflow_mark');
-  await select('7');
-  await select('done', 1);
-  await change(textarea(), 'evidence');
+test('a failed blocker submission keeps its assignment and guards a pending departure', async (t) => {
+  const state = await mount(t, 'workflow_submit');
+  await ready('input[aria-hidden=true]');
+  await select('Run', '7');
+  await until(() => document.body.textContent.includes('Assignment'));
+  await select('Assignment', assignment.id);
+  await ready('input[type=checkbox]');
+  await click(find('input[type=checkbox]'));
+  const reason = () => field('What is blocking this task?');
+  await change(reason(), 'Missing fixture');
   await state.leave();
   assert.equal(state.prompts, 1);
-  assert.equal(textarea().value, 'evidence');
+  assert.equal(reason().value, 'Missing fixture');
   const pending = Promise.withResolvers();
-  write = () => pending.promise;
-  await click('Mark progress');
+  state.write = () => pending.promise;
+  await click('Pause assignment');
   await state.leave();
-  await act(async () => pending.reject(new Error('failed mark')));
+  await act(async () => pending.reject(new Error('failed submission')));
   assert.equal(state.prompts, 1);
-  assert.equal(textarea().value, 'evidence');
-  assert.match(document.body.textContent, /failed mark/);
+  assert.equal(reason().value, 'Missing fixture');
+  assert.match(document.body.textContent, /failed submission/);
   assert.equal(unload(), true);
-  write = () => Response.json({ result: 'saved' });
-  await click('Mark progress');
+  const blocked = structuredClone(run);
+  blocked.stages[0].assignments[0].status = 'blocked';
+  state.reads['/api/runs/7'] = blocked;
+  state.write = () => ({ result: JSON.stringify(blocked) });
+  await click('Pause assignment');
+  await until(() => document.body.textContent.includes('No eligible assignment'));
+  assert.deepEqual(
+    state.calls.filter(([method]) => method === 'POST'),
+    Array(2).fill([
+      'POST',
+      '/api/tools/workflow_submit',
+      { assignment: assignment.id, position: 2, blocked: 'Missing fixture' },
+    ]),
+  );
   assert.equal(unload(), false);
 });
 
 test('workflow_start retains requests across refresh and clears only the submitted workflow', async (t) => {
-  const previous = { id: 9, name: 'alpha', status: 'blocked' };
-  const history = reads['/api/runs'];
-  reads['/api/runs'] = [previous, ...history];
-  reads['/api/runs/9'] = {
-    ...run,
-    id: previous.id,
-    mode: 'plan',
-    items: [{ ...run.items[0], status: previous.status }],
-  };
-  t.after(() => {
-    reads['/api/runs'] = history;
-    delete reads['/api/runs/9'];
-  });
-  await mount(t, 'workflow_start');
-  await change(textarea(), 'request one');
-  await select('alpha');
-  await select('plan', 2);
+  const state = await mount(t, 'workflow_start');
+  const old = reviewRun(9);
+  old.group.status = 'blocked';
+  const previous = { ...old.run, name: 'alpha', mode: 'plan' };
+  state.reads['/api/runs'] = [summary(previous), summary(run)];
+  state.reads['/api/runs/9'] = previous;
+  const request = () => field('Request and constraints');
+  await until(() => document.querySelectorAll('input[aria-hidden=true]').length === 2);
+  await change(request(), 'request one');
+  await select('Workflow', 'alpha');
+  const loaded = () => document.body.textContent.includes('Previous run');
+  await until(loaded);
+  await select('Mode', 'plan');
+  await state.leave();
+  assert.equal(state.prompts, 1);
   await click('Refresh');
-  assert.equal(textarea().value, 'request one');
-  await select('9', 1);
-  assert.equal(textarea().value, '');
-  await change(textarea(), 'replace requirements');
-  await select('beta');
-  previous.status = 'superseded';
-  assert.equal(textarea().value, '');
-  await change(textarea(), 'request two');
-  write = () => Response.json({ result: 'started' });
+  await until(loaded);
+  assert.equal(request().value, 'request one');
+  await select('Previous run', '9');
+  await until(() => find('a[href="#/workflows/runs/9"]'));
+  assert.equal(field('New requirements').value, '');
+  await change(field('New requirements'), 'replace requirements');
+  assert.equal(button('Start revision').disabled, false);
+  await select('Workflow', 'beta');
+  state.reads['/api/runs/9'] = { ...previous, stages: reviewRun(9).run.stages };
+  assert.equal(request().value, '');
+  await change(request(), 'request two');
+  const started = { ...run, id: 10, name: 'beta', request: 'request two' };
+  state.write = () => ({ result: JSON.stringify(started) });
   await click('Start run');
-  assert.equal(textarea().value, '');
+  assert.equal(request().value, '');
   assert.equal(unload(), true);
   await click('alpha · Run #9');
-  assert.equal(textarea().value, 'replace requirements');
+  await until(() => document.body.textContent.includes('must finish'));
+  assert.equal(field('New requirements').value, 'replace requirements');
   assert.equal(button('Start revision').disabled, true);
-  await change(textarea(), '');
-  await click('alpha');
-  assert.equal(textarea().value, 'request one');
-  assert.equal(document.querySelectorAll('input[aria-hidden=true]')[1].value, 'plan');
-  await change(textarea(), '');
+  state.reads['/api/runs/9'] = previous;
+  await click('Refresh');
+  await until(() => button('Start revision')?.disabled === false);
+  state.write = () => ({
+    result: JSON.stringify({
+      ...previous,
+      id: 11,
+      previous_run: 9,
+      request: 'replace requirements',
+    }),
+  });
+  await click('Start revision');
+  await until(loaded);
+  assert.equal(request().value, 'request one');
+  assert.equal(unload(), true);
+  state.write = () => ({
+    result: JSON.stringify({ ...run, id: 12, mode: 'plan', request: 'request one' }),
+  });
+  await click('Start run');
+  assert.deepEqual(
+    state.calls.filter(([method]) => method === 'POST').map(([, path, body]) => [path, body]),
+    [
+      ['/api/tools/workflow_start', { name: 'beta', mode: 'full', request: 'request two' }],
+      [
+        '/api/tools/workflow_start',
+        { name: 'alpha', mode: 'plan', previous_run: 9, request: 'replace requirements' },
+      ],
+      ['/api/tools/workflow_start', { name: 'alpha', mode: 'plan', request: 'request one' }],
+    ],
+  );
   assert.equal(unload(), false);
 });
 
 test('an incomplete task guards navigation until reverted or explicitly discarded', async (t) => {
   const state = await mount(t, 'catalog_save');
-  await select('task');
-  await change(textarea(), 'Review a dialog');
+  await select('Definition type', 'task');
+  await change(field('Task description'), 'Review a dialog');
   await state.leave();
-  assert.equal(textarea().value, 'Review a dialog');
+  assert.equal(field('Task description').value, 'Review a dialog');
   assert.equal(state.prompts, 1);
-  await change(textarea(), '');
+  await change(field('Task description'), '');
   assert.equal(unload(), false);
-  await change(textarea(), 'Review a dialog');
+  await change(field('Task description'), 'Review a dialog');
   state.discard = true;
   await state.leave();
   assert.ok(button('Check project'));
@@ -362,11 +413,11 @@ test('saving a task leaves the skill draft protected until its own save succeeds
   const state = await mount(t, 'catalog_save');
   await change(find('[data-kind] input[role=combobox]'), 'ui/write');
   await markdown('instructions');
-  await select('task');
-  await change(textarea(), 'Review a dialog');
+  await select('Definition type', 'task');
+  await change(field('Task description'), 'Review a dialog');
   await state.leave();
   assert.equal(state.prompts, 1);
-  assert.equal(textarea().value, 'Review a dialog');
+  assert.equal(field('Task description').value, 'Review a dialog');
   await change(find('[data-kind] input[role=combobox]'), 'ui/other');
   await markdown('When reviewing a dialog', 'When');
   await markdown('Press Escape', 'Instructions');
@@ -376,26 +427,32 @@ test('saving a task leaves the skill draft protected until its own save succeeds
     '- **Input** `src/help.ts` opens Help.\n- **Action** Press Escape.\n- **Result** Help closes.',
     'Worked example',
   );
+  assert.ok(button('Save definition').disabled);
+  await click('+ Add output');
+  await change(field('Output name'), 'report');
+  await change(field('Output description'), 'Focus after Escape');
   const save = t.mock.fn((_, { item }) => Response.json({ result: JSON.stringify(item) }));
-  write = save;
+  state.write = save;
   await click('Save definition');
   const [path, { item }] = save.mock.calls[0].arguments;
   assert.equal(path, '/api/tools/catalog_save');
   assert.equal(item.id, 'ui/other');
-  assert.equal(item.goal, 'Press Escape');
-  assert.equal(item.delegate, false);
+  assert.equal(item.instructions, 'Press Escape');
+  assert.deepEqual(item.outputs, task.outputs);
   assert.equal(unload(), true);
-  await select('skill');
+  await ready('[data-kind=task]');
+  await select('Definition type', 'skill');
+  await ready('.cm-content');
   assert.equal(find('[data-kind] input[role=combobox]').value, 'ui/write');
   assert.equal(find('.cm-content').textContent, 'instructions');
-  write = () => {
+  state.write = () => {
     throw new Error('save failed');
   };
   await click('Save definition');
   assert.equal(unload(), true);
   assert.match(document.body.textContent, /save failed/);
   const pending = Promise.withResolvers();
-  write = () => pending.promise;
+  state.write = () => pending.promise;
   await click('Save definition');
   await state.leave();
   assert.ok(button('Save definition'));
@@ -418,11 +475,11 @@ test('template Escape, Cancel and navigation respect metadata, starter text and 
   assert.equal(find('dialog').open, true);
   assert.equal(find('input[name=limit]').value, '500');
   await change(find('input[name=limit]'), '100000');
-  assert.equal(unload(), false);
+  const reverted = { limit: unload() };
   await change(find('textarea[name=rules]'), 'Name the owner.');
   assert.equal(unload(), true);
   await change(find('textarea[name=rules]'), '');
-  assert.equal(unload(), false);
+  reverted.rules = unload();
   await markdown('starter');
   await click('Cancel');
   await state.leave();
@@ -435,6 +492,11 @@ test('template Escape, Cancel and navigation respect metadata, starter text and 
   await click('New template');
   await escape();
   assert.equal(state.prompts, 4);
+  assert.deepEqual(
+    reverted,
+    { limit: false, rules: false },
+    'Reverting template fields should release the navigation guard',
+  );
 });
 
 test('template creation blocks Escape, preserves failure and follows navigation after success', async (t) => {
@@ -443,7 +505,7 @@ test('template creation blocks Escape, preserves failure and follows navigation 
   await change(find('input[name=id]'), 'release');
   await change(find('input[name=purpose]'), 'Release plan');
   const pending = Promise.withResolvers();
-  write = () => pending.promise;
+  state.write = () => pending.promise;
   await click('Create template');
   await escape();
   await state.leave();
@@ -453,10 +515,145 @@ test('template creation blocks Escape, preserves failure and follows navigation 
   assert.equal(find('input[name=purpose]').value, 'Release plan');
   assert.equal(unload(), true);
   const retry = Promise.withResolvers();
-  write = () => retry.promise;
+  state.write = () => retry.promise;
   await click('Create template');
   await state.leave();
   await act(async () => retry.resolve(Response.json({ id: 'release' })));
   assert.ok(button('Check project'));
   assert.equal(unload(), false);
+});
+
+test('a document draft survives a stale save and uses the reviewed revision only after confirmation', async (t) => {
+  const path = '/api/docs/sdk%2Fguide';
+  const base = {
+    id: 'sdk/guide',
+    title: 'Guide',
+    template: 'note',
+    location: 'sdk',
+    files: ['sdk/client.ts'],
+    folders: [],
+    workflow_id: 7,
+    stale: false,
+    changed: [],
+    revision: 'one',
+    body: 'Original guidance',
+  };
+  const state = await mount(t, 'save', {
+    '/api/docs': { documents: [base], folders: ['sdk'] },
+    [path]: base,
+  });
+  const body = 'My updated guidance';
+  await markdown(body, 'Document body');
+  assert.equal(unload(), true);
+  const incoming = { ...base, body: 'Revised by another author', revision: 'two' };
+  state.reads[path] = incoming;
+  const pending = Promise.withResolvers();
+  state.write = () => pending.promise;
+  await click('Save document');
+  await state.leave();
+  assert.equal(button('Save document').disabled, true);
+  await act(async () =>
+    pending.resolve(
+      Response.json(
+        {
+          kind: 'aborted',
+          reason: 'stale_revision',
+          message: 'Document changed',
+          details: { metadata: { id: base.id } },
+        },
+        { status: 409 },
+      ),
+    ),
+  );
+  await until(() => button('Keep editing my draft'));
+  assert.equal(state.prompts, 0);
+  assert.equal(find('.docs-conflict pre').textContent, incoming.body);
+  assert.equal(find('.docs-markdown .cm-content').textContent, body);
+  assert.equal(button('Save document').disabled, true);
+  await click('Keep editing my draft');
+  const writes = () => state.calls.filter(([method]) => method !== 'GET');
+  assert.equal(writes().length, 1);
+  assert.equal(unload(), true);
+  state.write = () => ({ ...base, body, revision: 'three' });
+  await click('Save document');
+  assert.equal(unload(), false);
+  assert.equal(button('Save document').disabled, true);
+  const { id, template, location, files, folders, workflow_id } = base;
+  assert.deepEqual(
+    writes(),
+    ['one', 'two'].map((revision) => [
+      'PUT',
+      path,
+      { id, template, location, files, folders, workflow_id, body, revision },
+    ]),
+  );
+});
+
+test('editing a built-in template creates a full override and reset uses the new revision', async (t) => {
+  const path = '/api/templates/note';
+  const builtin = { origin: 'builtin', builtin: note, current: note, revision: 'one' };
+  const state = await mount(t, 'templates', { [path]: builtin });
+  await until(() => button('Edit template'));
+  assert.equal(button('Reset to built-in'), undefined);
+  await click('Edit template');
+  const template = {
+    ...note,
+    description: 'A note for reviewers.',
+    starter: '# Review',
+    rules: ['Explain the risk.'],
+  };
+  await change(find('textarea[name=purpose]'), template.description);
+  await change(find('textarea[name=rules]'), template.rules[0]);
+  await markdown(template.starter, 'Starter text');
+  assert.equal(unload(), true);
+  const override = { ...builtin, origin: 'override', current: template, revision: 'two' };
+  state.reads[path] = override;
+  state.write = () => override;
+  await click('Save template');
+  await until(() => button('Reset to built-in'));
+  assert.equal(unload(), false);
+  assert.match(find('.docs-work').textContent, /Compare with built-in/);
+  const writes = () => state.calls.filter(([method]) => method !== 'GET');
+  assert.deepEqual(writes(), [['PUT', path, { revision: 'one', template }]]);
+  await click('Edit template');
+  const next = { ...template, description: 'My local edit' };
+  await change(find('textarea[name=purpose]'), next.description);
+  const latest = {
+    ...override,
+    current: { ...template, description: 'Edited by a teammate' },
+    revision: 'three',
+  };
+  state.reads[path] = latest;
+  state.write = () =>
+    Response.json(
+      {
+        kind: 'aborted',
+        reason: 'stale_revision',
+        message: 'Template changed',
+      },
+      { status: 409 },
+    );
+  await click('Save template');
+  assert.match(find('dialog[open] [role=alert]').textContent, /latest version/);
+  assert.equal(find('textarea[name=purpose]').value, next.description);
+  assert.equal(unload(), true);
+  assert.deepEqual(writes().slice(1), [['PUT', path, { revision: 'two', template: next }]]);
+  await click('Cancel');
+  assert.ok(find('dialog[open]'));
+  state.discard = true;
+  await click('Cancel');
+  await until(() => find('.docs-work').textContent.includes(latest.current.description));
+  assert.equal(unload(), false);
+  state.discard = false;
+  await click('Reset to built-in');
+  assert.equal(writes().length, 2);
+  state.discard = true;
+  state.reads[path] = builtin;
+  state.write = () => ({ id: note.id });
+  await click('Reset to built-in');
+  await until(() => button('Edit template') && !button('Reset to built-in'));
+  assert.equal(state.prompts, 4);
+  assert.deepEqual(writes().slice(2), [['DELETE', path, { revision: 'three' }]]);
+  assert.ok(find('.docs-work').textContent.includes(note.description));
+  assert.doesNotMatch(find('.docs-work').textContent, /Compare with built-in/);
 });

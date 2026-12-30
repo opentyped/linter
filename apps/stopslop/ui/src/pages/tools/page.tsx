@@ -1,17 +1,20 @@
 import Chevron from '@mui/icons-material/ChevronRight';
 import Button from '@mui/material/Button';
+import TextField from '@mui/material/TextField';
 import { lazy, useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { Loading, progress } from '@/_components/loading';
 import { Status } from '@/_components/status';
 import { isCode, toolOrder } from '@/api/code';
 import type { Tool } from '@/api/http';
+import { assignmentParam } from '@/api/routes';
 import { toolGroup, toolGroups, toolLabel } from '@/api/tools';
 import { useRoute } from '@/route';
 import type { Resource } from '@/store/app';
 
-import { ToolGroup, ToolPage } from './styles';
+import { accepts, isWorkflow, workflowOrder } from './_components/actions/model';
+import { Checkout, ToolGroup, ToolPage } from './styles';
 
 const Annotations = lazy(() => import('@/pages/annotations/page'));
 const Docs = lazy(async () => ({ default: (await import('@/pages/docs/page')).Docs }));
@@ -30,8 +33,21 @@ export type ToolList = Resource<Tool[]> & { request: () => void };
 
 type MenuProps = { tools: ToolList; active?: string };
 
+function supportsCheckout(tool: Tool) {
+  return !isWorkflow(tool.name) && accepts(tool, assignmentParam);
+}
+
+function toolPath(tool: Tool, assignment?: string) {
+  const path = '/tools/' + encodeURIComponent(tool.name);
+  return assignment && supportsCheckout(tool)
+    ? path + '?' + new URLSearchParams({ assignment }).toString()
+    : path;
+}
+
 export function ToolNavigation({ tools, active }: MenuProps) {
   const { session } = useRoute();
+  const [params] = useSearchParams();
+  const assignment = active ? params.get(assignmentParam)?.trim() : undefined;
   const [choice, choose] = useState<{ session: string; group?: string }>();
   // Internal selections keep the menu open. Back and Forward reveal the destination's group.
   if (choice && choice.session !== session) choose(undefined);
@@ -43,6 +59,8 @@ export function ToolNavigation({ tools, active }: MenuProps) {
     panel.current?.scrollIntoView({ block: 'nearest' });
   }, [expanded, tools.data]);
   const sections = Map.groupBy(ordered(tools.data ?? []), ({ name }) => toolGroup(name));
+  const order: readonly string[] = workflowOrder;
+  sections.get(toolGroups.workflow)?.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   const names = tools.data ? Array.from(sections.keys()) : Object.values(toolGroups);
   if (!names.length) return <small>No tools available.</small>;
   return names.map((group) => {
@@ -70,15 +88,15 @@ export function ToolNavigation({ tools, active }: MenuProps) {
             ) : (
               <Loading label={progress.tools} inline />
             ))}
-          {sections.get(group)?.map(({ name }) => (
+          {sections.get(group)?.map((tool) => (
             <Button
-              key={name}
+              key={tool.name}
               component={Link}
-              to={'/tools/' + encodeURIComponent(name)}
-              title={name}
-              aria-current={active === name ? 'page' : undefined}
+              to={toolPath(tool, assignment)}
+              title={tool.name}
+              aria-current={active === tool.name ? 'page' : undefined}
             >
-              {toolLabel(name)}
+              {toolLabel(tool.name)}
             </Button>
           ))}
         </div>
@@ -89,16 +107,66 @@ export function ToolNavigation({ tools, active }: MenuProps) {
 
 type Props = { onProjectChange: () => void };
 
-function Workspace({ tool, onProjectChange }: Props & { tool: Tool }) {
-  if (isCode(tool.name)) return <Explorer key={tool.name} mode={tool.name} />;
+function Workspace({
+  tool,
+  onProjectChange,
+  assignment,
+}: Props & { tool: Tool; assignment?: string }) {
+  if (accepts(tool, 'directory')) return <Actions {...{ tool, onProjectChange, assignment }} />;
+  if (isCode(tool.name))
+    return <Explorer key={tool.name} mode={tool.name} assignment={assignment} />;
+  if (assignment) return <Actions {...{ tool, onProjectChange, assignment }} />;
   if (tool.name === 'annotations_read') return <Annotations key={tool.name} mode="read" />;
   if (tool.name === 'annotations_save') return <Annotations key={tool.name} mode="save" />;
   if (tool.name === 'annotations_delete') return <Annotations key={tool.name} mode="delete" />;
-  if (tool.name === 'docs_templates_read' || tool.name === 'docs_templates_create')
-    return <Docs mode="templates" />;
+  if (tool.name.startsWith('docs_templates_')) return <Docs mode="templates" />;
   if (tool.name === 'docs_read') return <Docs key={tool.name} mode="read" />;
   if (tool.name === 'docs_save') return <Docs key={tool.name} mode="save" />;
   return <Actions onProjectChange={onProjectChange} key={tool.name} tool={tool} />;
+}
+
+function CheckoutPicker({ assignment }: { assignment?: string }) {
+  const [, setParams] = useSearchParams();
+  const [id, edit] = useState('');
+  return (
+    <Checkout>
+      {assignment ? (
+        <>
+          <strong>Assignment checkout · {assignment}</strong>
+          <Button
+            onClick={() => {
+              setParams({});
+            }}
+          >
+            Use project
+          </Button>
+        </>
+      ) : (
+        <details>
+          <summary>Project checkout · Switch to assignment</summary>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (id.trim()) setParams({ assignment: id.trim() });
+            }}
+          >
+            <TextField
+              size="small"
+              required
+              label="Claimed assignment ID"
+              value={id}
+              onChange={(event) => {
+                edit(event.target.value);
+              }}
+            />
+            <Button type="submit" disabled={!id.trim()}>
+              Use assignment
+            </Button>
+          </form>
+        </details>
+      )}
+    </Checkout>
+  );
 }
 
 export function Tools({
@@ -106,17 +174,27 @@ export function Tools({
   active,
   onProjectChange,
 }: Props & { tools: ToolList; active: string }) {
+  const [params] = useSearchParams();
   if (!tools.data)
     return <Status error={tools.error} label={progress.tools} retry={tools.request} />;
   const tool = selectedTool(tools.data, active);
   if (!tool) return <p className="sheet">No tools available.</p>;
+  const scoped = supportsCheckout(tool);
+  const id = params.get(assignmentParam)?.trim();
+  const assignment = scoped && id ? id : undefined;
   const library =
+    !assignment &&
+    !accepts(tool, 'directory') &&
     /^(?:docs_(?:templates_(?:read|create)|read|save)|annotations_(?:read|save|delete))$/.test(
       tool.name,
     );
   return (
-    <ToolPage className={library ? 'document-tool' : 'sheet'}>
-      <Workspace onProjectChange={onProjectChange} tool={tool} />
+    <ToolPage
+      key={tool.name + '/' + (assignment ?? '')}
+      className={library ? 'document-tool' : 'sheet'}
+    >
+      {scoped && <CheckoutPicker assignment={assignment} />}
+      <Workspace assignment={assignment} onProjectChange={onProjectChange} tool={tool} />
     </ToolPage>
   );
 }

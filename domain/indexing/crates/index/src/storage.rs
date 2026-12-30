@@ -3,42 +3,37 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use download::Cache;
 use source::{Entry, Repository};
-use store::Store;
-
-/// The directory of a repository that keeps what it is held to, and its index beside that.
-const ARCH: &str = "stopslop";
+use store::local;
 
 /// Where the index of a repository is kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Storage {
-    /// In the repository's `stopslop/`, beside what else is kept of it.
+    /// In the repository's `.stopslop/local/`, beside what else is kept of it.
     Arch(PathBuf),
     /// In the cache, where the repository has no place for it: nothing is written where nobody asked for it.
     Cache(PathBuf),
 }
 
 impl Storage {
-    /// Where the index of the repository at `root` is kept: in its `stopslop/` where that is a place for it, and else
+    /// Where the index of the repository at `root` is kept: in its `.stopslop/local/` where that is a place for it, and else
     /// in `cache`.
     pub(crate) fn of(root: &Path, cache: &Cache) -> Self {
         if Self::has_arch(root) { Self::arch(root) } else { Self::cache(root, cache) }
     }
 
-    /// The one in the `stopslop/` of the repository at `root`.
+    /// The one in the `.stopslop/local/` of the repository at `root`.
     pub(crate) fn arch(root: &Path) -> Self {
-        Self::Arch(root.join(ARCH))
+        Self::Arch(root.join(local::LOCAL))
     }
 
     /// The one in `cache` for the repository at `root`, by its path.
     pub(crate) fn cache(root: &Path, cache: &Cache) -> Self {
-        Self::Cache(store::local::cached(root, cache.directory()))
+        Self::Cache(local::cached(root, cache.directory()))
     }
 
-    /// Whether `directory` has a `stopslop/` of its own, and with it a place for an index: one that holds what the
-    /// repository is held to, or an index. A directory `stopslop/` of other things is none.
+    /// Clones may have project definitions before the first local database is opened.
     pub(crate) fn has_arch(directory: &Path) -> bool {
-        let arch = directory.join(ARCH);
-        arch.join(store::local::SPEC).is_file() || arch.join(Store::FILE).symlink_metadata().is_ok()
+        directory.join(local::PROJECT).is_dir()
     }
 
     /// The directory it is in.
@@ -54,30 +49,21 @@ impl Storage {
         Ok(entries)
     }
 
-    /// Exclude project UI state even before init places the index in stopslop/.
+    /// Exclude the whole private subtree including nested agent worktrees.
     pub(crate) fn holds(&self, path: &Path) -> bool {
-        match self {
-            Self::Arch(_) => store::local::is_internal(path),
-            Self::Cache(_) => store::local::is_ui(path),
-        }
+        matches!(self, Self::Arch(_)) && local::is_internal(path)
     }
 
-    /// Makes the directory, where it is not there, and a `.gitignore` that hides the index and what is kept beside
-    /// it from Git, unless there is one: it is made of the code, and made again.
+    /// Protect project runtime files before opening the database.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
-    pub(crate) fn prepare(&self) -> Result<()> {
-        store::local::prepare(self.directory())
-    }
-}
-
-#[test]
-fn ui_state_is_private_before_and_after_init() {
-    for storage in [Storage::Cache("cache".into()), Storage::Arch("stopslop".into())] {
-        assert!(storage.holds(Path::new("stopslop/ui.json")));
-        assert!(!storage.holds(Path::new("src/stopslop/ui.json")));
+    pub(crate) fn prepare(&self, root: &Path) -> Result<()> {
+        match self {
+            Self::Arch(_) => local::runtime(root).map(drop),
+            Self::Cache(directory) => local::prepare(directory),
+        }
     }
 }
 
@@ -94,7 +80,7 @@ pub(crate) struct Identity {
 
 impl Identity {
     pub(crate) fn read(storage: &Storage) -> Result<Option<Self>> {
-        store::local::inspect(storage.directory())?.as_ref().map(Self::of).transpose()
+        local::inspect(storage.directory())?.as_ref().map(Self::of).transpose()
     }
 
     #[cfg(unix)]

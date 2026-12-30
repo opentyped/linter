@@ -1,20 +1,39 @@
+title: Request approval for the proposal
 description: "Get the person's decision on the exact proposal for this run."
 when: "The workflow requires human approval before changes."
 skills:
   - representation/bearing
   - process/asking
   - structure/extension
-goal: |-
-  Show the proposal, evidence, remaining risks and exclusions. For setup show the reconciled
-  goal, complete proposed specification, permitted dependencies and results of the sibling test.
-  For a scope review show the complete proposed Goal, each cut with its effect, exact
-  instruction changes and what stays. Approval covers guidance only. It never removes code.
-  Wait for the person to approve this exact version. Never approve or skip it yourself.
-  Record rejection and requested changes. A revised setup proposal needs a fresh review.
+instructions: |-
+  Check the published inputs for the latest proposal. Show the owner the complete
+  Goal and every proposed use-case ID with its exact Markdown when these are in scope.
+  Explain each cut, instruction change, risk and exclusion. Guidance approval leaves
+  the code untouched.
+
+  For policy changes show the complete proposed file, lock, changed pins and sibling
+  checks. Identify any generated lock for a policy without remote modules. Show setup
+  dependencies and any lost coverage. If the run marked a policy decision unchanged,
+  leave that decision closed.
+
+  Wait for the owner's decision on this exact version. Only a trusted user action can
+  grant consent. The runner computes the digest. Record objections and requested
+  changes. Publish any revised proposal for fresh review before installation.
 done: |-
   - **Deliverable** The person's recorded decision tied to this run and proposal.
   - **Check** Proceed only if the approved version is still current. Pending, rejected or changed proposals block edits.
 example: |-
-  - **Input** `stopslop/stopslop.spec` would exclude generated clients from import checks in setup run 12.
+  - **Input** `.stopslop/stopslop.spec` would exclude generated clients from import checks in setup run 12.
   - **Action** Show the complete proposal, the excluded paths and a forbidden import it would miss. Wait for the owner's decision.
   - **Result** The owner rejects the exclusion. Run 12 stays blocked. The existing policy and its lock remain unchanged.
+outputs:
+  consent:
+    type: data
+    description: Digest of the exact proposal approved by the user. Only the runner can record it after trusted user action.
+    verify: [approval]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [digest]
+      properties:
+        digest: {type: string, minLength: 1}

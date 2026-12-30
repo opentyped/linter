@@ -1,0 +1,117 @@
+//! Publication is serial. A verdict, its output references and the next step commit together.
+use crate::{
+    Artifact, Assignment, StageState, Workflow,
+    database::{create_stage, now},
+    run::Evidence,
+};
+use anyhow::Result;
+use rusqlite::{Connection, params};
+use serde_json::{Value, json};
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Advance {
+    pub skip_approval: bool,
+    pub review: bool,
+}
+
+/// One task occurrence and its transition in the same transaction.
+pub(crate) struct Entry<'a> {
+    pub run_id: i64,
+    pub stage: &'a StageState,
+    pub item: &'a Assignment,
+    pub flow: &'a Workflow,
+    pub complete: bool,
+}
+
+impl Entry<'_> {
+    fn insert(
+        &self,
+        db: &Connection,
+        verdict: &str,
+        verification: &Value,
+        outputs: &[Artifact],
+    ) -> Result<()> {
+        db.execute(
+            "INSERT INTO workflow_submission(assignment_id,position,at,verdict,verification)
+            VALUES (?1,?2,?3,?4,?5)",
+            params![
+                self.item.id,
+                i64::try_from(self.item.pending()?.position)?,
+                now()?,
+                verdict,
+                verification.to_string()
+            ],
+        )?;
+        let submission = db.last_insert_rowid();
+        for output in outputs {
+            super::outputs::insert(output, db, submission)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn reject(&self, db: &Connection, verdict: &str, message: &str) -> Result<()> {
+        let tx = db.unchecked_transaction()?;
+        self.insert(&tx, verdict, &json!({"reason":message}), &[])?;
+        if verdict == "blocked" {
+            tx.execute(
+                "UPDATE workflow_assignment SET status='blocked' WHERE id=?1",
+                [&self.item.id],
+            )?;
+        }
+        tx.commit()?;
+        tracing::warn!(run_id=self.run_id,assignment_id=%self.item.id,verdict,"Submission did not pass");
+        Ok(())
+    }
+
+    pub(crate) fn accept(
+        &self,
+        tx: &Connection,
+        evidence: &Evidence,
+        advance: Advance,
+    ) -> Result<()> {
+        self.insert(tx, "passed", &evidence.verification, &evidence.artifacts)?;
+        let status = if self.complete { "complete" } else { "active" };
+        let snapshot = if evidence.proposal.is_some() || self.complete {
+            Some(evidence.snapshot.as_str())
+        } else {
+            None
+        };
+        tx.execute("UPDATE workflow_assignment SET status=?1,snapshot=?2,agent=COALESCE(agent,'owner') WHERE id=?3",
+            params![status,snapshot,self.item.id])?;
+        if self.item.coordinator() {
+            self.advance(tx, &evidence.snapshot, advance)?;
+        } else if self.complete {
+            tx.execute("UPDATE workflow_assignment SET status='ready' WHERE stage_id=?1 AND role='coordinator'
+                AND NOT EXISTS (SELECT 1 FROM workflow_assignment WHERE stage_id=?1 AND role='group' AND status!='complete')",
+                [self.stage.id])?;
+        }
+        Ok(())
+    }
+
+    fn advance(&self, db: &Connection, snapshot: &str, advance: Advance) -> Result<()> {
+        db.execute(
+            "UPDATE workflow_stage SET status='complete',snapshot=?1 WHERE id=?2",
+            params![snapshot, self.stage.id],
+        )?;
+        let mut next = self.stage.position;
+        if let Some(stage) = self.flow.stages.get(next).filter(|_| advance.skip_approval) {
+            next += 1;
+            db.execute(
+                "INSERT INTO workflow_stage(run_id,position,name,baseline,snapshot,status)
+                 VALUES (?1,?2,?3,?4,?4,'unchanged')",
+                params![self.run_id.to_string(), i64::try_from(next)?, stage.name, snapshot],
+            )?;
+        }
+        if let Some(stage) = self.flow.stages.get(next) {
+            create_stage(db, self.run_id, next + 1, snapshot, stage)?;
+        } else {
+            let status = if advance.review { "review" } else { "complete" };
+            let ended = if advance.review { None } else { Some(now()?) };
+            db.execute(
+                "UPDATE workflow_run SET status=?1,ended_at=?2 WHERE id=?3",
+                params![status, ended, self.run_id.to_string()],
+            )?;
+        }
+        Ok(())
+    }
+}

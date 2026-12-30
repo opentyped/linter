@@ -1,3 +1,4 @@
+title: Update affected callers
 description: Connect a changed contract to its callers and verify each path.
 when: A caller, adapter, entrypoint or data path must adopt a changed contract.
 skills:
@@ -15,7 +16,7 @@ skills:
   - process/configuration
   - structure/transactions
   - process/testing
-goal: |-
+instructions: |-
   1. Follow the transition plan in dependency order. Select concrete implementations at the agreed boundary and update each listed caller.
   2. Keep consumer-specific policy with its caller. Trace the same input through every supported entrypoint, including older paths still in use.
   3. Compare each observed result and side effect with the contract. Break one prerequisite and verify the consumer reports it without silently repeating setup. Report incompatible external callers as blockers.
@@ -26,3 +27,31 @@ example: |-
   - **Input** `domain/orders/api/grpc/orders.rs` adds order creation beside `lib.rs` and `api/http/routes/orders.rs`. The client timed out after order K9 was stored.
   - **Action** Submit order K9 over gRPC and retry the same key over HTTP. Read the result through the existing direct API. Check the stored order count.
   - **Result** Both submissions return order 42. Direct callers still read 42. Exactly one order exists. The new adapter shares the existing use case and retry rule.
+outputs:
+  wiring:
+    type: patch
+    description: Caller and adapter changes for the new contract. Explain omission if every caller already conforms.
+    optional: true
+    verify: [scope]
+  callers:
+    type: data
+    description: Chosen implementations and observed behavior at each supported entrypoint, including incompatible callers.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [implementations, paths, blocked]
+      properties:
+        implementations: {type: array, items: {type: string, minLength: 1}}
+        paths:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [caller, contract, input, result, effects]
+            properties:
+              caller: {type: string, minLength: 1}
+              contract: {type: string, minLength: 1}
+              input: {type: string, minLength: 1}
+              result: {type: string, minLength: 1}
+              effects: {type: array, items: {type: string, minLength: 1}}
+        blocked: {type: array, items: {type: string, minLength: 1}}

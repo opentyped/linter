@@ -1,0 +1,36 @@
+---
+template: concepts
+directory: domain/linting/crates/command
+dependencies:
+  directories:
+  - domain/linting/crates/command
+reviewed:
+  domain/linting/crates/command: "9887451418087004"
+---
+# Architecture commands and reports
+
+## Entities
+
+| Entity | Definition | Parts |
+| --- | --- | --- |
+| `Command` | A project or catalog request. | — |
+| `Line` | One release entry’s summary. | — |
+| `Lines` | Summaries in release order. | `Line` |
+| `Description` | One module or glossary explanation. | — |
+| `Descriptions` | Explanations in request order. | `Description` |
+| `Addition` | Added declarations and outstanding work. | — |
+| `Enclosure` | An enclosing layer instance and checks. | — |
+| `Exemption` | Ignored or test status. | — |
+| `Placement` | Actual or proposed file placement. | `Enclosure`, `Exemption` |
+| `Size` | File and known line totals. | — |
+| `Extent` | Occupied instances and inclusive size. | `Size` |
+| `Directory` | A root or top-level group of unplaced files. | — |
+| `Endpoint` | A layer chain qualified by instance when ambiguous. | — |
+| `Overview` | Project layers, dependencies, sizes and unplaced files. | `Extent`, `Endpoint`, `Directory`, `Size` |
+| `Counts` | Reference totals and earliest caller line. | — |
+| `Edges` | Dependencies by layer and file pair. | `Endpoint`, `Counts` |
+| `Rows` | Sibling units and ambiguous names. | — |
+| `Section` | One coverage gap category. | — |
+| `Gaps` | Nonempty coverage sections. | `Section` |
+| `Asset` | A release file by root, tag and filename. | — |
+| `Output` | A command message or report. | `Overview`, `Gaps`, `Placement`, `Lines`, `Descriptions`, `Addition` |

@@ -4,6 +4,14 @@ import remarkGfm from 'remark-gfm';
 
 import * as S from './styles';
 
+function Table({ children }: ComponentProps<'table'>) {
+  return (
+    <S.TableScroll>
+      <table>{children}</table>
+    </S.TableScroll>
+  );
+}
+
 export default memo(function Preview({ value }: { value: string }) {
   return (
     <S.Render>
@@ -11,6 +19,7 @@ export default memo(function Preview({ value }: { value: string }) {
         skipHtml
         remarkPlugins={[remarkGfm]}
         components={{
+          table: Table,
           img: ({ alt }: ComponentProps<'img'>) => (
             <span data-image="">[Image{alt ? ' · ' + alt : ''}]</span>
           ),

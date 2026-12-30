@@ -51,7 +51,11 @@ impl Display for Status {
         let Self { root, files, tests, languages, declared, model } = self;
         writeln!(f, "{root}: {files} files, {tests} of them tests, {declared} things declared")?;
         languages.iter().try_for_each(|(language, count)| writeln!(f, "  {count} {language}"))?;
-        let how = if *model { "words and meaning" } else { "words alone: `init` gets the model" };
+        let how = if *model {
+            "words and meaning"
+        } else {
+            "words alone. Run `stopslop search init` to install the model."
+        };
         writeln!(f, "searched by {how}")
     }
 }

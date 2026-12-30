@@ -10,6 +10,8 @@ const upstream = { target, changeOrigin: true };
 export default defineConfig({
   resolve: { alias: { '@': decodeURIComponent(new URL('./src', import.meta.url).pathname) } },
   plugins: [react()],
+  // A running tab must keep working when a new binary replaces the local server.
+  build: { rolldownOptions: { output: { codeSplitting: false } } },
   server: {
     cors: false,
     proxy: {

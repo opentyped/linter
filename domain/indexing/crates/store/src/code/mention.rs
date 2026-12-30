@@ -31,7 +31,7 @@ impl Mention {
 
 /// The table mentions are kept in, and its columns.
 #[derive(Clone, Copy, Iden)]
-#[iden = "mention"]
+#[iden = "code_mention"]
 pub(crate) enum MentionColumn {
     Table,
     By,

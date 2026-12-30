@@ -1,0 +1,176 @@
+description: Review architecture without edits in review mode, or restructure code while preserving behavior.
+stages:
+  - name: requirements
+    title: Confirm requirements
+    description: Agree on the behavior to preserve and the questions that still need answers.
+    groups:
+      - name: brief
+        objective: Resolve material questions and pass only observable obligations to the designers.
+        tasks: [describe/requirements]
+        context: project
+        publish: [describe/requirements.brief]
+  - name: blind
+    title: Design independently
+    description: Two designers sketch the system from the same brief before seeing the existing code.
+    groups:
+      - name: independent
+        objective: Derive and seal a complete design from the sanitized brief alone.
+        tasks: [design/independent]
+        context: blind
+      - name: primary
+        objective: Confirm domains with the user and freeze the primary model, owners and import rules.
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+        context: blind
+  - name: structure
+    title: Choose a design
+    description: Compare how both designs handle adding and removing the same feature, then choose one.
+    groups:
+      - name: selection
+        objective: Compare both frozen designs on the same addition and removal before choosing owners.
+        tasks: [evaluate/alternatives, design/solution]
+        context: report
+  - name: contracts
+    title: Check the interfaces
+    description: Ask new readers to predict what each function does from its name, inputs and outputs.
+    groups:
+      - name: outline
+        objective: Test the chosen paths and signatures with fresh readers before opening source.
+        tasks: [design/interfaces, evaluate/outline]
+        context: report
+  - name: discovery
+    title: Trace current behavior
+    description: Trace how the code works today and identify what could break if its parts move.
+    groups:
+      - name: baseline
+        objective: Bound the work and trace the affected callers, constraints, behavior and existing options.
+        tasks: [describe/scope, describe/constraints, describe/dependencies, describe/behavior, describe/alternatives]
+        context: project
+  - name: ownership
+    title: Review responsibilities
+    description: Trace where each decision belongs and look for steps that could work on their own.
+    groups:
+      - name: architecture
+        objective: Trace existing ownership and import directions to requirements.
+        tasks: [evaluate/architecture]
+        context: project
+      - name: concepts
+        objective: Check whether each type or module owns one coherent decision.
+        tasks: [evaluate/concepts]
+        context: project
+      - name: exposure
+        objective: Find independent operations hidden in private helper sequences.
+        tasks: [evaluate/exposure]
+        context: project
+  - name: reuse
+    title: Find shared rules
+    description: Look for repeated rules and check whether one version could handle every case.
+    groups:
+      - name: abstraction
+        objective: Test shared contracts on boundary cases for every member.
+        tasks: [evaluate/abstraction]
+        context: project
+      - name: generality
+        objective: Assign every signature and portable operation to the layer that owns its rules.
+        tasks: [evaluate/generality]
+        context: project
+      - name: duplication
+        objective: Locate repeated rules and test whether their callers can share one owner.
+        tasks: [evaluate/duplication]
+        context: project
+  - name: readability
+    title: Check readability
+    description: Check whether file and function names tell readers where to find each part and how to use it.
+    groups:
+      - name: interfaces
+        objective: Check unaided use of each part and trace the exits of the composition.
+        tasks: [evaluate/interfaces]
+        context: project
+      - name: naming
+        objective: Compare predictions from names alone with observed caller behavior.
+        tasks: [evaluate/naming]
+        context: project
+      - name: paths
+        objective: Test whether paths predict file contents and distinguish neighboring responsibilities.
+        tasks: [evaluate/paths]
+        context: project
+  - name: maintainability
+    title: Test simpler designs
+    description: Compare how simpler designs handle difficult cases and how much work a new case would take.
+    groups:
+      - name: necessity
+        objective: Identify unsupported choices and the guarantees a simpler version must retain.
+        tasks: [evaluate/necessity]
+        context: project
+      - name: complexity
+        objective: Replay difficult cases against independently proposed simpler designs.
+        tasks: [evaluate/complexity]
+        context: project
+      - name: patterns
+        objective: Compare the cost of a new variant with and without a design pattern.
+        tasks: [evaluate/patterns]
+        context: project
+  - name: correctness
+    title: Check for failures
+    description: Rank likely failures by harm and find user outcomes that the tests never check.
+    groups:
+      - name: reliability
+        objective: Rank reachable failures by harm and missed detection.
+        tasks: [evaluate/reliability]
+        context: project
+      - name: tests
+        objective: Trace each permanent test to a distinct user outcome and identify missing effects.
+        tasks: [evaluate/tests]
+        context: project
+      - name: glance
+        objective: Check whether fresh readers can locate each operation in the package tree.
+        tasks: [evaluate/glance]
+        context: project
+  - name: assessment
+    title: Recommend improvements
+    description: Explain which parts to separate or share and suggest a safe first change without editing code.
+    groups:
+      - name: recommendations
+        objective: Propose dependency, extraction and resource boundaries and report the first safe repair without edits.
+        tasks: [design/dependencies, design/extraction, design/ports, evaluate/report]
+        context: project
+  - name: solution
+    title: Map the changes
+    description: Show how the new structure preserves every result, error and side effect of the original code.
+    groups:
+      - name: preservation
+        objective: Trace each original exit and effect through the proposed parts.
+        tasks: [design/decomposition, design/behavior]
+        context: project
+  - name: preparation
+    title: Plan the work
+    description: Put tests, rule changes and code edits in order so existing features keep working.
+    groups:
+      - name: plan
+        objective: Order public scenarios, compatibility steps, any policy delta and verifiable edits.
+        tasks: [design/tests, design/migration, design/specification, design/changes]
+        context: project
+  - name: approval
+    title: Get owner approval
+    description: Ask the owner to approve the exact rules and package versions before making any edits.
+    when: policy_changed
+    groups:
+      - name: consent
+        objective: Show the proposed policy and lock changes for owner approval before any edits.
+        tasks: [design/approval]
+        context: report
+  - name: implementation
+    title: Make the changes
+    description: Reorganize the code, update the parts that use it and remove the pieces no longer needed.
+    groups:
+      - name: increment
+        objective: Apply only authorized policy and source changes, migrate callers and retire superseded paths.
+        tasks: [change/specification, change/tests, change/implementation, change/integration, change/removal, change/documentation]
+        context: project
+  - name: verification
+    title: Verify the changes
+    description: Repeat the original checks to catch changes in behavior and confirm the code follows the rules.
+    groups:
+      - name: acceptance
+        objective: Replay the baseline, verify contracts and policy, and report any unapproved differences.
+        tasks: [evaluate/behavior, evaluate/interfaces, evaluate/compliance, evaluate/boundaries, evaluate/report]
+        context: project

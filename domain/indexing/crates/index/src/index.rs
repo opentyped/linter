@@ -31,7 +31,7 @@ pub struct Index {
 }
 
 impl Index {
-    /// Persist the project index and install the pinned code and prose models in the shared cache.
+    /// Persist the project index and install the pinned model in the shared cache.
     ///
     /// # Errors
     ///
@@ -89,7 +89,7 @@ impl Index {
         cache: &Cache,
         embeddings: Embeddings,
     ) -> Result<(Self, bool)> {
-        storage.prepare()?;
+        storage.prepare(&root.directory)?;
         let previous = matches!(storage, Storage::Arch(_))
             .then(|| store::local::cached(&root.directory, cache.directory()));
         let before = Identity::read(&storage)?;

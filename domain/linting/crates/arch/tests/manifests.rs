@@ -1265,8 +1265,8 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
                 )?;
             }
         }
-        create_dir_all(place.join("stopslop"))?;
-        fs::write(place.join("stopslop/stopslop.spec"), spec + lines)?;
+        create_dir_all(place.join(".stopslop"))?;
+        fs::write(place.join(".stopslop/stopslop.spec"), spec + lines)?;
         for (path, text) in *files {
             let path = place.join(path);
             create_dir_all(path.parent().context("it has no directory")?)?;
@@ -1275,7 +1275,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
         let arch = Arch::open(&place, &cache)?;
         arch.save(&arch.pin(&DigestMap::default())?)?;
         let report = Linter::locked(&arch)?.lint(Trust::Programs)?;
-        let about = report.findings.iter().filter(|one| one.path != "stopslop/stopslop.spec");
+        let about = report.findings.iter().filter(|one| one.path != ".stopslop/stopslop.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, one.line.map_or(0, u32::from));
         if about.clone().map(at).ne(expected.iter().copied()) {
             let all = about.map(|one| format!("  {}: {}\n", at(one), one.message));

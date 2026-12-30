@@ -3,7 +3,7 @@
   "info": {
     "title": "Stopslop",
     "description": "Local project only. Host must match the loopback server and Origin, if present, must match Host. Writes require application/json (maximum 2 MiB).",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "paths": {
     "/api/annotation-targets": {
@@ -1057,6 +1057,786 @@
         }
       }
     },
+    "/api/assignments/{assignment}/approvals": {
+      "post": {
+        "summary": "Record local human approval of the exact digest shown in the brief.",
+        "operationId": "approveRun",
+        "parameters": [
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assignments/{assignment}/brief": {
+      "get": {
+        "summary": "Read the current task and inputs available to this assignment.",
+        "operationId": "runBrief",
+        "parameters": [
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentsReadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assignments/{assignment}/claims": {
+      "post": {
+        "summary": "Claim or resume an assignment and return its current brief.",
+        "operationId": "claimRun",
+        "parameters": [
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Claim"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimsCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assignments/{assignment}/consolidations": {
+      "post": {
+        "summary": "Record the coordinator's reviews and handoff for a stage.",
+        "operationId": "consolidateRun",
+        "parameters": [
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Consolidate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assignments/{assignment}/submissions": {
+      "post": {
+        "summary": "Submit evidence for one task position or record a blocker.",
+        "operationId": "submitRun",
+        "parameters": [
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Submit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/catalog": {
       "get": {
         "operationId": "getCatalog",
@@ -1066,7 +1846,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Catalog"
+                  "$ref": "#/components/schemas/ListResponse"
                 }
               }
             }
@@ -1195,6 +1975,165 @@
       }
     },
     "/api/catalog/{kind}/{id}": {
+      "get": {
+        "summary": "Compare the effective definition with its built-in version.",
+        "operationId": "getCatalogComparison",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "skill",
+                "task",
+                "workflow"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogComparison"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "summary": "Create or replace one complete definition. Kind and ID must match the path.\nExisting runs retain their original definitions.",
         "operationId": "putCatalogItem",
@@ -1365,7 +2304,7 @@
         }
       },
       "delete": {
-        "summary": "Delete a skill, task or workflow. Grouped IDs accept raw or encoded slashes.\nAn optional body must parse as JSON and is otherwise ignored. Repeating may fail if missing.",
+        "summary": "Delete a project definition or reset an override to the built-in version.\nGrouped IDs accept raw or encoded slashes.\nAn optional body must parse as JSON and is otherwise ignored. Repeating may fail if missing.",
         "operationId": "deleteCatalogItem",
         "parameters": [
           {
@@ -2124,8 +3063,89 @@
     },
     "/api/logs": {
       "get": {
-        "summary": "Newest 50 project operations. Reading activity generates no new events.",
+        "summary": "Newest matching events first. Poll with after for subsequent events in insertion order.",
         "operationId": "listLogs",
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "description": "Exact severity (error, warn, info, debug or trace).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "description": "Exact event target.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assignment",
+            "in": "query",
+            "description": "Assignment id.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "run",
+            "in": "query",
+            "description": "Run id.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "description": "One exact field match in key=value form.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Older entries, newest first.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Poll for newer entries, oldest first. Mutually exclusive with before.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, default 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "u-int16",
+              "maximum": 200,
+              "minimum": 1
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -2260,10 +3280,10 @@
         }
       }
     },
-    "/api/logs/before/{id}": {
-      "get": {
-        "summary": "Continue with operations older than the last visible cursor.",
-        "operationId": "listOlderLogs",
+    "/api/outputs/{id}/pages": {
+      "post": {
+        "summary": "Read one output page. Use the returned next byte offset to continue.",
+        "operationId": "runOutput",
         "parameters": [
           {
             "name": "id",
@@ -2276,149 +3296,11 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LogsReadResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "invalid_argument or out_of_range — correct the request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "unauthenticated — provide bearer credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "permission_denied — check access, host, origin, method and media type",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "not_found — select an existing resource",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "already_exists — choose another ID. aborted — refresh stale state",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "failed_precondition — change project state first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "resource_exhausted — quota or rate limit reached",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "499": {
-            "description": "cancelled — caller cancelled the request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "internal, unknown or data_loss — server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "unimplemented — operation unsupported",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "unavailable — retry when the dependency recovers",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "deadline_exceeded — operation timed out",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/run/apply": {
-      "post": {
-        "summary": "Installs an approved specification. Check status before retrying.",
-        "operationId": "applyRun",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Apply"
+                "$ref": "#/components/schemas/ReadOutput"
               }
             }
           },
@@ -2430,7 +3312,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Run"
+                  "$ref": "#/components/schemas/OutputsCreateResponse"
                 }
               }
             }
@@ -2558,27 +3440,17 @@
         }
       }
     },
-    "/api/run/mark": {
-      "post": {
-        "summary": "Trusted local human channel, including approval. No identity check. Only ready positions can change.",
-        "operationId": "markRun",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Mark"
-              }
-            }
-          },
-          "required": true
-        },
+    "/api/runs": {
+      "get": {
+        "summary": "List run history, newest first.",
+        "operationId": "listRuns",
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Run"
+                  "$ref": "#/components/schemas/RunsListResponse"
                 }
               }
             }
@@ -2704,11 +3576,9 @@
             }
           }
         }
-      }
-    },
-    "/api/run/start": {
+      },
       "post": {
-        "summary": "Creates a new run each time. Mode defaults to full.",
+        "summary": "Each request starts a new run with frozen definitions.",
         "operationId": "startRun",
         "requestBody": {
           "content": {
@@ -2854,20 +3724,177 @@
         }
       }
     },
-    "/api/runs": {
+    "/api/runs/{id}": {
       "get": {
-        "summary": "Newest runs first, without requests, notes or frozen instructions.",
-        "operationId": "listRuns",
+        "summary": "Read the run's stages, assignments and submissions.",
+        "operationId": "getRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RunSummary"
-                  }
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cancel execution while retaining run history.",
+        "operationId": "cancelRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
                 }
               }
             }
@@ -2995,10 +4022,10 @@
         }
       }
     },
-    "/api/runs/{id}": {
-      "get": {
-        "summary": "Read the saved checklist, including its original task and skill definitions.",
-        "operationId": "getRun",
+    "/api/runs/{id}/applications": {
+      "post": {
+        "summary": "Apply the reviewed snapshot without staging. Check run status before retrying.",
+        "operationId": "applyRun",
         "parameters": [
           {
             "name": "id",
@@ -3011,6 +4038,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Apply"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "",
@@ -3018,6 +4055,324 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}/diffs": {
+      "post": {
+        "summary": "Read a page of changes for a run, stage or assignment.",
+        "operationId": "runDiff",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Changes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffsCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}/previews/{stage}": {
+      "get": {
+        "summary": "Preview a stage with the definitions and mode frozen when this run started.",
+        "operationId": "previewRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "stage",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunPreviewResponse"
                 }
               }
             }
@@ -3450,6 +4805,466 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TemplatesCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/templates/{id}": {
+      "get": {
+        "summary": "Compare the effective template with the original built-in and get its revision.",
+        "operationId": "getTemplateComparison",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatesReadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace the reviewed template with a complete project definition.",
+        "operationId": "putTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatesPutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Reset an override to the built-in version or remove an unused project template.",
+        "operationId": "deleteTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplatesDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatesDeleteResponse"
                 }
               }
             }
@@ -4441,65 +6256,6 @@
   },
   "components": {
     "schemas": {
-      "Activity": {
-        "type": "object",
-        "description": "Public metadata from one completed operation.",
-        "required": [
-          "id",
-          "timestamp_ms",
-          "duration_ms",
-          "origin",
-          "operation"
-        ],
-        "properties": {
-          "duration_ms": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Elapsed time measured with the process's monotonic clock."
-          },
-          "error_kind": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Public classification only. Absent for successful operations."
-          },
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Database cursor, increasing across processes."
-          },
-          "operation": {
-            "type": "string",
-            "description": "Registered operation or command name, without arguments."
-          },
-          "origin": {
-            "type": "string",
-            "description": "Client that issued the operation."
-          },
-          "position": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "description": "Checklist position acted on, when known."
-          },
-          "timestamp_ms": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Completion time in Unix milliseconds."
-          },
-          "workflow_id": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "description": "Related run, when known."
-          }
-        }
-      },
       "Annotation": {
         "allOf": [
           {
@@ -4803,16 +6559,39 @@
       },
       "Apply": {
         "type": "object",
-        "description": "Install the approved proposal of a setup run.",
+        "description": "Apply the final reviewed result to the original checkout, without staging.",
         "required": [
-          "run"
+          "run",
+          "snapshot"
         ],
         "properties": {
           "run": {
             "type": "integer",
             "format": "int64",
-            "description": "Approved setup run.",
-            "minimum": 1
+            "description": "Completed run."
+          },
+          "snapshot": {
+            "type": "string",
+            "description": "Final Git snapshot the user reviewed."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Approve": {
+        "type": "object",
+        "description": "Record a person's approval of an exact proposal through the CLI or UI.",
+        "required": [
+          "assignment",
+          "digest"
+        ],
+        "properties": {
+          "assignment": {
+            "type": "string",
+            "description": "Approval assignment."
+          },
+          "digest": {
+            "type": "string",
+            "description": "Digest shown with the proposed outputs."
           }
         },
         "additionalProperties": false
@@ -4855,33 +6634,253 @@
           }
         }
       },
+      "Artifact": {
+        "type": "object",
+        "description": "An immutable reference to a Git diff or a content-addressed output.",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "object",
+          "size"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lookup key for paging."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Data, document, annotations or patch."
+          },
+          "name": {
+            "type": "string",
+            "description": "Assignment-local output name."
+          },
+          "object": {
+            "type": "string",
+            "description": "SHA-256 for stored content or a pair of Git snapshots."
+          },
+          "size": {
+            "type": "integer",
+            "format": "u-int64",
+            "description": "Byte count.",
+            "minimum": 0
+          }
+        }
+      },
+      "Assignment": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Mandate",
+            "description": "What the frozen definition permits."
+          },
+          {
+            "$ref": "#/components/schemas/Checkpoint",
+            "description": "The latest accepted state of work."
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "role",
+              "status",
+              "tasks"
+            ],
+            "properties": {
+              "agent": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Assigned agent, if claimed."
+              },
+              "id": {
+                "type": "string",
+                "description": "Unique assignment key."
+              },
+              "name": {
+                "type": "string",
+                "description": "Local group name."
+              },
+              "role": {
+                "type": "string",
+                "description": "Group or coordinator."
+              },
+              "status": {
+                "type": "string",
+                "description": "Waiting, ready, active, blocked, conflict or complete."
+              },
+              "tasks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TaskState"
+                },
+                "description": "Task evidence and attempts, in order."
+              },
+              "worktree": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Path to a live checkout, when this group needs one."
+              }
+            }
+          }
+        ],
+        "description": "A single agent's ordered tasks."
+      },
+      "AssignmentsReadResponse": {
+        "$ref": "#/components/schemas/Brief"
+      },
+      "Brief": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TaskBrief",
+            "description": "Pending task, lessons and instructions."
+          },
+          {
+            "$ref": "#/components/schemas/Workspace",
+            "description": "Checkout constraints and outstanding conflicts."
+          },
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "assignment",
+              "request",
+              "stage",
+              "objective",
+              "inputs"
+            ],
+            "properties": {
+              "assignment": {
+                "type": "string",
+                "description": "Which assignment to submit to."
+              },
+              "coordination": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Coordination",
+                    "description": "Group assignments and declared omissions, for the coordinator only."
+                  }
+                ]
+              },
+              "inputs": {
+                "type": "object",
+                "description": "Prior stage and task results by qualified output name.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Artifact"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              },
+              "objective": {
+                "type": "string",
+                "description": "Intended outcome."
+              },
+              "request": {
+                "type": "string",
+                "description": "User requirements. Blind tasks receive only the approved brief."
+              },
+              "run": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Parent run."
+              },
+              "stage": {
+                "type": "string",
+                "description": "Stage name."
+              }
+            }
+          }
+        ],
+        "description": "Inputs for a single delegate. No hidden or unrelated group submissions are expanded."
+      },
       "Catalog": {
         "type": "object",
+        "description": "The editable part of the catalog.",
         "required": [
           "skills",
           "tasks",
-          "workflows"
+          "workflows",
+          "origins"
         ],
         "properties": {
+          "origins": {
+            "type": "object",
+            "description": "Storage origin by kind and ID, for example \"skill/process/review\".",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CatalogOrigin"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "skills": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Skill"
-            }
+            },
+            "description": "Grouped by ID prefix."
           },
           "tasks": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Task"
-            }
+            },
+            "description": "Refer to skills by ID."
           },
           "workflows": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Workflow"
-            }
+            },
+            "description": "Refer to tasks by ID."
           }
         }
+      },
+      "CatalogComparison": {
+        "type": "object",
+        "required": [
+          "origin",
+          "current",
+          "builtin"
+        ],
+        "properties": {
+          "builtin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Definition",
+                "description": "Null for definitions that exist only in the project."
+              }
+            ]
+          },
+          "current": {
+            "$ref": "#/components/schemas/Definition"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/CatalogOrigin"
+          }
+        }
+      },
+      "CatalogOrigin": {
+        "type": "string",
+        "description": "How a definition entered the current checkout.",
+        "enum": [
+          "builtin",
+          "override",
+          "project"
+        ]
       },
       "CatalogPutRequest": {
         "$ref": "#/components/schemas/Definition"
@@ -4889,66 +6888,120 @@
       "CatalogPutResponse": {
         "$ref": "#/components/schemas/Definition"
       },
-      "Checklist": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/RunLinks",
-            "description": "Connections to other runs and the working document."
-          },
-          {
-            "type": "object",
-            "required": [
-              "id",
-              "name",
-              "request",
-              "mode",
-              "baseline",
-              "items"
-            ],
-            "properties": {
-              "baseline": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Original spec before setup, to detect conflicting writes."
-              },
-              "id": {
-                "type": "integer",
-                "format": "int64",
-                "description": "Repository-local run number."
-              },
-              "items": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/Item"
-                },
-                "description": "Frozen assignments and their outcomes."
-              },
-              "mode": {
-                "type": "string",
-                "description": "Full, review or plan."
-              },
-              "name": {
-                "type": "string",
-                "description": "Source workflow."
-              },
-              "ready": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "description": "Positions eligible for progress at the time of this response."
-              },
-              "request": {
-                "type": "string",
-                "description": "User intent and scope."
-              }
-            }
-          }
+      "Changes": {
+        "type": "object",
+        "description": "Read a diff without sending the entire patch to the agent.",
+        "required": [
+          "run"
         ],
-        "description": "A durable checklist for one user request."
+        "properties": {
+          "assignment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Single group or coordinator. Omit stage when using this."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Maximum bytes to return.",
+            "minimum": 0
+          },
+          "offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "u-int64",
+            "description": "Byte offset from the last response.",
+            "minimum": 0
+          },
+          "run": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Run to inspect."
+          },
+          "stage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "One-based stage. Omit for all accepted stages.",
+            "minimum": 0
+          },
+          "summary": {
+            "type": "boolean",
+            "description": "Return changed names and status only."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Check": {
+        "type": "string",
+        "description": "Additional evidence enforced by the runner.",
+        "enum": [
+          "source",
+          "scope",
+          "coverage",
+          "documents",
+          "architecture",
+          "build",
+          "tests",
+          "review",
+          "approval"
+        ]
+      },
+      "Checkpoint": {
+        "type": "object",
+        "description": "Immutable snapshot and the progress of a merge or selection.",
+        "properties": {
+          "selected": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Alternative selected for comparison."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last retained checkpoint."
+          }
+        }
+      },
+      "Claim": {
+        "type": "object",
+        "description": "Claim or resume an assignment. The checkout is allocated only when needed.",
+        "required": [
+          "assignment",
+          "agent"
+        ],
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Unique delegate identity supplied by the harness."
+          },
+          "assignment": {
+            "type": "string",
+            "description": "ID of a ready assignment, from status."
+          },
+          "select": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Group name chosen by the coordinator of a comparison stage."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClaimsCreateResponse": {
+        "$ref": "#/components/schemas/Brief"
       },
       "CodeGroup": {
         "type": "object",
@@ -5035,6 +7088,13 @@
           }
         }
       },
+      "Condition": {
+        "type": "string",
+        "description": "A decision the runner can verify from the preceding stage.",
+        "enum": [
+          "policy_changed"
+        ]
+      },
       "Connection": {
         "type": "object",
         "description": "A runtime call with its source line in the architecture spec.",
@@ -5062,6 +7122,95 @@
           },
           "via": {
             "type": "string"
+          }
+        }
+      },
+      "Consolidate": {
+        "type": "object",
+        "description": "Accept the integrated snapshot after checking every group.",
+        "required": [
+          "assignment",
+          "reviews",
+          "handoff"
+        ],
+        "properties": {
+          "assignment": {
+            "type": "string",
+            "description": "Claimed coordinator assignment."
+          },
+          "handoff": {
+            "$ref": "#/components/schemas/Handoff",
+            "description": "Input to the next stage."
+          },
+          "reviews": {
+            "type": "object",
+            "description": "One review per group name, including rejected alternatives.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Consolidation": {
+        "type": "string",
+        "description": "How the coordinator selects group snapshots.",
+        "enum": [
+          "combine",
+          "compare"
+        ]
+      },
+      "Context": {
+        "type": "string",
+        "description": "Which inputs a delegate may see.",
+        "enum": [
+          "project",
+          "blind",
+          "report"
+        ]
+      },
+      "Coordination": {
+        "type": "object",
+        "description": "Group results that cannot be inferred from artifact references.",
+        "required": [
+          "strategy",
+          "groups",
+          "omitted"
+        ],
+        "properties": {
+          "groups": {
+            "type": "object",
+            "description": "Named assignment IDs for inspecting each group's changes.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "omitted": {
+            "type": "object",
+            "description": "Accepted omission reasons by group, task alias and output.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "selected": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Chosen group after claiming a comparison."
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/Consolidation",
+            "description": "Combine all contributions or select one alternative."
           }
         }
       },
@@ -5153,6 +7302,9 @@
             }
           }
         }
+      },
+      "DiffsCreateResponse": {
+        "$ref": "#/components/schemas/WorkflowPage"
       },
       "DocsListResponse": {
         "$ref": "#/components/schemas/DocumentList"
@@ -5350,7 +7502,8 @@
                 "type": "array",
                 "items": {
                   "type": "string"
-                }
+                },
+                "description": "Linked files or directories whose review markers no longer match."
               },
               "revision": {
                 "type": "string"
@@ -5372,7 +7525,7 @@
                   "null"
                 ],
                 "format": "int64",
-                "description": "Linked workflow run, including for authored documents attached to a run."
+                "description": "Workflow run linked to this document, if any."
               }
             }
           }
@@ -5385,15 +7538,14 @@
             "$ref": "#/components/schemas/TemplateOutline"
           },
           {
+            "$ref": "#/components/schemas/TemplateLimits"
+          },
+          {
             "type": "object",
             "required": [
               "id",
               "shape",
-              "rules",
-              "max_chars",
-              "min_files",
-              "max_files",
-              "folder_allowed"
+              "rules"
             ],
             "properties": {
               "example": {
@@ -5403,23 +7555,9 @@
                 ],
                 "description": "A complete example, separate from the empty starter."
               },
-              "folder_allowed": {
-                "type": "boolean"
-              },
               "id": {
-                "type": "string"
-              },
-              "max_chars": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "max_files": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "min_files": {
-                "type": "integer",
-                "minimum": 0
+                "type": "string",
+                "description": "Stable slug, matching the project filename."
               },
               "rules": {
                 "type": "array",
@@ -5435,6 +7573,25 @@
           }
         ],
         "description": "Writing rules and validation constraints from the project's template catalog."
+      },
+      "EditTemplate": {
+        "type": "object",
+        "description": "Replace the complete definition reviewed in a template comparison.",
+        "required": [
+          "revision",
+          "template"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Revision from the last comparison."
+          },
+          "template": {
+            "$ref": "#/components/schemas/DocumentTemplate",
+            "description": "Full replacement with the same ID."
+          }
+        },
+        "additionalProperties": false
       },
       "Error": {
         "type": "object",
@@ -5580,82 +7737,112 @@
           }
         }
       },
-      "Instruction": {
+      "Group": {
         "type": "object",
-        "description": "One assignment and the action shown when it becomes current.",
+        "description": "One delegate works through these tasks in order.",
         "required": [
-          "item",
-          "action"
+          "name",
+          "objective",
+          "tasks"
+        ],
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/Context",
+            "description": "Defaults to project access."
+          },
+          "name": {
+            "type": "string",
+            "description": "Unique within the stage."
+          },
+          "objective": {
+            "type": "string",
+            "description": "What this assignment contributes."
+          },
+          "publish": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Output references such as \"describe/scope.files\". Omit to publish all, [] for none."
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Repository-relative file globs permitted to change. Empty means the whole project."
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRef"
+            },
+            "description": "Ordered task occurrences."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Handoff": {
+        "type": "object",
+        "description": "Handoff written by the stage coordinator.",
+        "required": [
+          "decision",
+          "action",
+          "next"
         ],
         "properties": {
           "action": {
             "type": "string",
-            "description": "Coordinator guidance for this task and workflow."
+            "description": "What was done and verified."
           },
-          "item": {
-            "$ref": "#/components/schemas/Item",
-            "description": "Pending item with its position in the entire checklist."
+          "decision": {
+            "type": "string",
+            "description": "Decision and rationale."
+          },
+          "next": {
+            "type": "string",
+            "description": "Next owner and input, or final outcome."
           }
-        }
+        },
+        "additionalProperties": false
       },
-      "Item": {
+      "Instruction": {
         "type": "object",
-        "description": "One occurrence in an ordered checklist.",
+        "description": "A task's contract and lessons, scoped to a single delegate.",
         "required": [
+          "group",
+          "objective",
           "position",
-          "stage",
           "task",
-          "lessons",
-          "operation",
-          "status",
-          "note"
+          "lessons"
         ],
         "properties": {
+          "group": {
+            "type": "string",
+            "description": "Group or coordinator."
+          },
           "lessons": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Skill"
             },
-            "description": "Referenced skill bodies at start time."
+            "description": "Required skills."
           },
-          "marks": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Progress"
-            },
-            "description": "Per-assignment actions for ready parallel work."
-          },
-          "note": {
+          "objective": {
             "type": "string",
-            "description": "Evidence, blocker or reason to skip."
-          },
-          "operation": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Setup operation requiring special handling. Ordinary assignments have none."
-          },
-          "parallel": {
-            "type": "boolean",
-            "description": "Independent review work within the stage. Consolidation is always ordered."
+            "description": "Work assigned to this agent."
           },
           "position": {
             "type": "integer",
-            "description": "One-based ordinal.",
+            "description": "Position inside the group.",
             "minimum": 0
-          },
-          "stage": {
-            "type": "string",
-            "description": "Workflow stage."
-          },
-          "status": {
-            "type": "string",
-            "description": "Pending, active, blocked, done or skipped."
           },
           "task": {
             "$ref": "#/components/schemas/Task",
-            "description": "Assignment at start time."
+            "description": "Full task, including its output schema."
           }
         }
       },
@@ -5744,16 +7931,120 @@
           }
         }
       },
-      "LogsListResponse": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/Activity"
+      "ListResponse": {
+        "$ref": "#/components/schemas/Catalog"
+      },
+      "LogEntry": {
+        "type": "object",
+        "description": "Public metadata from an event and its enclosing spans.",
+        "required": [
+          "id",
+          "at",
+          "level",
+          "target",
+          "fields"
+        ],
+        "properties": {
+          "assignment_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Related assignment within a run."
+          },
+          "at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix milliseconds at emission."
+          },
+          "fields": {
+            "type": "object",
+            "description": "Public event and span attributes.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Database cursor, increasing across processes."
+          },
+          "level": {
+            "type": "string",
+            "description": "Lowercase tracing severity."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Public summary, when supplied."
+          },
+          "run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Related workflow run."
+          },
+          "target": {
+            "type": "string",
+            "description": "Event category."
+          }
         }
       },
-      "LogsReadResponse": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/Activity"
+      "LogsListResponse": {
+        "type": "object",
+        "description": "A bounded page in the requested direction.",
+        "required": [
+          "logs",
+          "next_cursor"
+        ],
+        "properties": {
+          "logs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogEntry"
+            },
+            "description": "Matching entries."
+          },
+          "next_cursor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Continue with this before or after id when more entries are available."
+          }
+        }
+      },
+      "Mandate": {
+        "type": "object",
+        "description": "Work assigned to the delegate, frozen when the run starts.",
+        "required": [
+          "objective",
+          "context",
+          "scope"
+        ],
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/Context",
+            "description": "Available context."
+          },
+          "objective": {
+            "type": "string",
+            "description": "What this assignment contributes."
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Allowed changes."
+          }
         }
       },
       "Map": {
@@ -5827,35 +8118,6 @@
             }
           }
         }
-      },
-      "Mark": {
-        "type": "object",
-        "required": [
-          "run",
-          "position",
-          "status",
-          "note"
-        ],
-        "properties": {
-          "note": {
-            "type": "string",
-            "description": "Required even when setting the status to active."
-          },
-          "position": {
-            "type": "integer",
-            "description": "One-based position from the ready assignments.",
-            "minimum": 1
-          },
-          "run": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "status": {
-            "$ref": "#/components/schemas/Progress"
-          }
-        },
-        "additionalProperties": false
       },
       "Navigation": {
         "oneOf": [
@@ -6060,6 +8322,59 @@
         ],
         "description": "Public navigation requests. All returned targets are relative to the repository root."
       },
+      "Output": {
+        "type": "object",
+        "description": "A named deliverable and its acceptance criteria.",
+        "required": [
+          "type",
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What a successful submission demonstrates."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "An omitted optional result requires a reason."
+          },
+          "schema": {
+            "description": "Required for data. References must resolve within this schema."
+          },
+          "template": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The document template ID, for document outputs only."
+          },
+          "type": {
+            "$ref": "#/components/schemas/OutputKind",
+            "description": "Storage and validation method."
+          },
+          "verify": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "description": "Additional checks. Type, freshness and scope are always enforced."
+          }
+        },
+        "additionalProperties": false
+      },
+      "OutputKind": {
+        "type": "string",
+        "description": "What a task must produce.",
+        "enum": [
+          "data",
+          "patch",
+          "document",
+          "annotations"
+        ]
+      },
+      "OutputsCreateResponse": {
+        "$ref": "#/components/schemas/WorkflowPage"
+      },
       "Place": {
         "type": "object",
         "description": "A layer a file is in, and the instance of it the file is in.",
@@ -6078,15 +8393,37 @@
           }
         }
       },
-      "Progress": {
-        "type": "string",
-        "description": "A requested checklist update. Pending is a stored state, never a request.",
-        "enum": [
-          "active",
-          "done",
-          "skipped",
-          "blocked"
-        ]
+      "ReadOutput": {
+        "type": "object",
+        "description": "Read a page of a specific result, including a binary-capable Git patch.",
+        "required": [
+          "output"
+        ],
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Maximum bytes to return.",
+            "minimum": 0
+          },
+          "offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "u-int64",
+            "description": "Byte offset from the previous page.",
+            "minimum": 0
+          },
+          "output": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Output ID from the status or assignment brief."
+          }
+        },
+        "additionalProperties": false
       },
       "Report": {
         "type": "object",
@@ -6179,69 +8516,128 @@
       "Run": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Checklist"
+            "$ref": "#/components/schemas/RunHeader",
+            "description": "Identity, request and current status."
           },
           {
             "type": "object",
             "required": [
-              "marks"
+              "baseline",
+              "stages"
             ],
             "properties": {
-              "marks": {
+              "baseline": {
+                "type": "string",
+                "description": "Original Git snapshot, including local edits."
+              },
+              "previous_run": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Earlier run when restarting from revised requirements."
+              },
+              "stages": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Progress"
+                  "$ref": "#/components/schemas/StageState"
                 },
-                "description": "Human approval is separate from ordinary progress."
-              },
-              "next_workflow": {
-                "type": "string",
-                "description": "Suggested next workflow, based on changes since the last package review."
+                "description": "Ordered stages, including queued stages."
               }
             }
           }
         ],
-        "description": "A frozen checklist and the ordinary updates allowed for its current task."
+        "description": "Workflow history and the current set of delegable groups."
       },
-      "RunLinks": {
+      "RunHeader": {
         "type": "object",
-        "description": "Related runs and evidence. Older snapshots have no links.",
-        "properties": {
-          "document_id": {
-            "type": "string",
-            "description": "Managed Markdown document for this run. Older runs have only a checklist."
-          },
-          "previous_run": {
-            "type": "integer",
-            "format": "int64",
-            "description": "A prior requirements revision. Its design and approval stay in that run."
-          },
-          "superseded_by": {
-            "type": "integer",
-            "format": "int64",
-            "description": "A fresh run replaced this blocked checklist. The evidence remains readable."
-          }
-        }
-      },
-      "RunSummary": {
-        "type": "object",
+        "description": "The same run identity and state appear in both the history and its detail view.",
         "required": [
           "id",
           "name",
-          "status"
+          "request",
+          "mode",
+          "status",
+          "started_at"
         ],
         "properties": {
+          "ended_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Completion time."
+          },
           "id": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Project-local positive ID."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Full, plan or review."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Workflow ID."
+          },
+          "request": {
+            "type": "string",
+            "description": "User request."
+          },
+          "started_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds since the Unix epoch."
           },
           "status": {
             "type": "string",
-            "description": "First unfinished assignment status, or complete."
+            "description": "State of execution."
           }
+        }
+      },
+      "RunPreviewResponse": {
+        "$ref": "#/components/schemas/StagePreview"
+      },
+      "RunSummary": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RunHeader",
+            "description": "Identity, request and current status."
+          },
+          {
+            "type": "object",
+            "required": [
+              "stage",
+              "completed",
+              "total"
+            ],
+            "properties": {
+              "completed": {
+                "type": "integer",
+                "description": "Completed stages.",
+                "minimum": 0
+              },
+              "stage": {
+                "type": "string",
+                "description": "Current or most recently completed stage."
+              },
+              "total": {
+                "type": "integer",
+                "description": "Total number of stages.",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "description": "A compact entry in the workflow history."
+      },
+      "RunsListResponse": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/RunSummary"
         }
       },
       "SelectionRequest": {
@@ -6256,7 +8652,6 @@
             "type": "object",
             "required": [
               "commands",
-              "overwrite",
               "action"
             ],
             "properties": {
@@ -6271,9 +8666,6 @@
                 "items": {
                   "type": "string"
                 }
-              },
-              "overwrite": {
-                "type": "boolean"
               }
             }
           },
@@ -6373,9 +8765,73 @@
           }
         }
       },
+      "Stage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StageHeading",
+            "description": "Name and purpose displayed to the user."
+          },
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "groups"
+            ],
+            "properties": {
+              "consolidation": {
+                "$ref": "#/components/schemas/Consolidation",
+                "description": "How to join their output."
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Group"
+                },
+                "description": "Independent assignments, all starting at the same commit."
+              },
+              "name": {
+                "type": "string",
+                "description": "Stable identifier within the workflow."
+              },
+              "when": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Condition",
+                    "description": "Omit for an unconditional stage."
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Parallel groups sharing a single baseline and a coordinator."
+      },
+      "StageHeading": {
+        "type": "object",
+        "description": "Display text shared by a stage definition and its frozen run.",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What this stage should accomplish."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Human-readable name shown in the workflow editor."
+          }
+        }
+      },
       "StagePreview": {
         "type": "object",
-        "description": "Coordinator instructions for one stage of a proposed workflow.",
+        "description": "What each agent sees in the selected stage before a run starts.",
         "required": [
           "scope",
           "assignments"
@@ -6386,20 +8842,76 @@
             "items": {
               "$ref": "#/components/schemas/Instruction"
             },
-            "description": "Occurrences in execution order, empty if the mode excludes the stage."
+            "description": "Ordered task previews grouped by delegate, then the coordinator."
           },
           "scope": {
             "type": "string",
-            "description": "Limits on what the coordinator and delegates may do."
+            "description": "Scope of this run mode."
           }
         }
       },
+      "StageState": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StageHeading",
+            "description": "Display text when the run started."
+          },
+          {
+            "type": "object",
+            "required": [
+              "position",
+              "name",
+              "status",
+              "consolidation",
+              "baseline",
+              "assignments"
+            ],
+            "properties": {
+              "assignments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Assignment"
+                },
+                "description": "Groups and their coordinator, ordered as in the definition."
+              },
+              "baseline": {
+                "type": "string",
+                "description": "Common starting snapshot."
+              },
+              "consolidation": {
+                "$ref": "#/components/schemas/Consolidation",
+                "description": "Expected method of reconciliation."
+              },
+              "name": {
+                "type": "string",
+                "description": "Stable name."
+              },
+              "position": {
+                "type": "integer",
+                "description": "One-based stage number.",
+                "minimum": 0
+              },
+              "snapshot": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Accepted output snapshot."
+              },
+              "status": {
+                "type": "string",
+                "description": "Queued, active, complete or unchanged when the policy needed no approval."
+              }
+            }
+          }
+        ],
+        "description": "The common input and the sole integrated output of a stage."
+      },
       "Start": {
         "type": "object",
-        "description": "Start a workflow from the current catalog.",
+        "description": "Begin execution of a workflow the user selected.",
         "required": [
-          "name",
-          "request"
+          "name"
         ],
         "properties": {
           "mode": {
@@ -6407,11 +8919,11 @@
               "string",
               "null"
             ],
-            "description": "full (default), plan (read only), review (refactor through assessment only). A revision keeps its prior mode."
+            "description": "full (default), plan for read-only planning, or review for the refactor assessment."
           },
           "name": {
             "type": "string",
-            "description": "The workflow’s `id` from `catalog_read`."
+            "description": "Workflow ID."
           },
           "previous_run": {
             "type": [
@@ -6419,38 +8931,93 @@
               "null"
             ],
             "format": "int64",
-            "description": "For changed requirements, link a complete or blocked run. Begin with a fresh request.\nNo decisions, approvals or notes are copied. The blocked run becomes read-only.",
-            "minimum": 1
+            "description": "Restart with new requirements. No decisions or approvals are inherited."
           },
           "request": {
             "type": "string",
-            "description": "Original user request, scope and constraints."
+            "description": "Original request and constraints."
           }
         },
         "additionalProperties": false
       },
-      "Step": {
+      "Submission": {
         "type": "object",
-        "description": "A stage of ordered tasks or independent review assignments.",
+        "description": "Recorded verification of one attempt.",
         "required": [
-          "name",
-          "tasks"
+          "id",
+          "at",
+          "verdict",
+          "verification",
+          "outputs"
         ],
         "properties": {
-          "name": {
-            "type": "string",
-            "description": "Stage name."
+          "at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Time of submission."
           },
-          "parallel": {
-            "type": "boolean",
-            "description": "Allow independent delegates to report in any order. Only read-only tasks qualify."
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Attempt ID."
           },
-          "tasks": {
+          "outputs": {
             "type": "array",
             "items": {
+              "$ref": "#/components/schemas/Artifact"
+            },
+            "description": "References to the submitted data and changes."
+          },
+          "verdict": {
+            "type": "string",
+            "description": "Passed, rejected or blocked."
+          },
+          "verification": {
+            "description": "Checks, exclusions and small diagnostics."
+          }
+        }
+      },
+      "Submit": {
+        "type": "object",
+        "description": "Submit only the current occurrence. Git supplies any patch automatically.",
+        "required": [
+          "assignment",
+          "position"
+        ],
+        "properties": {
+          "assignment": {
+            "type": "string",
+            "description": "Claimed assignment."
+          },
+          "blocked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Instead of delivering outputs, pause here with a specific reason."
+          },
+          "omitted": {
+            "type": "object",
+            "description": "Reasons for omitting individual optional outputs.",
+            "additionalProperties": {
               "type": "string"
             },
-            "description": "Ordered task IDs. Repetition creates a new occurrence."
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "description": "Data by output name. Document outputs take an ID and annotations take an array of IDs.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "position": {
+            "type": "integer",
+            "description": "Current one-based task position, preventing accidental resubmission.",
+            "minimum": 0
           }
         },
         "additionalProperties": false
@@ -6462,17 +9029,13 @@
           "id",
           "description",
           "when",
-          "goal",
+          "instructions",
           "done",
           "example",
           "skills",
-          "delegate"
+          "outputs"
         ],
         "properties": {
-          "delegate": {
-            "type": "boolean",
-            "description": "Requires a separate agent."
-          },
           "description": {
             "type": "string",
             "description": "One line describing the result."
@@ -6485,13 +9048,23 @@
             "type": "string",
             "description": "Three Markdown bullets in order, one per line. Start each with `- **Input** `,\n`- **Action** ` or `- **Result** `. Begin Input with one relative file path in\nbackticks, a space and the concrete situation."
           },
-          "goal": {
-            "type": "string",
-            "description": "Markdown instructions independent of any particular tool."
-          },
           "id": {
             "type": "string",
             "description": "category/name"
+          },
+          "instructions": {
+            "type": "string",
+            "description": "Markdown instructions independent of any particular tool."
+          },
+          "outputs": {
+            "type": "object",
+            "description": "Each named deliverable must be verified before progressing.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Output"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "skills": {
             "type": "array",
@@ -6500,12 +9073,194 @@
             },
             "description": "Ordered skill IDs."
           },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Short action label for this task, independent of its ID."
+          },
           "when": {
             "type": "string",
             "description": "Markdown describing when the task applies."
           }
         },
         "additionalProperties": false
+      },
+      "TaskBrief": {
+        "type": "object",
+        "description": "A task occurrence and the conditions for submitting it.",
+        "required": [
+          "position",
+          "task",
+          "skills",
+          "instruction"
+        ],
+        "properties": {
+          "approval": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Required exact owner approval, when applicable."
+          },
+          "instruction": {
+            "type": "string",
+            "description": "The next action or any blockers."
+          },
+          "position": {
+            "type": "integer",
+            "description": "One-based task ordinal.",
+            "minimum": 0
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            },
+            "description": "Lessons attached to the task."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task",
+            "description": "Task and its schema."
+          }
+        }
+      },
+      "TaskRef": {
+        "oneOf": [
+          {
+            "type": "string",
+            "description": "Use the task ID as the local name."
+          },
+          {
+            "type": "object",
+            "description": "Give an occurrence a distinct name.",
+            "required": [
+              "task",
+              "as"
+            ],
+            "properties": {
+              "as": {
+                "type": "string",
+                "description": "Name used in this group."
+              },
+              "task": {
+                "type": "string",
+                "description": "Task ID."
+              }
+            }
+          }
+        ],
+        "description": "A task ID or an occurrence with a local name for published outputs."
+      },
+      "TaskState": {
+        "type": "object",
+        "description": "Attempts for one task occurrence. Positions restart in each assignment.",
+        "required": [
+          "position",
+          "task",
+          "alias",
+          "attempts"
+        ],
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Occurrence name."
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Submission"
+            },
+            "description": "All attempts in chronological order."
+          },
+          "position": {
+            "type": "integer",
+            "description": "One-based position.",
+            "minimum": 0
+          },
+          "task": {
+            "type": "string",
+            "description": "Task ID."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display name from the frozen task."
+          }
+        }
+      },
+      "TemplateComparison": {
+        "type": "object",
+        "description": "A snapshot for comparison, editing or removal.",
+        "required": [
+          "origin",
+          "current",
+          "builtin",
+          "revision"
+        ],
+        "properties": {
+          "builtin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentTemplate",
+                "description": "The original definition, or null for a project-only template."
+              }
+            ]
+          },
+          "current": {
+            "$ref": "#/components/schemas/DocumentTemplate",
+            "description": "Effective definition, including all validation constraints."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/TemplateOrigin",
+            "description": "Whether removal is forbidden, restores a built-in or removes a project template."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Identifies both the project file and the built-in version reviewed."
+          }
+        }
+      },
+      "TemplateLimits": {
+        "type": "object",
+        "required": [
+          "max_chars",
+          "min_files",
+          "max_files",
+          "folder_allowed"
+        ],
+        "properties": {
+          "folder_allowed": {
+            "type": "boolean"
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "max_files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "min_files": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "TemplateOrigin": {
+        "type": "string",
+        "description": "Where the effective template comes from.",
+        "enum": [
+          "builtin",
+          "override",
+          "project"
+        ]
       },
       "TemplateOutline": {
         "type": "object",
@@ -6543,11 +9298,40 @@
       "TemplatesCreateResponse": {
         "$ref": "#/components/schemas/DocumentTemplate"
       },
+      "TemplatesDeleteRequest": {
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TemplatesDeleteResponse": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
       "TemplatesListResponse": {
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/DocumentTemplate"
         }
+      },
+      "TemplatesPutResponse": {
+        "$ref": "#/components/schemas/TemplateComparison"
+      },
+      "TemplatesReadResponse": {
+        "$ref": "#/components/schemas/TemplateComparison"
       },
       "Tool": {
         "type": "object",
@@ -6597,11 +9381,11 @@
       },
       "Workflow": {
         "type": "object",
-        "description": "A sequence of stages.",
+        "description": "Ordered stage definitions.",
         "required": [
           "id",
           "description",
-          "steps"
+          "stages"
         ],
         "properties": {
           "description": {
@@ -6610,17 +9394,39 @@
           },
           "id": {
             "type": "string",
-            "description": "Short name used to start a run."
+            "description": "Short name for starting a run."
           },
-          "steps": {
+          "stages": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Step"
+              "$ref": "#/components/schemas/Stage"
             },
-            "description": "In execution order."
+            "description": "Each stage receives the previous stage's approved result."
           }
         },
         "additionalProperties": false
+      },
+      "WorkflowPage": {
+        "type": "object",
+        "description": "Bounded UTF-8 output. Follow next until it is absent.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "next": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "u-int64",
+            "description": "Next byte offset, or the end of the output.",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string",
+            "description": "UTF-8 text at the requested offset."
+          }
+        }
       },
       "WorkflowPreviewRequest": {
         "type": "object",
@@ -6647,6 +9453,37 @@
       },
       "WorkflowPreviewResponse": {
         "$ref": "#/components/schemas/StagePreview"
+      },
+      "Workspace": {
+        "type": "object",
+        "description": "The delegate's checkout, when one is required.",
+        "required": [
+          "scope",
+          "conflicts"
+        ],
+        "properties": {
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paths requiring conflict resolution, if any."
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Repository-relative scope."
+          },
+          "worktree": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Working directory, if source access is permitted."
+          }
+        }
       }
     }
   },

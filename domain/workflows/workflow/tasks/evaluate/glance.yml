@@ -1,7 +1,8 @@
+title: Check the package layout
 description: Check whether the package tree shows where each concept belongs.
 when: A review covers navigation across modules or packages.
 skills: [representation/naming, structure/concepts, structure/modules, process/independence, process/compliance]
-goal: |-
+instructions: |-
   1. Reuse recorded path and name predictions. For missing readings, give one fresh reader only paths
      and another only qualified names from package to item. Withhold tools, history and hints. Block
      if required readings are unavailable.
@@ -17,3 +18,25 @@ example: |-
   - **Input** `shop/orders/address.ts` groups `Address`, `ShippingLabel` and `ContactAddress`. A customer ships to Oregon and receives invoices in Nevada.
   - **Action** Record separate predictions from paths alone and names alone. Trace which address `printLabel` and `taxRegion` read.
   - **Result** Both readers expected delivery data. `printLabel` uses Oregon and `taxRegion` uses Nevada. Move delivery addresses and labels to `shop/shipping/` and invoice addresses and tax regions to `shop/billing/`. Orders link the two.
+outputs:
+  tree:
+    type: data
+    description: Proposed package tree with reader predictions and placement decisions for each flagged concept.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [tree, placements, blocked]
+      properties:
+        tree: {type: array, items: {type: string, minLength: 1}}
+        placements:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [item, predictions, evidence, decision]
+            properties:
+              item: {type: string, minLength: 1}
+              predictions: {type: array, items: {type: string, minLength: 1}}
+              evidence: {type: array, items: {type: string, minLength: 1}}
+              decision: {type: string, minLength: 1}
+        blocked: {type: array, items: {type: string, minLength: 1}}

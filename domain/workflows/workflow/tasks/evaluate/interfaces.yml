@@ -1,3 +1,4 @@
+title: Test interface clarity
 description: Check whether fresh readers can use each part and explain every exit.
 when: A public contract is under review or any part or composition is extracted or revised.
 skills:
@@ -13,7 +14,7 @@ skills:
   - process/independence
   - representation/documentation
   - process/testing
-goal: |-
+instructions: |-
   1. Review every implemented part and the actual composition, including internal parts behind an
      unchanged public API. Use a separate fresh reader for each reading, without tools, prior context
      or expected answers.
@@ -30,5 +31,32 @@ done: |-
   - **Check** Claim independent verification only when readers can use every part and explain every exit without guessing, with fresh successful readings after each revision.
 example: |-
   - **Input** `api/routes/wallets.rs` receives a wallet request with no session and a negative opening balance. Authentication and amount validation can both reject it.
-  - **Action** Show a fresh reader only the composition and public contracts. Record the predicted order and both exits before checking the request tests.
-  - **Result** The reader guessed 400 first. Tests show 401 without a session and 400 for the same body with a session. The contract omits check order. Both exits need a fresh reading after clarification.
+  - **Action** Show one reader the amount validator signature. Give another the composition and public contracts. Record each prediction before checking the request tests.
+  - **Result** The first reader predicts a refusal for a negative balance. The second guesses 400 before authentication. Tests show 401 without a session and 400 for the same body with a session. Clarify check order and repeat the readings.
+outputs:
+  readings:
+    type: data
+    description: Record a separate reading for each part and for the composition, with distinct readers, unaided predictions and verdicts by revision.
+    verify: [review]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [readers, readings, unavailable]
+      properties:
+        readers: {type: integer, minimum: 2}
+        readings:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items:
+            type: object
+            additionalProperties: false
+            required: [part, revision, predictions, corrections, discrepancies, verdict]
+            properties:
+              part: {type: string, pattern: '\S'}
+              revision: {type: string, pattern: '\S'}
+              predictions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              corrections: {type: array, items: {type: string, pattern: '\S'}}
+              discrepancies: {type: array, items: {type: string, pattern: '\S'}}
+              verdict: {type: string, pattern: '\S'}
+        unavailable: {type: array, items: {type: string, pattern: '\S'}}

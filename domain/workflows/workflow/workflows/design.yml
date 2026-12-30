@@ -1,0 +1,104 @@
+description: Implement and verify an intentional change in behavior.
+stages:
+  - name: requirements
+    title: Confirm requirements
+    description: Agree on what should change for users, what must stay the same and how to tell the difference.
+    groups:
+      - name: brief
+        objective: Resolve material questions and pass only observable obligations to the designers.
+        tasks: [describe/requirements]
+        context: project
+        publish: [describe/requirements.brief]
+  - name: blind
+    title: Design independently
+    description: Two designers plan the change from the same brief before looking at the existing code.
+    groups:
+      - name: independent
+        objective: Derive and seal a complete design from the sanitized brief alone.
+        tasks: [design/independent]
+        context: blind
+      - name: primary
+        objective: Confirm domains with the user and freeze the primary model, owners and import rules.
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+        context: blind
+  - name: structure
+    title: Choose a design
+    description: Compare how both designs handle adding and removing the same feature, then choose one.
+    groups:
+      - name: selection
+        objective: Compare both frozen designs on the same addition and removal before choosing owners.
+        tasks: [evaluate/alternatives, design/solution]
+        context: report
+  - name: contracts
+    title: Check the interfaces
+    description: Ask new readers to predict what each function does from its name, inputs and outputs.
+    groups:
+      - name: outline
+        objective: Test the chosen paths and signatures with fresh readers before opening source.
+        tasks: [design/interfaces, evaluate/outline]
+        context: report
+  - name: discovery
+    title: Trace current behavior
+    description: Follow the code to see what it does today, who relies on it and what limits the change.
+    groups:
+      - name: baseline
+        objective: Bound the work and trace the affected callers, constraints, behavior and existing options.
+        tasks: [describe/scope, describe/constraints, describe/dependencies, describe/behavior, describe/alternatives]
+        context: project
+  - name: assessment
+    title: Review the design
+    description: Check why each part exists, which decisions it makes and where a simpler design would work.
+    groups:
+      - name: architecture
+        objective: Trace existing ownership and import directions to requirements.
+        tasks: [evaluate/architecture]
+        context: project
+      - name: concepts
+        objective: Check whether each type or module owns one coherent decision.
+        tasks: [evaluate/concepts]
+        context: project
+      - name: necessity
+        objective: Identify unsupported choices and the guarantees a simpler version must retain.
+        tasks: [evaluate/necessity]
+        context: project
+  - name: solution
+    title: Map the changes
+    description: Decide which parts need to change, how they work together and what users will see.
+    groups:
+      - name: behavior
+        objective: Map changed decisions to parts, dependencies, external resources and observable outcomes.
+        tasks: [design/decomposition, design/extraction, design/dependencies, design/ports, design/behavior]
+        context: project
+  - name: preparation
+    title: Plan the work
+    description: Put tests, rule changes and code edits in order so existing features keep working.
+    groups:
+      - name: plan
+        objective: Order public scenarios, compatibility steps, any policy delta and verifiable edits.
+        tasks: [design/tests, design/migration, design/specification, design/changes]
+        context: project
+  - name: approval
+    title: Get owner approval
+    description: Ask the owner to approve the exact rules and package versions before making any edits.
+    when: policy_changed
+    groups:
+      - name: consent
+        objective: Show the proposed policy and lock changes for owner approval before any edits.
+        tasks: [design/approval]
+        context: report
+  - name: implementation
+    title: Make the changes
+    description: Make the approved changes, update the parts that rely on them and remove outdated code.
+    groups:
+      - name: increment
+        objective: Apply only authorized policy and source changes, migrate callers and retire superseded paths.
+        tasks: [change/specification, change/tests, change/implementation, change/integration, change/removal, change/documentation]
+        context: project
+  - name: verification
+    title: Verify the changes
+    description: Repeat the original checks to confirm the new behavior and catch any unintended changes.
+    groups:
+      - name: acceptance
+        objective: Replay the baseline, verify contracts and policy, and report any unapproved differences.
+        tasks: [evaluate/behavior, evaluate/interfaces, evaluate/compliance, evaluate/boundaries, evaluate/report]
+        context: project

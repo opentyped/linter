@@ -1,29 +1,28 @@
-import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import { useState } from 'react';
 
 import { MarkdownPreview } from '@/_components/markdown';
 import { isSearchResults, Results } from '@/_components/search';
 import {
+  type Assignment,
+  type Brief,
   type CatalogResults,
   catalogSearch,
-  completedAssignments,
   type Document,
-  finished,
   isCatalogResults,
+  isTask,
   matchSummary,
-  previousRunLabel,
-  runAnnotationsLabel,
+  type Run,
   taskInstructions,
 } from '@/_components/studio/model';
-import { Snapshot } from '@/_components/studio/runs';
-import { catalogSave, type Schema } from '@/api/http';
-import { annotationsLink, documentLink, runLink, workflowsLink } from '@/api/routes';
+import { taskId } from '@/_components/studio/workflow';
+import { catalogSave } from '@/api/http';
+import { documentLink, runLink, workflowsLink } from '@/api/routes';
 
 import { docsAppend } from './docs';
-import { type Brief, catalogRead, type Entry, type Submit, workflowAction } from './model';
+import { catalogRead, type Entry, isWorkflow, type Submit } from './model';
 import * as S from './styles';
-import { Archived } from './workflow';
 
 function decode(text: string): unknown {
   try {
@@ -101,62 +100,103 @@ function Matches({ results }: { results: CatalogResults }) {
   );
 }
 
-function ResultDocument({ id }: { id?: string }) {
-  return id ? <a href={documentLink(id)}>Open in Docs</a> : null;
+function RunResult({ run }: { run: Run }) {
+  const count = run.stages.filter((stage) => stage.status === 'complete').length;
+  return (
+    <>
+      <S.Links>
+        <a href={runLink(run.id)}>
+          Open run #{run.id} · {run.name}
+        </a>
+        <strong role="status">
+          {run.status} · {run.mode}
+        </strong>
+      </S.Links>
+      <p>{run.request}</p>
+      <small>
+        {count}/{run.stages.length} stages complete
+      </small>
+      <progress aria-label="Completed stages" max={run.stages.length || 1} value={count} />
+      {run.stages.map((stage) => (
+        <details key={stage.position} open={stage.status === 'active'}>
+          <summary>
+            {stage.position}. {stage.name} · {stage.status}
+          </summary>
+          {stage.assignments.map((item) => (
+            <AssignmentResult key={item.id} item={item} />
+          ))}
+        </details>
+      ))}
+      <a href={runLink(run.id)}>Review assignments, approvals and final changes</a>
+    </>
+  );
 }
 
-type RunBrief = Brief & Schema['RunLinks'] & { parallel?: Schema['Instruction'][] };
+function AssignmentResult({ item }: { item: Assignment }) {
+  return (
+    <S.Row>
+      <strong>
+        {item.name} · {item.status}
+      </strong>
+      <p>
+        Assignment <code>{item.id}</code>
+        {item.agent && ' · ' + item.agent}
+      </p>
+      {item.tasks.map((task) => {
+        const attempt = task.attempts.at(-1);
+        return (
+          <div key={task.position}>
+            {task.position}. {task.alias} · {attempt?.verdict ?? 'pending'}
+            {attempt?.outputs.map((output) => (
+              <p key={output.id}>
+                {output.name} · {output.kind} · Output #{output.id}
+              </p>
+            ))}
+          </div>
+        );
+      })}
+    </S.Row>
+  );
+}
 
-// Parallel work can finish out of order. An archived run has no current item
-// even when its checklist contains unfinished work.
-function Progress({ brief }: { brief: RunBrief }) {
-  const count = brief.checklist.filter(finished).length;
-  const total = brief.checklist.length;
-  const assignments = brief.current
-    ? [{ item: brief.current, action: brief.action }, ...(brief.parallel ?? [])]
-    : [];
+function BriefResult({ brief }: { brief: Brief }) {
   return (
     <>
       <S.Links>
         <a href={runLink(brief.run)}>
-          #{brief.run} · {brief.name} · {brief.mode}
+          Run #{brief.run} · {brief.stage}
         </a>
-        <ResultDocument id={brief.document_id} />
-        {brief.previous_run && (
-          <a href={runLink(brief.previous_run)}>
-            {previousRunLabel}
-            {brief.previous_run}
-          </a>
-        )}
-        <a href={annotationsLink(brief.run)}>{runAnnotationsLabel}</a>
-        <small>
-          {count}/{total} finished
-        </small>
+        <strong>Assignment {brief.assignment}</strong>
       </S.Links>
-      <progress aria-label={completedAssignments} max={total || 1} value={total ? count : 1} />
-      <p>{brief.request}</p>
-      {brief.superseded_by !== undefined ? (
-        <Archived id={brief.superseded_by} />
-      ) : (
-        !brief.current && <Alert severity="success">{brief.action}</Alert>
+      <p>{brief.objective}</p>
+      <strong>
+        {brief.position}. {brief.task.id} · {brief.task.description}
+      </strong>
+      <p>{brief.instruction}</p>
+      {brief.approval && <a href={runLink(brief.run)}>Review proposal in the run</a>}
+      {brief.worktree && (
+        <S.Links>
+          <code>{brief.worktree}</code>
+          <a href={'#/tools/code_search?assignment=' + encodeURIComponent(brief.assignment)}>
+            Search this checkout
+          </a>
+        </S.Links>
       )}
-      {assignments.map(({ item, action }) => (
-        <details key={item.position} open={item === brief.current || item.status === 'blocked'}>
-          <summary>
-            {item.position} · {item.stage} / {item.task.id} · {item.status}
-          </summary>
-          <Alert severity="info">{action}</Alert>
-          <Snapshot item={item} />
-        </details>
+      {!!brief.scope.length && <p>Scope · {brief.scope.join(', ')}</p>}
+      {!!brief.conflicts.length && <p>Conflicts · {brief.conflicts.join(', ')}</p>}
+      {Object.entries(brief.inputs).map(([label, output]) => (
+        <p key={label}>
+          {label} · Output #{output.id} · {output.size} bytes
+        </p>
       ))}
       <details>
-        <summary>Run history</summary>
-        {brief.checklist.map((row) => (
-          <S.Row key={row.position}>
-            {row.position} · {row.task} · {row.status}
-            <p>{row.note}</p>
-          </S.Row>
-        ))}
+        <summary>Request and task instructions</summary>
+        <p>{brief.request}</p>
+        <MarkdownPreview value={taskInstructions(brief.task)} />
+      </details>
+      <details>
+        <summary>Expected outputs</summary>
+        <TextResult text={JSON.stringify(brief.task.outputs, null, 2)} />
       </details>
     </>
   );
@@ -188,7 +228,7 @@ function TextResult({ text }: { text: string }) {
 }
 
 function Definition({ item, saved }: { item: Document; saved: boolean }) {
-  const kind = 'body' in item ? 'skill' : 'steps' in item ? 'workflow' : 'task';
+  const kind = 'body' in item ? 'skill' : 'stages' in item ? 'workflow' : 'task';
   return (
     <>
       <S.Links>
@@ -199,29 +239,35 @@ function Definition({ item, saved }: { item: Document; saved: boolean }) {
         <a href={editors[kind] + item.id}>Open {kind}</a>
       </S.Links>
       {'body' in item ? <MarkdownPreview value={item.body} /> : <p>{item.description}</p>}
-      {'steps' in item &&
-        item.steps.map((step, i) => (
+      {'stages' in item &&
+        item.stages.map((stage, i) => (
           <details key={i} open>
             <summary>
-              {i + 1} · {step.name}
-              {step.parallel && ' · Parallel tasks'}
+              {i + 1} · {stage.name} · {stage.consolidation ?? 'combine'}
             </summary>
-            <ol>
-              {step.tasks.map((task, j) => (
-                <li key={j}>
-                  <a href={editors.task + task}>{task}</a>
-                </li>
-              ))}
-            </ol>
+            {stage.groups.map((group) => (
+              <S.Row key={group.name}>
+                <strong>{group.name}</strong>
+                <p>{group.objective}</p>
+                <ol>
+                  {group.tasks.map((task, j) => (
+                    <li key={j}>
+                      <a href={editors.task + taskId(task)}>{taskId(task)}</a>
+                      {typeof task !== 'string' && ' as ' + task.as}
+                    </li>
+                  ))}
+                </ol>
+              </S.Row>
+            ))}
           </details>
         ))}
-      {'goal' in item && (
+      {isTask(item) && (
         <>
           <MarkdownPreview value={taskInstructions(item)} />
           <p>
             <b>Skills</b> {item.skills.join(', ') || 'None'}
           </p>
-          <p>{item.delegate ? 'Delegate this task' : 'Handle directly'}</p>
+          <p>Outputs · {Object.keys(item.outputs).join(', ')}</p>
         </>
       )}
       <details>
@@ -245,20 +291,12 @@ function catalogResult(name: string, data: unknown, submit: Submit) {
 }
 
 function Appended({ id, result }: { id: string; result: Record<string, unknown> }) {
-  const { workflow_id: run, position, body } = result;
+  const { body } = result;
   return (
     <>
       <S.Links>
-        <strong role="status">
-          {typeof run === 'number' && typeof position === 'number' ? (
-            <a href={runLink(run)}>
-              Run #{run} · Task {position} done
-            </a>
-          ) : (
-            'Appended to ' + id
-          )}
-        </strong>
-        <ResultDocument id={id} />
+        <strong role="status">Appended to {id}</strong>
+        <a href={documentLink(id)}>Open in Docs</a>
       </S.Links>
       {typeof body === 'string' && <MarkdownPreview value={body} />}
       <details>
@@ -269,31 +307,56 @@ function Appended({ id, result }: { id: string; result: Record<string, unknown> 
   );
 }
 
-export function Output({ name, result, submit }: { name: string; result: string; submit: Submit }) {
+type Props = { name: string; result: string; args: Record<string, unknown>; submit: Submit };
+
+function WorkflowResult({
+  data,
+  args,
+  submit,
+}: Pick<Props, 'args' | 'submit'> & { data: Record<string, unknown> }) {
+  const { text, next } = data;
+  if (typeof text === 'string')
+    return (
+      <>
+        <small>Byte offset {typeof args.offset === 'number' ? args.offset : 0}</small>
+        <TextResult text={text} />
+        {typeof next === 'number' && (
+          <Button
+            onClick={() => {
+              submit({ ...args, offset: next });
+            }}
+          >
+            Next page · Byte {next}
+          </Button>
+        )}
+      </>
+    );
+  return (
+    <>
+      {Array.isArray(data.stages) && <RunResult run={data as Run} />}
+      {typeof data.assignment === 'string' && data.task != null && (
+        <BriefResult brief={data as Brief} />
+      )}
+      <details>
+        <summary>Full response</summary>
+        <TextResult text={JSON.stringify(data, null, 2)} />
+      </details>
+    </>
+  );
+}
+
+export function Output({ name, result, submit, args }: Props) {
   const data = decode(result);
+  if (!isWorkflow(name) && (args.assignment || args.directory)) {
+    return <TextResult text={typeof data === 'string' ? data : JSON.stringify(data, null, 2)} />;
+  }
   if (isSearchResults(name, data)) return <Results results={data} />;
   const catalog = catalogResult(name, data, submit);
   if (catalog) return catalog;
-  if (!object(data))
-    return <TextResult text={typeof data === 'string' ? data : JSON.stringify(data, null, 2)} />;
-  if (Array.isArray(data.checklist)) {
-    return (
-      <>
-        <Progress brief={data as RunBrief} />
-        <details>
-          <summary>Full response</summary>
-          <TextResult text={JSON.stringify(data, null, 2)} />
-        </details>
-      </>
-    );
+  if (object(data)) {
+    if (isWorkflow(name)) return <WorkflowResult {...{ data, args, submit }} />;
+    if (name === docsAppend && typeof data.id === 'string')
+      return <Appended id={data.id} result={data} />;
   }
-  if (workflowAction(name) === 'apply' && data.locked === true)
-    return (
-      <Alert severity="success">
-        Specification locked. Verify coverage before marking the task done.
-      </Alert>
-    );
-  if (name === docsAppend && typeof data.id === 'string')
-    return <Appended id={data.id} result={data} />;
-  return <TextResult text={JSON.stringify(data, null, 2)} />;
+  return <TextResult text={typeof data === 'string' ? data : JSON.stringify(data, null, 2)} />;
 }

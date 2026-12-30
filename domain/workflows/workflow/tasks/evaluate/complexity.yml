@@ -1,3 +1,4 @@
+title: Find simpler solutions
 description: Find simpler ways to meet the same requirements.
 when: A review covers difficult operations, maintenance cost or runtime cost.
 skills:
@@ -7,7 +8,7 @@ skills:
   - representation/code
   - process/independence
   - structure/concepts
-goal: |-
+instructions: |-
   1. Give a separate fresh reader only the requirements for each difficult operation. Withhold tools,
      history, code and prior answers. Block if isolation is unavailable.
   2. Record the reader’s simplest sufficient solution before comparing it with the implementation.
@@ -24,3 +25,25 @@ example: |-
   - **Input** `accounts/lookup.ts` returns a nullable row and two flags. A lookup can match zero, one or several accounts.
   - **Action** Give a fresh reader only the three required cases. Record the proposal before tracing the existing lookup and both callers for matches `[]`, `[A]` and `[A, B]`.
   - **Result** The reader proposes `Missing`, `One(A)` and `Ambiguous`. Both callers can drop the branch that handles a missing row marked as a single match. The scan visits the same rows.
+outputs:
+  simplifications:
+    type: data
+    description: Independent alternatives ranked by unnecessary work removed, with equivalent traces and the decision behind each repair.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [alternatives]
+      properties:
+        alternatives:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [operation, original, proposal, traces, savings, correction]
+            properties:
+              operation: {type: string, minLength: 1}
+              original: {type: string, minLength: 1}
+              proposal: {type: string, minLength: 1}
+              traces: {type: array, items: {type: string, minLength: 1}}
+              savings: {type: string, minLength: 1}
+              correction: {type: string, minLength: 1}

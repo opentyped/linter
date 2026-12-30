@@ -1,7 +1,8 @@
+title: Assess design patterns
 description: Decide whether a design pattern simplifies repeated work.
 when: A review covers repeated setup, branching, combinations or coordination.
 skills: [structure/patterns, structure/simplicity, structure/extension, process/review, structure/concepts]
-goal: |-
+instructions: |-
   1. Trace repeated construction, switches, duplicate sequences and tangled interactions to their
      callers and recent changes. Name the recurring problem and the domain concept involved.
   2. Trace the same realistic addition and removal in the current design, a direct operation and a
@@ -15,3 +16,33 @@ example: |-
   - **Input** `checkout/labels.go` and renewals each switch between carriers A and B. Carrier C must support the same label purchase.
   - **Action** Trace shipment 17 on carrier A before adding C and after removing it. Compare both switches, a shared `buyLabel(shipment)` using registered carriers and a separate factory.
   - **Result** Today C needs two switch edits. After both callers adopt `buyLabel`, adding or removing C changes only its file and registration. Shipment 17 still buys one A label. A factory saves no further edits.
+outputs:
+  options:
+    type: data
+    description: Pattern and direct alternatives ranked by work saved on the same addition, removal and existing call.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [problems]
+      properties:
+        problems:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [recurrence, options, recommendation]
+            properties:
+              recurrence: {type: string, minLength: 1}
+              options:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [design, addition, removal, replay, cost]
+                  properties:
+                    design: {type: string, minLength: 1}
+                    addition: {type: array, items: {type: string, minLength: 1}}
+                    removal: {type: array, items: {type: string, minLength: 1}}
+                    replay: {type: string, minLength: 1}
+                    cost: {type: string, minLength: 1}
+              recommendation: {type: string, minLength: 1}

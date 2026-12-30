@@ -1,7 +1,7 @@
-//! Add project-specific outlines to the seeded document catalog.
+//! Add project-specific outlines to the document catalog.
 
 use anyhow::{Result, ensure};
-use error::{Error, Kind};
+use error::Error;
 use std::collections::BTreeSet;
 
 pub(super) const MAX_CHARS: usize = 100_000;
@@ -69,21 +69,8 @@ impl CreateTemplate {
         )
     }
 
-    pub(super) fn legacy_goal() -> Self {
-        Self::outline(
-            "goal",
-            "The project's purpose and boundaries.",
-            "# Goal\n\n## Principles\n\n## Not doing\n",
-            &["Principles", "Not doing"],
-            &[
-                "Name the user and the problem the project solves.",
-                "Keep principles that settle tradeoffs and state which requests are out of scope.",
-            ],
-        )
-    }
-
     pub(super) fn use_case() -> Self {
-        Self::outline(
+        let mut template = Self::outline(
             "use-case",
             "One business or domain requirement and the Goal it serves.",
             "# Title\n\n## What\n\n## How\n\n## Why\n",
@@ -94,7 +81,9 @@ impl CreateTemplate {
                 "Why — Name the promise in the Goal and the cost of breaking it.",
                 "Lead with the outcome. Link detailed rules or concepts instead of copying them.",
             ],
-        )
+        );
+        template.max_chars = Some(900);
+        template
     }
 
     pub(super) fn objective() -> Self {
@@ -136,69 +125,30 @@ impl CreateTemplate {
             ],
         )
     }
-
-    pub(super) fn legacy_concepts() -> Self {
-        let sections = [
-            "1. The concepts",
-            "2. How the smaller make the larger",
-            "3. The order",
-            "4. Main flows",
-            "5. Where cases differ",
-            "Decided",
-        ];
-        Self::outline(
-            "concepts",
-            "Responsibilities, composition, dependency order and design decisions.",
-            &format!("# Concepts\n\n## {}\n", sections.join("\n\n## ")),
-            &sections,
-            &[],
-        )
-    }
-
-    pub(super) fn validate(&self) -> Result<()> {
-        ensure!(
-            self.id.len() <= 64
-                && self.id.starts_with(|c: char| c.is_ascii_alphanumeric())
-                && self.id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')),
-            Kind::InvalidArgument.message("invalid template id")
-        );
-        ensure!(
-            !self.description.trim().is_empty()
-                && self.description.chars().count() <= 1000
-                && !self.description.contains('\0'),
-            Kind::InvalidArgument
-                .message("expected a template description of 1 to 1000 characters")
-        );
-        ensure!(
-            self.max_chars.is_none_or(|n| (1..=MAX_CHARS).contains(&n)),
-            Kind::InvalidArgument.message("max_chars must be between 1 and 100000")
-        );
-        self.validate_rules()?;
-        self.validate_sections()
-    }
-
-    fn validate_rules(&self) -> Result<()> {
-        ensure!(
-            distinct_lines(&self.rules, 1000),
-            Error::invalid_argument(
-                "use up to 100 distinct single-line rules of 1 to 1000 characters each"
-            )
-            .at("rules")
-        );
-        Ok(())
-    }
-
-    fn validate_sections(&self) -> Result<()> {
-        ensure!(
-            distinct_lines(&self.sections, 256),
-            Kind::InvalidArgument
-                .message("expected at most 100 distinct section names of 1 to 256 characters")
-        );
-        Ok(())
-    }
 }
 
-fn distinct_lines(lines: &[String], limit: usize) -> bool {
+pub(super) fn validate_id(id: &str) -> Result<()> {
+    ensure!(
+        id.len() <= 64
+            && id.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')),
+        Error::invalid_argument("invalid template id").at("id")
+    );
+    Ok(())
+}
+
+pub(super) fn validate_rules(rules: &[String]) -> Result<()> {
+    ensure!(
+        distinct_lines(rules, 1000),
+        Error::invalid_argument(
+            "use up to 100 distinct single-line rules of 1 to 1000 characters each"
+        )
+        .at("rules")
+    );
+    Ok(())
+}
+
+pub(super) fn distinct_lines(lines: &[String], limit: usize) -> bool {
     let mut seen = BTreeSet::new();
     lines.len() <= 100
         && lines.iter().all(|line| {

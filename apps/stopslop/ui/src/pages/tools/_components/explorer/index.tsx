@@ -1,47 +1,21 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { Loading, type LoadingLabel, progress } from '@/_components/loading';
 import { PathInput } from '@/_components/path';
 import { targetText, toolIssue, toolPaths } from '@/_components/path/model';
-import { code, type Go, type Mode, type Page, type Query, read } from '@/api/code';
+import { code, type Go, type Mode, type Page, type Query } from '@/api/code';
 import { toolLabel } from '@/api/tools';
 
+import { Checkout, readPage } from './checkout';
 import { Location } from './location';
-import { Options, queryIssue, SymbolKind } from './options';
+import { formQuery, Options, queryIssue, SymbolKind } from './options';
 import { Results, targetLimit } from './results';
 import * as S from './styles';
 
 export { isCode, toolOrder } from '@/api/code';
-
-function number(data: FormData, key: string) {
-  const value = data.get(key);
-  return value ? Number(value) : undefined;
-}
-
-function formQuery(mode: Mode, data: FormData): Query {
-  const text = (name: string) => {
-    const value = data.get(name);
-    return typeof value === 'string' ? value.trim() : '';
-  };
-  if (mode === code.search)
-    return {
-      mode,
-      query: text('query'),
-      within: text('within') || undefined,
-      limit: number(data, 'limit'),
-    };
-  const targets = toolPaths(text('targets'), true);
-  const depth = number(data, 'depth');
-  if (mode === code.outline) return { mode, targets, depth, kind: text('kind') || undefined };
-  if (mode === code.expand) {
-    const context = number(data, 'context');
-    if (context !== undefined) return { mode, targets, context };
-  }
-  return { mode, targets, depth };
-}
 
 type FormProps = {
   previous?: Query;
@@ -59,6 +33,22 @@ function Paths({ mode, initial }: { mode: Mode; initial: string }) {
   const targets = mode !== code.search;
   const kind = mode === code.expand || mode === code.impact ? 'file' : 'either';
   const paths = toolPaths(value, targets);
+  const assignment = useContext(Checkout);
+  if (assignment)
+    return (
+      <TextField
+        name={targets ? 'targets' : 'within'}
+        size="small"
+        label={targets ? 'Targets in checkout' : 'Limit to'}
+        required={targets}
+        multiline={targets}
+        placeholder={targets ? 'One path or symbol per line' : 'Entire checkout'}
+        value={value}
+        onChange={(event) => {
+          edit(event.target.value);
+        }}
+      />
+    );
   return (
     <PathInput
       name={targets ? 'targets' : 'within'}
@@ -210,10 +200,10 @@ function entry() {
   return { state, url: window.location.href };
 }
 
-async function restoreList(query?: Query) {
+async function restoreList(assignment?: string, query?: Query) {
   if (!query) return;
   try {
-    return await read(query);
+    return await readPage(assignment, query);
   } catch (reason) {
     return `Could not restore the results list: ${String(reason)}`;
   }
@@ -222,6 +212,7 @@ async function restoreList(query?: Query) {
 type Visit = { page: Page; list?: Page; form?: Query };
 
 function useHistory(mode: Mode, saved?: Bookmark) {
+  const assignment = useContext(Checkout);
   const [pages, setPages] = useState<Visit[]>([]);
   const [error, fail] = useState('');
   const [pending, setPending] = useState<Query>();
@@ -250,7 +241,10 @@ function useHistory(mode: Mode, saved?: Bookmark) {
     const previous = restore?.starts
       ? { query, starts: restore.starts, result: { files: [] } }
       : pages.at(-1)?.page;
-    void Promise.all([read(query, previous), restoreList(restore?.list)]).then(
+    void Promise.all([
+      readPage(assignment, query, previous),
+      restoreList(assignment, restore?.list),
+    ]).then(
       ([page, list]) => {
         if (id !== ticket.current) return;
         setPending(undefined);
@@ -338,7 +332,15 @@ function useExplorer(mode: Mode) {
   return { history, page, list, selected, select, toggle, saved };
 }
 
-export function Explorer({ mode }: { mode: Mode }) {
+export function Explorer({ mode, assignment }: { mode: Mode; assignment?: string }) {
+  return (
+    <Checkout.Provider value={assignment}>
+      <Browser mode={mode} />
+    </Checkout.Provider>
+  );
+}
+
+function Browser({ mode }: { mode: Mode }) {
   const { history, page, list, selected, select, toggle, saved } = useExplorer(mode);
   const { pages, pending, error, go, back, opening, retry } = history;
   const previous = pages.at(-1)?.form;

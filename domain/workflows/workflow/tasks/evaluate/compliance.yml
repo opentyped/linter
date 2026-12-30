@@ -1,7 +1,8 @@
+title: Verify compliance with rules
 description: Verify rule coverage and whether the project passes its checks.
 when: Setup, a policy change or an implementation increment needs verification.
 skills: [process/conventions, process/compliance, process/testing, structure/modules]
-goal: |-
+instructions: |-
   1. Run applicable builds, tests, language and architecture checks. Verify which rules ran, their
      settings, scope and results. Check spec formatting without rewriting, lock validity, exclusions
      and CI coverage.
@@ -12,13 +13,63 @@ goal: |-
   3. Check all project documents for staleness and template violations. List each affected ID,
      changed paths and cause. Leave repairs to change tasks. If edits are out of scope, propose exact
      corrections only.
-  4. For setup, verify the agreed goal is current, `stopslop/stopslop.spec` matches the approved
-     proposal and its lock is valid in `stopslop/stopslop.db`. Check the effective untracked file
+  4. For setup, verify the agreed goal is current, `.stopslop/stopslop.spec` matches the approved
+     proposal and `.stopslop/stopslop.lock` pins the same policy. Check the effective untracked file
      limit and coverage of source, tests and existing CI jobs.
+  5. When adopting an existing project, copy each outstanding finding on an unchanged
+     file into `baseline` with its exact rule, path and message. Report this as an
+     open baseline. Include the names of all skipped program rules in `skipped`.
+     New violations, execution errors and invalid documents block completion.
 done: |-
   - **Deliverable** Report checks, scope, results and gaps by required group. Separate baseline findings, new violations, skipped or unavailable checks and execution errors.
   - **Check** Distinguish active enforcement from clean code. Missing policies or checks cannot pass. Outstanding findings prevent a clean verdict. Block full completion on any stale document or template violation.
 example: |-
-  - **Input** `stopslop/stopslop.spec` permits HTTP requests only in `api/`. A setup check reports zero violations.
+  - **Input** `.stopslop/stopslop.spec` permits HTTP requests only in `api/`. A setup check reports zero violations.
   - **Action** Compare the same request in `api/pay.ts` and `ui/pay.ts`. Inspect which files the rule covers and review document freshness across the project.
   - **Result** Both files report zero violations. The expected violation in `ui/pay.ts` is missing because the rule skips `ui/`. The change to `api/pay.ts` also left `billing` stale. Full completion is blocked.
+outputs:
+  enforcement:
+    type: data
+    description: Active rule groups and gaps, baseline and new violations, execution failures and stale or invalid documents.
+    verify: [architecture]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [groups, baseline, violations, skipped, errors, documents]
+      properties:
+        groups:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [group, scope, checks, results, gaps]
+            properties:
+              group: {type: string, minLength: 1}
+              scope: {type: array, items: {type: string, minLength: 1}}
+              checks: {type: array, minItems: 1, items: {type: string, minLength: 1}}
+              results: {type: array, minItems: 1, items: {type: string, minLength: 1}}
+              gaps: {type: array, items: {type: string, minLength: 1}}
+        baseline:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [rule, path, message]
+            properties:
+              rule: {type: string, minLength: 1}
+              path: {type: string, minLength: 1}
+              message: {type: string, minLength: 1}
+        violations: {type: array, items: {type: string, minLength: 1}}
+        skipped: {type: array, items: {type: string, minLength: 1}}
+        errors: {type: array, items: {type: string, minLength: 1}}
+        documents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, paths, cause]
+            properties:
+              id: {type: string, minLength: 1}
+              paths: {type: array, items: {type: string, minLength: 1}}
+              cause: {type: string, minLength: 1}

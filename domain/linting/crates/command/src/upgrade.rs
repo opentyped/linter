@@ -8,12 +8,8 @@ use arch::{Arch, catalog::Catalog};
 use download::Cache;
 use spec::{Module, Spec};
 
-/// Migrate legacy project files first. On an existing project, update matching release URLs and pins.
+/// Update matching release URLs and pins.
 pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
-    let moved = arch::upgrade(directory)?;
-    if moved {
-        return Ok("Moved the project to stopslop/. Review stopslop.spec and run `stopslop lock` if needed. Then run `stopslop upgrade` to update release modules.".into());
-    }
     let arch = Arch::open(directory, cache)?;
     arch.locked()?.map_err(arch::NoLock::failure)?;
     let catalog = Catalog::released()?;

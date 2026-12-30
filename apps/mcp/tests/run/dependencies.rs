@@ -26,7 +26,7 @@ layer "models" "models" {{ uses "db" }}
 layer "reports" "reports" {{ uses "rates" }}
 "#
     );
-    write(place.join("stopslop/stopslop.spec"), spec)?;
+    write(place.join(".stopslop/stopslop.spec"), spec)?;
     lock(&place)?;
     for dir in ["db", "rates", "models", "reports"] {
         create_dir_all(place.join(dir))?;
@@ -65,7 +65,7 @@ fn directory_and_file_filters_exclude_unrelated_edges() -> Result<()> {
 #[test]
 fn a_forbidden_import_reports_its_line_until_fixed() -> Result<()> {
     let place = project("dependencies-uses")?;
-    write(place.join("stopslop/stopslop.accepted"), "malformed {")?;
+    write(place.join(".stopslop/stopslop.accepted"), "malformed {")?;
     let mut agent = Agent::at(&place)?;
     let args = json!({"path":WALLET});
     let source = place.join(WALLET);
@@ -146,7 +146,7 @@ fn lock(place: &Path) -> Result<()> {
 #[test]
 fn later_sibling_is_reported_at_the_uses_line() -> Result<()> {
     let place = project("dependencies-order")?;
-    let spec = place.join("stopslop/stopslop.spec");
+    let spec = place.join(".stopslop/stopslop.spec");
     let text = std::fs::read_to_string(&spec)?;
     write(spec, text.replace(r#"uses "db""#, r#"uses "reports""#))?;
     lock(&place)?;
@@ -171,7 +171,7 @@ fn missing_spec_points_to_the_setup_run_even_after_other_work_started() -> Resul
     let error: Value = serde_json::from_str(&text)?;
     assert_eq!(error["kind"], "not_found");
     assert_eq!(error["reason"], "missing_spec");
-    assert_eq!(error["details"]["metadata"]["run"], setup["run"].to_string());
+    assert_eq!(error["details"]["metadata"]["run"], setup["id"].to_string());
     assert!(text.contains("workflow_status"), "{text}");
     Ok(())
 }

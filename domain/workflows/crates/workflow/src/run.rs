@@ -1,274 +1,381 @@
-//! A run freezes its instructions. The position identifies a task occurrence, even in a repeated stage.
-mod links;
-use links::RunLinks;
-#[cfg(test)]
-mod tests;
-
+//! Read models for a run. Large bodies stay behind output references.
 use crate::{
-    Catalog, Item, Progress, Update, Workflow,
-    definition::NOT_BLANK,
-    design,
-    instruction::scope,
-    refusals::Refusal,
-    setup::{APPLY, APPROVAL, PROPOSAL, is_setup},
-    stage,
+    Artifact, Catalog, Consolidation, Context, StageHeading, Workflow, builtin, stage::COORDINATOR,
 };
-use ::error::Error;
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result};
+use error::Error;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
+use std::collections::BTreeSet;
 
-/// A durable checklist for one user request.
-#[derive(Serialize, Deserialize, utoipa::ToSchema)]
-#[schema(as = Checklist)]
-pub struct Run {
-    /// Repository-local run number.
-    pub id: i64,
-    /// Source workflow.
-    pub name: String,
-    /// User intent and scope.
-    pub request: String,
-    /// Full, review or plan.
+pub(crate) const SUPERSEDED: &str = "superseded";
+
+/// Frozen, reachable definitions. Local edits affect subsequent runs only.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Frozen {
+    pub catalog: Catalog,
     pub mode: String,
-    /// Connections to other runs and the working document.
-    #[serde(flatten, default)]
-    pub links: RunLinks,
-    /// Positions eligible for progress at the time of this response.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub ready: Vec<usize>,
-    /// Original spec before setup, to detect conflicting writes.
-    #[schema(required)]
-    pub(crate) baseline: Option<String>,
-    /// Frozen assignments and their outcomes.
-    pub items: Vec<Item>,
-    /// Optional next workflow suggested by current project history.
-    #[serde(skip)]
-    pub next_workflow: Option<String>,
+    pub previous_run: Option<i64>,
+    pub templates: Value,
+}
+
+impl Frozen {
+    pub(crate) fn new(
+        mut catalog: Catalog,
+        flow: Workflow,
+        mode: String,
+        previous_run: Option<i64>,
+        templates: Value,
+    ) -> Self {
+        let mut tasks = flow.stages.iter().flat_map(crate::Stage::tasks).collect::<BTreeSet<_>>();
+        tasks.insert(builtin::CONSOLIDATE);
+        catalog.tasks.retain(|task| tasks.contains(task.id.as_str()));
+        let skills: BTreeSet<_> =
+            catalog.tasks.iter().flat_map(|task| task.skills.iter()).collect();
+        catalog.skills.retain(|skill| skills.contains(&skill.id));
+        catalog.workflows = vec![flow];
+        catalog.origins.clear();
+        Self { catalog, mode, previous_run, templates }
+    }
+
+    pub(crate) fn template(&self, id: &str) -> Result<&Value> {
+        self.templates
+            .as_array()
+            .and_then(|list| list.iter().find(|t| t["id"] == id))
+            .context("missing frozen template")
+    }
+
+    pub(crate) fn group(&self, stage: &StageState, item: &Assignment) -> Result<&crate::Group> {
+        self.flow()?
+            .stages
+            .get(stage.position - 1)
+            .and_then(|s| s.groups.iter().find(|g| g.name == item.name))
+            .context("missing group in frozen workflow")
+    }
+
+    pub(crate) fn flow(&self) -> Result<&Workflow> {
+        self.catalog.workflows.first().context("missing frozen workflow")
+    }
+}
+
+/// The same run identity and state appear in both the history and its detail view.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct RunHeader {
+    /// Project-local positive ID.
+    pub id: i64,
+    /// Workflow ID.
+    pub name: String,
+    /// User request.
+    pub request: String,
+    /// Full, plan or review.
+    pub mode: String,
+    /// State of execution.
+    pub status: String,
+    /// Milliseconds since the Unix epoch.
+    pub started_at: i64,
+    /// Completion time.
+    pub ended_at: Option<i64>,
+}
+
+/// A compact entry in the workflow history.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct RunSummary {
+    /// Identity, request and current status.
+    #[serde(flatten)]
+    pub header: RunHeader,
+    /// Current or most recently completed stage.
+    pub stage: String,
+    /// Completed stages.
+    pub completed: usize,
+    /// Total number of stages.
+    pub total: usize,
+}
+
+/// Workflow history and the current set of delegable groups.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct Run {
+    /// Identity, request and current status.
+    #[serde(flatten)]
+    pub header: RunHeader,
+    /// Earlier run when restarting from revised requirements.
+    pub previous_run: Option<i64>,
+    /// Original Git snapshot, including local edits.
+    pub baseline: String,
+    /// Ordered stages, including queued stages.
+    pub stages: Vec<StageState>,
 }
 
 impl Run {
-    pub(crate) fn start(
-        catalog: &Catalog,
-        name: &str,
-        request: String,
-        mode: String,
-    ) -> Result<Self> {
-        let flow = workflow(catalog, name, &request)?;
-        let items = catalog.checklist(flow, &mode, None)?;
-        ensure!(
-            !items.is_empty(),
-            Error::failed_precondition(format!("no assignments for {mode} mode"))
-        );
-        Ok(Self {
-            id: 0,
-            links: RunLinks::default(),
-            baseline: None,
-            ready: Vec::new(),
-            name: name.into(),
-            request,
-            mode,
-            items,
-            next_workflow: None,
+    pub(crate) fn current(&self) -> Result<&StageState> {
+        self.stages.iter().find(|stage| stage.status == "active").with_context(|| {
+            Error::failed_precondition(format!(
+                "run {} is {} with no active stage",
+                self.header.id, self.header.status
+            ))
         })
     }
 
-    /// First item without a final outcome.
-    #[must_use]
-    pub fn current(&self) -> Option<&Item> {
-        self.links.superseded_by.is_none().then_some(())?;
-        self.items.iter().find(|i| i.unfinished())
+    pub(crate) fn assignment_range(&self, id: &str) -> Result<(&str, &str)> {
+        let (stage, group) = self
+            .stages
+            .iter()
+            .find_map(|s| Some((s, s.assignments.iter().find(|a| a.id == id)?)))
+            .context(Error::not_found("unknown assignment in run"))?;
+        let head = group
+            .checkpoint
+            .snapshot
+            .as_deref()
+            .context(Error::failed_precondition("assignment has no snapshot yet"))?;
+        Ok((&stage.baseline, head))
     }
 
-    pub(crate) fn mark(
-        &mut self,
-        position: usize,
-        update: Update<'_>,
-        note: String,
-        verify: impl FnOnce(&Self, &str) -> Result<()>,
-    ) -> Result<()> {
-        self.links.check(update)?;
-        let current = self.at_position(position)?;
-        let status = current.validate(update, &note)?;
-        match update {
-            Update::Approve => self.require_approval(position)?,
-            Update::LocalMark(_) if self.awaiting_approval() && status == Progress::Done => (),
-            _ => current.authorize(self.id, &self.name, status).map_err(Error::from)?,
-        }
-        if (is_setup(&self.name) || self.name == design::SCOPE) && status == Progress::Done {
-            verify(self, &note)?;
-        }
-        self.items[position - 1].record(status.as_ref(), note);
-        Ok(())
+    pub(crate) fn stage_range(&self, position: usize) -> Result<(&str, &str)> {
+        let stage = self
+            .stages
+            .iter()
+            .find(|s| s.position == position)
+            .context(Error::not_found("unknown stage"))?;
+        let result = stage
+            .snapshot
+            .as_deref()
+            .context(Error::failed_precondition("consolidate the stage first"))?;
+        Ok((&stage.baseline, result))
     }
 
-    fn at_position(&self, position: usize) -> Result<&Item> {
-        let current =
-            self.current().with_context(|| Error::from(Refusal::RunComplete { run: self.id }))?;
-        ensure!(
-            stage::ready(&self.items, Some(current)).contains(&position),
-            Error::from(Refusal::StalePosition {
-                run: self.id,
-                expected: current.position,
-                position
-            })
+    pub(crate) fn can_restart(&self) -> Result<()> {
+        anyhow::ensure!(
+            self.header.status != SUPERSEDED,
+            Error::failed_precondition("restart the latest revision of this run")
         );
-        Ok(&self.items[position - 1])
-    }
-
-    /// Whether this position requires a user decision.
-    #[must_use]
-    pub fn awaiting_approval(&self) -> bool {
-        self.current().is_some_and(|i| i.task.id == APPROVAL)
-    }
-
-    /// Check the position before prompting and again under the write lock.
-    ///
-    /// # Errors
-    /// The assignment changed or does not require approval.
-    pub fn require_approval(&self, position: usize) -> Result<()> {
-        ensure!(
-            self.current()
-                .is_some_and(|item| item.task.id == APPROVAL && item.position == position),
-            Error::failed_precondition("no pending approval at that position")
+        anyhow::ensure!(
+            self.header.status != "active"
+                || self.current()?.assignments.iter().any(|a| a.status == "blocked"),
+            Error::failed_precondition("complete or block the earlier run before restarting")
         );
         Ok(())
     }
 
-    pub(crate) fn can_create_spec(&self) -> bool {
-        self.links.superseded_by.is_none()
-            && self.baseline.is_none()
-            && self.mode == "full"
-            && self.items.iter().any(|item| {
-                item.operation.as_deref() == Some("apply")
-                    && !matches!(item.status.as_str(), "done" | "skipped")
-            })
+    pub(crate) fn result(&self) -> Result<&str> {
+        self.stages
+            .last()
+            .and_then(|stage| stage.snapshot.as_deref())
+            .context(Error::failed_precondition("finish all stages before applying the run"))
+    }
+}
+
+/// The common input and the sole integrated output of a stage.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct StageState {
+    /// One-based stage number.
+    pub position: usize,
+    /// Stable name.
+    pub name: String,
+    /// Display text when the run started.
+    #[serde(flatten)]
+    pub heading: StageHeading,
+    /// Queued, active, complete or unchanged when the policy needed no approval.
+    pub status: String,
+    /// Expected method of reconciliation.
+    pub consolidation: Consolidation,
+    /// Common starting snapshot.
+    pub baseline: String,
+    /// Accepted output snapshot.
+    pub snapshot: Option<String>,
+    /// Groups and their coordinator, ordered as in the definition.
+    pub assignments: Vec<Assignment>,
+    #[serde(skip)]
+    pub(crate) id: i64,
+}
+
+impl StageState {
+    pub(crate) fn owner_consent(&self) -> Option<(&Assignment, &Artifact)> {
+        self.contributions().find_map(|owner| {
+            let task = owner.tasks.first().filter(|task| task.task == builtin::APPROVAL)?;
+            let consent = task.accepted()?.outputs.iter().find(|a| a.name == "consent")?;
+            Some((owner, consent))
+        })
     }
 
-    pub(crate) fn approved(&self) -> Result<&str> {
-        ensure!(
-            is_setup(&self.name) && self.current().is_some_and(|i| i.task.id == APPLY),
-            Error::failed_precondition("apply only at the setup change/specification task")
-        );
-        let done = |id: &str| self.items.iter().find(|i| i.task.id == id && i.status == "done");
-        ensure!(done(APPROVAL).is_some(), Error::failed_precondition("approval required"));
-        Ok(done(PROPOSAL)
-            .context(Error::failed_precondition("missing spec proposal"))?
-            .note
-            .as_str())
+    pub(crate) fn visible_to<'a>(
+        &'a self,
+        reader: &'a Assignment,
+    ) -> impl Iterator<Item = &'a Assignment> {
+        let own_stage = self.assignments.iter().any(|g| g.id == reader.id);
+        self.assignments.iter().filter(move |g| {
+            if own_stage { reader.coordinator() || g.id == reader.id } else { self.includes(g) }
+        })
     }
 
-    /// Ordinary progress allowed at this position, before checking evidence and files.
-    /// A human approval is a separate action.
-    #[must_use]
-    pub fn marks(&self) -> Vec<Progress> {
-        let Some(item) = self.current() else { return Vec::new() };
-        item.allowed(self.id, &self.name)
+    pub(crate) fn includes(&self, group: &Assignment) -> bool {
+        let selection = self
+            .assignments
+            .iter()
+            .find(|a| a.coordinator())
+            .and_then(|a| a.checkpoint.selected.as_ref());
+        group.coordinator() || selection.is_none_or(|name| name == &group.name)
     }
 
-    /// Keep evidence sealed in every read model until the primary design is fixed.
-    pub(super) fn handoff(mut self) -> Self {
-        self.ready = stage::ready(&self.items, self.current());
-        let sealed = stage::sealed(&self.items);
-        if sealed && self.links.superseded_by.is_none() {
-            self.links.previous_run = None;
+    pub(crate) fn contributions(&self) -> impl DoubleEndedIterator<Item = &Assignment> {
+        self.assignments.iter().filter(|group| !group.coordinator() && self.includes(group))
+    }
+
+    pub(crate) fn assignment(&self, id: &str) -> Result<&Assignment> {
+        self.assignments
+            .iter()
+            .find(|a| a.id == id)
+            .context(Error::not_found("unknown assignment in current stage"))
+    }
+}
+
+/// Work assigned to the delegate, frozen when the run starts.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct Mandate {
+    /// What this assignment contributes.
+    pub objective: String,
+    /// Available context.
+    pub context: Context,
+    /// Allowed changes.
+    pub scope: Vec<String>,
+}
+
+/// Immutable snapshot and the progress of a merge or selection.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct Checkpoint {
+    /// Last retained checkpoint.
+    pub snapshot: Option<String>,
+    /// Alternative selected for comparison.
+    pub selected: Option<String>,
+    #[serde(skip)]
+    pub(crate) integrated: usize,
+}
+
+/// A single agent's ordered tasks.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct Assignment {
+    /// Unique assignment key.
+    pub id: String,
+    /// Local group name.
+    pub name: String,
+    /// Group or coordinator.
+    pub role: String,
+    /// What the frozen definition permits.
+    #[serde(flatten)]
+    pub mandate: Mandate,
+    /// Assigned agent, if claimed.
+    pub agent: Option<String>,
+    /// Waiting, ready, active, blocked, conflict or complete.
+    pub status: String,
+    /// The latest accepted state of work.
+    #[serde(flatten)]
+    pub checkpoint: Checkpoint,
+    /// Path to a live checkout, when this group needs one.
+    pub worktree: Option<String>,
+    /// Task evidence and attempts, in order.
+    pub tasks: Vec<TaskState>,
+}
+
+impl Assignment {
+    pub(crate) fn coordinator(&self) -> bool {
+        self.name == COORDINATOR
+    }
+    pub(crate) fn pending(&self) -> Result<&TaskState> {
+        self.tasks
+            .iter()
+            .find(|task| !task.passed())
+            .context(Error::failed_precondition("all tasks in this assignment are complete"))
+    }
+}
+
+/// Attempts for one task occurrence. Positions restart in each assignment.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct TaskState {
+    /// One-based position.
+    pub position: usize,
+    /// Task ID.
+    pub task: String,
+    /// Display name from the frozen task.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Occurrence name.
+    pub alias: String,
+    /// All attempts in chronological order.
+    pub attempts: Vec<Submission>,
+}
+
+impl TaskState {
+    pub(crate) fn passed(&self) -> bool {
+        self.accepted().is_some()
+    }
+
+    pub(crate) fn omissions(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.accepted()
+            .and_then(|a| a.verification["omitted"].as_object())
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, reason)| Some((name.as_str(), reason.as_str()?)))
+    }
+
+    pub(crate) fn accepted(&self) -> Option<&Submission> {
+        self.attempts.last().filter(|attempt| attempt.verdict == "passed")
+    }
+}
+
+/// Recorded verification of one attempt.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct Submission {
+    /// Attempt ID.
+    pub id: i64,
+    /// Time of submission.
+    pub at: i64,
+    /// Passed, rejected or blocked.
+    pub verdict: String,
+    /// Checks, exclusions and small diagnostics.
+    pub verification: Value,
+    /// References to the submitted data and changes.
+    pub outputs: Vec<Artifact>,
+}
+
+pub(crate) struct Evidence {
+    pub artifacts: Vec<Artifact>,
+    pub verification: Value,
+    pub snapshot: String,
+    pub proposal: Option<snapshots::Proposal>,
+}
+
+impl StageState {
+    pub(crate) fn checkout_id<'a>(
+        &'a self,
+        item: &'a Assignment,
+        frozen: &Frozen,
+    ) -> Result<Option<&'a str>> {
+        if item.writable(self, frozen)? {
+            return Ok(Some(&item.id));
         }
-        // Discovery uses the stored baseline for its evidence digest, never as a public spec.
-        if self.name == design::DISCOVERY {
-            self.baseline = None;
+        if item.mandate.context != Context::Project {
+            return Ok(None);
         }
-        for &position in &self.ready {
-            let item = &mut self.items[position - 1];
-            if self.links.document_id.is_some() {
-                crate::discovery::add_instructions(&self.name, &self.mode, &mut item.task);
+        self.first_reader(frozen).map(Some)
+    }
+
+    fn first_reader(&self, frozen: &Frozen) -> Result<&str> {
+        for reader in self.assignments.iter().filter(|a| a.mandate.context == Context::Project) {
+            if !reader.writable(self, frozen)? {
+                return Ok(&reader.id);
             }
-            if item.parallel {
-                item.marks = item.allowed(self.id, &self.name);
-            }
         }
-        self.items.iter_mut().for_each(|item| item.restrict(sealed));
-        self
-    }
-
-    /// Summarize progress and provide the complete instructions for every ready task.
-    #[must_use]
-    pub fn brief(&self) -> Value {
-        let mut answer = json!(self.links);
-        answer["run"] = self.id.into();
-        answer["name"] = json!(self.name);
-        answer["request"] = json!(self.request);
-        answer["mode"] = json!(self.mode);
-        answer["ready"] = json!(self.ready);
-        answer["checklist"] = self.items.iter().map(Item::summary).collect();
-        if let Some(item) = self.current() {
-            self.pending(item, &mut answer);
-        } else {
-            completed(&mut answer, &self.links, self.next_workflow.as_deref());
-        }
-        answer
-    }
-
-    fn pending(&self, item: &Item, answer: &mut Value) {
-        answer["current"] = json!(item);
-        answer["action"] = item.action(&self.name).into();
-        answer["scope"] = scope(&self.name, &self.mode).into();
-        if self.ready.len() > 1 {
-            answer["parallel"] = self
-                .ready
-                .iter()
-                .skip(1)
-                .map(|pos| {
-                    let item = &self.items[*pos - 1];
-                    json!({"item": item, "action":item.action(&self.name)})
-                })
-                .collect();
-        }
-        if self.awaiting_approval() {
-            answer["next"] =
-                format!("stopslop workflow approve {} {}", self.id, item.position).into();
-            answer["marks"] = json!(self.marks());
-        } else {
-            answer["next"] = json!({"tool":"workflow_mark","run":self.id,"position":item.position,
-            "statuses":self.marks(),"note":"record evidence, reason to skip, or missing input"});
-        }
+        anyhow::bail!("missing reader for a shared checkout")
     }
 }
 
-fn completed(answer: &mut Value, links: &RunLinks, next: Option<&str>) {
-    answer["current"] = Value::Null;
-    let message = if links.superseded_by.is_some() {
-        "Read only. Continue in the replacement run."
-    } else if let Some(name) = next {
-        let (action, request) = recommendation(name);
-        answer["next"] = json!({"tool":"workflow_start", "name":name, "request":request});
-        action
-    } else {
-        "Complete. Report outcomes, skipped work and remaining risks to the user."
-    };
-    answer["action"] = message.into();
-}
-
-fn recommendation(name: &str) -> (&'static str, &'static str) {
-    match name {
-        design::SCOPE => (
-            "Complete. A scope review is due. Offer to compare the cost of each feature with the current business Goal.",
-            "Review every package and feature against today's Goal. Ask the owner about possible cuts and update only approved guidance.",
-        ),
-        _ => (
-            "Complete. A package review is due. Offer to inspect all domains against the Goal.",
-            "Check every signature in every domain and package against the Goal. Annotate misplaced std and external operations, group by domain and concept, then recommend owners.",
-        ),
+impl Assignment {
+    pub(crate) fn writable(&self, current: &StageState, frozen: &Frozen) -> Result<bool> {
+        if self.coordinator() {
+            return Ok(current.assignments.iter().any(|a| {
+                !a.coordinator()
+                    && a.checkpoint.snapshot.as_ref().is_some_and(|s| s != &current.baseline)
+            }));
+        }
+        let group = frozen.group(current, self)?;
+        Ok(group.writable(&frozen.catalog.tasks))
     }
-}
-
-fn workflow<'a>(catalog: &'a Catalog, name: &str, request: &str) -> Result<&'a Workflow> {
-    let flow = catalog
-        .workflows
-        .iter()
-        .find(|w| w.id == name)
-        .context(Error::not_found("unknown workflow, list workflows first"))?;
-    ensure!(
-        !request.trim().is_empty(),
-        Error::invalid_argument("describe the request and scope").field("request", NOT_BLANK)
-    );
-    Ok(flow)
 }

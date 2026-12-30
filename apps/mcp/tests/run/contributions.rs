@@ -1,119 +1,146 @@
-use super::{Agent, CONSOLIDATE, DECISION, made};
+//! Parallel work over independent stdio connections, from claim to the owner's review.
+use super::{Agent, checkout, handoff, item, made, task};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
-use std::{sync::Barrier, thread};
+use std::{fs, path::Path, process::Command, sync::Barrier, thread};
 
-const ARCHITECTURE: &str = "bank.py owns both pay and save.";
-const TESTS: &str = "No test checks the amount passed to save.";
-const REVIEW: &str = "Decision: Keep the existing payment boundary.\n\
-                      Action: Verified the missing amount check.\n\
-                      Next: Identify the affected callers.";
-const SCOPE: &str = "Only pay calls save in bank.py.";
-
-fn review(agent: &mut Agent) -> Result<Value> {
-    let flow = json!({"id":"audit","description":"Review payments","steps":[
-        {"name":"review","parallel":true,"tasks":["evaluate/architecture","evaluate/tests"]},
-        {"name":"scope","tasks":["describe/scope"]}
-    ]});
-    agent.reply("catalog_save", &json!({"item":flow}))?;
-    let brief = agent.reply("workflow_start", &json!({"name":"audit","request":"Review pay."}))?;
-    assert_eq!(brief["ready"], json!([1, 2]));
-    assert_eq!(brief["current"]["task"]["id"], "evaluate/architecture");
-    assert_eq!(brief["parallel"][0]["item"]["task"]["id"], "evaluate/tests");
-    Ok(brief)
+pub(super) fn parallel(agent: &mut Agent) -> Result<Value> {
+    let outputs = json!({
+        "files":{"type":"patch","description":"Corrected payment files."},
+        "reason":{"type":"data","description":"Reason for change.",
+                  "schema":{"type":"string","minLength":1}}
+    });
+    let patch = task("change/payment", &outputs);
+    agent.reply("catalog_save", &json!({"item":patch}))?;
+    agent.start_flow(&json!([{"name":"fix","groups":[
+        {"name":"bank","objective":"Update pay.","tasks":["change/payment"],
+         "scope":["bank.py",".stopslop/documents/**"]},
+        {"name":"fees","objective":"Create a fee schedule.","tasks":["change/payment"],
+         "scope":["fees.py"]}
+    ]}]))
 }
 
-fn submission(run: &Value, position: usize, body: &str) -> Value {
-    json!({"workflow_id":run,"position":position,"body":body})
+pub(super) fn submission(id: &Value, reason: &str) -> Value {
+    json!({"assignment":id,"position":1,"outputs":{"reason":reason}})
 }
 
-fn check_submissions(agent: &mut Agent, brief: &Value) -> Result<()> {
-    let status = agent.reply("workflow_status", &json!({"run":brief["run"]}))?;
-    assert_eq!(status["ready"], json!([3]));
-    assert_eq!(status["current"]["task"]["id"], CONSOLIDATE);
-    let doc = agent.reply("docs_read", &json!({"id":brief["document_id"]}))?;
-    assert_eq!(doc["workflow_id"], brief["run"]);
-    let body = doc["body"].as_str().context("missing run document")?;
-    for (index, note) in [ARCHITECTURE, TESTS].into_iter().enumerate() {
-        assert_eq!(status["checklist"][index]["status"], "done");
-        assert_eq!(status["checklist"][index]["note"], note);
-        assert_eq!(body.matches(note).count(), 1, "{body}");
-    }
-    assert!(body.find(ARCHITECTURE) < body.find(TESTS), "{body}");
-    Ok(())
+pub(super) fn source(agent: &mut Agent, args: &Value) -> Result<String> {
+    let page = agent.reply("code_expand", args)?;
+    Ok(item(&page, "selected")?["source"].as_str().context("missing source")?.to_owned())
 }
 
 #[test]
-fn out_of_order_results_are_consolidated_without_losing_evidence() -> Result<()> {
+fn assignments_isolate_reads_and_writes_until_coordinator_review() -> Result<()> {
     let place = made("out-of-order")?;
-    let mut coordinator = Agent::at(&place)?;
-    let mut reader = Agent::at(&place)?;
-    let brief = review(&mut coordinator)?;
-    let run = &brief["run"];
-    let status = json!({"run":run});
-    let read = json!({"id":brief["document_id"]});
-    let done =
-        |position, note: &str| json!({"run":run,"position":position,"status":"done","note":note});
+    let original = fs::read_to_string(place.join("bank.py"))?;
+    let mut agent = Agent::at(&place)?;
+    let run = parallel(&mut agent)?;
+    let groups = &run["stages"][0]["assignments"];
+    let (a, b, lead) = (&groups[0]["id"], &groups[1]["id"], &groups[2]["id"]);
+    let query = |id: &Value| json!({"assignment":id,"targets":["bank.py:1"]});
+    agent.refused("code_expand", &query(a), "claim")?;
+    let left = agent.claim(a, "author")?;
+    agent.refused("workflow_claim", &json!({"assignment":b,"agent":"author"}), "separate")?;
+    let right = agent.claim(b, "editor")?;
+    let bank = checkout(&left)?;
+    let fees = checkout(&right)?;
+    assert_ne!(bank, fees);
+    for root in [bank, fees] {
+        assert!(root.starts_with(place.join(".stopslop/local/worktrees")));
+        assert!(root.join(".git").is_file());
+    }
+    edit_checkouts(&mut agent, &place, &left, &right)?;
+    let mut anywhere = Agent::start(Command::new(env!("CARGO_BIN_EXE_mcp")).arg("--anywhere"))?;
+    anywhere.refused("code_expand", &query(a), "workflow_brief")?;
+    let locate = json!({"directory":place,"assignment":a});
+    assert_eq!(anywhere.reply("workflow_brief", &locate)?, left);
+    anywhere.refused("docs_read", &locate, "either")?;
+    assert_eq!(source(&mut anywhere, &query(a))?, REPLACEMENT);
+    let append = json!({"assignment":a,"id":"transfer","body":"No fee included."});
+    anywhere.reply("docs_append", &append)?;
+    let read = json!({"assignment":a,"id":"transfer"});
+    let updated = agent.reply("docs_read", &read)?;
+    assert!(updated["body"].as_str().is_some_and(|s| s.contains("No fee included.")));
 
-    let blocker = json!({"run":run,"position":2,"status":"blocked","note":"Missing test fixture."});
-    let paused = coordinator.reply("workflow_mark", &blocker)?;
-    reader.refused("docs_append", &submission(run, 2, TESTS), "blocked")?;
-    assert_eq!(coordinator.reply("workflow_status", &status)?, paused);
-
-    let claim = json!({"run":run,"position":2,"status":"active"});
-    let claimed = reader.reply("workflow_mark", &claim)?;
-    assert_eq!(claimed["checklist"][1]["status"], "active");
-    let receipt = reader.reply("docs_append", &submission(run, 2, TESTS))?;
-    assert_eq!(receipt["status"], "done");
-    assert_eq!(receipt["ready"], json!([1]));
-    let pending = coordinator.reply("workflow_status", &status)?;
-    assert_eq!(pending["ready"], json!([1]));
-    assert_eq!(pending["checklist"][1]["note"], TESTS);
-    let evidence = coordinator.reply("docs_read", &read)?;
-    assert_eq!(evidence["body"].as_str().context("missing evidence")?.matches(TESTS).count(), 1);
-    coordinator.refused("workflow_mark", &done(3, REVIEW), "stale_position")?;
-    coordinator.refused("workflow_mark", &done(2, "Replacement"), "stale_position")?;
-    reader.refused("docs_append", &submission(run, 2, "Replacement"), "stale_position")?;
-    assert_eq!(coordinator.reply("workflow_status", &status)?, pending);
-    assert_eq!(coordinator.reply("docs_read", &read)?, evidence);
-
-    coordinator.reply("workflow_mark", &done(1, ARCHITECTURE))?;
-    check_submissions(&mut reader, &brief)?;
-    let blank = "Decision: Keep pay.\nAction:   \nNext: Review callers.";
-    coordinator.refused("workflow_mark", &done(3, blank), "Action:")?;
-    let incomplete = "Decision: Keep pay.\nAction: Reviewed bank.py.";
-    reader.refused("docs_append", &submission(run, 3, incomplete), "Next:")?;
-    coordinator.refused("workflow_mark", &done(4, SCOPE), "stale_position")?;
-    let next = coordinator.reply("workflow_mark", &done(3, REVIEW))?;
-    assert_eq!(next["ready"], json!([4]));
-    assert_eq!(next["current"]["task"]["id"], "describe/scope");
-    let closing = coordinator.reply("workflow_mark", &done(4, SCOPE))?;
-    assert_eq!(closing["ready"], json!([5]));
-    assert_eq!(closing["current"]["task"]["id"], CONSOLIDATE);
-    coordinator.reply("workflow_mark", &done(5, DECISION))?;
-    check_completed_run(&mut reader, &brief)
+    let second = submission(b, "Added fee schedule.");
+    agent.reply("workflow_submit", &second)?;
+    assert!(!fees.exists());
+    agent.refused("workflow_submit", &second, "claim")?;
+    agent.refused("workflow_claim", &json!({"assignment":lead,"agent":"lead"}), "not ready")?;
+    let first = submission(a, "Changed transfer.");
+    let mut fake = first.clone();
+    fake["outputs"]["files"] = json!("pretend.patch");
+    agent.refused("workflow_submit", &fake, "Git supplies")?;
+    fs::write(bank.join("fees.py"), "unrelated")?;
+    agent.refused("workflow_submit", &first, "outside the scope")?;
+    fs::remove_file(bank.join("fees.py"))?;
+    agent.reply("workflow_submit", &first)?;
+    assert!(!bank.exists());
+    anywhere.refused("docs_read", &read, "claim")?;
+    anywhere.refused("docs_append", &append, "claim")?;
+    verify_integration(&mut agent, &run, &updated)?;
+    assert_eq!(fs::read_to_string(place.join("bank.py"))?, original);
+    assert!(!place.join("fees.py").exists() && !place.join(DOC).exists());
+    Ok(())
 }
 
-fn check_completed_run(reader: &mut Agent, brief: &Value) -> Result<()> {
-    let run = &brief["run"];
-    let read = json!({"id":brief["document_id"]});
-    let summary = reader.reply("docs_read", &read)?;
-    reader.refused("docs_append", &submission(run, 1, "Late replacement"), "run_complete")?;
-    assert_eq!(reader.reply("docs_read", &read)?, summary);
-    let body = summary["body"].as_str().context("missing summary")?;
-    for line in REVIEW.lines().chain(DECISION.lines()) {
-        assert_eq!(body.matches(line).count(), 1, "{body}");
-    }
-    for note in [ARCHITECTURE, TESTS, SCOPE] {
-        assert!(!body.contains(note), "{body}");
-    }
+const REPLACEMENT: &str = "def transfer(): return 42";
+const DOC: &str = ".stopslop/documents/transfer.md";
 
-    let finished = reader.reply("workflow_status", &json!({"run":run}))?;
-    assert_eq!(finished["ready"], json!([]));
-    assert!(finished["current"].is_null());
-    for (index, note) in [ARCHITECTURE, TESTS, REVIEW, SCOPE, DECISION].into_iter().enumerate() {
-        assert_eq!(finished["checklist"][index]["note"], note);
+fn edit_checkouts(agent: &mut Agent, place: &Path, left: &Value, right: &Value) -> Result<()> {
+    let bank = checkout(left)?;
+    let fees = checkout(right)?;
+    let query = |id: &Value| json!({"assignment":id,"targets":["bank.py:1"]});
+    fs::write(bank.join("bank.py"), REPLACEMENT)?;
+    fs::write(fees.join("fees.py"), "def fee(): return 1")?;
+    let root = json!({"targets":["bank.py:1"]});
+    let before = source(agent, &root)?;
+    assert!(before.contains("save(amount)"));
+    assert_eq!(source(agent, &query(&left["assignment"]))?, REPLACEMENT);
+    assert_eq!(source(agent, &query(&right["assignment"]))?, before);
+    assert_eq!(source(agent, &root)?, before);
+    let note = json!({"assignment":left["assignment"],"id":"transfer","template":"note",
+                      "files":["bank.py"],"body":"Transfer returns 42."});
+    let saved = agent.reply("docs_save", &note)?;
+    assert_eq!(saved["workflow_id"], left["run"]);
+    assert!(bank.join(DOC).is_file() && !fees.join(DOC).exists() && !place.join(DOC).exists());
+    let sibling = json!({"assignment":right["assignment"],"id":"transfer"});
+    for args in [sibling, json!({"id":"transfer"})] {
+        agent.refused("docs_read", &args, "not_found")?;
     }
+    Ok(())
+}
+
+fn verify_integration(agent: &mut Agent, run: &Value, updated: &Value) -> Result<()> {
+    let groups = &run["stages"][0]["assignments"];
+    let a = &groups[0]["id"];
+    let lead = &groups[2]["id"];
+    let review = agent.claim(lead, "lead")?;
+    assert_eq!(source(agent, &json!({"assignment":lead,"targets":["bank.py:1"]}))?, REPLACEMENT);
+    assert_eq!(fs::read_to_string(checkout(&review)?.join("fees.py"))?, "def fee(): return 1");
+    assert_eq!(agent.reply("docs_read", &json!({"assignment":lead,"id":"transfer"}))?, *updated);
+    let diff = agent.reply("workflow_diff", &json!({"run":run["id"],"assignment":a}))?;
+    let patch = diff["text"].as_str().context("missing diff")?;
+    assert!(patch.contains("+def transfer") && patch.contains(DOC) && !patch.contains("fees.py"));
+    let output = &review["inputs"]["fix.bank.change/payment.files"]["id"];
+    assert_eq!(agent.reply("workflow_output", &json!({"output":output}))?, diff);
+    let partial = handoff(lead, &json!({"bank":"Reviewed transfer."}));
+    agent.refused("workflow_consolidate", &partial, "every group")?;
+    let mut all = handoff(lead, &json!({"bank":"Verified transfer.","fees":"Verified fee."}));
+    all["handoff"]["action"] = json!(" ");
+    agent.refused("workflow_consolidate", &all, "action")?;
+    all["handoff"]["action"] = json!("Verified both files together.");
+    let finished = agent.reply("workflow_consolidate", &all)?;
+    assert_eq!(finished["status"], "review");
+    assert!(!checkout(&review)?.exists());
+    let summary =
+        agent.reply("workflow_diff", &json!({"run":run["id"],"stage":1,"summary":true}))?;
+    let files = summary["text"].as_str().context("missing summary")?;
+    assert!(files.contains("bank.py") && files.contains("fees.py") && files.contains(DOC));
+    assert!(!files.contains(".stopslop/local"));
+    let apply = json!({"run":run["id"],"snapshot":finished["stages"][0]["snapshot"]});
+    agent.refused("workflow_apply", &apply, "unknown tool workflow_apply")?;
+    assert_eq!(agent.reply("workflow_status", &json!({"run":run["id"]}))?, finished);
     Ok(())
 }
 
@@ -122,66 +149,56 @@ fn concurrent_submissions_reload_once_in_task_order() -> Result<()> {
     let place = made("concurrent-submissions")?;
     let mut first = Agent::at(&place)?;
     let mut second = Agent::at(&place)?;
-    let brief = review(&mut first)?;
-    let architecture = submission(&brief["run"], 1, ARCHITECTURE);
-    let tests = submission(&brief["run"], 2, TESTS);
+    let run = parallel(&mut first)?;
+    let stage = &run["stages"][0];
+    let groups = &stage["assignments"];
+    let left = first.claim(&groups[0]["id"], "one")?;
+    let right = second.claim(&groups[1]["id"], "two")?;
+    fs::write(checkout(&left)?.join("bank.py"), "amount = 2")?;
+    fs::write(checkout(&right)?.join("fees.py"), "fee = 1")?;
+    let reason = "Check π units. ".repeat(600);
+    let bank = submission(&left["assignment"], &reason);
+    let fees = submission(&right["assignment"], "One unit.");
     let start = Barrier::new(2);
     thread::scope(|scope| {
         let writer = scope.spawn(|| {
             start.wait();
-            first.reply("docs_append", &architecture)
+            first.reply("workflow_submit", &bank)
         });
         start.wait();
-        second.reply("docs_append", &tests)?;
+        second.reply("workflow_submit", &fees)?;
         writer.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     })?;
     drop((first, second));
-    check_submissions(&mut Agent::at(&place)?, &brief)
-}
-
-#[test]
-fn a_submission_cannot_grant_approval() -> Result<()> {
-    let mut agent = Agent::at(&made("submission-approval")?)?;
-    let flow = json!({"id":"accept","description":"Approve payments",
-        "steps":[{"name":"decision","tasks":["design/approval"]}]});
-    agent.reply("catalog_save", &json!({"item":flow}))?;
-    let brief =
-        agent.reply("workflow_start", &json!({"name":"accept","request":"Approve pay."}))?;
-    assert_eq!(brief["ready"], json!([1]));
-    let run = &brief["run"];
-    let read = json!({"id":brief["document_id"]});
-    let before = agent.reply("docs_read", &read)?;
-    agent.refused("docs_append", &submission(run, 1, "Approved"), "person")?;
-    let direct = json!({"id":brief["document_id"], "body":"Approved"});
-    agent.refused("docs_append", &direct, "managed")?;
-    assert_eq!(agent.reply("workflow_status", &json!({"run":run}))?, brief);
-    assert_eq!(agent.reply("docs_read", &read)?, before);
-    Ok(())
-}
-
-#[test]
-fn authored_documents_leave_later_runs_available() -> Result<()> {
-    let place = made("occupied-run-ids")?;
-    let mut author = Agent::at(&place)?;
-    let mut saved = Vec::new();
-    for id in ["workflows/1", "workflows/2", "workflows/4"] {
-        let note = json!({"id":id,"template":"note","files":["bank.py"],"body":"Keep this note."});
-        saved.push(author.reply("docs_save", &note)?);
+    let mut fresh = Agent::at(&place)?;
+    let progress = fresh.reply("workflow_status", &json!({"run":run["id"]}))?;
+    let results = &progress["stages"][0]["assignments"];
+    assert_eq!(results[2]["status"], "ready");
+    for (index, expected) in [bank, fees].iter().enumerate() {
+        let result = &results[index];
+        assert_eq!(result["id"], expected["assignment"]);
+        assert_eq!(result["status"], "complete");
+        let attempts = result["tasks"][0]["attempts"].as_array().context("attempts")?;
+        assert_eq!(attempts.len(), 1);
+        assert_eq!(attempts[0]["verdict"], "passed");
+        let outputs = attempts[0]["outputs"].as_array().context("outputs")?;
+        let data = outputs.iter().find(|o| o["name"] == "reason").context("reason")?;
+        let mut args = json!({"output":data["id"],"limit":1023});
+        let mut body = String::new();
+        loop {
+            let page = fresh.reply("workflow_output", &args)?;
+            let chunk = page["text"].as_str().context("text")?;
+            assert!(!chunk.is_empty() && chunk.len() <= 1023);
+            body.push_str(chunk);
+            if page["next"].is_null() {
+                break;
+            }
+            assert_eq!(page["next"], body.len());
+            args["offset"].clone_from(&page["next"]);
+        }
+        assert_eq!(serde_json::from_str::<Value>(&body)?, expected["outputs"]["reason"]);
     }
-    let mut coordinator = Agent::at(&place)?;
-    for expected in [3, 5] {
-        let request = json!({"name":"design","request":"Review payment boundaries."});
-        let run = coordinator.reply("workflow_start", &request)?;
-        assert_eq!(run["run"], expected);
-        let id = format!("workflows/{expected}");
-        assert_eq!(run["document_id"], id);
-        let doc = author.reply("docs_read", &json!({"id":id}))?;
-        assert_eq!(doc["workflow_id"], expected);
-    }
-    for note in saved {
-        let read = author.reply("docs_read", &json!({"id":note["id"]}))?;
-        assert_eq!(read["body"], note["body"]);
-        assert_eq!(read["revision"], note["revision"]);
-    }
+    let done = fresh.finish_stage(stage, &json!({"bank":"Two units.","fees":"One unit."}))?;
+    assert_eq!(done["status"], "review");
     Ok(())
 }

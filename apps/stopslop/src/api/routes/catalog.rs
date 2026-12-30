@@ -17,36 +17,30 @@ use utoipa::{
     openapi::{ObjectBuilder, RefOr, Schema, schema::AdditionalProperties},
 };
 use utoipa_axum::{router::UtoipaMethodRouterExt as _, routes};
-use workflow::{Definition, Project, Skill, Task, Workflow};
+use workflow::{Definition, Origin, Project};
 
 pub(super) fn routes() -> Resources {
     let resource = Resources::new()
-        .routes(routes!(read).map(|methods| methods.fallback(missing)))
-        .routes(routes!(put, delete).map(|methods| methods.fallback(missing)))
+        .routes(routes!(list).map(|methods| methods.fallback(missing)))
+        .routes(routes!(read, put, delete).map(|methods| methods.fallback(missing)))
         .fallback(missing);
     Resources::new()
         .nest("/api/catalog", resource)
-        .route("/api/catalog/", get(read).fallback(missing))
+        .route("/api/catalog/", get(list).fallback(missing))
 }
 
 #[derive(Serialize, ToSchema)]
-#[schema(as = Catalog)]
-struct ReadResponse {
-    skills: Vec<Skill>,
-    tasks: Vec<Task>,
-    workflows: Vec<Workflow>,
-}
+#[serde(transparent)]
+struct ListResponse(workflow::Catalog);
 
 #[utoipa::path(
     get, path = "/",
     operation_id = "getCatalog",
-    responses((status = 200, body = ReadResponse), Error)
+    responses((status = 200, body = ListResponse), Error)
 )]
-async fn read(State(state): State<Arc<AppState>>) -> Reply<ReadResponse> {
+async fn list(State(state): State<Arc<AppState>>) -> Reply<ListResponse> {
     json(state, Work::Serial, |state| {
-        let catalog = Project::open(&state.directory)?.catalog()?;
-        let workflow::Catalog { skills, tasks, workflows } = catalog;
-        Ok(ReadResponse { skills, tasks, workflows })
+        Project::open(&state.directory)?.library().catalog().map(ListResponse)
     })
     .await
 }
@@ -76,6 +70,32 @@ enum Kind {
 fn key(uri: &Uri) -> Result<(&str, String), Failure> {
     let (kind, id) = uri.path()[1..].split_once('/').ok_or_else(invalid_path)?;
     Ok((kind, id.replace("%2F", "/").replace("%2f", "/")))
+}
+
+#[derive(Deserialize, Serialize, ToSchema)]
+#[schema(as = CatalogComparison)]
+struct ReadResponse {
+    origin: Origin,
+    current: Definition,
+    /// Null for definitions that exist only in the project.
+    #[schema(required)]
+    builtin: Option<Definition>,
+}
+
+/// Compare the effective definition with its built-in version.
+#[utoipa::path(
+    get, path = "/{kind}/{*id}",
+    operation_id = "getCatalogComparison",
+    params(("kind" = inline(Kind), Path), ("id" = String, Path)),
+    responses((status = 200, body = ReadResponse), Error)
+)]
+async fn read(State(state): State<Arc<AppState>>, uri: Uri) -> Reply<ReadResponse> {
+    json(state, Work::Serial, move |state| {
+        let project = Project::open(&state.directory)?;
+        let (kind, id) = key(&uri)?;
+        Ok(serde_json::from_value(project.library().compare(kind, &id)?)?)
+    })
+    .await
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -114,15 +134,16 @@ struct PutResponse(Definition);
 )]
 async fn put(State(state): State<Arc<AppState>>, uri: Uri, body: Payload) -> Reply<PutResponse> {
     change(state, "catalog_save", move |state, _| {
-        let mut project = Project::open(&state.directory)?;
+        let project = Project::open(&state.directory)?;
         let item = body.decode::<PutRequest>()?.validate(&uri)?;
-        project.save(&item)?;
+        project.library().save(&item)?;
         Ok(PutResponse(item))
     })
     .await
 }
 
-/// Delete a skill, task or workflow. Grouped IDs accept raw or encoded slashes.
+/// Delete a project definition or reset an override to the built-in version.
+/// Grouped IDs accept raw or encoded slashes.
 /// An optional body must parse as JSON and is otherwise ignored. Repeating may fail if missing.
 #[utoipa::path(
     delete, path = "/{kind}/{*id}",
@@ -133,9 +154,9 @@ async fn put(State(state): State<Arc<AppState>>, uri: Uri, body: Payload) -> Rep
 )]
 async fn delete(State(state): State<Arc<AppState>>, uri: Uri, _: Payload) -> Reply<DeleteResponse> {
     change(state, "catalog_delete", move |state, _| {
-        let mut project = Project::open(&state.directory)?;
+        let project = Project::open(&state.directory)?;
         let (kind, id) = key(&uri)?;
-        project.delete(kind, &id)?;
+        project.library().delete(kind, &id)?;
         Ok(DeleteResponse::default())
     })
     .await

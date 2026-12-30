@@ -33,7 +33,7 @@ body: |
   - Derive private body names from the handler. For `create`, use `CreateRequest`
     and `CreateResponse`. Reuse a shared model directly when it is the wire type.
     Omit body types for bodyless operations. Keep public schema names unique and stable.
-  - In Rust, apply `rest` to utoipa resource files in `stopslop.spec`. List allowed verbs
+  - In Rust, apply `rest` to utoipa resource files in `.stopslop/stopslop.spec`. List allowed verbs
     by method and shared types by role. Scope `unique` to the file for private body
     names. Verify that a renamed handler and a mismatched response each fail lint.
 

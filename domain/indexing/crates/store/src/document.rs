@@ -1,33 +1,34 @@
-//! The text of each declaration, as search reads it. Every line is of one, the innermost it is in, with the
-//! comment right above it.
+//! Search inputs for files, declarations and packages.
+//! Each source line belongs to the innermost declaration that contains it.
 
-use std::{ops::Range, path::Path};
+use std::{collections::BTreeMap, ops::Range, path::Path};
 
 use anyhow::Result;
-use graph::{Declaration, DeclarationId, File, Graph, Kind, Shape};
+use graph::{Declaration, DeclarationId, File, Graph, Kind, Package, Shape};
 use position::Lines;
 
-/// What is written of one declaration.
+/// Searchable text and the declaration it came from.
 #[derive(Debug)]
 pub struct Document {
-    /// Which.
+    /// Declaration in the current graph.
     pub declaration: DeclarationId,
-    /// What it is called, and what it is in.
+    /// Owner, declaration name and any entry point label.
     pub title: String,
-    /// The path of its file, and then its lines but for those of what is in it.
+    /// Path, package, enclosing name, signature and own lines, or the file outline.
     pub text: String,
 }
 
 impl Document {
-    /// The text of each declaration of `graph` that is not in a function, of the code under `root`; not of
-    /// tests.
+    /// Index file outlines and declarations, excluding tests and local variables.
     ///
     /// # Errors
     ///
-    /// When a file cannot be read.
+    /// A source file could not be read.
     pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
         let wanted = |file: &File| !file.test && !file.declarations.is_empty();
-        graph::contents::read(graph, root, wanted, |file, text| documents(graph, file, text))
+        graph::contents::read(graph, root, wanted, |file, text| {
+            Outline::new(graph, file).documents(text)
+        })
     }
 }
 
@@ -41,33 +42,98 @@ fn has_text(graph: &Graph, node: &Declaration) -> bool {
     !node.test && !part && !node.syntax.parent.is_some_and(within)
 }
 
-/// Those of `file`, which says `text`.
-fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
-    let nodes = graph.declarations_of(file);
-    let lines: Vec<&str> = text.lines().collect();
-    let own: Vec<&Declaration> = nodes.iter().filter(|node| has_text(graph, node)).collect();
-    // Those inside others come after them: the last that takes a line has it.
-    let mut of: Vec<Option<usize>> = vec![None; lines.len()];
-    let mut is_above = vec![false; lines.len()];
-    for piece in file.pieces.iter().filter(|it| it.attribute || it.shape == Shape::Comment) {
-        is_above[range(piece.lines, lines.len())].fill(true);
+/// The declarations with search results in one source file, in nesting order.
+struct Outline<'a> {
+    graph: &'a Graph,
+    file: &'a File,
+    declarations: Vec<&'a Declaration>,
+}
+
+impl<'a> Outline<'a> {
+    fn new(graph: &'a Graph, file: &'a File) -> Self {
+        let nodes = graph.declarations_of(file);
+        let declarations = nodes.iter().filter(|node| has_text(graph, node)).collect();
+        Self { graph, file, declarations }
     }
-    for (at, node) in own.iter().enumerate() {
-        let Range { start, end } = range(node.syntax.lines, lines.len());
-        let above = is_above[..start].iter().rev().take_while(|is| **is).count();
-        of[start - above..end].fill(Some(at));
+
+    fn documents(&self, text: &str) -> Vec<Document> {
+        let mut docs = self.headers();
+        let lines: Vec<_> = text.lines().collect();
+        let owners = self.line_owners(lines.len());
+        for (line, owner) in lines.into_iter().zip(owners) {
+            if let Some(i) = owner {
+                docs[i].text.push_str(line);
+                docs[i].text.push('\n');
+            }
+        }
+        docs
     }
-    for node in nodes.iter().filter(|node| node.test) {
-        of[range(node.syntax.lines, lines.len())].fill(None);
+
+    // Later declarations own nested lines, including any immediately preceding attributes and comments.
+    fn line_owners(&self, len: usize) -> Vec<Option<usize>> {
+        let mut owners = vec![None; len];
+        let mut prefix = vec![false; len];
+        for piece in self.file.pieces.iter().filter(|p| p.attribute || p.shape == Shape::Comment) {
+            prefix[range(piece.lines, len)].fill(true);
+        }
+        for (i, node) in self.declarations.iter().enumerate() {
+            let Range { start, end } = range(node.syntax.lines, len);
+            let above = prefix[..start].iter().rev().take_while(|line| **line).count();
+            owners[start - above..end].fill(Some(i));
+        }
+        for node in self.graph.declarations_of(self.file).iter().filter(|node| node.test) {
+            owners[range(node.syntax.lines, len)].fill(None);
+        }
+        owners
     }
-    let mut documents: Vec<Document> = own.iter().map(|node| header(graph, file, node)).collect();
-    for (line, of) in lines.iter().zip(of) {
-        if let Some(of) = of {
-            documents[of].text.push_str(line);
-            documents[of].text.push('\n');
+
+    fn origin(&self) -> String {
+        let path = &self.file.path;
+        let name = self.graph.package(self.file).map(Package::called);
+        match name {
+            Some(name) if !name.is_empty() => format!("{path}\npackage {name}\n"),
+            _ => format!("{path}\n"),
         }
     }
-    documents
+
+    fn headers(&self) -> Vec<Document> {
+        let origin = self.origin();
+        let header = |node: &&Declaration| Document::header(self.graph, node, &origin);
+        let mut docs: Vec<_> = self.declarations.iter().map(header).collect();
+        if let Some((outline, rest)) = docs.split_first_mut()
+            && self.declarations[0].syntax.kind == Kind::File
+        {
+            for child in rest {
+                outline.text.push_str(child.title.trim());
+                outline.text.push('\n');
+            }
+        }
+        docs
+    }
+}
+
+impl Document {
+    fn header(graph: &Graph, node: &Declaration, origin: &str) -> Self {
+        let owner = node
+            .syntax
+            .parent
+            .map(|id| graph.declarations[id.index()].syntax.name.as_str())
+            .unwrap_or_default();
+        let mut text = origin.to_owned();
+        if node.syntax.kind != Kind::File {
+            text.push_str(owner);
+            text.push(' ');
+            text.push_str(&graph.signature(node));
+            text.push('\n');
+        }
+        let mut doc =
+            Self { declaration: node.id, title: format!("{owner} {}", node.syntax.name), text };
+        if entry(graph, node) {
+            doc.title.push_str(" entrypoint");
+            doc.text.push_str("Application entry point. Program startup.\n");
+        }
+        doc
+    }
 }
 
 /// Where the lines of `span` are among `all` of them.
@@ -76,22 +142,29 @@ fn range(span: Lines, all: usize) -> Range<usize> {
     span.first.index().min(end)..end
 }
 
-fn header(graph: &Graph, file: &File, node: &Declaration) -> Document {
-    let owner = node
-        .syntax
-        .parent
-        .map(|id| graph.declarations[id.index()].syntax.name.as_str())
-        .unwrap_or_default();
-    let mut doc = Document {
-        declaration: node.id,
-        title: format!("{owner} {}", node.syntax.name),
-        text: format!("{}\n", file.path),
-    };
-    if entry(graph, node) {
-        doc.title.push_str(" entrypoint");
-        doc.text.push_str("Application entry point. Program startup.\n");
+/// Group files by resolved package, including nested workspaces and unnamed manifests.
+pub(crate) fn packages(graph: &Graph) -> Vec<(&Package, String)> {
+    let mut outlines: BTreeMap<_, _> = graph
+        .packages
+        .iter()
+        .map(|package| {
+            let header = format!("package {}\n{}\n", package.called(), package.path);
+            (&package.path, (package, header))
+        })
+        .collect();
+    for file in graph.files.iter().filter(|file| !file.test) {
+        let Some(package) = graph.package(file) else { continue };
+        let Some((_, outline)) = outlines.get_mut(&package.path) else { continue };
+        outline.push_str(&file.path);
+        for node in graph.declarations_of(file) {
+            if node.syntax.kind != Kind::File && node.syntax.is_public() && has_text(graph, node) {
+                outline.push(' ');
+                outline.push_str(&node.syntax.name);
+            }
+        }
+        outline.push('\n');
     }
-    doc
+    outlines.into_values().collect()
 }
 
 // A convention for ranking, never proof of runtime reachability. Build scripts also define main.

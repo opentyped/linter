@@ -559,11 +559,11 @@ fn live_tools_refuse_linked_storage_and_recover() -> Result<()> {
     let mut agent = Agent::at(&place)?;
     let args = json!({"targets":["bank.py"]});
     let before = agent.reply("code_outline", &args)?;
-    let journal = place.join("stopslop/stopslop.db-journal");
+    let journal = place.join(".stopslop/local/stopslop.db-journal");
     std::os::unix::fs::symlink(place.join(".git/private-target"), &journal)?;
-    for (name, input) in
-        [("code_outline", &args), ("docs_read", &json!({})), ("workflow_status", &json!({}))]
-    {
+    // Versioned documents remain readable without opening SQLite.
+    assert_eq!(agent.reply("docs_read", &json!({}))?["documents"], json!([]));
+    for (name, input) in [("code_outline", &args), ("workflow_status", &json!({}))] {
         let (text, failed) = agent.call(name, input)?;
         assert!(failed, "{name}");
         assert_eq!(

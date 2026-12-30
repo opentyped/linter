@@ -1,3 +1,4 @@
+title: Compare both designs
 description: Compare the blind and primary designs on the same feature.
 when: Before selecting a design for a plan or implementation.
 skills:
@@ -10,7 +11,7 @@ skills:
   - structure/extension
   - structure/simplicity
   - structure/flow
-goal: |-
+instructions: |-
   1. Require two independent designs. Keep the blind design private until the primary design is
      complete. Block if either design is missing or one influenced the other.
   2. Record both proposals in the run now. If the requirements changed, retrieve all earlier
@@ -32,3 +33,29 @@ example: |-
   - **Input** `orders/page.ts` serves pages of two orders by offset. To add cursors, the primary design edits that handler. The blind design registers `orders/cursor.ts`.
   - **Action** Read `[A, B]` from `[A, B, C]`, insert `X` first and compare offset 2 with the page after `B`. Remove cursor paging on paper and repeat the offset request.
   - **Result** Both return `[B, C]` at offset 2 and `[C]` after `B`. Reject the primary design because it edits the handler both ways. Removing the new file and registration in the blind design leaves offset 2 returning `[B, C]`.
+outputs:
+  comparison:
+    type: data
+    description: Frozen designs tested against the same hidden sibling and removal, with file changes and evidence for each verdict.
+    verify: [review]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [sibling, proposals]
+      properties:
+        sibling: {type: string, pattern: '\S'}
+        proposals:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items:
+            type: object
+            additionalProperties: false
+            required: [design, added, changed, removed, replay, verdict]
+            properties:
+              design: {type: string, pattern: '\S'}
+              added: {type: array, items: {type: string, pattern: '\S'}}
+              changed: {type: array, items: {type: string, pattern: '\S'}}
+              removed: {type: array, items: {type: string, pattern: '\S'}}
+              replay: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              verdict: {type: string, pattern: '\S'}

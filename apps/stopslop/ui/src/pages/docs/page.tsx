@@ -27,7 +27,7 @@ export function Docs({ mode = 'workspace' }: { mode?: Mode } = {}) {
 
 function DocumentsPane({ mode, template }: { mode: Mode; template?: string }) {
   const { session } = useRoute();
-  const [added, setAdded] = useState<Template[]>([]);
+  const [changes, setChanges] = useState(new Map<string, Template | undefined>());
   const [attempt, retry] = useState(0);
   const { data, error } = useResource(templates, attempt, mode !== 'read');
   if (mode === 'read') return <DocumentWorkspace mode={mode} items={[]} />;
@@ -41,18 +41,20 @@ function DocumentsPane({ mode, template }: { mode: Mode; template?: string }) {
         }}
       />
     );
-  const items = [
-    ...(data ?? []),
-    ...added.filter((item) => !data?.some((saved) => saved.id === item.id)),
-  ];
+  const catalog = new Map(data?.map((item) => [item.id, item]));
+  for (const [id, item] of changes) {
+    if (item) catalog.set(id, item);
+    else catalog.delete(id);
+  }
+  const items = [...catalog.values()];
   if (mode === 'templates')
     return (
       <Templates
         key={session}
         templates={items}
         requested={template}
-        onCreated={(template) => {
-          setAdded((list) => [...list, template]);
+        onChange={(id, item) => {
+          setChanges((previous) => new Map(previous).set(id, item));
         }}
       />
     );

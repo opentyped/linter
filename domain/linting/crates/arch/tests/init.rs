@@ -61,7 +61,7 @@ fn built(mut entries: Vec<Value>) -> Result<Catalog> {
 /// An unlocked spec and the release entries to add together.
 fn batch(name: &str, text: &str) -> Result<(Arch, Catalog)> {
     let place = repository(name)?;
-    create_dir_all(place.join("stopslop"))?;
+    create_dir_all(place.join(".stopslop"))?;
     write(place.join(Spec::FILE), text)?;
     let catalog = built(modules(&["python", "typescript", "rust", "go"], &["nesting"])?)?;
     Ok((Arch::open(&place, &Cache::locate()?)?, catalog))
@@ -167,7 +167,7 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
     for _ in 0..2 {
         let refused = Arch::init(&place, &catalog, &cache).err().map(|error| error.to_string());
         assert!(refused.is_some_and(|error| error.starts_with("downloading")));
-        assert!(!place.join("stopslop").exists());
+        assert!(!place.join(".stopslop").exists());
     }
     let none = Arch::open(&place, &cache).err().map(error::Error::from);
     assert_eq!(none.as_ref().and_then(|e| e.reason.as_deref()), Some(arch::MISSING_SPEC));
@@ -183,20 +183,20 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
 #[test]
 fn a_spec_that_cannot_be_written_leaves_no_lock() -> Result<()> {
     let place = repository("unwritten")?;
-    create_dir_all(place.join("stopslop"))?;
+    create_dir_all(place.join(".stopslop"))?;
     // Where the spec would be is a link to where nothing can be written.
-    symlink(place.join("none/stopslop.spec"), place.join("stopslop/stopslop.spec"))?;
+    symlink(place.join("none/stopslop.spec"), place.join(".stopslop/stopslop.spec"))?;
     assert!(Arch::init(&place, &built(entries()?)?, &Cache::locate()?).is_err());
-    assert!(!place.join("stopslop/stopslop.db").exists());
-    assert!(!place.join("stopslop/stopslop.lock").exists());
+    assert!(!place.join(".stopslop/local/stopslop.db").exists());
+    assert!(!place.join(".stopslop/stopslop.lock").exists());
     Ok(())
 }
 
 #[test]
 fn a_spec_above_is_named() -> Result<()> {
     let place = repository("below")?;
-    create_dir_all(place.join("stopslop"))?;
-    write(place.join("stopslop/stopslop.spec"), "")?;
+    create_dir_all(place.join(".stopslop"))?;
+    write(place.join(".stopslop/stopslop.spec"), "")?;
     create_dir_all(place.join("app"))?;
     write(place.join("app/main.js"), "export const two = 2;\n")?;
     let refused = Arch::init(&place.join("app"), &built(entries()?)?, &Cache::locate()?);
@@ -211,7 +211,7 @@ fn nested_spec_boundary() -> Result<()> {
     let parent = tempfile::tempdir()?;
     let root = parent.path();
     Repository::init(root)?;
-    create_dir_all(root.join("stopslop"))?;
+    create_dir_all(root.join(".stopslop"))?;
     write(root.join(Spec::FILE), "// parent\n")?;
     let child = root.join("child");
     let marker = child.join(Spec::FILE);
@@ -220,27 +220,27 @@ fn nested_spec_boundary() -> Result<()> {
     create_dir_all(child.join("src"))?;
     symlink(child.join("src"), &here)?;
     let cache = Cache::locate()?;
-    let lock = || arch::lock(&Arch::open(&here, &cache)?, arch::PinPolicy::Preserve, true);
+    let lock = || arch::lock(&Arch::open(&here, &cache)?, arch::PinPolicy::Preserve);
 
     let failure = lock().unwrap_err();
     assert_eq!(error::Error::from(failure).kind, error::Kind::FailedPrecondition);
     std::fs::remove_dir(&marker)?;
     symlink("missing", &marker)?;
     let failure = lock().unwrap_err();
-    assert_eq!(error::Error::from(failure).kind, error::Kind::FailedPrecondition);
+    assert_eq!(error::Error::from(failure).kind, error::Kind::PermissionDenied);
     assert!(marker.is_symlink());
     for project in [root, &child] {
-        assert!(!project.join(arch::DATABASE).try_exists()?);
-        assert!(!project.join("stopslop/stopslop.lock").try_exists()?);
+        assert!(!project.join(".stopslop/local/stopslop.db").try_exists()?);
+        assert!(!project.join(".stopslop/stopslop.lock").try_exists()?);
     }
 
     std::fs::remove_file(&marker)?;
     write(&marker, "// child\n")?;
     lock()?;
-    assert!(child.join(arch::DATABASE).is_file());
+    assert!(!child.join(".stopslop/local/stopslop.db").exists());
     Arch::open(&child, &cache)?.locked()??;
-    assert!(child.join("stopslop/stopslop.lock").is_file());
-    assert!(!root.join(arch::DATABASE).try_exists()?);
+    assert!(child.join(".stopslop/stopslop.lock").is_file());
+    assert!(!root.join(".stopslop/local/stopslop.db").try_exists()?);
     assert_eq!(read_to_string(root.join(Spec::FILE))?, "// parent\n");
     Ok(())
 }

@@ -1,5 +1,5 @@
 //! Search project knowledge without building a code index or downloading a model.
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use download::Cache;
 use index::Embeddings;
 use schemars::JsonSchema;
@@ -9,9 +9,33 @@ use std::path::Path;
 use store::{
     annotations::{self, AnnotationFilter, Availability},
     docs,
+    embedding::Knowledge,
     ranking::{Query, Ranker},
 };
-use workflow::Project;
+use workflow::{Catalog, Project};
+
+/// Refresh catalog, document and annotation passages for unified search and clustering.
+/// Returns the number of new vectors. Without an encoder this only reconciles origins.
+///
+/// # Errors
+/// Invalid project resources, failed encoding or inaccessible storage.
+pub fn refresh(root: &Path, encoder: Option<&dyn store::Encoder>) -> Result<usize> {
+    let project = Project::open(root)?;
+    let catalog = project.library().catalog()?;
+    knowledge(&catalog)?.refresh(project.directory(), encoder)
+}
+
+fn knowledge(catalog: &Catalog) -> Result<Knowledge> {
+    let mut knowledge = Knowledge::default();
+    for record in catalog.records() {
+        let id = &record.id;
+        let kind = record.metadata["kind"].as_str().context("missing catalog kind")?;
+        let (origin, path) = catalog.source(kind, id)?;
+        let definition = catalog.inspect(Some(kind), Some(id))?;
+        knowledge.definition(&record, origin, path, &definition)?;
+    }
+    Ok(knowledge)
+}
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -60,19 +84,12 @@ pub(super) struct Filter {
 
 pub(super) struct Lookup {
     embeddings: Embeddings,
-    catalog: Ranker,
-    documents: Ranker,
-    annotations: Ranker,
+    ranker: Ranker,
 }
 
 impl Lookup {
     pub(super) const fn new() -> Self {
-        Self {
-            embeddings: Embeddings::new(),
-            catalog: Ranker::new(),
-            documents: Ranker::new(),
-            annotations: Ranker::new(),
-        }
+        Self { embeddings: Embeddings::new(), ranker: Ranker::new() }
     }
 
     pub(super) fn answer(&self, dir: &Path, cache: &Cache, search: Search) -> Result<Value> {
@@ -86,15 +103,18 @@ impl Lookup {
         let root = workflow::root(dir)?;
         match search {
             Search::Catalog { kind, .. } => {
-                Project::open(&root)?.catalog()?.search(&self.catalog, &query, kind.as_deref())
+                let catalog = Project::open(&root)?.library().catalog()?;
+                knowledge(&catalog)?.search_catalog(&root, &query, |query| {
+                    catalog.search(&self.ranker, query, kind.as_deref())
+                })
             }
             Search::Documents(args) => {
-                docs::search(&root, &self.documents, &query, args.stale, args.workflow_id)
+                docs::search(&root, &self.ranker, &query, args.stale, args.workflow_id)
             }
             Search::Annotations { availability, stale, workflow_id, .. } => {
                 let filter =
                     AnnotationFilter { availability, stale, workflow_id, ..Default::default() };
-                annotations::search(&root, &self.annotations, &query, &filter)
+                annotations::search(&root, &self.ranker, &query, &filter)
             }
         }
     }

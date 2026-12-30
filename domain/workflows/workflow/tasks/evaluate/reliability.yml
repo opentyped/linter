@@ -1,7 +1,8 @@
+title: Rank risks by impact
 description: Rank reachable failures by the damage they can cause.
 when: A review covers failures, shared state, resource use or outside inputs.
 skills: [behavior/lifecycle, structure/auditability, structure/transactions, behavior/reliability, behavior/errors, process/review]
-goal: |-
+instructions: |-
   1. Trace invalid inputs, interruptions and overlapping calls through high-impact operations. Look
      for partial writes, hidden failures and silent defaults. For a repeated guard, name the
      event that invalidated the earlier check. Trace recovery back to the caller’s contract.
@@ -19,3 +20,26 @@ example: |-
   - **Input** `payments/transfer.rs` moves $20 between accounts with balances `(50, 0)`. Debit and credit commit separately.
   - **Action** Trace an interruption after the debit commits and before the credit starts. Compare stored balances with the total before the transfer and inspect the test assertions.
   - **Result** Balances remain `(30, 0)` and the total falls by $20. The committed debit confirms the loss. The sole test reaches both commits. Use one transaction and verify interruption restores `(50, 0)`.
+outputs:
+  risks:
+    type: data
+    description: Reachable failures ranked by damage and detection gaps, with supporting traces, confidence and repairs.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [failures, gaps]
+      properties:
+        failures:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [conditions, trace, damage, detection, confidence, repair]
+            properties:
+              conditions: {type: array, items: {type: string, minLength: 1}}
+              trace: {type: string, minLength: 1}
+              damage: {type: string, minLength: 1}
+              detection: {type: string, minLength: 1}
+              confidence: {type: string, minLength: 1}
+              repair: {type: string, minLength: 1}
+        gaps: {type: array, items: {type: string, minLength: 1}}

@@ -1,10 +1,12 @@
+title: Identify reusable operations
 description: Decide who owns every signature and the operations inside it.
 when: A package review covers the whole project or a refactor covers a defined set of files.
 skills: [representation/examples, structure/simplicity, structure/packages, structure/architecture, process/review, representation/naming]
-goal: |-
+instructions: |-
   1. Work through every inventoried signature in the requested scope. For a package review include every domain and package. Trace actual inputs, results, errors, side effects, dependencies and callers. Check existing shared packages for product decisions too.
   2. Separate operations with different owners. For file access or third-party calls, distinguish reusable mechanics, field rules, product decisions and transport. Test each proposed boundary with a second product.
   3. Record one verdict per signature. Give each misplaced `std` or `external` operation its own span, containing symbol, concept and proposed package or domain. If two operations share a line, distinguish their expressions and exclusions. Keep single uses visible. Leave unresolved ownership explicit.
+     For a package review copy each inventory `symbol` and `range` exactly. For each candidate give a `group` such as `std/io` or `external/shipping` and a unique `span` inside the signature, for example `src/quote.rs:9-12`. Use one-based inclusive lines. Append a distinct label such as `#read` to distinguish operations on identical lines. Leave operations empty when nothing can move.
   4. Locate a runnable example for each std and external package. Flag any missing or private-only examples.
   5. Reconcile each package's signature count against the inventory. Count candidate spans separately. Leave source and annotations unchanged.
 done: |-
@@ -14,3 +16,39 @@ example: |-
   - **Input** `domain/orders/quote.rs` lines 8–26 load a rate file, calculate chargeable weight and waive shipping for members.
   - **Action** Try a photo importer with the same byte limit and a second shop with the same carrier but no membership program. Trace the quote caller.
   - **Result** One mixed signature. Lines 9–12 fit `std/io` in `packages/io`. Lines 13–19 fit `external/shipping` in `domain/external/shipping`. Orders keeps the limit, carrier choice and waiver.
+outputs:
+  ledger:
+    type: data
+    description: One ownership verdict per signature, with exact portable spans, second-product examples and policy left with the caller.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [signatures, gaps]
+      properties:
+        signatures:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [symbol, range, owner, layer, callers, policy, verdict, operations]
+            properties:
+              symbol: {type: string, minLength: 1}
+              range: {type: string, minLength: 1}
+              owner: {type: string, minLength: 1}
+              layer: {type: string, minLength: 1}
+              callers: {type: array, items: {type: string, minLength: 1}}
+              policy: {type: array, items: {type: string, minLength: 1}}
+              verdict: {type: string, minLength: 1}
+              operations:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [span, contract, destination, example]
+                  properties:
+                    span: {type: string, minLength: 1}
+                    group: {type: string, description: Required for package reviews., pattern: '^(std|external)/[a-z0-9_-]+$', maxLength: 80}
+                    contract: {type: string, minLength: 1}
+                    destination: {type: string, minLength: 1}
+                    example: {type: string, minLength: 1}
+        gaps: {type: array, items: {type: string, minLength: 1}}

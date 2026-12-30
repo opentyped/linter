@@ -1,15 +1,48 @@
-description: Apply the authorized policy and verify its lock and coverage.
-when: The user approved this setup run's exact proposal or explicitly authorized a separate policy edit.
+title: Apply the approved rules
+description: Apply the authorized policy or verify that the current policy and lock already match.
+when: A run needs to install an approved policy or verify that the current one covers the work.
 skills: [process/compliance]
-goal: |-
-  1. For setup, verify the user's approval on this run. Apply and lock the exact recorded proposal through that run. Never approve it yourself or substitute text. If the policy matches neither the original nor the approved text, stop for a new review.
-  2. For a separately authorized edit, add required modules and change only the agreed rules in `stopslop/stopslop.spec`. Format the policy, then refresh the local lock.
-  3. Check the local lock and pinned modules against the policy. Verify each required group is active in every intended layer. Leave code and findings untouched. Recommendations need separate permission.
-  4. For CI, export `stopslop/stopslop.lock` and verify the matching policy and export in a clean checkout. Identify both files for version control. Keep `stopslop/stopslop.db` local.
+instructions: |-
+  1. Compare `.stopslop/stopslop.spec` and `.stopslop/stopslop.lock` with this run's
+     baseline and proposal. Stop on any unexpected difference.
+  2. Before either file changes, verify the owner's consent to the complete proposal.
+     Install its exact text and lock. A new or revised policy without remote modules
+     may use its generated lock. Keep all other files unchanged.
+  3. If both files already match, omit the patch and explain why. When the run marks
+     the approval stage unchanged, continue without asking for another decision.
+  4. In either case verify the saved lock against the complete policy and all remote
+     module pins. Record the checks active and missing in each intended layer and
+     verify that a fresh checkout can use the versioned files.
 done: |-
-  - **Deliverable** The authorized policy, matching local lock, coverage evidence by layer and the exported lock and clean checkout result for CI.
-  - **Check** Setup text matches the approved proposal exactly. The lock covers the formatted policy and pinned modules. Any missing required check makes coverage incomplete.
+  - **Deliverable** A policy patch or a reason for omitting it, verified lock agreement, coverage by layer and the clean checkout result.
+  - **Check** Every changed byte belongs to the approved policy and lock. Report missing checks even when the policy stays unchanged.
 example: |-
-  - **Input** `stopslop/stopslop.spec` was approved for setup run 13. Every order module must have ownership and import checks.
-  - **Action** Apply run 13's recorded text unchanged. Verify the lock and compare the active checks on `orders/sales.ts` and `orders/refunds.ts`.
-  - **Result** The policy and lock match. Sales has both checks. Refunds has only ownership, so import coverage is incomplete and the missing check needs a separately approved edit.
+  - **Input** `.stopslop/stopslop.spec` already covers a new order module during a refactor.
+  - **Action** Compare both files with the baseline, verify the pins and check ownership and imports on `orders/sales.ts` and `orders/refunds.ts`.
+  - **Result** Both modules pass the same checks in a fresh checkout. The policy and lock are identical to the baseline, so the patch is omitted.
+outputs:
+  specification:
+    type: patch
+    optional: true
+    description: Only the approved policy and lock changes. Omit with a reason if both files already match.
+    verify: [scope]
+  checks:
+    type: data
+    description: Policy and lock agreement, active checks and gaps by layer, and clean checkout results for CI.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [lock, layers, ci]
+      properties:
+        lock: {type: string, minLength: 1}
+        layers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [layer, active, missing]
+            properties:
+              layer: {type: string, minLength: 1}
+              active: {type: array, items: {type: string, minLength: 1}}
+              missing: {type: array, items: {type: string, minLength: 1}}
+        ci: {type: array, items: {type: string, minLength: 1}}

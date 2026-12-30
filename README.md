@@ -24,31 +24,36 @@ and read selected functions with `code_expand`.
 
 ## Linting rules
 
-The setup workflow writes your approved rules to `stopslop/stopslop.spec`.
-For example, forbid the domain from importing the database client.
-After reviewing the spec, lock it and check which imports break the rule.
+You can forbid the domain from importing the database client.
+Setup writes your approved rules to `.stopslop/stopslop.spec` and locks the spec.
+Finish the workflow and apply its changes before checking imports.
+If you edit the spec later, run `stopslop lock` before checking again.
 
 ```sh
-stopslop lock --export
 stopslop check
-git add -f stopslop/stopslop.spec stopslop/stopslop.lock
+git add .stopslop
 ```
 
-Commit those two files for CI. Keep the project database local.
+Commit `.stopslop/` to share rules, documents, annotations and custom workflows.
+Only `.stopslop/local/` is ignored. It holds the index, run history and temporary checkouts.
 
 ## Documents and annotations
 
 Link a document to files or folders. Stopslop flags it for review when they change.
+Use `stopslop docs read --stale` to list flagged documents and
+`stopslop --json docs read ID` to get the revision and links.
+On update, `stopslop docs save` removes any `--file` or `--folder` links you omit.
+
 Leave a note on a function, file or folder. In the [VS Code extension](apps/stopslop/vscode/),
 press **Alt+A** (**⌥A** on Mac) to pick a preset or write your own.
 
 ## Skills, tasks and workflows
 
-A **workflow** is a checklist for your agent. Each **task** includes a worked example,
-a completion check and the **skills** needed to do it.
+Each **task** gives an agent instructions, **skills** and a result to deliver.
+A **workflow** groups tasks into stages. Agents can work in parallel on separate Git
+checkouts. Review each stage’s evidence and diff before applying the final changes.
 
-Connect the included `mcp` server to run setup, design and refactoring workflows.
-Try `stopslop workflow start docs --mode plan` to review your docs before editing.
+Connect the included MCP server or try `stopslop workflow start docs --mode plan`.
 
 ## UI
 
@@ -67,13 +72,12 @@ Run this in a Git repository on macOS or Linux with glibc. You need Git and curl
 curl -fsSL https://github.com/opentyped/stopslop/releases/latest/download/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 stopslop init
-stopslop seed
 stopslop ui
 ```
 
 Open the printed URL and choose **New project** or **Existing project**.
 The installer includes the CLI and the `mcp` server. Run it again to upgrade.
-Run `stopslop seed` to refresh bundled skills and tasks. It replaces edits to their IDs.
+Built-in workflows are available immediately. Delete a project override to restore its default.
 The optional agent plugin runs `mcp --anywhere`. Put the installed server on your agent’s PATH.
 
 [Write your own rule](example/short/) · [Releases](https://github.com/opentyped/stopslop/releases)

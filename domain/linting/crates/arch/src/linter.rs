@@ -268,15 +268,16 @@ fn with_documents(arch: &Arch, mut report: Report) -> Result<Report> {
     for doc in store::docs::stale(&arch.root.directory)? {
         if let Some(violation) = doc.template_violation {
             let message = format!("Document '{}' fails its template. {violation}", doc.id);
-            let mut finding = Finding::new("docs", crate::DATABASE, None, message)
-                .hint("Read the template in Docs and correct the saved Markdown.");
+            let mut finding =
+                Finding::new("docs", &format!(".stopslop/documents/{}.md", doc.id), None, message)
+                    .hint("Read the template in Docs and correct the saved Markdown.");
             finding.document = Some(doc.id.clone());
             finding.firm = true;
             report.findings.push(finding);
         }
         for path in doc.changed {
             let message = format!(
-                "Document '{}' needs review because this file changed or was deleted.",
+                "Document '{}' needs review because a linked path changed or was removed.",
                 doc.id
             );
             let mut finding = Finding::new("docs", &path, None, message)

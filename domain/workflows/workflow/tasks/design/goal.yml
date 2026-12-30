@@ -1,25 +1,62 @@
+title: Draft the business goal
 description: Draft the business Goal the owner will approve.
 when: Setup or a scope review needs an initial or revised product decision.
 skills: [representation/requirements, representation/bearing, purpose/business, purpose/value, process/asking, representation/documentation, structure/services]
-goal: |-
+instructions: |-
   Use the owner-confirmed interview to resolve stale or missing guidance. Keep undecided economics open and name a test that would change the decision.
   Read the Goal template, prior decisions and interview answers. Draft one page in the
   owner's language. Describe the business case, minimum outcomes today, exclusions,
   economics, growth and vision. Mark untested ideas as hypotheses. State the smallest
   delivery approach and what must happen before investing more.
 
-  Keep the Goal readable by naming outcomes once. Put each approved requirement’s What,
-  How and Why in its own draft in the run. Keep these drafts out of the Goal text.
+  Give each requirement a distinct document ID other than `goal`. Reuse the current ID
+  for an existing use case. Put every proposed use case in `drafts.cases` once.
+  Leave undecided ideas outside this list. Supply the title without a heading marker
+  and exact section contents without headings or surrounding blank lines.
+  Show each ID with its complete Markdown in the following layout.
+  `# {title}\n\n## What\n{what}\n\n## How\n{how}\n\n## Why\n{why}\n`
+  Each `\n` stands for one newline, including the final one.
 
   Reconcile the draft with the proposed design or scope decisions. Challenge each capability
   with a concrete loss if removed. A feature's existence proves no demand. Move technical
   conventions to the instruction proposal. Preserve the reasons for confirmed scope.
-  Resolve contradictions with the owner. Record the complete proposed Goal as the task
-  result, starting with its title. Leave the stored Goal unchanged until approval.
+  Resolve contradictions with the owner. Put the complete proposal in `goal.text`,
+  starting with its title. Leave the stored Goal and use cases unchanged until approval.
 done: |-
-  - **Deliverable** The exact proposed Goal in the project's template, with confirmed decisions separated from open business hypotheses.
+  - **Deliverable** The exact proposed Goal and a separate, identified draft for each requirement included in the decision.
   - **Check** A reader can decide whether to build a requested feature today, decline it or wait for a named signal. Every promise has owner evidence.
 example: |-
   - **Input** `sales/desk.rs` currently reserves seats. The owner accepts two desks, rejects online checkout and may add venues.
   - **Action** Compare shared reservations with a payment integration. Ask what problem the first venue pays to solve and what triggers expansion.
-  - **Result** The Goal retains one sale per seat across two desks. The venue pays to prevent double bookings. The till owns payment. Confirm a second venue before expanding toward multi-venue sales.
+  - **Result** The Goal retains one sale per seat across two desks. Draft `reserve-seat` records that the first desk reserves the seat and the other sees it taken, preventing a second sale. The till owns payment.
+outputs:
+  goal:
+    type: data
+    description: Complete proposed Goal from the title onward, separating commitments from business hypotheses.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string, pattern: '\S'}
+  drafts:
+    type: data
+    description: Separate use-case drafts for owner review, each tied to a promise in the proposed Goal.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [cases]
+      properties:
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, what, how, why]
+            properties:
+              id: {type: string, maxLength: 256, pattern: '^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*$', not: {const: goal}}
+              title: {type: string, pattern: '\S'}
+              what: {type: string, pattern: '\S'}
+              how: {type: string, pattern: '\S'}
+              why: {type: string, pattern: '\S'}

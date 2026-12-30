@@ -27,10 +27,10 @@ The first run may download the Rust grammar.
 ```sh
 sample=$(mktemp -d)
 git init -q "$sample"
-mkdir "$sample/stopslop" "$sample/src"
+mkdir "$sample/.stopslop" "$sample/src"
 cp example/short/fixture.rs "$sample/src/lib.rs"
 printf '[package]\nname = "sample"\nversion = "0.1.0"\n' > "$sample/Cargo.toml"
-cat > "$sample/stopslop/stopslop.spec" <<EOF_SPEC
+cat > "$sample/.stopslop/stopslop.spec" <<EOF_SPEC
 language "$PWD/domain/parsing/languages/rust.toml"
 rule "short" "$PWD/example/short/target/wasm32-wasip2/release/short.wasm"
 

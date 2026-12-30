@@ -1,11 +1,12 @@
-import { Checkbox, FormControlLabel, TextField } from '@mui/material';
+import { TextField } from '@mui/material';
 
 import { Markdown } from '@/_components/markdown';
 
-import type { Catalog, Document, Kind, Task } from './model';
+import { type Catalog, type Document, isTask, type Kind } from './model';
 import { DefinitionName, SkillPicker } from './picker';
 import * as S from './styles';
-import { consolidation, needsDesigner, sectionText, taskSections } from './task';
+import { sectionText, taskSections } from './task';
+import { taskTitle } from './workflow';
 
 type FieldsProps = {
   kind: Kind;
@@ -28,6 +29,18 @@ export function Fields({ kind, value, existing, change, catalog, resetVersion }:
           }}
         />
       )}
+      {isTask(value) && (
+        <TextField
+          size="small"
+          label="Task title"
+          value={value.title ?? ''}
+          placeholder={taskTitle(value)}
+          onChange={(e) => {
+            const title = e.target.value;
+            change({ title: title.trim() ? title : undefined });
+          }}
+        />
+      )}
       {'body' in value ? (
         <Markdown
           label="Skill instructions"
@@ -38,77 +51,39 @@ export function Fields({ kind, value, existing, change, catalog, resetVersion }:
         />
       ) : (
         <TextField
+          variant={existing && kind === 'workflow' ? 'standard' : 'outlined'}
           label={kind === 'task' ? 'Task description' : 'Workflow description'}
-          size={kind === 'task' ? 'small' : undefined}
+          required
           multiline
-          maxRows={kind === 'task' ? 2 : undefined}
+          maxRows={2}
           value={value.description}
           onChange={(e) => {
             change({ description: e.target.value });
           }}
         />
       )}
-      {'goal' in value && <TaskFields task={value} {...{ catalog, change, resetVersion }} />}
+      {isTask(value) && (
+        <>
+          <SkillPicker
+            skills={catalog.skills}
+            value={value.skills}
+            change={(skills) => {
+              change({ skills });
+            }}
+          />
+          <Markdown
+            label="Task details"
+            reset={resetVersion}
+            sections={taskSections.map(({ key, ...section }) => ({
+              ...section,
+              value: sectionText(value, key),
+              onChange: (text) => {
+                change({ [key]: text });
+              },
+            }))}
+          />
+        </>
+      )}
     </S.Fields>
-  );
-}
-
-function delegationRule(task: Task, catalog: Catalog) {
-  if (needsDesigner(task.id)) return 'fresh agent required';
-  if (!task.delegate) return task.id === consolidation ? 'coordinator only' : undefined;
-  const workflow = catalog.workflows.find((flow) =>
-    flow.steps.some((step) => step.parallel && step.tasks.includes(task.id)),
-  );
-  if (workflow) return `required by a parallel stage in ${workflow.id}`;
-}
-
-function TaskFields({
-  task,
-  catalog,
-  change,
-  resetVersion,
-}: {
-  task: Task;
-  catalog: Catalog;
-  change: (patch: Partial<Task>) => void;
-  resetVersion: number;
-}) {
-  const rule = delegationRule(task, catalog);
-  return (
-    <>
-      <S.TaskOptions>
-        <SkillPicker
-          skills={catalog.skills}
-          value={task.skills}
-          change={(values) => {
-            change({ skills: values });
-          }}
-        />
-        <FormControlLabel
-          disabled={!!rule}
-          control={
-            <Checkbox
-              size="small"
-              checked={needsDesigner(task.id) || task.delegate}
-              onChange={(e) => {
-                change({ delegate: e.target.checked });
-              }}
-            />
-          }
-          label={rule ? `Delegate task (${rule})` : 'Delegate task'}
-        />
-      </S.TaskOptions>
-      <Markdown
-        label="Task details"
-        reset={resetVersion}
-        sections={taskSections.map(({ key, ...section }) => ({
-          ...section,
-          value: sectionText(task, key),
-          onChange: (text) => {
-            change({ [key]: text });
-          },
-        }))}
-      />
-    </>
   );
 }

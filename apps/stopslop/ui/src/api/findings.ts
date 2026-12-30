@@ -2,7 +2,7 @@ import { sourceText, sourceWindow } from './code';
 import { createSelection, getArchitecture } from './http';
 import type { Problem } from './index';
 
-export const specPath = 'stopslop/stopslop.spec';
+export const specPath = '.stopslop/stopslop.spec';
 
 export type Located = Problem & { line: number; revision: string };
 

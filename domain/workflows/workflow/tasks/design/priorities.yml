@@ -1,7 +1,8 @@
+title: Set feature priorities
 description: Agree which capabilities to keep, simplify, defer or retire at the current stage.
 when: A full inventory and a necessity review are ready for a product decision.
 skills: [representation/bearing, purpose/business, purpose/value, process/asking, structure/removal]
-goal: |-
+instructions: |-
   1. Reconcile the stored Goal with the owner-confirmed interview. Use confirmed answers where the document is missing or stale. Block on a conflict that changes the product.
   2. Compare keeping, simplifying and retiring each use case. Weigh actual usage, recurring cost, migration effort, lost opportunities and future demand. Rank proposals by avoidable cost and risk. Include the evidence that would reverse each recommendation.
   3. Show the owner who loses what, what survives, the smaller alternative, savings, verification and the trigger for restoring it. Ask about disputed items. Record decisions even when all features stay. Preserve uncertain behavior.
@@ -13,3 +14,38 @@ example: |-
   - **Input** `exports/pdf/send.ts` still delivers weekly statements. PDF accounts for 700 of 1,000 export lines. Buyers use CSV daily.
   - **Action** Ask whether weekly PDF statements are promised and whether manual PDF downloads are needed. Separate the shared renderer from the download route.
   - **Result** The owner keeps weekly delivery and CSV. Only the 45-line manual route is a candidate. Require a weekly delivery check and reopen downloads if a buyer commits.
+outputs:
+  decisions:
+    type: data
+    description: Ranked scope decisions with owner answers, retained guarantees, recovery checks and proposed guidance text by revision.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [cases, guidance]
+      properties:
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [outcome, proposal, answer, consequence, preserve, recovery, checks]
+            properties:
+              outcome: {type: string, pattern: '\S'}
+              proposal: {type: string, pattern: '\S'}
+              answer: {type: string, pattern: '\S'}
+              consequence: {type: string, pattern: '\S'}
+              preserve: {type: array, items: {type: string, pattern: '\S'}}
+              recovery: {type: array, items: {type: string, pattern: '\S'}}
+              checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        guidance:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision, text, sources]
+            properties:
+              id: {type: string, pattern: '\S'}
+              revision: {type: string}
+              text: {type: string, pattern: '\S'}
+              sources: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

@@ -1,7 +1,8 @@
+title: Find hidden capabilities
 description: Find capabilities hidden among private functions.
 when: A review covers module boundaries or decomposition.
 skills: [structure/isolation, structure/interfaces, process/review, process/independence]
-goal: |-
+instructions: |-
   1. Count all functions in each module and the share inaccessible to package users. Rank modules by
      that share. Explain every private majority, including justified ones.
   2. For every private function, record its purpose, inputs, shared argument groups, branches and
@@ -16,3 +17,43 @@ example: |-
   - **Input** `src/csv/import.ts` exposes only `importRows` among four functions. Preview also needs to read quoted fields.
   - **Action** Trace `"a,b"` and the unclosed field `"a,b` through the helpers. Compare their inputs and effects with what preview needs.
   - **Result** Three of four functions are private. `readField` and `skipQuote` share bytes and position. A cursor’s `nextField()` can return `a,b` or `UnclosedQuote` for both callers. Only import needs `saveRow`.
+outputs:
+  capabilities:
+    type: data
+    description: Module counts ranked by private share, helper classifications and independent calls that justify exposing a capability.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [modules, helpers, capabilities]
+      properties:
+        modules:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, total, private]
+            properties:
+              path: {type: string, minLength: 1}
+              total: {type: integer, minimum: 0}
+              private: {type: integer, minimum: 0}
+        helpers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, classification, reason]
+            properties:
+              name: {type: string, minLength: 1}
+              classification: {type: string, minLength: 1}
+              reason: {type: string, minLength: 1}
+        capabilities:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [operation, helpers, call, failure]
+            properties:
+              operation: {type: string, minLength: 1}
+              helpers: {type: array, items: {type: string, minLength: 1}}
+              call: {type: string, minLength: 1}
+              failure: {type: string, minLength: 1}

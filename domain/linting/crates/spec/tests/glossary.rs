@@ -26,5 +26,5 @@ fn a_word_is_what_speaks_of_it() {
         assert!(connect.contains(term), "{connect}");
     }
     assert_eq!(glossary.about("nothing"), None);
-    assert!(glossary.text().starts_with("`stopslop/stopslop.spec` defines the architecture"));
+    assert!(glossary.text().starts_with("`.stopslop/stopslop.spec` defines the architecture"));
 }

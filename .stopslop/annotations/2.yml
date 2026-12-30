@@ -1,0 +1,12 @@
+id: 2
+path: packages/position/src/lines.rs
+scope: lines
+start_line: 28
+end_line: 34
+group: std/position
+note: >-
+  Share one-based inclusive line selection between source excerpts and navigation. This handles
+  missing lines, reversed ranges and CRLF. Callers decide whether a missing focus line is an error.
+workflow_id: 106
+digest: 2a910311ba973f573d6d16a24b4a220ca6d3eb67c281149887ae746110e7fe1a
+generation: 2

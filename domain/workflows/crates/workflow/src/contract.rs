@@ -1,0 +1,182 @@
+//! Output declarations are frozen together with their tasks.
+use anyhow::{Context as _, Result, ensure};
+use error::Error;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// What a task must produce.
+#[derive(
+    Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, JsonSchema, utoipa::ToSchema,
+)]
+#[serde(rename_all = "lowercase")]
+#[schema(as=OutputKind)]
+pub enum Kind {
+    /// JSON validated against an inline schema.
+    Data,
+    /// Stopslop derives the patch from the assigned Git checkout.
+    Patch,
+    /// A current project document of the required template, by ID.
+    Document,
+    /// A collection of source annotations, by ID.
+    Annotations,
+}
+
+/// Additional evidence enforced by the runner.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    PartialEq,
+    Ord,
+    PartialOrd,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+    utoipa::ToSchema,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum Check {
+    /// Every supplied path must exist.
+    Source,
+    /// Changed paths must be within the assigned scope.
+    Scope,
+    /// Cover every file in the assignment scope exactly once.
+    Coverage,
+    /// Verify every listed document's revision, freshness and word counts against the stage baseline.
+    Documents,
+    /// Run the locked architecture checks.
+    Architecture,
+    /// Execute the project's trusted build command.
+    Build,
+    /// Execute the project's trusted test command.
+    Tests,
+    /// Require a separate reviewer for the submission.
+    Review,
+    /// Require the owner to approve the exact proposed content.
+    Approval,
+}
+
+/// A named deliverable and its acceptance criteria.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Output {
+    /// Storage and validation method.
+    #[serde(rename = "type")]
+    pub kind: Kind,
+    /// What a successful submission demonstrates.
+    pub description: String,
+    /// An omitted optional result requires a reason.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
+    /// Required for data. References must resolve within this schema.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<Value>,
+    /// The document template ID, for document outputs only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
+    /// Additional checks. Type, freshness and scope are always enforced.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verify: Vec<Check>,
+}
+
+impl Output {
+    pub(crate) fn omit(&self, name: &str, reason: &str, supplied: bool) -> Result<()> {
+        ensure!(
+            self.optional && !supplied && !reason.trim().is_empty() && reason.len() <= 4096,
+            Error::invalid_argument(format!(
+                "only absent optional outputs can be omitted. Explain why {name} was omitted"
+            ))
+        );
+        Ok(())
+    }
+
+    pub(crate) fn require(&self, name: &str, supplied: bool) -> Result<()> {
+        let patch = self.kind == Kind::Patch;
+        ensure!(
+            patch != supplied,
+            Error::invalid_argument(if patch {
+                format!("leave changes in the checkout. Git supplies {name}")
+            } else {
+                format!("missing output {name}. {}", self.description)
+            })
+        );
+        Ok(())
+    }
+
+    pub(crate) fn writes(&self) -> bool {
+        self.kind != Kind::Data || self.verify.contains(&Check::Documents)
+    }
+
+    pub(crate) fn validate(&self) -> Result<()> {
+        ensure!(
+            !self.description.trim().is_empty(),
+            Error::invalid_argument("describe the expected output")
+        );
+        self.validate_formats()?;
+        let mut unique = std::collections::BTreeSet::new();
+        for check in &self.verify {
+            ensure!(unique.insert(check), Error::invalid_argument("duplicate verification check"));
+            check.applies_to(self)?;
+        }
+        Ok(())
+    }
+
+    fn validate_formats(&self) -> Result<()> {
+        ensure!(
+            (self.kind == Kind::Document) == self.template.is_some(),
+            Error::invalid_argument("only document outputs require a template")
+        );
+        if let Some(template) = &self.template {
+            crate::paths::identifier("template", template, 1)?;
+        }
+        ensure!(
+            (self.kind == Kind::Data) == self.schema.is_some(),
+            Error::invalid_argument("data outputs require their own inline JSON Schema")
+        );
+        self.validate_schema()
+    }
+
+    pub(crate) fn validate_value(&self, name: &str, value: &Value) -> Result<()> {
+        let schema = self.schema.as_ref().context("missing frozen schema")?;
+        let validator = jsonschema::validator_for(schema)?;
+        if let Err(e) = validator.validate(value) {
+            let reason =
+                format!("output {name}{} does not satisfy {}", e.instance_path(), e.schema_path());
+            return Err(Error::invalid_argument(reason).at(name).into());
+        }
+        Ok(())
+    }
+
+    fn validate_schema(&self) -> Result<()> {
+        if let Some(schema) = &self.schema {
+            ensure!(
+                schema.as_object().is_some_and(|object| !object.is_empty()),
+                Error::invalid_argument("provide a nonempty JSON Schema")
+            );
+            jsonschema::validator_for(schema)
+                .map_err(|e| Error::invalid_argument(format!("invalid output schema: {e}")))?;
+        }
+        Ok(())
+    }
+}
+
+impl Check {
+    fn applies_to(self, output: &Output) -> Result<()> {
+        match self {
+            Self::Source | Self::Coverage | Self::Documents | Self::Approval => ensure!(
+                output.kind == Kind::Data,
+                Error::invalid_argument(
+                    "source, coverage, documents and approval checks require data"
+                )
+            ),
+            Self::Scope => ensure!(
+                output.writes(),
+                Error::invalid_argument("scope checks require a patch, document or annotations")
+            ),
+            _ => {}
+        }
+        Ok(())
+    }
+}

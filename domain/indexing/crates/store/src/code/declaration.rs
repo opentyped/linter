@@ -176,7 +176,7 @@ pub(crate) fn is_kind(table: impl IntoIden, is: impl Fn(Kind) -> bool) -> Expr {
 
 /// The table declarations are kept in, and its columns.
 #[derive(Clone, Copy, Iden)]
-#[iden = "declaration"]
+#[iden = "code_declaration"]
 pub(crate) enum DeclarationColumn {
     Table,
     Id,

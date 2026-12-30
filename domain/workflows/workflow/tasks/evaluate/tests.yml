@@ -1,3 +1,4 @@
+title: Review test coverage
 description: "Decide which tests protect distinct outcomes through real application paths."
 when: "Reviewing test coverage, choosing what to retain or checking a proposed suite."
 skills:
@@ -5,7 +6,7 @@ skills:
   - structure/transactions
   - process/review
   - structure/ports
-goal: |-
+instructions: |-
   Trace each test from public input to observable assertions. Identify how far it reaches.
   Check the real driver, seeded records, transaction boundaries, service calls and cleanup
   after failure. Flag a replaced use case, shared state or a status-only assertion that could
@@ -21,3 +22,34 @@ example: |-
   - **Input** `tests/charges.ts` checks only the status from a $12 charge. Retrying key `k7` must be safe.
   - **Action** Trace the endpoint through payment and storage. Check whether the test would catch two debits. Plan two requests against a disposable store and a sandbox payment account.
   - **Result** Status alone passes on a double debit. Extend the scenario to assert one charge ID, one persisted row and a single debit after both requests. Discard its records.
+outputs:
+  coverage:
+    type: data
+    description: Outcomes protected by real application paths, missing effects, isolation failures and justified test changes.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [outcomes, isolation, recommendations]
+      properties:
+        outcomes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [outcome, tests, effects, missing]
+            properties:
+              outcome: {type: string, minLength: 1}
+              tests: {type: array, items: {type: string, minLength: 1}}
+              effects: {type: array, items: {type: string, minLength: 1}}
+              missing: {type: array, items: {type: string, minLength: 1}}
+        isolation: {type: array, items: {type: string, minLength: 1}}
+        recommendations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [test, action, reason]
+            properties:
+              test: {type: string, minLength: 1}
+              action: {type: string, minLength: 1}
+              reason: {type: string, minLength: 1}

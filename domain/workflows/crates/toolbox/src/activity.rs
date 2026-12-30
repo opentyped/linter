@@ -1,16 +1,17 @@
-//! Record completed project operations. Only registered names, typed outcomes and run numbers
+//! Record completed project operations. Only registered names, typed outcomes and workflow IDs
 //! cross this boundary. A busy or read-only log must never change a command's result.
 use error::Result;
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-    sync::{
-        OnceLock,
-        mpsc::{self, Receiver, SyncSender},
-    },
-    time::{Duration, Instant, SystemTime},
+use std::{path::Path, time::Instant};
+use store::logs::{
+    self,
+    ActivityField::{AssignmentId, Position, RunId},
 };
-use store::logs::{self, Entry};
+use workflow::Question;
+
+/// Install process-wide project tracing. Retain the guard through shutdown.
+pub fn init() -> logs::Guard {
+    logs::init(workflow::root)
+}
 
 /// Which client initiated the operation.
 #[derive(Clone, Copy)]
@@ -33,38 +34,68 @@ impl Origin {
     }
 }
 
-/// Optional links to the run and checklist position being acted on.
+/// Optional links to the workflow being acted on.
 #[derive(Clone, Copy, Default)]
 pub struct Target {
     /// Run number.
     pub run: Option<i64>,
+    /// Assignment number, independent of checklist position.
+    pub assignment: Option<i64>,
     /// One-based checklist position.
     pub position: Option<i64>,
 }
 
 impl Target {
-    /// Take only numeric run coordinates from a structured command or reply.
+    /// Record typed request IDs even when the operation fails before returning a run.
+    pub(super) fn question(&mut self, question: &Question) {
+        let assignment = match question {
+            Question::WorkflowStart(_) | Question::WorkflowOutput(_) => None,
+            Question::WorkflowStatus { run } => {
+                self.run = *run;
+                None
+            }
+            Question::WorkflowBrief { assignment } => Some(assignment),
+            Question::WorkflowClaim(claim) => Some(&claim.assignment),
+            Question::WorkflowSubmit(submit) => {
+                self.position = i64::try_from(submit.position).ok();
+                Some(&submit.assignment)
+            }
+            Question::WorkflowConsolidate(command) => Some(&command.assignment),
+            Question::WorkflowDiff(changes) => {
+                self.run = Some(changes.run);
+                changes.assignment.as_ref()
+            }
+        };
+        self.assignment = assignment.and_then(|id| id.parse().ok());
+    }
+
+    /// Extract positive workflow identifiers only, never a document id or the surrounding payload.
     pub fn link(&mut self, value: &serde_json::Value) {
-        self.run = value
-            .get("run")
-            .or_else(|| value.get(store::WORKFLOW_ID))
-            .and_then(serde_json::Value::as_i64)
+        let id = |key: &str| {
+            let item = value.get(key)?;
+            item.as_i64().or_else(|| item.as_str()?.parse().ok()).filter(|n| *n > 0)
+        };
+        self.run = id(RunId.as_ref())
+            .or_else(|| id("run"))
+            .or_else(|| id(store::WORKFLOW_ID))
             .or(self.run);
-        self.position = value.get("position").and_then(serde_json::Value::as_i64).or(self.position);
+        self.assignment =
+            id(AssignmentId.as_ref()).or_else(|| id(Question::ASSIGNMENT)).or(self.assignment);
+        self.position = id(Position.as_ref()).or(self.position);
     }
 }
 
-/// One bounded writer for all projects served by this process.
+/// Records the public outcome of an operation under its initiating client.
+#[derive(Clone, Copy)]
 pub struct Journal {
     origin: Origin,
-    writer: OnceLock<Option<SyncSender<Message>>>,
 }
 
 impl Journal {
     /// Open lazily so schema discovery requires no thread or database.
     #[must_use]
     pub const fn new(origin: Origin) -> Self {
-        Self { origin, writer: OnceLock::new() }
+        Self { origin }
     }
 
     /// Time one operation. Use a known name, never a request path or user input.
@@ -77,6 +108,14 @@ impl Journal {
         name: &str,
         action: impl FnOnce(&mut Target) -> Result<T>,
     ) -> Result<T> {
+        let span = tracing::info_span!(
+            target: "activity", parent: None, "operation",
+            origin = self.origin.label(), operation = name,
+            run_id = tracing::field::Empty, assignment_id = tracing::field::Empty,
+            position = tracing::field::Empty,
+        );
+        logs::project(&span, directory);
+        let _entered = span.enter();
         let start = Instant::now();
         let mut link = Target::default();
         let result = action(&mut link);
@@ -88,59 +127,16 @@ impl Journal {
         }) {
             return result;
         }
-        let entry = Entry {
-            id: 0,
-            timestamp_ms: millis(SystemTime::UNIX_EPOCH.elapsed().unwrap_or_default()),
-            duration_ms: millis(start.elapsed()),
-            origin: self.origin.label().into(),
-            operation: name.into(),
-            workflow_id: link.run.filter(|n| *n > 0),
-            position: link.position.filter(|n| *n > 0),
-            error_kind: result.as_ref().err().map(|e| e.kind.as_str().into()),
-        };
-        self.send(directory, entry);
+        let duration_ms = i64::try_from(start.elapsed().as_millis()).unwrap_or(i64::MAX);
+        span.record(RunId.as_ref(), link.run.filter(|n| *n > 0));
+        span.record(AssignmentId.as_ref(), link.assignment.filter(|n| *n > 0));
+        span.record(Position.as_ref(), link.position.filter(|n| *n > 0));
+        match &result {
+            Ok(_) => tracing::info!(target: "activity", duration_ms, message = "Completed"),
+            Err(error) => tracing::error!(
+                target: "activity", duration_ms, error_kind = error.kind.as_str(), message = "Failed"
+            ),
+        }
         result
-    }
-
-    fn send(&self, directory: &Path, entry: Entry) {
-        if !matches!(self.origin, Origin::Cli)
-            && let Some(sender) = self.writer.get_or_init(background)
-        {
-            drop(sender.try_send((directory.to_owned(), entry)));
-        } else {
-            persist(directory, &[entry]);
-        }
-    }
-}
-
-fn millis(time: Duration) -> i64 {
-    i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
-}
-
-type Message = (PathBuf, Entry);
-
-// Both servers own a Tokio runtime. Shutdown drains this worker when the last sender drops.
-fn background() -> Option<SyncSender<Message>> {
-    let runtime = tokio::runtime::Handle::try_current().ok()?;
-    let (sender, receiver) = mpsc::sync_channel(1024);
-    drop(runtime.spawn_blocking(move || consume(&receiver)));
-    Some(sender)
-}
-
-fn consume(queue: &Receiver<Message>) {
-    while let Ok(first) = queue.recv() {
-        let mut groups = BTreeMap::<PathBuf, Vec<Entry>>::new();
-        for (directory, entry) in std::iter::once(first).chain(queue.try_iter().take(127)) {
-            groups.entry(directory).or_default().push(entry);
-        }
-        for (directory, entries) in groups {
-            persist(&directory, &entries);
-        }
-    }
-}
-
-fn persist(directory: &Path, entries: &[Entry]) {
-    if let Ok(root) = workflow::root(directory) {
-        drop(logs::append(&root, entries));
     }
 }

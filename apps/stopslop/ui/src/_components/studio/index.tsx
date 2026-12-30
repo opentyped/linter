@@ -2,30 +2,21 @@ import { Alert, Button, Snackbar } from '@mui/material';
 import {
   type ComponentType,
   type Ref,
+  useCallback,
   useEffect,
   useImperativeHandle,
-  useRef,
   useState,
 } from 'react';
 
-import { ApiError } from '@/api/http';
+import { deleteCatalogItem, saveCatalogItem } from '@/api/http';
+import { libraryId } from '@/route';
+import { loadError, useResource } from '@/store/app';
 
-import { Loading, type LoadingLabel, progress, runLabels } from '../loading';
+import { Loading, progress } from '../loading';
 import { Editor } from './editor';
-import { useHistory, useRead } from './history';
 import { Library, type View } from './library';
-import {
-  type Catalog,
-  type Document,
-  executeRun,
-  readCatalog,
-  records,
-  type RunCommand,
-  writeDefinition,
-} from './model';
-import { Drafts, useProgress } from './recovery';
-import { ReviseRequirements } from './revise';
-import { Status } from './runs';
+import { type Catalog, type Document, type Kind, originOf, readCatalog, records } from './model';
+import { Runs } from './runs';
 import * as S from './styles';
 
 export const chooseWorkflow = 'Choose a workflow';
@@ -41,176 +32,73 @@ type Props = {
   switchView?: Ref<(view: View) => void>;
   onProjectChange?: () => void;
 };
-type WorkspaceProps = Props & { initial: Catalog };
+
 type Selection = { view: View; id?: string | number; group?: string };
 
-export function Studio(props: Props) {
-  const [attempt, retry] = useState(0);
-  const { data: catalog, error } = useRead(readCatalog, attempt);
-  if (!catalog)
-    return error ? (
-      <Alert
-        severity="error"
-        action={
-          <Button
-            onClick={() => {
-              retry(attempt + 1);
-            }}
-          >
-            Retry
-          </Button>
-        }
-      >
-        {error}
-      </Alert>
-    ) : (
-      <Loading label={progress.catalog} />
-    );
-  return <Workspace {...props} initial={catalog} />;
-}
-
-function first(catalog: Catalog, view: View): Selection {
-  return { view, id: view === 'run' ? undefined : records(catalog, view)[0]?.id };
-}
-
-function useWorkspace({ views, initial, entry, onProjectChange, guard }: WorkspaceProps) {
-  const [catalog, set] = useState(initial);
-  const viewAtStart = entry?.view ?? views[0];
-  const [selection, select] = useState(() => (entry?.id ? entry : first(initial, viewAtStart)));
-  const [revision, bump] = useState(0);
-  const [edited, edit] = useState(false);
-  const [brief, revise] = useState<string>();
-  const { execute, ...request } = useRequest();
-  const progress = useProgress();
-  const { view, id } = selection;
-  const history = useHistory(view === 'run', typeof id === 'number' ? id : undefined);
-  const item = view === 'run' ? undefined : records(catalog, view).find((d) => d.id === id);
+export function Studio({ entry, views, guard, onSelection, switchView, onProjectChange }: Props) {
+  const [selection, select] = useState<Selection>(entry ?? { view: views[0] });
+  const [dirty, edit] = useState(false);
+  const [saving, busy] = useState(false);
+  const [revision, refresh] = useState(0);
+  const [message, notify] = useState('');
+  const { view, group } = selection;
+  const { data: catalog, error } = useResource(readCatalog, revision, view !== 'run');
+  const first =
+    catalog && view !== 'run' && group === undefined ? records(catalog, view)[0]?.id : undefined;
+  const id = selection.id ?? first;
+  const selectRun = useCallback((id: number) => {
+    select({ view: 'run', id });
+  }, []);
 
   function navigate(next: Selection) {
-    if (guard && !guard.canLeave(edited || !!brief)) return;
+    if (saving || (guard && !guard.canLeave(dirty))) return false;
     edit(false);
-    revise(undefined);
-    request.fail('');
-    if (view === 'run' && next.id !== history.id) history.clearDetail();
     select(next);
-    bump((n) => n + 1);
+    return true;
   }
 
-  function write(value: Document, remove = false) {
-    if (view === 'run') return;
-    void execute(`${remove ? 'Deleting' : 'Saving'} ${view}…`, async () => {
-      const change = remove ? { remove: value.id } : { save: value };
-      const { saved, data } = await writeDefinition(catalog, view, change);
-      set(data);
-      if (view === 'workflow' && remove) progress.drafts.setRequest(value.id);
-      if (view === 'workflow') onProjectChange?.();
-      bump((n) => n + 1);
-      edit(false);
-      select(saved ? { view, id: saved.id } : first(data, view));
-      request.notify(remove ? 'Deleted ' + value.id : 'Saved ' + value.id);
-    });
-  }
-
-  function run(command: RunCommand) {
-    void execute(runLabels[command.action], async () => {
-      const result = await executeRun(command).catch((error: unknown) => {
-        if (command.action !== 'mark' || !progress.recover(error, command.body)) throw error;
-        select({ view: 'run', id: command.body.run });
-        history.refresh();
-      });
-      if (!result) return;
-      if (command.action === 'start') {
-        if (command.body.previous_run === undefined) progress.drafts.setRequest(command.body.name);
-        else revise(undefined);
-      }
-      if (command.action === 'mark') progress.drafts.submitted(command.body);
-      history.accept(result);
-      select({ view: 'run', id: result.id });
-      if (command.action !== 'mark') onProjectChange?.();
-      if (command.action === 'apply')
-        request.notify('Specification applied. Verify the lock and coverage before marking done.');
-    });
-  }
-
-  return {
-    revision,
-    dirty: edited || !!brief || progress.unsaved,
-    brief,
-    revise,
-    catalog,
-    ...selection,
-    item,
-    navigate,
-    write,
-    run,
-    history,
-    refresh: () => {
-      select({ view: 'run', id: history.id ?? id });
-      history.refresh();
-    },
-    ...request,
-    edit,
-    progress,
-  };
-}
-
-function Workspace(props: WorkspaceProps) {
-  const state = useWorkspace(props);
-  const { view, id } = state;
-  const { operation, error, fail, message, notify, brief, revise } = state;
-  const { onSelection, guard } = props;
-  const selected = view === 'run' ? state.history.id : id;
-  // A local view change keeps run notes and start requests in this workspace.
-  useImperativeHandle(props.switchView, () => (next: View) => {
-    if (!operation && next !== view && props.views.includes(next))
-      state.navigate(first(state.catalog, next));
+  useImperativeHandle(switchView, () => (next: View) => {
+    if (next !== view && views.includes(next)) navigate({ view: next });
   });
   useEffect(() => {
-    onSelection?.({ view, id: selected });
-  }, [onSelection, view, selected]);
+    if (catalog || view === 'run') onSelection?.({ view, id });
+  }, [onSelection, view, id, catalog]);
+  if (view === 'run')
+    return (
+      <Runs
+        id={typeof id === 'number' ? id : undefined}
+        onProjectChange={onProjectChange ?? (() => undefined)}
+        select={selectRun}
+      />
+    );
+  if (!catalog)
+    return (
+      <CatalogStatus
+        error={error}
+        retry={() => {
+          refresh(revision + 1);
+        }}
+      />
+    );
   return (
-    <S.Root>
-      {guard && <guard.UnsavedChanges dirty={state.dirty} saving={state.dirty && !!operation} />}
-      {operation && brief === undefined && (
-        <S.Activity>
-          <Loading label={operation} inline />
-        </S.Activity>
-      )}
-      <Side {...state} />
-      <S.Main inert={!!operation} aria-busy={!!operation}>
-        {error && brief === undefined && (
-          <Alert
-            severity="error"
-            onClose={() => {
-              fail('');
-            }}
-          >
-            {String(error)}
-          </Alert>
-        )}
-        {view === 'run' && state.progress.notice}
-        <Drafts.Provider value={state.progress.drafts}>
-          <Panel {...state} />
-        </Drafts.Provider>
-      </S.Main>
-      {brief !== undefined && state.history.data && (
-        <ReviseRequirements
-          run={state.history.data}
-          request={brief}
-          saving={!!operation}
-          error={error}
-          edit={revise}
-          cancel={(stale) => {
-            if (guard && !guard.canLeave(!!brief)) return;
-            fail('');
-            revise(undefined);
-            if (stale) state.refresh();
-          }}
-          start={(body) => {
-            state.run({ action: 'start', body });
-          }}
-        />
-      )}
+    <S.Root data-catalog={view}>
+      {guard && <guard.UnsavedChanges dirty={dirty} saving={saving} />}
+      <CatalogPanel
+        key={view}
+        {...{ catalog, view, id, group, saving, edit, busy }}
+        pick={(id, group = '') => navigate({ view, id, group })}
+        start={(id) => {
+          onProjectChange?.();
+          selectRun(id);
+        }}
+        saved={(id, message) => {
+          edit(false);
+          select({ view, id });
+          notify(message);
+          refresh(revision + 1);
+          if (view === 'workflow') onProjectChange?.();
+        }}
+      />
       <Snackbar
         open={!!message}
         message={message}
@@ -223,142 +111,118 @@ function Workspace(props: WorkspaceProps) {
   );
 }
 
-function Panel(state: ReturnType<typeof useWorkspace>) {
-  const { revision, catalog, view, id, group = '', item, write, run, edit } = state;
-  if (view === 'run') return <RunPanel {...state} />;
-  if (id && !item)
-    return (
-      <Alert severity="warning">
-        The {view} {id} is unavailable. Choose another {view}.
-      </Alert>
-    );
-  return (
-    <Editor
-      key={revision}
-      kind={view}
-      original={item}
-      {...{ group, catalog }}
-      dirty={edit}
-      save={write}
-      remove={() => {
-        if (item) write(item, true);
-      }}
-      start={(request, mode) => {
-        if (typeof id === 'string') run({ action: 'start', body: { name: id, request, mode } });
-      }}
-    />
-  );
-}
+type PanelProps = Selection & {
+  view: Kind;
+  catalog: Catalog;
+  saving: boolean;
+  edit: (dirty: boolean) => void;
+  busy: (saving: boolean) => void;
+  pick: (id?: string | number, group?: string) => boolean;
+  start: (id: number) => void;
+  saved: (id: string | undefined, message: string) => void;
+};
 
-function RunPanel({
-  history,
-  refresh,
-  navigate,
+function CatalogPanel({
   catalog,
-  run,
-  revise,
-  fail,
-}: ReturnType<typeof useWorkspace>) {
-  const choose = () => {
-    navigate(first(catalog, 'workflow'));
-  };
-  if (history.missing) {
-    const { latest } = history.missing;
-    const open = () => {
-      navigate({ view: 'run', id: latest });
-    };
-    return (
-      <Alert
-        severity="warning"
-        action={
-          latest ? (
-            <Button onClick={open}>View run #{latest}</Button>
-          ) : (
-            <Button onClick={choose}>{chooseWorkflow}</Button>
-          )
-        }
-      >
-        {history.error}
-      </Alert>
-    );
-  }
-  if (history.error)
-    return (
-      <Alert severity="error" action={<Button onClick={refresh}>Retry</Button>}>
-        {history.error}
-      </Alert>
-    );
-  if (history.loading)
-    return <Loading label={history.id === undefined ? progress.runs : progress.run} />;
-  const detail = history.data;
-  if (!detail) return <Button onClick={choose}>{chooseWorkflow}</Button>;
-  return (
-    <Status
-      key={detail.id}
-      run={detail}
-      revise={() => {
-        fail('');
-        revise('');
-      }}
-      apply={() => {
-        run({ action: 'apply', body: { run: detail.id } });
-      }}
-      mark={(body) => {
-        run({ action: 'mark', body });
-      }}
-    />
-  );
-}
-
-function Side({
-  operation,
   view,
-  catalog,
   id,
-  navigate,
-  history,
-  refresh,
-}: ReturnType<typeof useWorkspace>) {
+  group = '',
+  saving,
+  edit,
+  busy,
+  pick,
+  start,
+  saved,
+}: PanelProps) {
+  const item = records(catalog, view).find((record) => record.id === id);
+  const [error, fail] = useState('');
+  const [revision, bump] = useState(0);
+
+  const write = definitionWriter({ view, catalog, busy, saved }, fail);
   return (
-    <S.Side inert={!!operation}>
-      {(view !== 'run' || history.runs.length > 0 || (!history.loading && !history.error)) && (
+    <>
+      {saving && (
+        <S.Activity>
+          <Loading label="Updating catalog…" inline />
+        </S.Activity>
+      )}
+      <S.Side id={view === 'workflow' ? libraryId : undefined} inert={saving}>
         <Library
-          key={view}
-          {...{ catalog, view, runs: history.runs, selected: view === 'run' ? history.id : id }}
-          pick={(id, group) => {
-            navigate({ view, id, group });
+          {...{ catalog, view }}
+          selected={id}
+          pick={(next, group) => {
+            if (!pick(next, group)) return;
+            fail('');
+            bump(revision + 1);
           }}
         />
-      )}
-      {view === 'run' && <Button onClick={refresh}>Refresh runs</Button>}
-    </S.Side>
+      </S.Side>
+      <S.Main inert={saving} aria-busy={saving}>
+        {error && (
+          <Alert
+            severity="error"
+            onClose={() => {
+              fail('');
+            }}
+          >
+            {error}
+          </Alert>
+        )}
+        {id && !item ? (
+          <Alert severity="warning">
+            The {view} {id} is unavailable. Choose another {view}.
+          </Alert>
+        ) : (
+          <Editor
+            key={revision}
+            kind={view}
+            original={item}
+            {...{ group, catalog, start }}
+            dirty={edit}
+            save={(value) => {
+              void write(value);
+            }}
+            remove={() => {
+              if (item) void write(item, true);
+            }}
+          />
+        )}
+      </S.Main>
+    </>
   );
 }
 
-function useRequest() {
-  const pending = useRef(false);
-  const [operation, setOperation] = useState<LoadingLabel>();
-  const [error, fail] = useState<string | ApiError>('');
-  const [message, notify] = useState('');
+function CatalogStatus({ error, retry }: { error?: string; retry: () => void }) {
+  if (!error) return <Loading label={progress.catalog} />;
+  return (
+    <Alert severity="error" action={<Button onClick={retry}>Retry</Button>}>
+      {error}
+    </Alert>
+  );
+}
 
-  async function execute(label: LoadingLabel, work: () => Promise<void>) {
-    if (pending.current) return;
-    pending.current = true;
-    setOperation(label);
+function definitionWriter(
+  { view, catalog, busy, saved }: Pick<PanelProps, 'view' | 'catalog' | 'busy' | 'saved'>,
+  fail: (message: string) => void,
+) {
+  return async function write(value: Document, remove = false) {
+    busy(true);
     fail('');
     try {
-      await work();
+      if (remove) {
+        const origin = originOf(catalog, view, value.id);
+        if (origin !== 'override' && origin !== 'project') return;
+        await deleteCatalogItem(view, value.id);
+        if (origin === 'override') saved(value.id, 'Restored built-in ' + value.id);
+        else saved(undefined, 'Deleted ' + value.id);
+      } else {
+        const result = await saveCatalogItem(view, value);
+        saved(result.id, 'Saved ' + result.id);
+      }
     } catch (reason) {
-      fail(
-        reason instanceof ApiError
-          ? reason
-          : String(reason).trim() || 'Unable to complete the request.',
-      );
+      fail(loadError(reason));
     } finally {
-      pending.current = false;
-      setOperation(undefined);
+      busy(false);
     }
-  }
-
-  return { operation, error, fail, execute, message, notify };
+  };
 }

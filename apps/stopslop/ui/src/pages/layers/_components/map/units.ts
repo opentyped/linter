@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import { unassigned } from '@/_components/status';
 import type { File, Repo } from '@/api';
 import { hues } from '@/theme';
 
@@ -107,14 +108,14 @@ export function descend(repo: Repo, scope: string[]) {
       const parts = branchPath(path, item);
       const key = JSON.stringify(parts);
       const label = parts.filter(Boolean).join(' / ') || item.name;
-      const layer = item.layer || 'Unassigned';
+      const layer = item.layer || unassigned;
       outside.push({ key, label, files: item.files, layer, depth: parents.length });
     }
     path = branchPath(path, next);
     parents.push({ key: next.key, label: next.label });
     all = units(next.parts, repo.files, outside);
   }
-  for (const item of all) item.layer ||= 'Unassigned';
+  for (const item of all) item.layer ||= unassigned;
   all.sort((a, b) => b.rank - a.rank);
   return { parents, all, outside, unresolved: parents.length !== scope.length };
 }

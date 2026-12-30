@@ -1,0 +1,138 @@
+//! Validate and publish project definitions as whole YAML files.
+use crate::{Catalog, Definition, Origin, catalog::path};
+use anyhow::{Context as _, Result, ensure};
+use error::Error;
+use serde_json::{Value, json};
+use std::path::Path;
+use store::resources::{self, Resource};
+const KINDS: [&str; 3] = ["skill", "task", "workflow"];
+
+/// The installed catalog and the files that override it in one checkout.
+pub struct Library<'a> {
+    pub(crate) root: &'a Path,
+}
+impl Library<'_> {
+    fn overlay(&self, except: Option<&str>) -> Result<Catalog> {
+        let mut catalog = Catalog::builtin()?.clone();
+        for kind in KINDS {
+            let folder = format!(".stopslop/{kind}s");
+            for id in resources::names(self.root, &folder, ".yml", true)? {
+                let path = path(kind, &id)?;
+                if Some(path.as_str()) == except {
+                    continue;
+                }
+                let file = Resource::open(self.root, &path)?;
+                let yaml = file.current().context("catalog changed while reading")?;
+                let item = Definition::parse(kind, &id, yaml)
+                    .with_context(|| Error::invalid_argument(format!("invalid {path}")))?;
+                catalog.insert(item, Origin::Project);
+            }
+        }
+        Ok(catalog)
+    }
+
+    fn verify(&self, catalog: &Catalog) -> Result<()> {
+        catalog.validate()?;
+        let templates = store::docs::templates(self.root, None)?;
+        for task in &catalog.tasks {
+            for template in task.outputs.values().filter_map(|out| out.template.as_ref()) {
+                ensure!(
+                    templates["templates"]
+                        .as_array()
+                        .is_some_and(|all| all.iter().any(|t| t["id"] == *template)),
+                    Error::failed_precondition(format!(
+                        "missing template {template} required by {}",
+                        task.id
+                    ))
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// All definitions in effect in this checkout.
+    ///
+    /// # Errors
+    /// A file or reference is invalid.
+    pub fn catalog(&self) -> Result<Catalog> {
+        let catalog = self.overlay(None)?;
+        self.verify(&catalog)?;
+        Ok(catalog)
+    }
+
+    /// Reset a template override or remove an unused project template.
+    ///
+    /// # Errors
+    /// The revision changed, or a task or document still needs this project template.
+    pub fn delete_template(&self, id: &str, revision: &str) -> Result<()> {
+        store::docs::delete_template(self.root, id, revision, || {
+            let catalog = self.overlay(None)?;
+            for task in catalog.tasks {
+                ensure!(
+                    !task.outputs.values().any(|out| out.template.as_deref() == Some(id)),
+                    Error::failed_precondition(format!("task {} uses template {id}", task.id))
+                );
+            }
+            Ok(())
+        })
+    }
+
+    /// Compare a project definition with the installed version.
+    ///
+    /// # Errors
+    /// The ID is missing or malformed.
+    pub fn compare(&self, kind: &str, id: &str) -> Result<Value> {
+        let catalog = self.catalog()?;
+        let current = catalog.inspect(Some(kind), Some(id))?;
+        let base = Catalog::builtin()?;
+        let origin = catalog.origin(kind, id);
+        let builtin = if origin == Some(Origin::Project) {
+            None
+        } else {
+            Some(base.inspect(Some(kind), Some(id))?)
+        };
+        Ok(json!({"origin":origin,"current":current,"builtin":builtin}))
+    }
+
+    /// Publish a complete definition after checking its consumers.
+    ///
+    /// # Errors
+    /// Missing references, invalid contracts or a concurrent edit.
+    pub fn save(&self, item: &Definition) -> Result<()> {
+        let (kind, id) = item.key();
+        let path = path(kind, id)?;
+        let _lock = resources::lock(self.root, resources::CATALOG_LOCK)?;
+        let file = Resource::open(self.root, &path)?;
+        let mut catalog = self.overlay(Some(&path))?;
+        catalog.insert(item.clone(), Origin::Project);
+        self.verify(&catalog)?;
+        let mut value = serde_json::to_value(item)?;
+        value.as_object_mut().context("expected a definition")?.remove("id");
+        let text = serde_saphyr::to_string(&value)?;
+        ensure!(
+            serde_json::to_value(Definition::parse(kind, id, &text)?)?
+                == serde_json::to_value(item)?,
+            Error::invalid_argument("the definition cannot be represented in YAML")
+        );
+        file.save(&text)
+    }
+
+    /// Remove a project file. Built-in definitions always remain available.
+    ///
+    /// # Errors
+    /// Missing project definition or another entry would become invalid.
+    pub fn delete(&self, kind: &str, id: &str) -> Result<()> {
+        let path = path(kind, id)?;
+        let _lock = resources::lock(self.root, resources::CATALOG_LOCK)?;
+        let file = Resource::open(self.root, &path)?;
+        if file.current().is_none() {
+            ensure!(
+                Catalog::builtin()?.origin(kind, id).is_none(),
+                Error::failed_precondition(format!("built-in {kind} {id} cannot be deleted"))
+            );
+            return Err(crate::catalog::missing(kind, id).into());
+        }
+        self.verify(&self.overlay(Some(&path))?)?;
+        file.remove()
+    }
+}

@@ -1,14 +1,41 @@
+title: Set up architecture checks
 description: Prepare repository exclusions and existing CI for architecture checks.
 when: An approved setup run needs initialization, ignore rules or CI changes.
 skills: [process/compliance, process/scope]
-goal: |-
+instructions: |-
   1. Confirm the user's approval for this setup run. Check whether local project storage exists and initialize it only if missing.
   2. Use build steps and history to identify installed dependencies and build output. Add missing ignore rules. Check effective exclusions against tracked and untracked paths, including owned source.
-  3. Add the architecture check to existing CI after its prerequisites. Report missing prerequisites or an absent CI job. Leave policy application, lock export and clean checkout verification to `change/specification`.
+  3. Add the architecture check to existing CI after its prerequisites. Report missing prerequisites or an absent CI job. Leave policy application, lock generation and clean checkout verification to `change/specification`.
 done: |-
   - **Deliverable** The initialization status, ignored paths with evidence and the existing CI job and check step or missing prerequisites.
   - **Check** Ignore rules cover installed dependencies and build output while keeping owned source visible. Where CI exists, the check follows setup. Policy and lock files are untouched.
 example: |-
   - **Input** `ci/build.yml` prepares the architecture checker in the web job. The web build installs dependencies into `node_modules/` and writes output to `dist/`.
   - **Action** After approval, add both directories to the ignore rules. Check them alongside tracked `src/index.ts` and insert the architecture check after preparation.
-  - **Result** Only `node_modules/` and `dist/` are ignored. The web job now prepares the checker before checking the project. CI still needs the approved policy and exported lock.
+  - **Result** Only `node_modules/` and `dist/` are ignored. The web job now prepares the checker before checking the project. CI still needs the approved policy and matching lock.
+outputs:
+  setup:
+    type: patch
+    description: Missing ignore rules and the architecture check in existing CI. Explain omission if no repository edits apply.
+    optional: true
+    verify: [scope]
+  readiness:
+    type: data
+    description: Local initialization status, effective ignore rules and CI job order or missing prerequisites.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [storage, ignored, jobs, missing]
+      properties:
+        storage: {type: string, minLength: 1}
+        ignored:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, evidence]
+            properties:
+              path: {type: string, minLength: 1}
+              evidence: {type: string, minLength: 1}
+        jobs: {type: array, items: {type: string, minLength: 1}}
+        missing: {type: array, items: {type: string, minLength: 1}}

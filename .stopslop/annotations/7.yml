@@ -1,0 +1,10 @@
+id: 7
+path: apps/stopslop/src/diagnostic.rs
+scope: lines
+start_line: 29
+end_line: 52
+group: review
+note: This thing should not exist.
+workflow_id: null
+digest: 49e98b6c26fc0409f6beef1d0c432cc974d3a38a7b082cc60bc10986ec5fda61
+generation: 1

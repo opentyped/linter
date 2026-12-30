@@ -24,18 +24,7 @@ impl Store {
     /// # Errors
     /// Returns an error if the directory cannot be locked or the database cannot be copied or opened.
     pub fn open_in(directory: &Path, previous: Option<&Path>) -> Result<Self> {
-        let lock = std::fs::File::open(directory)?;
-        lock.lock()?;
-        let path = directory.join(Self::FILE);
-        if path::inspect(directory)?.is_none()
-            && let Some(cache) = previous
-        {
-            let source = cache.join(Self::FILE);
-            if path::inspect(cache)?.is_some() {
-                Self::open(&source)?.copy(&path)?;
-            }
-        }
-        Self::open(&path)
+        Ok(Self { database: Database::open_in(directory, previous)? })
     }
 
     /// Opens the one at `path`, made when it is not there.
@@ -74,15 +63,14 @@ impl Store {
     pub fn keep(&self, snapshot: &Snapshot, encoder: Option<&impl Encoder>) -> Result<()> {
         snapshot.validate()?;
         let Snapshot { fingerprint, graph, documents, mentions } = *snapshot;
-        let digests = DigestMap::try_from(documents)?;
         self.database.replace_index(|on| {
             Files::replace(on, &graph.files)?;
             Declarations::replace(on, graph)?;
-            digests.keep(on)?;
+            let digests = DigestMap::code(on, graph, documents)?;
             References::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
             Postings::from(on).replace(documents)?;
-            Vectors::from(on).update(encoder, &digests)?;
+            Vectors::from(on).code(encoder, digests)?;
             fingerprint.keep(on)
         })
     }
@@ -100,14 +88,14 @@ impl Store {
         max: usize,
     ) -> Result<Vec<Declaration>> {
         let meaning = match encoder {
-            Some(model) => Some((model.name(), model.batch(&[question.to_owned()])?.remove(0))),
+            Some(model) => Some(model.batch(&[question.to_owned()])?.remove(0)),
             None => None,
         };
         let fusion = self.database.read(|on| {
             let mut fusion = Fusion::default();
             fusion.add(Postings::from(on).rank(question, Fusion::PLACES)?);
-            if let Some((model, vector)) = &meaning {
-                fusion.add(Vectors::from(on).rank(model, vector, Fusion::PLACES)?);
+            if let Some(vector) = &meaning {
+                fusion.add(Vectors::from(on).rank(vector, Fusion::PLACES)?);
             }
             Ok(fusion)
         })?;

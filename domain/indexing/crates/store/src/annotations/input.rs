@@ -1,7 +1,4 @@
-use crate::{
-    database::{START_LINE, WORKFLOW_ID},
-    tracked,
-};
+use crate::tracked;
 use anyhow::Result;
 use error::ensure;
 use serde::{Deserialize, Serialize};
@@ -13,6 +10,9 @@ use utoipa::{
         schema::{AdditionalProperties, SchemaType, Type},
     },
 };
+
+pub(super) const START_LINE: &str = "start_line";
+pub(super) const END_LINE: &str = "end_line";
 
 /// What source a note covers. A function is captured as the lines of its declaration.
 #[derive(
@@ -54,7 +54,7 @@ impl Scope {
 
 /// Exact location of reviewed source text.
 #[derive(
-    Debug, PartialEq, Eq, Deserialize, Serialize, clap::Args, schemars::JsonSchema, ToSchema,
+    Debug, Clone, PartialEq, Eq, Deserialize, Serialize, clap::Args, schemars::JsonSchema, ToSchema,
 )]
 #[schema(as = AnnotationRange)]
 pub struct SourceRange {
@@ -89,11 +89,15 @@ pub struct Draft {
     #[schemars(range(min = 1))]
     pub id: Option<i64>,
     /// Revision returned by `annotations_read`. Required when editing.
-    #[arg(long)]
+    #[arg(long, help = "Required for edits. Get it with `stopslop annotations read ID`")]
     pub revision: Option<String>,
     /// For stale or moved targets, pass the current source revision from `code_expand`
     /// for lines or `annotations_read` for files and directories.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "For stale or moved targets, use the source revision from \
+        `stopslop search show` for lines or `stopslop annotations read` for files and directories"
+    )]
     pub source_revision: Option<String>,
     /// Source covered by the review.
     #[command(flatten)]
@@ -174,7 +178,7 @@ fn edit_fields() -> ObjectBuilder {
         .additional_properties(Some(AdditionalProperties::FreeForm(false)))
         .property("id", id)
         .property("revision", revision)
-        .property("source_revision", source)
+        .property(crate::ranking::SOURCE_REVISION, source)
 }
 
 impl Feedback {
@@ -246,7 +250,7 @@ impl SourceRange {
             && self.last() == other.last()
     }
 
-    fn lines(&self) -> Result<()> {
+    pub(super) fn lines(&self) -> Result<()> {
         if self.scope != Scope::Lines {
             ensure!(
                 self.start_line.is_none() && self.end_line.is_none(),
@@ -265,7 +269,7 @@ impl SourceRange {
         ensure!(
             self.last() >= self.start_line,
             InvalidArgument,
-            field = "end_line",
+            field = END_LINE,
             "must be at or after start_line"
         );
         Ok(())
@@ -292,8 +296,8 @@ pub(super) fn valid_id(id: i64) -> Result<()> {
     Ok(())
 }
 
-fn valid_run(id: i64) -> Result<()> {
-    ensure!(id > 0, InvalidArgument, field = WORKFLOW_ID, "expected a positive run id");
+pub(super) fn valid_run(id: i64) -> Result<()> {
+    ensure!(id > 0, InvalidArgument, field = crate::WORKFLOW_ID, "expected a positive run id");
     Ok(())
 }
 

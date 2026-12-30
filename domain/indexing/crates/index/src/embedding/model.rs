@@ -13,8 +13,6 @@ const BATCH: usize = 64;
 
 /// A model, read.
 pub(crate) struct Model {
-    /// What it is called.
-    name: &'static str,
     model: StaticModel,
 }
 
@@ -33,16 +31,16 @@ impl Model {
     }
 
     fn read(definition: &Definition, load: impl Fn(&Download) -> Result<Vec<u8>>) -> Result<Self> {
-        let Definition { name, weights, tokenizer, config } = definition;
+        let Definition { weights, tokenizer, config } = definition;
         let (tokenizer, weights, config) = (load(tokenizer)?, load(weights)?, load(config)?);
         let model = StaticModel::from_bytes(tokenizer, weights, config, Some(true))?;
-        Ok(Self { name: *name, model })
+        Ok(Self { model })
     }
 }
 
 impl Encoder for Model {
-    fn name(&self) -> &str {
-        self.name
+    fn name(&self) -> &'static str {
+        "potion-code-16M"
     }
 
     fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {

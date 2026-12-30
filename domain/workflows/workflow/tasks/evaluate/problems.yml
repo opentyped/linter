@@ -1,7 +1,8 @@
+title: Inspect packages for problems
 description: Find a concrete problem or justify the current design for every folder and package.
 when: The expected design, folder summaries and actual dependencies are available.
 skills: [structure/simplicity, behavior/lifecycle, process/review, purpose/requirements, structure/ownership]
-goal: |-
+instructions: |-
   1. Divide the inventory into disjoint batches. For each folder and package, restate its responsibility from its callers. Compare it with the expected concepts. Follow a typical input, a failure and a change that should stay local.
   2. Search the catalog using the responsibility and a plausible failure in plain language. Read the closest skills and review tasks. Apply only criteria whose preconditions hold. Record the IDs and why they apply. With no match, test the obligation directly.
   3. Check source, actual consumers, architecture findings and existing feedback. Try an addition and a removal. Name the specific promise, owner or dependency that would fail. Record counterexamples and uncertain references separately.
@@ -13,3 +14,35 @@ example: |-
   - **Input** `apps/shop/refunds.rs` checks the remaining refundable amount. `jobs/import.rs` also calls the same refund use case.
   - **Action** Search for “refund limit enforced at one entry point”. Apply responsibility and reliability checks. Trace both paths for a $60 refund with $40 remaining.
   - **Result** The shop refuses. The importer reaches storage. Record a suspected over-refund at the shared use case until the database guard is checked.
+outputs:
+  review:
+    type: data
+    description: One verdict per inventoried folder and package, grounded in ownership checks and observable failure cases.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [areas, suspicions]
+      properties:
+        areas:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, concept, owner, checks, evidence, verdict]
+            properties:
+              path: {type: string, minLength: 1}
+              concept: {type: string, minLength: 1}
+              owner: {type: string, minLength: 1}
+              checks: {type: array, items: {type: string, minLength: 1}}
+              evidence: {type: array, items: {type: string, minLength: 1}}
+              verdict: {type: string, enum: [supported, suspected problem, unresolved]}
+        suspicions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [target, trigger, consequence]
+            properties:
+              target: {type: string, minLength: 1}
+              trigger: {type: string, minLength: 1}
+              consequence: {type: string, minLength: 1}

@@ -1,139 +1,97 @@
--- Stopslop project database. Run the whole file on an empty SQLite database with FTS5.
--- The application installs the named sections separately, as each feature is used.
-
--- [architecture]
-CREATE TABLE IF NOT EXISTS architecture_state (
-    path TEXT PRIMARY KEY NOT NULL,
-    content TEXT NOT NULL
-) STRICT;
-
--- [templates]
-CREATE TABLE IF NOT EXISTS docs_templates (
-    id TEXT PRIMARY KEY,
-    content TEXT NOT NULL CHECK (json_valid(content) AND json_extract(content, '$.id') IS id)
-) STRICT;
-
--- [documents]
--- hashes contains the reviewed paths, directories and file digests.
--- Run documents have no sources. Their hashes JSON holds a small workflow preview.
-CREATE TABLE IF NOT EXISTS docs_documents (
-    id TEXT PRIMARY KEY,
-    template TEXT NOT NULL,
-    body TEXT NOT NULL,
-    hashes TEXT NOT NULL,
-    generation INTEGER NOT NULL,
-    workflow_id INTEGER REFERENCES workflow_run(id) ON DELETE SET NULL
-) STRICT;
-
-CREATE INDEX IF NOT EXISTS docs_workflow ON docs_documents (workflow_id, id);
-
--- Ordinary saves, including older clients, always replace the template.
-CREATE TRIGGER IF NOT EXISTS protect_workflow_document
-BEFORE UPDATE OF template ON docs_documents
-WHEN OLD.template = 'workflow' AND json_type(OLD.hashes, '$.workflow') = 'object'
-BEGIN
-    SELECT RAISE(ABORT, 'Use the workflow runner to update a run document');
-END;
-
--- [runs]
--- A run keeps its frozen instructions even after a catalog edit.
-CREATE TABLE IF NOT EXISTS workflow_run (
-    id INTEGER PRIMARY KEY,
-    content TEXT NOT NULL
-) STRICT;
+-- Disposable state in .stopslop/local/stopslop.db. Project knowledge lives in Git.
+PRAGMA foreign_keys = ON;
 
 -- [workflows]
--- The catalog shares a namespace per kind. A task and a skill can have the same id.
-CREATE TABLE IF NOT EXISTS workflow_definition (
-    kind TEXT NOT NULL CHECK (kind IN ('skill', 'task', 'workflow')),
-    id TEXT NOT NULL,
-    content TEXT NOT NULL CHECK (json_valid(content) AND json_extract(content, '$.id') IS id),
-    PRIMARY KEY (kind, id)
+CREATE TABLE IF NOT EXISTS workflow_run (
+    id         TEXT PRIMARY KEY,
+    workflow   TEXT NOT NULL,
+    request    TEXT NOT NULL,
+    definition TEXT NOT NULL CHECK (json_valid(definition)),
+    baseline   TEXT NOT NULL,
+    status     TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at   INTEGER
 ) STRICT;
 
--- Summaries are derived from runs. Older clients write only workflow_run.
-CREATE TABLE IF NOT EXISTS workflow_progress (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    status TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS workflow_stage (
+    id       INTEGER PRIMARY KEY,
+    run_id   TEXT NOT NULL REFERENCES workflow_run(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name     TEXT NOT NULL,
+    baseline TEXT NOT NULL,
+    snapshot TEXT,
+    status   TEXT NOT NULL,
+    UNIQUE (run_id, position)
 ) STRICT;
 
-CREATE TRIGGER IF NOT EXISTS workflow_inserted AFTER INSERT ON workflow_run
-BEGIN
-    DELETE FROM workflow_progress WHERE id = NEW.id;
-END;
-
-CREATE TRIGGER IF NOT EXISTS workflow_changed AFTER UPDATE ON workflow_run
-BEGIN
-    DELETE FROM workflow_progress WHERE id = OLD.id OR id = NEW.id;
-END;
-
-CREATE TRIGGER IF NOT EXISTS workflow_removed AFTER DELETE ON workflow_run
-BEGIN
-    DELETE FROM workflow_progress WHERE id = OLD.id;
-END;
-
--- [annotations]
--- The digest covers inclusive lines, the file bytes or the visible files under a directory.
--- Whole targets use 1 for both line columns to support databases created before scope.
--- Paths survive file deletion and index rebuilds so a stale note can be reviewed.
-CREATE TABLE IF NOT EXISTS annotation (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    subject TEXT NOT NULL CHECK (length(subject) BETWEEN 1 AND 80),
-    note TEXT NOT NULL CHECK (length(note) BETWEEN 1 AND 4000),
-    path TEXT NOT NULL,
-    scope TEXT NOT NULL DEFAULT 'lines' CHECK (scope IN ('lines', 'file', 'directory')),
-    start_line INTEGER NOT NULL CHECK (start_line >= 1),
-    end_line INTEGER NOT NULL CHECK (end_line >= start_line),
-    digest TEXT NOT NULL CHECK (length(digest) = 64),
-    generation INTEGER NOT NULL CHECK (generation > 0),
-    workflow_id INTEGER REFERENCES workflow_run(id) ON DELETE SET NULL
+CREATE TABLE IF NOT EXISTS workflow_assignment (
+    id       TEXT PRIMARY KEY,
+    stage_id INTEGER NOT NULL REFERENCES workflow_stage(id) ON DELETE CASCADE,
+    name     TEXT NOT NULL,
+    role     TEXT NOT NULL CHECK (role IN ('group', 'coordinator')),
+    agent    TEXT,
+    status   TEXT NOT NULL,
+    snapshot TEXT,
+    selected TEXT,
+    integrated INTEGER NOT NULL DEFAULT 0 CHECK (integrated >= 0),
+    UNIQUE (stage_id, name)
 ) STRICT;
 
-CREATE INDEX IF NOT EXISTS annotation_path ON annotation (path, start_line);
-CREATE INDEX IF NOT EXISTS annotation_subject ON annotation (subject);
-CREATE INDEX IF NOT EXISTS annotation_workflow ON annotation (workflow_id);
+CREATE UNIQUE INDEX IF NOT EXISTS workflow_stage_coordinator
+    ON workflow_assignment (stage_id) WHERE role = 'coordinator';
 
--- A line-only client validates just the first line of a file or directory note.
--- Writers that verified the whole target release this guard inside their transaction.
-CREATE TRIGGER IF NOT EXISTS protect_annotation_edit
-BEFORE UPDATE OF generation ON annotation WHEN OLD.scope <> 'lines'
-BEGIN
-    SELECT RAISE(ABORT, 'Update Stopslop to edit file and directory notes');
-END;
+CREATE TABLE IF NOT EXISTS workflow_submission (
+    id            INTEGER PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES workflow_assignment(id) ON DELETE CASCADE,
+    position      INTEGER NOT NULL,
+    at            INTEGER NOT NULL,
+    verdict       TEXT NOT NULL CHECK (verdict IN ('passed', 'rejected', 'blocked')),
+    verification  TEXT NOT NULL CHECK (json_valid(verification))
+) STRICT;
 
-CREATE TRIGGER IF NOT EXISTS protect_annotation_delete
-BEFORE DELETE ON annotation WHEN OLD.scope <> 'lines'
-BEGIN
-    SELECT RAISE(ABORT, 'Update Stopslop to delete file and directory notes');
-END;
+CREATE INDEX IF NOT EXISTS workflow_submission_task
+    ON workflow_submission (assignment_id, position, id);
+
+CREATE TABLE IF NOT EXISTS workflow_output (
+    id            INTEGER PRIMARY KEY,
+    submission_id INTEGER NOT NULL REFERENCES workflow_submission(id) ON DELETE CASCADE,
+    name          TEXT NOT NULL,
+    kind          TEXT NOT NULL,
+    object        TEXT NOT NULL,
+    size          INTEGER NOT NULL CHECK (size >= 0),
+    UNIQUE (submission_id, name)
+) STRICT;
 
 -- [logs]
--- Public operation names and outcomes only. The cursor survives retention and reindexing.
-CREATE TABLE IF NOT EXISTS activity_log (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    timestamp_ms INTEGER NOT NULL,
-    duration_ms INTEGER NOT NULL,
-    origin TEXT NOT NULL CHECK (origin IN ('cli', 'mcp', 'ui')),
-    operation TEXT NOT NULL,
-    workflow_id INTEGER,
-    position INTEGER,
-    error_kind TEXT
+CREATE TABLE IF NOT EXISTS log (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    at            INTEGER NOT NULL,
+    level         TEXT NOT NULL,
+    target        TEXT NOT NULL,
+    message       TEXT,
+    fields        TEXT NOT NULL CHECK (json_valid(fields) AND json_type(fields) = 'object'),
+    run_id        TEXT,
+    assignment_id TEXT
 ) STRICT;
+
+CREATE INDEX IF NOT EXISTS log_target ON log (target, id);
+CREATE INDEX IF NOT EXISTS log_level ON log (level, id);
+CREATE INDEX IF NOT EXISTS log_run ON log (run_id, id);
+CREATE INDEX IF NOT EXISTS log_assignment ON log (assignment_id, id);
 
 -- [index]
 -- This section alone determines the disposable code index version.
-CREATE TABLE IF NOT EXISTS file (
+CREATE TABLE IF NOT EXISTS code_file (
     id INTEGER PRIMARY KEY,
     path TEXT NOT NULL UNIQUE,
     language TEXT,
     test INTEGER NOT NULL
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS declaration (
+CREATE TABLE IF NOT EXISTS code_declaration (
     id INTEGER PRIMARY KEY,
-    file INTEGER NOT NULL REFERENCES file(id),
-    parent INTEGER REFERENCES declaration(id),
+    file INTEGER NOT NULL REFERENCES code_file(id),
+    parent INTEGER REFERENCES code_declaration(id),
     kind TEXT NOT NULL,
     name TEXT NOT NULL,
     lowercase TEXT NOT NULL,
@@ -154,48 +112,49 @@ CREATE TABLE IF NOT EXISTS declaration (
     digest BLOB
 ) STRICT;
 
-CREATE INDEX IF NOT EXISTS declaration_name ON declaration (name);
-CREATE INDEX IF NOT EXISTS declaration_file ON declaration (file);
-CREATE INDEX IF NOT EXISTS declaration_parent ON declaration (parent);
+CREATE INDEX IF NOT EXISTS code_declaration_name ON code_declaration (name);
+CREATE INDEX IF NOT EXISTS code_declaration_file ON code_declaration (file);
+CREATE INDEX IF NOT EXISTS code_declaration_parent ON code_declaration (parent);
 
-CREATE TABLE IF NOT EXISTS reference (
-    by INTEGER NOT NULL REFERENCES declaration(id),
+CREATE TABLE IF NOT EXISTS code_reference (
+    by INTEGER NOT NULL REFERENCES code_declaration(id),
     line INTEGER NOT NULL,
     name TEXT NOT NULL,
-    declaration INTEGER REFERENCES declaration(id),
-    file INTEGER REFERENCES file(id),
+    declaration INTEGER REFERENCES code_declaration(id),
+    file INTEGER REFERENCES code_file(id),
     external TEXT,
     library TEXT
 ) STRICT;
 
-CREATE INDEX IF NOT EXISTS reference_by ON reference (by);
-CREATE INDEX IF NOT EXISTS reference_declaration ON reference (declaration);
-CREATE INDEX IF NOT EXISTS reference_file ON reference (file);
+CREATE INDEX IF NOT EXISTS code_reference_by ON code_reference (by);
+CREATE INDEX IF NOT EXISTS code_reference_declaration ON code_reference (declaration);
+CREATE INDEX IF NOT EXISTS code_reference_file ON code_reference (file);
 
 -- A mention names a symbol without a resolved target.
-CREATE TABLE IF NOT EXISTS mention (
-    by INTEGER NOT NULL REFERENCES declaration(id),
+CREATE TABLE IF NOT EXISTS code_mention (
+    by INTEGER NOT NULL REFERENCES code_declaration(id),
     line INTEGER NOT NULL,
     name TEXT NOT NULL,
     called INTEGER NOT NULL
 ) STRICT;
 
-CREATE INDEX IF NOT EXISTS mention_name ON mention (name);
-CREATE INDEX IF NOT EXISTS mention_by ON mention (by);
+CREATE INDEX IF NOT EXISTS code_mention_name ON code_mention (name);
+CREATE INDEX IF NOT EXISTS code_mention_by ON code_mention (by);
 
-CREATE TABLE IF NOT EXISTS fingerprint (
+CREATE TABLE IF NOT EXISTS code_fingerprint (
     text TEXT NOT NULL
 ) STRICT;
 
-CREATE VIRTUAL TABLE IF NOT EXISTS posting USING fts5 (
+CREATE VIRTUAL TABLE IF NOT EXISTS code_posting USING fts5 (
     words,
     content = '',
     tokenize = 'porter unicode61 tokenchars _'
 );
 
--- The index preserves cached embeddings across a rebuild.
+-- One pinned 256-dimensional model. A model change invalidates every cached vector.
 CREATE TABLE IF NOT EXISTS embedding (
-    digest BLOB PRIMARY KEY,
-    model TEXT NOT NULL,
-    vector BLOB NOT NULL
+    digest  BLOB PRIMARY KEY CHECK (length(digest) = 32),
+    content TEXT NOT NULL,
+    vector  BLOB NOT NULL CHECK (length(vector) = 1024),
+    sources TEXT NOT NULL CHECK (json_valid(sources) AND json_type(sources) = 'array')
 ) STRICT;

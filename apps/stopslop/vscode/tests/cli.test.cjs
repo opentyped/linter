@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync, spawnSync } = require('node:child_process');
+const { execFileSync } = require('node:child_process');
 const { existsSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
@@ -28,16 +28,11 @@ function run(cli, ...args) {
   return JSON.parse(execFileSync(bin, ['--json', ...args], { cwd: cli.root, encoding: 'utf8' }));
 }
 
-test('init leaves seeding explicit, and edits and deletes use the reviewed revision', async (t) => {
+test('init makes workflows available, and edits and deletes use the reviewed revision', async (t) => {
   const cli = fixture(t);
   await cli.init();
-  const unseeded = spawnSync(bin, ['--json', 'workflow', 'list'], {
-    cwd: cli.root,
-    encoding: 'utf8',
-  });
-  assert.match(JSON.parse(unseeded.stderr).message, /stopslop seed/);
-  run(cli, 'seed');
-  const { run: workflow_id } = run(cli, 'workflow', 'start', 'design', 'Review notes');
+  assert.ok(run(cli, 'workflow', 'list').some((workflow) => workflow.id === 'design'));
+  const { id: workflow_id } = run(cli, 'workflow', 'start', 'design', 'Review notes');
   const saved = await cli.save({ ...lines, workflow_id });
   assert.equal(saved.note, '--help');
   assert.equal(saved.group, '--help');
@@ -94,13 +89,16 @@ test('list follows byte-limited pages in source order', async (t) => {
   for (const char of ['📝', '🌍', '🦊'])
     saved.push(await cli.save({ ...lines, note: char.repeat(4000) }));
   assert.ok(run(cli, 'annotations', 'read').next);
-  assert.deepEqual(await cli.list(), saved);
+  assert.deepEqual(
+    await cli.list(),
+    saved.sort((a, b) => a.id - b.id),
+  );
 });
 
 test('check returns findings on exit 1 and a clean report after formatting', async (t) => {
   const cli = fixture(t);
   await cli.init();
-  const spec = 'stopslop/stopslop.spec';
+  const spec = '.stopslop/stopslop.spec';
   writeFileSync(
     join(cli.root, spec),
     'layer   "app"  "code notes.txt"  {   describe std "test" }\n',

@@ -19,6 +19,7 @@ import { ProjectVersion, useResource } from './store/app';
 import { fontFamily } from './theme';
 
 const Docs = lazy(async () => ({ default: (await import('./pages/docs/page')).Docs }));
+const Logs = lazy(async () => ({ default: (await import('./pages/logs/page')).Logs }));
 const Findings = lazy(async () => ({ default: (await import('./pages/issues/page')).Findings }));
 const Spec = lazy(async () => ({ default: (await import('./pages/rules/page')).Spec }));
 const Skills = lazy(() => import('./pages/skills/page'));
@@ -143,6 +144,8 @@ function Workspace() {
         return <Workflows key={session} switchView={switchView} onProjectChange={refresh} />;
       case 'tools':
         return <Tools onProjectChange={refresh} tools={tools} active={detail} />;
+      case 'logs':
+        return <Logs />;
       default:
         return setup ? (
           <SetupPanel

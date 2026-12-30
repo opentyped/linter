@@ -49,7 +49,6 @@ jobs:
         run: |
           mkdir sample && cd sample && git init -q
           stopslop init
-          stopslop seed
           stopslop ui > "$RUNNER_TEMP/url" &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
@@ -61,11 +60,11 @@ jobs:
           url=$(cat "$RUNNER_TEMP/url")
           curl -4fsS --max-time 10 "$url/" | grep 'id="root"'
           curl -4fsS --max-time 10 "$url/api/templates" | grep -q '"concepts"'
-          touch stopslop/stopslop.spec
+          touch .stopslop/stopslop.spec
           stopslop add python typescript rust go nesting
           stopslop add java
           for language in python typescript rust go java; do
-            grep -F "/language-$language.toml\"" stopslop/stopslop.spec
+            grep -F "/language-$language.toml\"" .stopslop/stopslop.spec
           done
           stopslop lock
           stopslop place Price.java
@@ -77,18 +76,18 @@ jobs:
           echo 'export const rows = 1;' > src/db/client.ts
           echo 'import { rows } from "../db/client"; export const all = rows;' > src/domain/order.ts
           stopslop init
-          test ! -e stopslop/stopslop.spec
-          git check-ignore stopslop/stopslop.db
-          stopslop seed
-          stopslop workflow start start_existing | grep design/interview
-          test ! -e stopslop/stopslop.spec
+          test ! -e .stopslop/stopslop.spec
+          git check-ignore .stopslop/local/stopslop.db
+          stopslop --json workflow start start_existing |
+            jq -e '.stages[0].assignments[0] | .status == "ready" and .tasks[0].task == "design/interview"'
+          test ! -e .stopslop/stopslop.spec
           # Supply a known policy fixture without approving a workflow on a person's behalf.
-          touch stopslop/stopslop.spec
+          touch .stopslop/stopslop.spec
           stopslop add typescript uses
           base="https://github.com/opentyped/stopslop/releases/download/$STOPSLOP_VERSION"
-          grep -Fx "language \"$base/language-typescript.toml\"" stopslop/stopslop.spec
-          grep -Fx "rule \"uses\" \"$base/rule-uses.wasm\"" stopslop/stopslop.spec
-          printf 'layer "domain" "src/domain" { uses }\nlayer "db" "src/db" { uses }\n' >> stopslop/stopslop.spec
+          grep -Fx "language \"$base/language-typescript.toml\"" .stopslop/stopslop.spec
+          grep -Fx "rule \"uses\" \"$base/rule-uses.wasm\"" .stopslop/stopslop.spec
+          printf 'layer "domain" "src/domain" { uses }\nlayer "db" "src/db" { uses }\n' >> .stopslop/stopslop.spec
           stopslop fmt
           # What is wrong is found, and it is this.
           code=0; stopslop check > found || code=$?
@@ -97,18 +96,18 @@ jobs:
           grep -q "src/domain/order.ts" found
           echo 'export const all = 1;' > src/domain/order.ts
           stopslop check
-          stopslop lock --export
-          git add -f stopslop/stopslop.spec stopslop/stopslop.lock
-          git add .gitignore package.json src
+          stopslop lock
+          git add .stopslop/.gitignore .stopslop/stopslop.spec .stopslop/stopslop.lock
+          git add package.json src
           git checkout-index --all --prefix="$RUNNER_TEMP/checkout/"
           (
             cd "$RUNNER_TEMP/checkout"
             git init -q
-            test ! -e stopslop/stopslop.db
+            test ! -e .stopslop/local/stopslop.db
             XDG_CACHE_HOME=$(mktemp -d)
             export XDG_CACHE_HOME
             stopslop check
-            test ! -e stopslop/stopslop.db
+            test ! -e .stopslop/local/stopslop.db
           )
           stopslop workflow --help
           stopslop search init

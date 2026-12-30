@@ -1,7 +1,7 @@
 body: |
   # Could the same change be simpler?
 
-  Compare the whole diff with the Goal. Write a short review in the run document.
+  Compare the whole diff with the Goal. Include a short review in the task results.
 
   - List the changed paths and signatures before and after, including additions and
     removals. For each change, name the need it serves and what breaks if omitted.

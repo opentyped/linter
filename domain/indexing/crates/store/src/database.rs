@@ -1,7 +1,6 @@
 //! The one file the store is kept in: its tables, and who may read and write them when.
 
 mod failure;
-mod legacy;
 mod ownership;
 pub(crate) mod path;
 mod schema;
@@ -21,8 +20,7 @@ use rusqlite::{
 };
 
 pub use failure::database_error;
-pub(crate) use ownership::{ANNOTATION, DOCUMENTS, START_LINE, TEMPLATES};
-pub use ownership::{WORKFLOW_DEFINITION, WORKFLOW_ID, check_database};
+pub use ownership::{RUN_TABLE, WORKFLOW_ID, check_database};
 pub(crate) use statement::{clear, fill, line, row, rows, run};
 pub(crate) use tables::check_logs;
 
@@ -30,21 +28,6 @@ pub(crate) use tables::check_logs;
 pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_mins(1);
 
 const FOREIGN_KEYS: &str = "foreign_keys";
-
-/// Validate links inside the same transaction that writes the document or annotation.
-pub(crate) fn require_run(db: &Connection, id: i64) -> Result<()> {
-    let found = db
-        .prepare("SELECT 1 FROM workflow_run WHERE id = ?1")
-        .map_err(database_error)?
-        .exists([id])
-        .map_err(database_error)?;
-    anyhow::ensure!(
-        found,
-        error::Error::not_found(format!("workflow run {id} not found"))
-            .field(WORKFLOW_ID, "unknown run")
-    );
-    Ok(())
-}
 
 /// Whether this connection may change an existing project.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -66,7 +49,7 @@ pub fn open_existing_project(
     access: ProjectAccess,
     timeout: Duration,
 ) -> Result<Option<Connection>> {
-    let directory = root.join("stopslop");
+    let directory = root.join(path::LOCAL);
     if path::inspect(&directory)?.is_none() {
         return Ok(None);
     }
@@ -105,6 +88,20 @@ fn register_vectors() -> Result<()> {
 }
 
 impl Database {
+    /// Hold the directory lock through cache import and the first open.
+    pub(crate) fn open_in(directory: &Path, previous: Option<&Path>) -> Result<Self> {
+        let lock = std::fs::File::open(directory)?;
+        lock.lock()?;
+        let destination = directory.join(path::FILE);
+        if path::inspect(directory)?.is_none()
+            && let Some(cache) = previous
+            && path::inspect(cache)?.is_some()
+        {
+            Self::open(&cache.join(path::FILE))?.copy(&destination)?;
+        }
+        Self::open(&destination)
+    }
+
     /// Opens the one at `path`, made when it is not there, with the tables as `schema.sql` makes them.
     ///
     /// # Errors
@@ -122,6 +119,8 @@ impl Database {
             .pragma_update_and_check(None, "journal_mode", "wal", |_| Ok(()))
             .map_err(database_error)?;
         connection.pragma_update(None, FOREIGN_KEYS, true).map_err(database_error)?;
+        connection.execute_batch(crate::Schema::Workflows.sql()?).map_err(database_error)?;
+        connection.execute_batch(crate::Schema::Logs.sql()?).map_err(database_error)?;
         let database = Self { connection: Mutex::new(connection) };
         // Who only reads waits for nobody who writes.
         if !database.read(schema::is_current)? {

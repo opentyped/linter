@@ -1,7 +1,8 @@
+title: Review documentation edits
 description: Find safe cuts and verify that revised documents preserve meaning.
 when: Project documents need review or a rewrite needs verification.
 skills: [representation/requirements, representation/examples, structure/simplicity, representation/documentation]
-goal: |-
+instructions: |-
   1. Inventory all documents and revisions, including fresh ones, unless the request narrows scope.
      Read one document at a time with its template rules and examples.
   2. Check claims against linked sources, tests and recorded decisions. For each named entity, verify
@@ -23,3 +24,27 @@ example: |-
   - **Input** `docs/retries.md` lists six payment handlers. Only one sentence tells callers to reuse the payment key after a timeout.
   - **Action** Trace a $12 payment with key `k7` through the retry test. From the same initial charge, compare retries with `k7` and `k8`. Test the shorter instructions against both outcomes.
   - **Result** Reusing `k7` leaves one $12 charge. Using `k8` produces two. Cut the handler list and keep “Retry with the same key to avoid a second charge.” The draft “Retry safely” loses that decision.
+outputs:
+  audit:
+    type: data
+    description: Per-revision word counts, proposed cuts or savings, preserved decisions and unresolved risks for every scoped document.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [documents, changes]
+      properties:
+        documents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision, words, disposition, changes, guarantees, risks]
+            properties:
+              id: {type: string, minLength: 1}
+              revision: {type: string, minLength: 1}
+              words: {type: integer, minimum: 0}
+              disposition: {type: string, minLength: 1}
+              changes: {type: array, items: {type: string, minLength: 1}}
+              guarantees: {type: array, items: {type: string, minLength: 1}}
+              risks: {type: array, items: {type: string, minLength: 1}}
+        changes: {type: array, items: {type: string, minLength: 1}}

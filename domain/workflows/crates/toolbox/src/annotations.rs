@@ -49,7 +49,7 @@ pub enum Annotations {
     },
     /// Save a note at a project-relative path. The default `scope` is `lines`, with required
     /// `start_line` and optional `end_line`. For `file` or `directory`, omit both. Use `.` for the root directory.
-    /// For edits, copy `id`, `revision` and `workflow_id` from `annotations_read`.
+    /// New notes in an assignment link to its run automatically. For edits, copy `id`, `revision` and `workflow_id` from `annotations_read`.
     /// After reviewing stale or moved targets, pass `source_revision` from `annotations_read(path, scope)`
     /// for files and directories or the `code_expand` revision for lines.
     #[serde(rename = "annotations_save")]
@@ -99,11 +99,42 @@ pub enum AnnotationReply {
 }
 
 impl Annotations {
+    /// Link a new annotation to its assignment. Preserve unchanged links when local history is gone.
+    ///
+    /// # Errors
+    /// Invalid content, a conflicting revision or an unknown workflow run.
+    pub fn write(root: &Path, run: Option<i64>, mut input: Draft) -> Result<Annotation> {
+        let run = crate::scope::write_run(root, run)?;
+        if input.id.is_none() {
+            input.feedback.workflow_id = input.feedback.workflow_id.or(run);
+        }
+        annotations::save_checked(root, &input, |id| crate::scope::check_link(root, run, id))
+    }
+
     /// Apply an annotation operation to a resolved project root.
     ///
     /// # Errors
     /// Invalid selections, unreadable files, concurrent edits or storage failures.
     pub fn answer(self, root: &Path) -> Result<AnnotationReply> {
+        self.in_run(root, None)
+    }
+
+    pub(super) fn execute(
+        self,
+        scope: &crate::scope::Scope<'_>,
+        target: &mut crate::activity::Target,
+    ) -> Result<String> {
+        let write = !matches!(self, Self::Read { .. });
+        let (root, run) = scope.notes(write)?;
+        target.run = run;
+        let answer = self.in_run(&root, run)?;
+        if let AnnotationReply::Item(note) = &answer {
+            target.run = target.run.or(note.content.workflow_id);
+        }
+        Ok(serde_json::to_string(&answer)?)
+    }
+
+    fn in_run(self, root: &Path, run: Option<i64>) -> Result<AnnotationReply> {
         match self {
             Self::Read {
                 id: None,
@@ -142,10 +173,9 @@ impl Annotations {
                 };
                 page(root, &filters, offset)
             }
-            Self::Save(input) => {
-                workflow::annotations::save(root, &input).map(AnnotationReply::Item)
-            }
+            Self::Save(input) => Self::write(root, run, input).map(AnnotationReply::Item),
             Self::Delete { id, revision } => {
+                crate::scope::write_run(root, run)?;
                 annotations::delete(root, id, &revision)?;
                 Ok(AnnotationReply::Deleted { id })
             }

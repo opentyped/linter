@@ -1,3 +1,4 @@
+title: Split complex operations
 description: "Split a mixed operation while preserving the order and effects of every exit."
 when: "A function combines decisions that need independent owners or tests."
 skills:
@@ -8,7 +9,7 @@ skills:
   - structure/interfaces
   - representation/naming
   - process/testing
-goal: |-
+instructions: |-
   Give a fresh reader only the current composition and its public contracts. Without tools or
   history, have them trace all exits and effects in order. Record guesses for targeted tests.
   Assign each decision to an owner. Give every part its inputs, invariants, refusals and a
@@ -21,3 +22,35 @@ example: |-
   - **Input** `src/api/tickets.rs` parses seat labels, reserves the group and prints tickets.
   - **Action** Trace the group `[A7, ?]` with a fresh reader. Split label parsing from reserving and printing.
   - **Result** The second label returns `InvalidSeat(2)` before any reservation. A7 remains free and zero tickets print.
+outputs:
+  split:
+    type: data
+    description: Original exits mapped to ordered calls and effects, with public examples and checks for uncertain steps.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [parts, exits, checks]
+      properties:
+        parts:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [owner, decision, example]
+            properties:
+              owner: {type: string, pattern: '\S'}
+              decision: {type: string, pattern: '\S'}
+              example: {type: string, pattern: '\S'}
+        exits:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [original, calls, effects]
+            properties:
+              original: {type: string, pattern: '\S'}
+              calls: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              effects: {type: array, items: {type: string, pattern: '\S'}}
+        checks: {type: array, items: {type: string, pattern: '\S'}}

@@ -1,7 +1,8 @@
+title: Define the scope of work
 description: Identify affected files, callers and exclusions.
 when: Setup, review or development needs a clear boundary for the work.
 skills: [structure/responsibility, process/conventions, process/scope, process/review, process/compliance]
-goal: |-
+instructions: |-
   1. Confirm the contract review is complete. For review notes, match the saved path, scope and revision against the current target. If moved or stale, locate the current owner. Block on ambiguity.
   2. Start with the request. Check repository history, ignore rules and build metadata before reading source. Name the responsibility in scope and one neighboring responsibility to preserve.
   3. Trace entrypoints, files, tests and direct consumers. Flag uncertain references. Use build and history evidence to distinguish owned, generated, installed and copied files. Propose locations for new parts without editing.
@@ -14,3 +15,32 @@ example: |-
   - **Input** `docs/links.rs` and `search/hits.rs` both turn a UTF-8 byte offset into a line number.
   - **Action** Trace offset 3 in `é\nx` through a document link, a search hit and their tests. Identify where each caller uses the line number.
   - **Result** Both report line 2. The two lookups and their tests are in scope. Document anchors and search ranking stay unchanged.
+outputs:
+  files:
+    type: data
+    description: Current source paths in scope and their consumers. Keep proposed paths and excluded areas separate.
+    verify: [source]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [paths, consumers, origins, exclusions, uncertain, proposed]
+      anyOf:
+        - properties: {paths: {minItems: 1}}
+        - properties: {proposed: {minItems: 1}}
+        - properties: {exclusions: {minItems: 1}}
+        - properties: {uncertain: {minItems: 1}}
+      properties:
+        paths: {type: array, items: {type: string, pattern: '\S'}}
+        consumers: {type: array, items: {type: string, pattern: '\S'}}
+        origins: {type: array, items: {type: string, pattern: '\S'}}
+        exclusions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, reason]
+            properties:
+              path: {type: string, pattern: '\S'}
+              reason: {type: string, pattern: '\S'}
+        uncertain: {type: array, items: {type: string, pattern: '\S'}}
+        proposed: {type: array, items: {type: string, pattern: '\S'}}

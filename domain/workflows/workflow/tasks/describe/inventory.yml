@@ -1,11 +1,14 @@
+title: Map code to user outcomes
 description: Map each domain, package and file to a promised outcome.
 when: Problem discovery, a scope review or extraction needs coverage beyond recent changes.
 skills: [process/scope, process/review, purpose/requirements, structure/flow]
-goal: |-
+instructions: |-
   1. After blind design, fix a snapshot. From the project root list every domain, package and path. Include apps, tests, configuration, tooling and assets. Record generated or third-party origins and any exclusions.
   2. Read each owned file's outline. Follow callers and dependencies to a Goal outcome, integrity guarantee or operational need. Check the source when an outline is missing or incomplete.
   3. Map each directory, including root, to its direct files, children and physical packages. Give each folder and package one sentence naming the concept, its callers, the decision it owns and the outcome served. Mark empty, mixed or unexplained owners explicitly.
   4. For extraction, list all public and private signatures with qualified names and ranges per package. Include helpers, methods, constructors, callbacks, interfaces and overloads. Count each overload declaration and implementation once at its defining range. Identify anonymous callbacks by parent and range. Treat re-exports as references.
+     In a package review always submit `counts`. Use one row per package, keyed by its owner path. Include root files under `.` when needed. List each file in that owner's paths.
+     For each signature supply `symbol` and `range`. Use the full defining range as `path:first-last` with one-based inclusive lines, for example `src/quote.rs:8-26`. For every other baseline file give its path and reason in `without_signatures`, including exclusions. Use an empty features list when costs are outside scope.
   5. For a cost review, count handwritten lines by feature within each package. Split shared ranges and avoid double counting.
   6. Trace every promised outcome back to its files. Reconcile batches and recheck the snapshot. Record missing paths, unsupported syntax and untraced behavior.
 done: |-
@@ -15,3 +18,70 @@ example: |-
   - **Input** `exports/pdf/render.ts` is one of ten PDF files. The export package has twelve files and 1,000 handwritten lines.
   - **Action** Trace both download routes and the scheduled sender. Separate 100 shared formatting lines inside the PDF files. Check the other two files.
   - **Result** Ten files contain 700 PDF-only lines and 100 shared lines. Two contain 200 CSV lines. All twelve are accounted for. The sender still requests PDF.
+outputs:
+  inventory:
+    type: data
+    description: List every baseline file path exactly once in files, including exclusions. Reconcile domains, folders and packages against that list.
+    verify: [coverage]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [files, owners, exclusions, gaps]
+      properties:
+        files: {type: array, uniqueItems: true, items: {type: string, minLength: 1}}
+        owners:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [domain, path, purpose, callers, dependencies, paths]
+            properties:
+              domain: {type: string, minLength: 1}
+              path: {type: string, minLength: 1}
+              purpose: {type: string, minLength: 1}
+              callers: {type: array, items: {type: string, minLength: 1}}
+              dependencies: {type: array, items: {type: string, minLength: 1}}
+              paths: {type: array, items: {type: string, minLength: 1}}
+        exclusions: {type: array, items: {type: string, minLength: 1}}
+        gaps: {type: array, items: {type: string, minLength: 1}}
+  counts:
+    type: data
+    description: Required for package reviews including plans. Account for all files by package. For cost reviews give line totals by feature. Other reviews may omit with a reason.
+    optional: true
+    schema:
+      type: object
+      additionalProperties: false
+      required: [packages]
+      properties:
+        packages:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [package, signatures, features]
+            properties:
+              package: {type: string, minLength: 1}
+              signatures:
+                type: array
+                items:
+                  oneOf:
+                    - type: object
+                      additionalProperties: false
+                      required: [symbol, range]
+                      properties:
+                        symbol: {type: string, minLength: 1}
+                        range: {type: string, minLength: 1}
+                    - {type: string, minLength: 1, description: Free text outside package reviews.}
+              without_signatures:
+                type: object
+                description: File paths mapped to reasons they have no inventoried signatures.
+                additionalProperties: {type: string, minLength: 1}
+              features:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [feature, lines]
+                  properties:
+                    feature: {type: string, minLength: 1}
+                    lines: {type: integer, minimum: 0}

@@ -7,8 +7,10 @@
 //! assert_eq!(output, b"build passed\n");
 //! ```
 
+mod input;
 mod line;
 mod rooted;
 
+pub use input::{InputError, read_input};
 pub use line::{line, terminal_text, written};
 pub use rooted::{RootedError, read_rooted};

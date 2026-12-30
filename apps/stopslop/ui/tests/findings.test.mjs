@@ -106,7 +106,11 @@ test('Issues groups changed files by document without hiding template violations
   const issue = { ...finding, rule: 'docs', line: null, firm: true, message };
   const review = { ...issue, document: 'graph/concepts' };
   const located = { ...review, line: 1, document: 'other' };
-  const template = { ...review, path: 'stopslop/stopslop.db', message: 'Fails its template.' };
+  const template = {
+    ...review,
+    path: '.stopslop/documents/graph/concepts.md',
+    message: 'Fails its template.',
+  };
   await show(t, { data: [issue, located, review, { ...review, path: 'other.rs' }, template] });
   assert.equal(issues().length, 4);
   assert.match(preview().textContent, /Cannot suppress/);
@@ -115,7 +119,7 @@ test('Issues groups changed files by document without hiding template violations
   await search('GRAPH/concepts');
   assert.equal(issues().length, 2);
   assert.equal(find('[aria-label="2 issues"]').textContent, '2 of 4');
-  assert.match(preview().textContent, /2 files changed or deleted/);
+  assert.match(preview().textContent, /2 dependencies changed/);
   await click(preview());
   const files = all('aside a[href^="#/layers/"]').map((link) => link.textContent);
   assert.deepEqual(files, [issue.path, 'other.rs']);
@@ -315,7 +319,7 @@ test('spec issues use the checked spec without opening ignored files to code sea
     requests.push(new URL(request.url).pathname);
     return Response.json({ spec: lines.join('\r\n'), specRevision: finding.revision });
   });
-  await show(t, { data: [{ ...finding, rule: 'spec', path: 'stopslop/stopslop.spec' }] });
+  await show(t, { data: [{ ...finding, rule: 'spec', path: '.stopslop/stopslop.spec' }] });
   await openCode();
   assert.deepEqual(requests, ['/api/architecture']);
   assert.equal(find('samp').textContent, lines.slice(5).join('\n'));
@@ -377,16 +381,16 @@ test('Recheck focuses search while Issues and Layers replace their findings', as
   async function checkFocus(trigger) {
     const button = await waitFor(trigger);
     const search = find('input[type=search]');
-    button.focus();
+    await act(async () => button.focus());
     await click(button);
     const recheck = await waitFor(() => find(':is(aside,[role=dialog]) [role=alert] button'));
     const next = Promise.withResolvers();
     data['/problems.json'] = next.promise;
-    recheck.focus();
+    await act(async () => recheck.focus());
     await click(recheck);
     assert.equal(button.isConnected, false);
     await waitFor(() => document.activeElement === search);
-    next.resolve(report);
+    await act(async () => next.resolve(report));
     await waitFor(trigger);
     assert.ok(document.activeElement === search);
   }

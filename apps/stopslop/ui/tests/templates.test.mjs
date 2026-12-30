@@ -324,7 +324,7 @@ test('the editor guides an entities rewrite and preserves the Markdown and sourc
   assert.ok(button('Save document').disabled);
   const changes = work.querySelector('.docs-warning details');
   assert.equal(changes.open, false);
-  assert.match(changes.querySelector('summary').textContent, /Review 1 changed file/);
+  assert.match(changes.querySelector('summary').textContent, /Review 1 changed path/);
   const guide = work.querySelector('details:has(pre)');
   assert.equal(guide.open, false);
   assert.equal(guide.querySelector('pre').textContent, entities.example);

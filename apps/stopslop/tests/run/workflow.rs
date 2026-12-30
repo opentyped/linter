@@ -1,6 +1,6 @@
 //! The UI, its tools and the CLI share one project's catalog and approvals.
 
-use std::{fs, path::Path, process::Command};
+use std::{fs, io::Write as _, path::Path, process::Command};
 
 use anyhow::{Context as _, Result, ensure};
 use serde_json::{Value, json};
@@ -11,7 +11,7 @@ use super::{
     repository,
 };
 
-fn tool(api: &Api<'_>, name: &str, args: &Value) -> Result<Value> {
+pub(super) fn tool(api: &Api<'_>, name: &str, args: &Value) -> Result<Value> {
     let reply = api.ask("POST", &format!("tools/{name}"), args, 200)?;
     Ok(serde_json::from_str(reply["result"].as_str().context("tool result")?)?)
 }
@@ -45,9 +45,10 @@ fn put_catalog(api: &Api<'_>) -> Result<()> {
         let err = api.ask("PUT", url, &item, 400)?;
         assert_eq!(err["details"]["fields"][0]["field"], field);
     }
-    api.ask("PUT", path, &json!({"id":item["id"],"body":"bad","steps":[]}), 400)?;
-    let bad =
-        json!({"id":"bad","description":"bad","steps":[{"name":"test","tasks":["missing/task"]}]});
+    api.ask("PUT", path, &json!({"id":item["id"],"body":"bad","stages":[]}), 400)?;
+    let bad = json!({"id":"bad","description":"Review code","stages":[
+        {"name":"test","groups":[{"name":"api","objective":"Review exports","tasks":["missing/task"]}]}
+    ]});
     let before = api.ask("GET", "catalog", &Value::Null, 200)?;
     let required = api.ask("DELETE", "catalog/task/evaluate/consolidation", &Value::Null, 422)?;
     assert_eq!(required["kind"], "failed_precondition");
@@ -154,13 +155,13 @@ fn document_lists(api: &Api<'_>, doc: &Value) -> Result<()> {
     Ok(())
 }
 
-fn openapi(api: &Api<'_>) -> Result<()> {
+#[test]
+fn published_openapi_matches_the_cli_and_server() -> Result<()> {
+    let dir = repository("workflow-contract")?;
+    let server = Server::start(dir.path())?;
+    let api = server.api();
     let export = Command::new(STOPSLOP).args(["-C", "no-project-needed", "openapi"]).output()?;
     ensure!(export.status.success(), "{}", String::from_utf8_lossy(&export.stderr));
-    ensure!(
-        export.stdout == fs::read("ui/openapi.json")?,
-        "UI contract is stale. From the repository root, run npm --prefix apps/stopslop/ui run contract"
-    );
     let document = api.send("GET", "/openapi.json", &Value::Null, 200)?;
     assert_eq!(document, serde_json::from_slice::<Value>(&export.stdout)?);
     let statuses = document["x-error-statuses"].as_object().context("missing error status map")?;
@@ -170,8 +171,14 @@ fn openapi(api: &Api<'_>) -> Result<()> {
     for kind in kinds {
         assert_eq!(statuses[kind.as_str()], kind.http_status());
     }
-    for request in ["Apply", "Mark"] {
-        assert_eq!(document["components"]["schemas"][request]["properties"]["run"]["minimum"], 1);
+    for (request, field) in [("Apply", "snapshot"), ("Approve", "digest"), ("Submit", "position")] {
+        assert!(
+            document["components"]["schemas"][request]["required"]
+                .as_array()
+                .context("missing required fields")?
+                .iter()
+                .any(|name| name == field)
+        );
     }
     let schema = &document["components"]["schemas"]["Error"];
     assert!(schema["properties"]["reason"].is_object());
@@ -183,8 +190,8 @@ fn openapi(api: &Api<'_>) -> Result<()> {
         ("get", "/api/architecture", "getArchitecture"),
         ("get", "/api/descriptions/{name}", "getDescription"),
         ("get", "/api/logs", "listLogs"),
-        ("get", "/api/logs/before/{id}", "listOlderLogs"),
         ("get", "/api/catalog", "getCatalog"),
+        ("get", "/api/catalog/{kind}/{id}", "getCatalogComparison"),
         ("put", "/api/catalog/{kind}/{id}", "putCatalogItem"),
         ("delete", "/api/catalog/{kind}/{id}", "deleteCatalogItem"),
         ("get", "/api/docs", "listDocs"),
@@ -198,15 +205,26 @@ fn openapi(api: &Api<'_>) -> Result<()> {
         ("delete", "/api/annotations/{id}", "deleteAnnotation"),
         ("get", "/api/templates", "listTemplates"),
         ("post", "/api/templates", "createTemplate"),
+        ("get", "/api/templates/{id}", "getTemplateComparison"),
+        ("put", "/api/templates/{id}", "putTemplate"),
+        ("delete", "/api/templates/{id}", "deleteTemplate"),
         ("get", "/api/tools", "listTools"),
         ("post", "/api/tools/{name}", "callTool"),
         ("post", "/api/selections", "createSelection"),
         ("post", "/api/workflow-previews", "createWorkflowPreview"),
         ("get", "/api/runs", "listRuns"),
         ("get", "/api/runs/{id}", "getRun"),
-        ("post", "/api/run/start", "startRun"),
-        ("post", "/api/run/mark", "markRun"),
-        ("post", "/api/run/apply", "applyRun"),
+        ("post", "/api/runs", "startRun"),
+        ("delete", "/api/runs/{id}", "cancelRun"),
+        ("get", "/api/runs/{id}/previews/{stage}", "previewRun"),
+        ("get", "/api/assignments/{assignment}/brief", "runBrief"),
+        ("post", "/api/assignments/{assignment}/claims", "claimRun"),
+        ("post", "/api/assignments/{assignment}/submissions", "submitRun"),
+        ("post", "/api/assignments/{assignment}/consolidations", "consolidateRun"),
+        ("post", "/api/assignments/{assignment}/approvals", "approveRun"),
+        ("post", "/api/runs/{id}/applications", "applyRun"),
+        ("post", "/api/runs/{id}/diffs", "runDiff"),
+        ("post", "/api/outputs/{id}/pages", "runOutput"),
     ];
     let paths = document["paths"].as_object().context("missing paths")?;
     assert_eq!(
@@ -229,18 +247,10 @@ fn openapi(api: &Api<'_>) -> Result<()> {
             .replace("{kind}/{id}", "skill/testing/example");
         other.send(&method.to_uppercase(), &url, &Value::Null, 403)?;
     }
-    Ok(())
-}
-
-fn stale_position(api: &Api<'_>, run: &Value) -> Result<()> {
-    let stale = json!({"run":run["id"],"position":2,"status":"active","note":"wrong position"});
-    let conflict = api.ask("POST", "run/mark", &stale, 409)?;
-    assert_eq!(conflict["kind"], "aborted");
-    assert_eq!(conflict["reason"], "stale_position");
-    assert_eq!(conflict["details"]["metadata"]["expected"], "1");
-    assert_eq!(conflict["details"]["metadata"]["run"], run["id"].to_string());
-    let forwarded = api.ask("POST", "tools/workflow_mark", &stale, 409)?;
-    assert_eq!(forwarded, conflict);
+    ensure!(
+        export.stdout == fs::read("ui/openapi.json")?,
+        "UI contract is stale. From the repository root, run npm --prefix apps/stopslop/ui run contract"
+    );
     Ok(())
 }
 
@@ -251,7 +261,7 @@ fn invalid_field(error: &Value, name: &str) {
     assert!(field["message"].as_str().is_some_and(|text| !text.is_empty()), "{error}");
 }
 
-fn empty_history(api: &Api<'_>) -> Result<Value> {
+fn empty_history(api: &Api<'_>) -> Result<()> {
     let definitions = api.ask("GET", "catalog", &Value::Null, 200)?;
     assert!(definitions.get("runs").is_none());
     assert_eq!(api.ask("GET", "runs", &Value::Null, 200)?, json!([]));
@@ -259,63 +269,27 @@ fn empty_history(api: &Api<'_>) -> Result<Value> {
     for path in ["runs/abc", "runs/0", "runs/-1"] {
         invalid_field(&api.ask("GET", path, &Value::Null, 400)?, "id");
     }
-    Ok(definitions)
+    Ok(())
 }
 
 fn contracts(api: &Api<'_>) -> Result<()> {
-    let unknown = api.ask("POST", "tools/workflow_approve", &json!([]), 404)?;
-    assert_eq!(unknown["kind"], "not_found");
-    assert_eq!(unknown["message"], "tool unavailable");
-    let start = json!({"name":"refactor","request":"Review the API"});
-    for path in ["run/start/", "run/missing"] {
-        assert_eq!(api.ask("POST", path, &start, 404)?["message"], "unknown run command");
+    for name in ["workflow_approve", "workflow_apply"] {
+        let unknown = api.ask("POST", &format!("tools/{name}"), &json!({}), 404)?;
+        assert_eq!(unknown["kind"], "not_found");
     }
-    let mut extra = start.clone();
-    extra["human"] = json!(true);
-    for path in ["run/start", "tools/workflow_start"] {
+    let extra = json!({"name":"refactor","request":"Review the API","human":true});
+    for path in ["runs", "tools/workflow_start"] {
         let error = api.ask("POST", path, &extra, 400)?;
         invalid_field(&error, "human");
     }
     let wrong = json!({"name":"refactor","request":{"private-key":"private-value"}});
-    for path in ["run/start", "tools/workflow_start"] {
+    for path in ["runs", "tools/workflow_start"] {
         let error = api.ask("POST", path, &wrong, 400)?;
         invalid_field(&error, "request");
         assert_eq!(error["details"]["fields"][0]["message"], "expected string");
         assert!(!error.to_string().contains("private"));
     }
-    let definitions = empty_history(api)?;
-    let run = api.ask("POST", "run/start", &start, 200)?;
-    assert_eq!(run["mode"], "full");
-    assert_eq!(run["marks"], json!(["done", "blocked", "active"]));
-    stale_position(api, &run)?;
-    let active = json!({"run":run["id"],"position":1,"status":"active"});
-    let missing = api.ask("POST", "run/mark", &active, 400)?;
-    invalid_field(&missing, "note");
-    let mut forged = active.clone();
-    forged["human"] = json!(true);
-    forged["note"] = json!("no approval");
-    let error = api.ask("POST", "run/mark", &forged, 400)?;
-    invalid_field(&error, "human");
-    assert_eq!(api.ask("GET", "catalog", &Value::Null, 200)?, definitions);
-    assert_eq!(
-        api.ask("GET", "runs", &Value::Null, 200)?,
-        json!([{"id":run["id"],"name":"refactor","status":"pending"}])
-    );
-    assert_eq!(api.ask("GET", &format!("runs/{}", run["id"]), &Value::Null, 200)?, run);
-    claim(api, &run, &active)
-}
-
-fn claim(api: &Api<'_>, run: &Value, active: &Value) -> Result<()> {
-    let brief = tool(api, "workflow_mark", active)?;
-    assert_eq!(brief["current"]["status"], "active");
-    assert!(brief.get("items").is_none());
-    assert_eq!(api.ask("GET", "runs", &Value::Null, 200)?[0]["status"], "active");
-    let saved = api.ask("GET", &format!("runs/{}", run["id"]), &Value::Null, 200)?;
-    assert_eq!(saved["marks"], brief["next"]["statuses"]);
-    assert_eq!(saved["marks"], json!(["done", "blocked"]));
-    let retried = json!({"run":run["id"],"position":1,"status":"active","note":"late note"});
-    rejected_mark(api, &retried, 409, "already_active")?;
-    Ok(())
+    empty_history(api)
 }
 
 #[test]
@@ -323,16 +297,12 @@ fn ui_and_cli_share_the_workflow() -> Result<()> {
     let directory = repository("workflow-ui")?;
     let root = directory.path();
     workflow::Project::init(root)?;
-    workflow::Project::seed(root)?;
     let server = Server::start(root)?;
     let api = server.api();
     put_catalog(&api)?;
-    openapi(&api)?;
     catalog(&api, root)?;
     docs(&api, root)?;
     contracts(&api)?;
-    super::setup::verify(&api, root)?;
-    stale_document(&api, root)?;
     selections(&api, root)
 }
 
@@ -393,110 +363,11 @@ fn selections(api: &Api<'_>, root: &Path) -> Result<()> {
     Ok(())
 }
 
-fn rejected_mark(api: &Api<'_>, mark: &Value, status: u16, reason: &str) -> Result<()> {
-    let path = format!("runs/{}", mark["run"]);
-    let before = api.ask("GET", &path, &Value::Null, 200)?;
-    let error = api.ask("POST", "run/mark", mark, status)?;
-    assert_eq!(error["reason"], reason);
-    assert_eq!(error["details"]["metadata"]["run"], mark["run"].to_string());
-    assert_eq!(api.ask("POST", "tools/workflow_mark", mark, status)?, error);
-    assert_eq!(api.ask("GET", &path, &Value::Null, 200)?, before);
-    Ok(())
-}
-
-fn completed_run(api: &Api<'_>) -> Result<()> {
-    let start = json!({"name":"audit","request":"Check the history"});
-    let run = api.ask("POST", "run/start", &start, 200)?;
-    let mark = json!({"run":run["id"],"position":1,"status":"done","note":"reviewed"});
-    api.ask("POST", "run/mark", &mark, 200)?;
-    let close = json!({"run":run["id"], "position":2, "status":"done",
-        "note":"Decision: Keep the current history.\nAction: Checked the audit.\nNext: No further edits."});
-    api.ask("POST", "run/mark", &close, 200)?;
-    rejected_mark(api, &mark, 422, "run_complete")?;
-    let history = api.ask("GET", "runs", &Value::Null, 200)?;
-    assert_eq!(history[0], json!({"id":run["id"],"name":"audit","status":"complete"}));
-    assert_eq!(history[1]["name"], "start_new");
-    Ok(())
-}
-
-fn stale_document(api: &Api<'_>, root: &Path) -> Result<()> {
-    let flow = json!({"id":"audit","description":"Review code",
-        "steps":[{"name":"review","tasks":["describe/scope"]}]});
-    api.ask("POST", "tools/catalog_save", &json!({"item":flow}), 200)?;
-    completed_run(api)?;
-    let file = root.join("balance.py");
-    fs::write(&file, "balance = 1")?;
-    let doc =
-        json!({"id":"balance","template":"note","body":"Initial balance","files":["balance.py"]});
-    api.ask("POST", "tools/docs_save", &doc, 200)?;
-    let run =
-        api.ask("POST", "run/start", &json!({"name":"audit","request":"Review code"}), 200)?;
-    fs::write(file, "balance = 2")?;
-    let mark = json!({"run":run["id"],"position":1,"status":"done","note":"reviewed"});
-    let error = api.ask("POST", "run/mark", &mark, 422)?;
-    assert_eq!(error["kind"], "failed_precondition");
-    assert_eq!(error["reason"], "stale_document");
-    assert_eq!(error["details"]["metadata"]["id"], "balance");
-    let cli = Command::new(STOPSLOP)
-        .arg("-C")
-        .arg(root)
-        .args(["--json", "workflow", "mark", &run["id"].to_string(), "1", "done", "reviewed"])
-        .output()?;
-    assert_eq!(cli.status.code(), Some(2));
-    assert_eq!(serde_json::from_slice::<Value>(&cli.stderr)?, error);
-    Ok(())
-}
-
-#[test]
-fn custom_approval_never_looks_like_an_ordinary_task() -> Result<()> {
-    let dir = repository("custom")?;
-    let root = dir.path();
-    workflow::Project::init(root)?;
-    workflow::Project::seed(root)?;
-    let server = Server::start(root)?;
-    let api = server.api();
-    let flow = json!({"id":"review","description":"Approve delivery",
-        "steps":[{"name":"decision","tasks":["design/approval"]}]});
-    tool(&api, "catalog_save", &json!({"item":flow}))?;
-    let run =
-        api.ask("POST", "run/start", &json!({"name":"review","request":"Accept delivery"}), 200)?;
-    assert_eq!(run["items"][0]["operation"], "approval");
-    assert_eq!(run["marks"], json!(["blocked", "active"]));
-    let cli = Command::new(STOPSLOP).arg("-C").arg(root).args(["workflow", "status"]).output()?;
-    let text = String::from_utf8(cli.stdout)?;
-    assert!(text.contains("stopslop workflow mark 1 1 <blocked|active>"), "{text}");
-    assert!(text.contains("stopslop workflow approve 1 1"), "{text}");
-    let (reader, writer) = std::io::pipe()?;
-    drop(reader);
-    let (input, mut reply) = std::io::pipe()?;
-    std::io::Write::write_all(&mut reply, b"approve\n")?;
-    drop(reply);
-    let result = Command::new(STOPSLOP)
-        .arg("-C")
-        .arg(root)
-        .args(["workflow", "approve", "1", "1"])
-        .stdin(input)
-        .stdout(writer)
-        .output()?;
-    assert_eq!(result.status.code(), Some(2));
-    assert_eq!(api.ask("GET", "runs/1", &Value::Null, 200)?, run);
-    let mark = json!({"run":run["id"],"position":1,"status":"done","note":"Reviewed"});
-    api.ask("POST", "tools/workflow_mark", &mark, 403)?;
-    let approved = api.ask("POST", "run/mark", &mark, 200)?;
-    assert_eq!(approved["ready"], json!([2]));
-    let close = json!({"run":run["id"], "position":2, "status":"done",
-        "note":"Decision: Deliver.\nAction: Recorded approval.\nNext: Ship the approved version."});
-    let completed = api.ask("POST", "run/mark", &close, 200)?;
-    assert_eq!(completed["marks"], json!([]));
-    Ok(())
-}
-
 #[test]
 fn process_documents_match_the_editor_examples() -> Result<()> {
     let directory = repository("document-sections")?;
     let root = directory.path();
     workflow::Project::init(root)?;
-    workflow::Project::seed(root)?;
     let cases: Vec<(String, bool, String)> =
         serde_json::from_slice(&fs::read("ui/tests/sections.json")?)?;
     let mut failures = Vec::new();
@@ -513,41 +384,170 @@ fn process_documents_match_the_editor_examples() -> Result<()> {
     Ok(())
 }
 
+pub(super) fn cli(root: &Path, args: &[&str], input: Option<&str>, code: i32) -> Result<Value> {
+    invoke(root, "workflow", args, input, code)
+}
+
+pub(super) fn invoke(
+    root: &Path,
+    family: &str,
+    args: &[&str],
+    input: Option<&str>,
+    code: i32,
+) -> Result<Value> {
+    let mut command = Command::new(STOPSLOP);
+    command.current_dir(root).args(["--json", family]).args(args);
+    if let Some(value) = input {
+        let (reader, mut writer) = std::io::pipe()?;
+        writer.write_all(value.as_bytes())?;
+        command.stdin(reader);
+    }
+    let output = command.output()?;
+    assert_eq!(output.status.code(), Some(code), "{args:?} {output:?}");
+    let bytes = if code == 0 {
+        &output.stdout
+    } else {
+        assert!(output.stdout.is_empty());
+        &output.stderr
+    };
+    Ok(serde_json::from_slice(bytes)?)
+}
+
+fn report_workflow(api: &Api<'_>) -> Result<()> {
+    let task = json!({
+        "id":"audit/check","description":"Review the API","when":"Before release",
+        "instructions":"Report compatibility.","skills":[],
+        "done":"- **Deliverable** Compatibility report\n- **Check** Review the public names",
+        "example":"- **Input** `api.py` exports charge\n- **Action** Compare exports\n- **Result** No removals",
+        "outputs":{"report":{"type":"data","description":"API report","schema":{"type":"string"}}}
+    });
+    let flow = json!({"id":"audit","description":"Release audit","stages":[
+        {"name":"review","groups":[{"name":"api","objective":"Review public names",
+            "context":"report","tasks":["audit/check"]}]}
+    ]});
+    api.ask("PUT", "catalog/task/audit/check", &task, 200)?;
+    api.ask("PUT", "catalog/workflow/audit", &flow, 200)?;
+    Ok(())
+}
+
+fn claim_frozen_task(api: &Api<'_>, root: &Path, id: &str, group: &str) -> Result<Value> {
+    api.ask("DELETE", "catalog/workflow/audit", &Value::Null, 200)?;
+    api.ask("DELETE", "catalog/task/audit/check", &Value::Null, 200)?;
+    let preview = cli(root, &["preview", id, "review"], None, 0)?;
+    assert_eq!(preview["assignments"][0]["task"]["id"], "audit/check");
+    let brief = cli(root, &["claim", group, "reviewer"], None, 0)?;
+    assert_eq!(brief, cli(root, &["brief", group], None, 0)?);
+    assert_eq!(brief["task"], preview["assignments"][0]["task"]);
+    assert!(brief["worktree"].is_null());
+    Ok(brief)
+}
+
 #[test]
-fn missing_run_diagnostics_match_on_the_cli_and_http() -> Result<()> {
-    let directory = repository("missing-run")?;
-    let root = directory.path();
+fn delegates_share_frozen_instructions_and_paged_evidence_across_cli_and_ui() -> Result<()> {
+    let dir = repository("workflow-cli")?;
+    let root = dir.path();
     workflow::Project::init(root)?;
-    workflow::Project::seed(root)?;
     let server = Server::start(root)?;
     let api = server.api();
-    let cli = |id: &str| -> Result<Value> {
-        let output = Command::new(STOPSLOP)
-            .current_dir(root)
-            .args(["--json", "workflow", "status", id])
-            .output()?;
-        assert_eq!(output.status.code(), Some(2));
-        Ok(serde_json::from_slice(&output.stderr)?)
-    };
-    let missing = cli("42")?;
-    assert_eq!(missing["reason"], "missing_run");
-    assert_eq!(missing["details"]["metadata"], json!({"run":"42"}));
-    invalid_field(&cli("0")?, "run");
-    let run = api.ask("POST", "run/start", &json!({"name":"design","request":"Project"}), 200)?;
-    let missing = cli("42")?;
-    assert_eq!(missing["details"]["metadata"]["latest"], "1");
-    assert_eq!(api.ask("GET", "runs/42", &Value::Null, 404)?, missing);
-    for route in ["run/apply", "run/mark"] {
-        let body = |run| {
-            if route == "run/apply" {
-                json!({"run":run})
-            } else {
-                json!({"run":run,"position":1,"status":"active","note":""})
-            }
-        };
-        assert_eq!(api.ask("POST", route, &body(42), 404)?, missing);
-        invalid_field(&api.ask("POST", route, &body(0), 400)?, "run");
-    }
-    assert_eq!(api.ask("GET", "runs/1", &Value::Null, 200)?, run);
+    report_workflow(&api)?;
+    let run = cli(root, &["start", "audit", "Review exports"], None, 0)?;
+    let id = run["id"].to_string();
+    assert_eq!(api.ask("GET", &format!("runs/{id}"), &Value::Null, 200)?, run);
+    assert_eq!(cli(root, &["runs"], None, 0)?[0]["id"], run["id"]);
+    assert_eq!(cli(root, &["forget", &id], None, 2)?["kind"], "failed_precondition");
+
+    let group = run["stages"][0]["assignments"][0]["id"].as_str().context("missing group")?;
+    let brief = claim_frozen_task(&api, root, &id, group)?;
+    let report = "No public names removed";
+    let accepted = submit_report(&api, root, group, &brief["position"], report)?;
+    let assignments = &accepted["stages"][0]["assignments"];
+    assert_eq!(assignments[0]["status"], "complete");
+    assert_eq!(assignments[1]["status"], "ready");
+    let output = &assignments[0]["tasks"][0]["attempts"][0]["outputs"][0];
+    check_report_pages(root, &output["id"].to_string(), report)?;
+
+    let coordinator = assignments[1]["id"].as_str().context("missing coordinator")?;
+    cli(root, &["claim", coordinator, "editor"], None, 0)?;
+    let handoff = json!({"assignment":coordinator,"reviews":{"api":"Checked exports"},
+        "handoff":{"decision":"Release","action":"Checked public names","next":"Ship"}});
+    fs::write(root.join("handoff.json"), serde_json::to_vec(&handoff)?)?;
+    let complete = cli(root, &["consolidate", "handoff.json"], None, 0)?;
+    assert_eq!(complete["status"], "complete");
+    assert_eq!(cli(root, &["status"], None, 0)?, complete);
+    assert_eq!(cli(root, &["diff", &id, "--summary"], None, 0)?["text"], "");
+    assert_eq!(cli(root, &["forget", &id], None, 0)?["forgotten"], run["id"]);
+    assert_eq!(cli(root, &["runs"], None, 0)?, json!([]));
+    let missing = cli(root, &["status", &id], None, 2)?;
+    assert_eq!(missing, api.ask("GET", &format!("runs/{id}"), &Value::Null, 404)?);
+    invalid_field(&cli(root, &["status", "0"], None, 2)?, "run");
+    Ok(())
+}
+
+fn submit_report(
+    api: &Api<'_>,
+    root: &Path,
+    group: &str,
+    position: &Value,
+    report: &str,
+) -> Result<Value> {
+    invalid_field(&cli(root, &["submit"], Some("{"), 2)?, "body");
+    let wrong = json!({"assignment":group,"position":"private-value"});
+    let invalid = cli(root, &["submit"], Some(&wrong.to_string()), 2)?;
+    invalid_field(&invalid, "position");
+    assert!(!invalid.to_string().contains("private-value"));
+    let mut submit = json!({"assignment":group,"position":2,"outputs":{"report":report}});
+    let stale = cli(root, &["submit", "-"], Some(&submit.to_string()), 2)?;
+    assert_eq!(stale["kind"], "aborted");
+    let path = format!("assignments/{group}/submissions");
+    assert_eq!(api.ask("POST", &path, &submit, 409)?, stale);
+    submit["position"].clone_from(position);
+    cli(root, &["submit"], Some(&submit.to_string()), 0)
+}
+
+fn check_report_pages(root: &Path, output: &str, report: &str) -> Result<()> {
+    let first = cli(root, &["output", output, "--limit", "6"], None, 0)?;
+    let last = cli(root, &["output", output, "--offset", &first["next"].to_string()], None, 0)?;
+    let joined = format!(
+        "{}{}",
+        first["text"].as_str().context("first page")?,
+        last["text"].as_str().context("last page")?
+    );
+    assert_eq!(serde_json::from_str::<String>(&joined)?, report);
+    assert!(last["next"].is_null());
+    Ok(())
+}
+
+#[test]
+fn owner_approval_cannot_be_piped_or_submitted_by_a_delegate() -> Result<()> {
+    let dir = repository("owner-decision")?;
+    let root = dir.path();
+    workflow::Project::init(root)?;
+    let server = Server::start(root)?;
+    let api = server.api();
+    let flow = json!({"id":"delivery","description":"Approve delivery","stages":[
+        {"name":"decision","groups":[{"name":"owner","objective":"Decide on release",
+            "context":"report","tasks":["design/approval"]}]}]});
+    api.ask("PUT", "catalog/workflow/delivery", &flow, 200)?;
+    let run = api.ask("POST", "runs", &json!({"name":"delivery","request":"Ship"}), 200)?;
+    let id = run["id"].to_string();
+    let group = run["stages"][0]["assignments"][0]["id"].as_str().context("missing group")?;
+    let brief = cli(root, &["claim", group, "delegate"], None, 0)?;
+    let digest = brief["approval"].as_str().context("missing approval digest")?;
+    let before = cli(root, &["status", &id], None, 0)?;
+    let forged = json!({"assignment":group,"position":1,"outputs":{"consent":{"digest":digest}}});
+    assert_eq!(cli(root, &["submit"], Some(&forged.to_string()), 2)?["kind"], "permission_denied");
+    assert_eq!(
+        cli(root, &["approve", group, digest], Some("approve\n"), 2)?["kind"],
+        "failed_precondition"
+    );
+    assert_eq!(cli(root, &["status", &id], None, 0)?, before);
+    let approval = json!({"assignment":group,"digest":digest});
+    let approved = api.ask("POST", &format!("assignments/{group}/approvals"), &approval, 200)?;
+    assert_eq!(approved["stages"][0]["assignments"][1]["status"], "ready");
+    assert_eq!(approved, cli(root, &["status", &id], None, 0)?);
+    let cancel = cli(root, &["cancel", &id], None, 0)?;
+    assert_eq!(cancel["status"], "cancelled");
+    assert_eq!(cli(root, &["forget", &id], None, 0)?["forgotten"], run["id"]);
+    assert_eq!(api.ask("GET", "runs", &Value::Null, 200)?, json!([]));
     Ok(())
 }

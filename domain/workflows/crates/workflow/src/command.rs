@@ -1,57 +1,87 @@
-//! Requests shared by the run endpoints and workflow tools.
-use crate::{Project, Run};
-use anyhow::Result;
+//! Options for paged output and patch reads.
+use crate::{Page, Project, Run, output::object_path};
+use anyhow::{Context as _, Result};
+use error::Error;
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-/// Start a workflow from the current catalog.
-#[derive(Deserialize, JsonSchema, utoipa::ToSchema)]
+/// Read a diff without sending the entire patch to the agent.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(description = "")]
-pub struct Start {
-    /// The workflow’s `id` from `catalog_read`.
-    name: String,
-    /// Original user request, scope and constraints.
-    request: String,
-    /// full (default), plan (read only), review (refactor through assessment only). A revision keeps its prior mode.
-    mode: Option<String>,
-    /// For changed requirements, link a complete or blocked run. Begin with a fresh request.
-    /// No decisions, approvals or notes are copied. The blocked run becomes read-only.
-    #[schema(minimum = 1)]
-    #[schemars(range(min = 1))]
-    previous_run: Option<i64>,
-}
-
-/// Install the approved proposal of a setup run.
-#[derive(Clone, Copy, Deserialize, JsonSchema, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(description = "")]
-pub struct Apply {
-    /// Approved setup run.
-    #[schema(minimum = 1)]
-    #[schemars(range(min = 1))]
+pub struct Changes {
+    /// Run to inspect.
     pub run: i64,
+    /// One-based stage. Omit for all accepted stages.
+    pub stage: Option<usize>,
+    /// Single group or coordinator. Omit stage when using this.
+    pub assignment: Option<String>,
+    /// Return changed names and status only.
+    #[serde(default)]
+    pub summary: bool,
+    /// Byte offset from the last response.
+    pub offset: Option<u64>,
+    /// Maximum bytes to return.
+    pub limit: Option<usize>,
 }
 
-impl Start {
-    /// Start a workflow. Revised work inherits its previous mode.
+/// Read a page of a specific result, including a binary-capable Git patch.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+#[derive(Copy)]
+pub struct ReadOutput {
+    /// Output ID from the status or assignment brief.
+    pub output: i64,
+    /// Byte offset from the previous page.
+    pub offset: Option<u64>,
+    /// Maximum bytes to return.
+    pub limit: Option<usize>,
+}
+
+impl Changes {
+    /// Read all or part of the diff for one group, stage, or the entire run.
     ///
     /// # Errors
-    /// Preserves the error from [`Project::start`] for invalid input, a missing workflow
-    /// or a storage failure.
-    pub fn execute(self, project: &mut Project) -> Result<Run> {
-        project.start_after(&self.name, self.request, self.mode, self.previous_run)
+    /// Invalid selection or a missing Git snapshot.
+    pub fn execute(&self, project: &Project) -> Result<Page> {
+        let run = project.status(Some(self.run))?;
+        let (base, result) = self.range(&run)?;
+        project
+            .git()?
+            .changes(base, result)?
+            .stream(self.summary, |src| Page::read(src, self.offset, self.limit))
+    }
+}
+impl ReadOutput {
+    /// Fetch one page of JSON or Git patch content.
+    ///
+    /// # Errors
+    /// Unknown output, invalid page or an unavailable object.
+    pub fn execute(&self, project: &Project) -> Result<Page> {
+        let (kind, object) = crate::database::outputs::address(&project.db, self.output)?;
+        if kind == "patch" {
+            let (base, result) = object.split_once("..").context("invalid patch reference")?;
+            return project
+                .git()?
+                .changes(base, result)?
+                .stream(false, |src| Page::read(src, self.offset, self.limit));
+        }
+        let path = object_path(&project.root, &object)?;
+        Page::file(&path, self.offset, self.limit)
     }
 }
 
-impl Apply {
-    /// Return the run number after installation succeeds.
-    ///
-    /// # Errors
-    /// Preserves the error from [`Project::apply`] for missing approval, conflicting
-    /// edits or an installation failure.
-    pub fn execute(self, project: &Project) -> Result<i64> {
-        project.apply(self.run)?;
-        Ok(self.run)
+impl Changes {
+    fn range<'a>(&self, run: &'a Run) -> Result<(&'a str, &'a str)> {
+        match (&self.assignment, self.stage) {
+            (Some(_), Some(_)) => {
+                Err(Error::invalid_argument("choose a stage or assignment").into())
+            }
+            (Some(id), None) => run.assignment_range(id),
+            (None, Some(position)) => run.stage_range(position),
+            (None, None) => {
+                let head = run.stages.iter().rev().find_map(|s| s.snapshot.as_deref());
+                Ok((&run.baseline, head.unwrap_or(&run.baseline)))
+            }
+        }
     }
 }

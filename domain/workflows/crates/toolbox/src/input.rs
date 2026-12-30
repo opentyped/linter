@@ -5,9 +5,7 @@ use serde_json::{Map, Value};
 use serde_path_to_error::{Path, Segment};
 use utoipa::PartialSchema;
 
-/// JSON Schema field containing the named input definitions.
-// stopslop:allow once -- JSON Schema and Maven both prescribe the key properties independently
-pub(crate) const PROPERTIES: &str = "properties";
+pub(crate) const PROPERTIES: &str = workflow::Question::PROPERTIES;
 
 /// Decode a request using its `OpenAPI` fields for diagnostics.
 ///

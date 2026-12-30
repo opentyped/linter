@@ -9,6 +9,10 @@ description = "What is known of a codebase, kept in one file: declarations, what
 doctest = false
 
 [dependencies]
+getrandom.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde-saphyr.workspace = true
 error.workspace = true
 anyhow.workspace = true
 clap.workspace = true

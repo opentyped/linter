@@ -11,25 +11,26 @@ import { useResource } from '@/store/app';
 
 import * as S from './instruction-styles';
 import { taskInstructions, type Workflow } from './model';
-import { useRunRequest } from './recovery';
+import { ownerApproval, requiresApproval } from './task';
+import { readableName, taskTitle } from './workflow';
 
 export type Selection = { stage: string; index: number; task: number };
 type Props = { workflow: Workflow; selection: Selection; close: () => void };
 type Stage = Schema['WorkflowPreviewResponse'];
 type Assignment = Stage['assignments'][number];
 
-function role({ task, operation }: Assignment['item']) {
-  if (operation === 'approval') return 'Human approval';
-  return task.delegate ? 'Delegate' : 'Coordinator';
-}
-
-// The coordinator receives one task and its lessons at a time. A draft has no run ID or prior evidence.
-function markdown({ item, action }: Assignment, scope: string, request: string) {
-  const { task, lessons } = item;
-  const context = `Stage ${item.stage} · Task ${item.position} · ${role(item)}`;
-  const sections = ['# ' + task.id, context, task.description];
-  if (request.trim()) sections.push('## Run request', request);
-  sections.push('## Agent guidance', action, scope, taskInstructions(task));
+function markdown({ task, lessons, group, position, objective }: Assignment, scope: string) {
+  const sections = [
+    '# ' + taskTitle(task),
+    readableName(group) + ' · Task ' + String(position) + ' · `' + task.id + '`',
+    ...(requiresApproval(task) ? [ownerApproval] : []),
+    scope,
+    objective,
+    task.description,
+    taskInstructions(task),
+    '## Outputs',
+    '```json\n' + JSON.stringify(task.outputs, null, 2) + '\n```',
+  ];
   if (lessons.length) sections.push('## Skills');
   for (const lesson of lessons) sections.push('### ' + lesson.id, lesson.body);
   return sections.join('\n\n');
@@ -38,7 +39,7 @@ function markdown({ item, action }: Assignment, scope: string, request: string) 
 export function Instructions({ workflow, selection, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { stage, index, task } = selection;
-  const { mode, request } = useRunRequest(workflow.id);
+  const [mode, setMode] = useState('full');
   const [attempt, retry] = useReducer((value: number) => value + 1, 0);
   const load = useCallback(
     (signal: AbortSignal) => previewStage({ workflow, stage, mode }, signal),
@@ -55,9 +56,19 @@ export function Instructions({ workflow, selection, close }: Props) {
     <S.Modal ref={dialog} aria-labelledby="stage-name" onClose={close}>
       <header>
         <h2 id="stage-name">
-          Stage {index + 1} · {stage}
+          Stage {index + 1} · {workflow.stages[index]?.title ?? readableName(stage)}
         </h2>
-        <span>{mode} mode</span>
+        <select
+          aria-label="Preview mode"
+          value={mode}
+          onChange={(e) => {
+            setMode(e.target.value);
+          }}
+        >
+          <option value="full">Full</option>
+          <option value="plan">Plan</option>
+          {workflow.id === 'refactor' && <option value="review">Review</option>}
+        </select>
         <IconButton
           aria-label="Close instructions"
           size="small"
@@ -78,43 +89,35 @@ export function Instructions({ workflow, selection, close }: Props) {
           <Loading label="Loading instructions…" />
         )
       ) : data.assignments.length ? (
-        <StageTasks {...{ data, request, mode }} initial={task} />
+        <StageTasks {...{ data, mode }} initial={task} />
       ) : (
-        <S.Message role="status">No tasks in this stage run in {mode} mode.</S.Message>
+        <S.Message role="status">{data.scope}</S.Message>
       )}
     </S.Modal>
   );
 }
 
-function StageTasks({
-  data,
-  initial,
-  request,
-  mode,
-}: {
-  data: Stage;
-  initial: number;
-  request: string;
-  mode: string;
-}) {
+function StageTasks({ data, initial, mode }: { data: Stage; initial: number; mode: string }) {
   const [index, select] = useState(initial);
   const [raw, showSource] = useState(false);
   const active = data.assignments[index];
-  const text = active ? markdown(active, data.scope, request) : '';
+  const text = active ? markdown(active, data.scope) : '';
   return (
     <S.Body>
       <S.Tasks aria-label="Stage tasks">
-        {data.assignments.map(({ item }, i) => (
+        {data.assignments.map(({ group, position, task }, i) => (
           <button
-            key={item.position}
+            key={i}
             type="button"
             aria-pressed={index === i}
             onClick={() => {
               select(i);
             }}
           >
-            <small>Task {item.position}</small>
-            <strong>{item.task.id}</strong>
+            <small>
+              {readableName(group)} · {position}
+            </small>
+            <strong title={task.id}>{taskTitle(task)}</strong>
           </button>
         ))}
       </S.Tasks>
@@ -122,22 +125,18 @@ function StageTasks({
         <S.Detail>
           <S.Toolbar>
             <span>
-              {index + 1} of {data.assignments.length} · {role(active.item)}
+              {index + 1} of {data.assignments.length} · {readableName(active.group)}
             </span>
             <ViewMode raw={raw} showSource={showSource} />
-            <Copy key={active.item.position} text={text} />
+            <Copy key={index} text={text} />
           </S.Toolbar>
           <S.Scroll
-            key={active.item.position}
+            key={index}
             role="region"
-            aria-label="Agent instructions"
+            aria-label={requiresApproval(active.task) ? 'Owner approval' : 'Agent instructions'}
             tabIndex={0}
           >
-            <small>
-              {request.trim()
-                ? 'Earlier task results are added during the run.'
-                : 'The run request and earlier task results are added during the run.'}
-            </small>
+            <small>The run request and earlier task results are added during the run.</small>
             <Content text={text} raw={raw} />
           </S.Scroll>
         </S.Detail>

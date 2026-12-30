@@ -1,4 +1,4 @@
-//! `stopslop/stopslop.spec` defines the architecture in [KDL](https://kdl.dev).
+//! `.stopslop/stopslop.spec` defines the architecture in [KDL](https://kdl.dev).
 //!
 //! ```kdl
 //! language "https://…/rust.toml"

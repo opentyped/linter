@@ -7,7 +7,7 @@ body: |
   - Define the scope, the allowed forms and the reason for each exception. Give one
     valid example and one plausible mistake. A new sibling must inherit the rule
     without a new entry in the spec.
-  - Prefer compiler checks. Encode remaining structural constraints in `stopslop.spec`.
+  - Prefer compiler checks. Encode remaining structural constraints in `.stopslop/stopslop.spec`.
     If no rule can express a convention, report the gap and propose a rule. Apply
     policy changes only within the authorized scope.
   - Prove enforcement on a temporary fixture. The valid example must pass and the

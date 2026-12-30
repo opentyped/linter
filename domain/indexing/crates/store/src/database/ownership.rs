@@ -6,22 +6,12 @@ use rusqlite::{Connection, ErrorCode};
 
 use super::failure::database_error;
 
-pub(crate) const DECLARATION: &str = "declaration";
-
-pub(crate) const ANNOTATION: &str = "annotation";
-pub(crate) const START_LINE: &str = "start_line";
 /// Field linking a document or annotation to a project workflow run.
 pub const WORKFLOW_ID: &str = "workflow_id";
+/// Run identity table used to recognize execution databases.
+pub const RUN_TABLE: &str = "workflow_run";
 
-pub(crate) const DOCUMENTS: &str = "docs_documents";
-
-pub(crate) const TEMPLATES: &str = "docs_templates";
-
-/// Catalog table shared by project detection and workflow initialization.
-pub const WORKFLOW_DEFINITION: &str = "workflow_definition";
-
-/// Accept an empty database or a schema belonging to a current or older project.
-/// A project can start with just a lock, documents, workflows or a code index.
+/// Accept empty databases or a Stopslop index, log or workflow database.
 ///
 /// # Errors
 /// Reject an unreadable or unrelated database without disclosing its contents.
@@ -60,33 +50,13 @@ fn project(db: &Connection) -> rusqlite::Result<bool> {
     Ok(empty)
 }
 
-const LOG_COLUMNS: &[&str] =
-    &["timestamp_ms", "duration_ms", "origin", "operation", WORKFLOW_ID, "position", "error_kind"];
-
-/// Check stable columns, allowing additions and unrelated tables. Older indexes used
-/// `symbol` before `declaration`; a legacy note table may still carry user data.
 fn recognized(db: &Connection, table: &str) -> rusqlite::Result<bool> {
     let (key, fields): (&[&str], &[&str]) = match table {
-        "architecture_state" => (&["path"], &["content"]),
-        "activity_log" => (&["id"], LOG_COLUMNS),
-        WORKFLOW_DEFINITION => (&["kind", "id"], &["content"]),
-        "workflow_run" | TEMPLATES => (&["id"], &["content"]),
-        DOCUMENTS => (&["id"], &["template", "body", "hashes", "generation"]),
-        ANNOTATION => (
-            &["id"],
-            &[
-                "subject",
-                "path",
-                START_LINE,
-                "end_line",
-                "digest",
-                "note",
-                "generation",
-                WORKFLOW_ID,
-            ],
-        ),
-        "note" => (&["id"], &["path", "symbol", "author", "text"]),
-        DECLARATION | "symbol" => (&["id"], &["file", "parent", "kind", "name", "first", "last"]),
+        "log" => {
+            (&["id"], &["at", "level", "target", "message", "fields", "run_id", "assignment_id"])
+        }
+        RUN_TABLE => (&["id"], &["workflow", "request", "definition", "baseline", "status"]),
+        "code_declaration" => (&["id"], &["file", "parent", "kind", "name", "first", "last"]),
         _ => return Ok(false),
     };
     // Match the primary key too. Incidental column names are insufficient.
@@ -120,32 +90,6 @@ mod tests {
             "CREATE VIEW architecture_state AS SELECT id AS path, content FROM workflow_run",
         )?;
         check_database(&db).unwrap_err();
-        Ok(())
-    }
-
-    #[test]
-    fn foreign_database_cannot_receive_templates() -> Result<()> {
-        let mut db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE unrelated(value TEXT)")?;
-        let tx = db.transaction()?;
-        let failure = Error::from(crate::docs::seed_in(&tx).unwrap_err());
-        assert_eq!(failure.kind, error::Kind::FailedPrecondition);
-        assert!(!tx.table_exists(None, TEMPLATES)?);
-        Ok(())
-    }
-
-    #[test]
-    fn foreign_database_check_recognizes_older_stores() -> Result<()> {
-        for schema in [
-            "CREATE TABLE workflow_run(id INTEGER PRIMARY KEY, content TEXT NOT NULL) STRICT",
-            "CREATE TABLE architecture_state(path TEXT PRIMARY KEY NOT NULL, content TEXT NOT NULL) STRICT",
-            "CREATE TABLE note(id INTEGER PRIMARY KEY, path TEXT, symbol TEXT, author TEXT, text TEXT, at INTEGER)",
-        ] {
-            let db = Connection::open_in_memory()?;
-            db.execute_batch(schema)?;
-            db.execute_batch("PRAGMA query_only=ON")?;
-            check_database(&db)?;
-        }
         Ok(())
     }
 }

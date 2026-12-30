@@ -1,65 +1,53 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
-import { Window } from 'happy-dom';
-import { act, createElement } from 'react';
-import { studio } from './studio.mjs';
+import { test } from 'node:test';
+import { act } from 'react';
+import { api, button, change, click, field, select, setup, studio, until } from './studio.mjs';
 
-const window = new Window({ url: 'http://localhost/' });
-const { document } = window;
-Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
-for (const key of [
-  'HTMLElement',
-  'Element',
-  'DocumentFragment',
-  'MutationObserver',
-  'Node',
-  'getComputedStyle',
-  'ResizeObserver',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-])
-  globalThis[key] = window[key];
-after(() => window.happyDOM.close());
-
-const { createRoot } = await import('react-dom/client');
+const renderComponent = await setup();
 const { EditorView } = await import('@codemirror/view');
 const vite = await studio();
 const { Library } = await vite.ssrLoadModule('/src/_components/studio/library.tsx');
 const { Editor } = await vite.ssrLoadModule('/src/_components/studio/editor.tsx');
 
+const { Studio } = await vite.ssrLoadModule('/src/_components/studio/index.tsx');
+
+const report = {
+  type: 'data',
+  description: 'Focus after Escape',
+  schema: { type: 'object', required: ['focus'] },
+};
 const task = {
   id: 'ui/check',
   description: 'Check',
   skills: [],
   when: 'A dialog opens',
-  goal: 'Press Escape',
+  instructions: 'Press Escape',
   done: '- **Deliverable** A keyboard test for Help.\n- **Check** Escape returns focus to Help.',
   example: '',
-  delegate: false,
+  outputs: { report },
 };
-const stage = { name: 'review', tasks: [task.id] };
-const workflow = { id: 'design', description: 'Design', steps: [stage] };
+const group = { name: 'keys', objective: 'Check keyboard access', tasks: [task.id] };
+const stage = { name: 'review', groups: [group] };
+const workflow = { id: 'dialogs', description: 'Review keyboard navigation', stages: [stage] };
 const catalog = {
   skills: ['ui/write', 'other/write', 'ui/read'].map((id) => ({ id, body: 'Instructions' })),
   tasks: [task],
   workflows: [workflow],
+  origins: {
+    'task/ui/check': 'project',
+    'workflow/dialogs': 'project',
+    'skill/ui/write': 'builtin',
+    'skill/ui/read': 'override',
+    'skill/other/write': 'project',
+  },
 };
 
 function mount(t, Component) {
-  const root = createRoot(document.body);
-  t.after(() => act(async () => root.unmount()));
-  return (props) => act(async () => root.render(createElement(Component, { catalog, ...props })));
+  const render = renderComponent(t, Component);
+  return (props) => render({ catalog, ...props });
 }
 
-function type(value, input = document.querySelector('input')) {
-  return act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
-    input.dispatchEvent(new window.Event('input', { bubbles: true }));
-  });
-}
-
-const button = (name) =>
-  [...document.querySelectorAll('button')].find((b) => b.textContent === name);
+const type = (value, input = document.querySelector('input')) => change(input, value);
 const entries = () => [...document.querySelectorAll('button[aria-current]')];
 
 const stub = '- **Input** \n- **Action** \n- **Result** ';
@@ -68,8 +56,7 @@ const source = (label) =>
 
 async function exampleView() {
   const editor = () => document.querySelector('.cm-content[aria-label="Worked example"]');
-  for (let i = 0; i < 100 && !editor(); i++)
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  await until(editor);
   return EditorView.findFromDOM(editor());
 }
 
@@ -97,7 +84,7 @@ test('a new task checks the full ID within its own kind and preserves the group 
   const view = await exampleView();
   assert.equal(view.state.doc.toString(), stub);
   await replace(source('When'), task.when);
-  await replace(source('Instructions'), task.goal);
+  await replace(source('Instructions'), task.instructions);
   await replace(source('Done when'), task.done);
   assert.match(document.body.textContent, /three worked example bullets/);
   assert.match(document.body.textContent, /Indent with 0–3 spaces \(no tabs\)/);
@@ -105,16 +92,55 @@ test('a new task checks the full ID within its own kind and preserves the group 
   const example =
     '  - **Input** `src/help.ts` opens **Help**.  \n \n   - **Action**  Press Escape.\n - **Result** Focus returns to Help.\n';
   await replace(view, example);
+  assert.match(document.body.textContent, /Add an output/);
+  assert.ok(button('Save task').disabled);
+  await click('+ Add output');
+  await type('report', field('Output name'));
+  await type(report.description, field('Output description'));
+  for (const invalid of ['{', '[]', '{}']) {
+    await type(invalid, field('Inline JSON Schema'));
+    assert.match(document.body.textContent, /nonempty JSON Schema object for report/);
+    assert.ok(button('Save task').disabled);
+  }
+  await type(JSON.stringify(report.schema), field('Inline JSON Schema'));
+  const checks = field('Additional checks');
+  await act(async () => checks.focus());
+  await change(checks, 'review');
+  await until(() => document.querySelector('[role=option]'));
+  const option = document.querySelector('[role=option]');
+  assert.equal(option.textContent, 'review');
+  await click(option);
+  await click('+ Add output');
+  await type('report', field('Output name', 1));
+  assert.match(document.body.textContent, /unique output names/);
+  assert.ok(button('Save task').disabled);
+  await type('notes', field('Output name', 1));
+  await type('Test notes', field('Output description', 1));
+  await select('Type', 'document', 1);
+  assert.match(document.body.textContent, /template ID for notes/);
+  assert.ok(button('Save task').disabled);
+  await type('review', field('Template ID'));
+  await click(document.querySelectorAll('[aria-label="Task outputs"] input[type=checkbox]')[1]);
   assert.equal(button('Save task').disabled, false);
   const preview = document.querySelector('[aria-label="Worked example preview"]');
   assert.equal(preview.querySelectorAll('li').length, 3);
   assert.ok([...preview.querySelectorAll('strong')].some((node) => node.textContent === 'Help'));
   await act(async () => button('Save task').click());
-  assert.equal(save.mock.calls[0].arguments[0].id, 'ui/write');
-  assert.equal(save.mock.calls[0].arguments[0].example, example);
-  await act(async () => button('Reset').click());
-  assert.equal(view.state.doc.toString(), stub);
-  assert.equal(input.value, 'ui/');
+  assert.deepEqual(save.mock.calls[0].arguments[0], {
+    ...task,
+    id: 'ui/write',
+    description: 'Review keyboard navigation',
+    example,
+    outputs: {
+      report: { ...report, verify: ['review'] },
+      notes: { type: 'document', template: 'review', description: 'Test notes', optional: true },
+    },
+  });
+  await click('Discard edits');
+  const reset = await exampleView();
+  assert.equal(reset.state.doc.toString(), stub);
+  assert.equal(field('Group/name').value, 'ui/');
+  assert.ok(!button('Remove output'));
   assert.ok(button('Save task').disabled);
 });
 
@@ -125,13 +151,17 @@ test('a missing example stays empty until the user inserts the template', async 
   await render({ kind: 'task', original: task, dirty, save });
   const view = await exampleView();
   assert.equal(view.state.doc.toString(), '');
-  assert.equal(dirty.mock.callCount(), 0);
+  assert.deepEqual(
+    dirty.mock.calls.map((c) => c.arguments),
+    [[false]],
+  );
   assert.match(document.body.textContent, /needs a worked example/);
   await act(async () => button('Insert template').click());
   assert.equal(view.state.doc.toString(), stub);
   assert.ok(button('Save task').disabled);
-  await act(async () => button('Reset').click());
-  assert.equal(view.state.doc.toString(), '');
+  await click('Discard edits');
+  const reset = await exampleView();
+  assert.equal(reset.state.doc.toString(), '');
   assert.equal(save.mock.callCount(), 0);
 });
 
@@ -152,7 +182,7 @@ test('worked examples treat NEL as whitespace and BOM as content', async (t) => 
   assert.equal(button('Save task').disabled, false, 'BOM counts as result text');
 });
 
-test('legacy Markdown is preserved and malformed worked examples block saving', async (t) => {
+test('existing Markdown is preserved and malformed worked examples block saving', async (t) => {
   const render = mount(t, Editor);
   const save = t.mock.fn();
   const original = { ...task, example: 'Open **Help**.' };
@@ -166,6 +196,8 @@ test('legacy Markdown is preserved and malformed worked examples block saving', 
   const result = '- **Result** Help closes.';
   for (const lines of [
     ['x'],
+    [input.replace('src/help.ts', '../help.ts'), action, result],
+    [input.replace('src/help.ts', '/help.ts'), action, result],
     [input, action],
     [input, action, '- **Result**   '],
     [action, input, result],
@@ -182,38 +214,47 @@ test('legacy Markdown is preserved and malformed worked examples block saving', 
   }
   await replace(view, [input, action, result].join('\n'));
   assert.equal(button('Save task').disabled, false);
-  await act(async () => button('Reset').click());
-  assert.equal(view.state.doc.toString(), original.example);
+  await click('Discard edits');
+  const reset = await exampleView();
+  assert.equal(reset.state.doc.toString(), original.example);
   assert.equal(save.mock.callCount(), 0);
 });
 
-test('workflow name errors take precedence over a missing task', async (t) => {
+test('workflow name errors take precedence over missing descriptions and group objectives', async (t) => {
   const render = mount(t, Editor);
   await render({ kind: 'workflow', group: '', dirty: t.mock.fn() });
-  await type('design');
+  await type('dialogs');
   assert.match(document.body.textContent, /Name already in use/);
-  assert.doesNotMatch(document.body.textContent, /Add at least one task/);
+  assert.doesNotMatch(document.body.textContent, /Add a workflow description/);
   await type('new-design');
-  assert.match(document.body.textContent, /Add at least one task per stage/);
+  assert.match(document.body.textContent, /Add a workflow description/);
+  await type('Review a form', field('Workflow description'));
+  assert.match(document.body.textContent, /Add a group objective/);
   assert.ok(button('Save workflow').disabled);
 });
 
 test('existing workflows keep their ID and require nonempty stages with valid unique names', async (t) => {
   const render = mount(t, Editor);
-  const invalid = { ...stage, name: 'Bad' };
-  const missing = 'Add at least one task per stage';
+  const withGroup = (patch) => [{ ...stage, groups: [{ ...group, ...patch }] }];
   const cases = [
-    [[], missing],
-    [[stage, { name: 'Bad', tasks: [] }], missing],
-    [[invalid, invalid], 'Use lowercase stage names with digits, - or _'],
+    [[], 'Add a stage'],
+    [[{ ...stage, groups: [] }], 'Add a group'],
+    [[{ ...stage, name: 'Bad' }], 'Use lowercase letters, digits, - or _ in stage IDs'],
     [[stage, stage], 'Use unique stage names'],
+    [[{ ...stage, groups: [group, group] }], 'Use unique group names'],
+    [[{ ...stage, consolidation: 'compare' }], 'Compare needs two or more groups'],
+    [withGroup({ tasks: [] }), 'Add a task'],
+    [withGroup({ tasks: [task.id, task.id] }), 'Use distinct aliases'],
+    [withGroup({ publish: ['ui/check.missing'] }), 'Choose distinct outputs'],
+    [withGroup({ scope: ['../src/**'] }), 'Use project-relative globs'],
     [[stage, { ...stage, name: 'next_2-a' }], ''],
   ];
-  for (const [key, [steps, issue]] of cases.entries()) {
-    const original = { ...workflow, steps };
-    await render({ key, original, kind: 'workflow', dirty: t.mock.fn() });
-    assert.ok(button('Save workflow').disabled);
-    if (!issue) assert.ok(button('Start run'));
+  for (const [key, [stages, issue]] of cases.entries()) {
+    const original = { ...workflow, stages };
+    await render({ key, original, kind: 'workflow', dirty: t.mock.fn(), start: t.mock.fn() });
+    if (issue) assert.ok(button('Save workflow').disabled);
+    else assert.equal(button('Save workflow'), undefined);
+    assert.equal(!!button('Start run'), !issue);
     await type('Edited', document.querySelector('textarea'));
     assert.ok(!button('Start run'));
     assert.doesNotMatch(document.body.textContent, /Name already in use/);
@@ -228,8 +269,12 @@ test('library search preserves order, distinguishes full IDs and shows skill hea
   const skills = catalog.skills.with(0, { id: 'ui/write', body: '# Edit a dialog\n\nUse Escape.' });
   await render({ view: 'skill', selected: 'other/write', pick, catalog: { ...catalog, skills } });
   assert.deepEqual(
-    entries().map((b) => b.textContent),
-    ['write', 'read', 'write'],
+    entries().map((b) => [b.firstChild.textContent, b.querySelector('small').textContent]),
+    [
+      ['write', 'Built-in'],
+      ['read', 'Override'],
+      ['write', 'Project'],
+    ],
   );
   assert.equal(entries()[2].getAttribute('aria-current'), 'true');
   await act(async () => entries()[2].click());
@@ -252,39 +297,17 @@ test('library search preserves order, distinguishes full IDs and shows skill hea
   );
 });
 
-test('workflow and run search includes the stage count and visible status', async (t) => {
+test('workflow searches match the description and project origin', async (t) => {
   const render = mount(t, Library);
-  const runs = [
-    { id: 12, name: 'design', status: 'pending' },
-    { id: 7, name: 'cleanup', status: 'complete' },
-  ];
-  const pick = t.mock.fn();
-  await render({ view: 'workflow', runs, pick });
-  assert.equal(entries()[0].firstChild.textContent, 'design');
-  assert.equal(entries()[0].querySelector('small').textContent, '1 stage');
-  await type('1 stage');
+  await render({ view: 'workflow' });
+  assert.equal(entries()[0].firstChild.textContent, 'Dialogs');
+  assert.equal(entries()[0].getAttribute('aria-label'), workflow.id);
+  await type('keyboard');
+  assert.equal(entries()[0].querySelector('small').textContent, workflow.description);
+  await type(' PROJECT ');
   assert.equal(entries().length, 1);
-  await render({ key: 'run', view: 'run', runs, selected: '7', pick });
-  assert.equal(document.querySelector('[aria-current=true]'), null);
-  assert.deepEqual(
-    entries().map((b) => [b.firstChild.textContent, b.querySelector('small').textContent]),
-    [
-      ['#12 · design', 'pending'],
-      ['#7 · cleanup', 'Complete'],
-    ],
-  );
-  assert.ok(!button('+ New run'));
-  await render({ key: 'run', view: 'run', runs, selected: 7, pick });
-  await type('  ClEaN  ');
-  assert.equal(entries().length, 1);
-  assert.equal(entries()[0].getAttribute('aria-current'), 'true');
-  await act(async () => entries()[0].click());
-  assert.deepEqual(pick.mock.calls[0].arguments, [7]);
-  await type('12');
-  assert.equal(entries()[0].firstChild.textContent, '#12 · design');
-  await type('complete');
-  assert.equal(entries().length, 1);
-  assert.equal(entries()[0].firstChild.textContent, '#7 · cleanup');
+  await type('built-in');
+  assert.equal(entries().length, 0);
 });
 
 test('an empty library distinguishes an empty query from a search with no results', async (t) => {
@@ -295,6 +318,75 @@ test('an empty library distinguishes an empty query from a search with no result
   assert.equal(document.querySelector('p').textContent, 'No tasks yet');
   await type('missing');
   assert.equal(document.querySelector('p').textContent, 'No matches');
-  await render({ key: 'run', view: 'run', runs: [] });
-  assert.equal(document.querySelector('p').textContent, 'Start a run from a saved workflow.');
+});
+
+test('compare, save and reset a full task override through the catalog API', async (t) => {
+  const builtin = {
+    ...task,
+    example:
+      '- **Input** `src/help.ts` opens Help.\n- **Action** Press Escape.\n- **Result** Help closes.',
+  };
+  const path = '/api/catalog/task/ui%2Fcheck';
+  let current = builtin;
+  const calls = api(t, (url, body, method) => {
+    const origin = current === builtin ? 'builtin' : 'override';
+    if (url === '/api/catalog')
+      return {
+        ...catalog,
+        tasks: [current],
+        origins: { ...catalog.origins, 'task/ui/check': origin },
+      };
+    if (url !== path) return;
+    if (method === 'GET') return { current, builtin, origin };
+    if (method === 'PUT') {
+      current = body;
+      return current;
+    }
+    if (method === 'DELETE') {
+      current = builtin;
+      return {};
+    }
+  });
+  const render = renderComponent(t, Studio);
+  await render({ views: ['task'] });
+  await exampleView();
+  assert.ok(button('Save override').disabled);
+  assert.ok(!button('Delete'));
+  await type('Record restored focus', field('Output description'));
+  await click('Compare with built-in');
+  const dialog = () => document.querySelector('[role=dialog]');
+  await until(() => dialog()?.querySelector('h3'));
+  assert.equal(dialog().querySelector('h3').textContent, 'outputs › report › description');
+  assert.match(dialog().textContent, /Unsaved draft/);
+  assert.deepEqual(
+    [...dialog().querySelectorAll('pre')].map((el) => el.textContent),
+    [report.description, 'Record restored focus'],
+  );
+  await click('Close');
+  await click('Save override');
+  await until(() => button('Reset to built-in'));
+  assert.ok(button('Save task').disabled);
+  await click('Compare with built-in');
+  await until(() => dialog()?.textContent.includes('Saved definition'));
+  await click('Close');
+  const confirm = t.mock.method(window, 'confirm', () => false);
+  await click('Reset to built-in');
+  assert.equal(field('Output description').value, 'Record restored focus');
+  confirm.mock.mockImplementation(() => true);
+  await click('Reset to built-in');
+  await until(() => button('Save override'));
+  assert.equal(field('Output description').value, report.description);
+  assert.deepEqual(calls, [
+    ['GET', '/api/catalog', null],
+    ['GET', path, null],
+    [
+      'PUT',
+      path,
+      { ...builtin, outputs: { report: { ...report, description: 'Record restored focus' } } },
+    ],
+    ['GET', '/api/catalog', null],
+    ['GET', path, null],
+    ['DELETE', path, {}],
+    ['GET', '/api/catalog', null],
+  ]);
 });

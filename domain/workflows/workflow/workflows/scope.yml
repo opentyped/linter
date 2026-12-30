@@ -1,0 +1,103 @@
+description: Review every feature and package against the business goal. Propose cuts and update approved guidance.
+stages:
+  - name: interview
+    title: Define the scope
+    description: Ask the owner what people need now, what can wait and what would justify adding more.
+    groups:
+      - name: owner
+        objective: Confirm the minimum product, exclusions and evidence needed to expand.
+        tasks: [design/interview]
+        context: report
+  - name: requirements
+    title: Confirm requirements
+    description: Agree on which results the product must deliver and which requests it should decline.
+    groups:
+      - name: brief
+        objective: Resolve material questions and pass only observable obligations to the designers.
+        tasks: [describe/requirements]
+        context: project
+        publish: [describe/requirements.brief]
+  - name: blind
+    title: Design independently
+    description: Two designers sketch the system from the same brief before seeing the existing code.
+    groups:
+      - name: independent
+        objective: Derive and seal a complete design from the sanitized brief alone.
+        tasks: [design/independent]
+        context: blind
+      - name: primary
+        objective: Confirm domains with the user and freeze the primary model, owners and import rules.
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+        context: blind
+  - name: structure
+    title: Choose a design
+    description: Compare how both designs handle adding and removing the same feature, then choose one.
+    groups:
+      - name: selection
+        objective: Compare both frozen designs on the same addition and removal before choosing owners.
+        tasks: [evaluate/alternatives, design/solution]
+        context: report
+  - name: contracts
+    title: Check the interfaces
+    description: Ask new readers to predict what each function does from its name, inputs and outputs.
+    groups:
+      - name: outline
+        objective: Test the chosen paths and signatures with fresh readers before opening source.
+        tasks: [design/interfaces, evaluate/outline]
+        context: report
+  - name: inventory
+    title: Map the code
+    description: Match each file, folder and package to the part of the business goal it supports.
+    groups:
+      - name: coverage
+        objective: Reconcile every file, folder and package with the outcomes it serves.
+        tasks: [describe/inventory]
+        context: project
+  - name: assessment
+    title: Review the design
+    description: Check which parts the product still needs and what users would lose if the team cut them.
+    groups:
+      - name: architecture
+        objective: Trace existing ownership and import directions to requirements.
+        tasks: [evaluate/architecture]
+        context: project
+      - name: concepts
+        objective: Check whether each type or module owns one coherent decision.
+        tasks: [evaluate/concepts]
+        context: project
+      - name: necessity
+        objective: Identify unsupported choices and the guarantees a simpler version must retain.
+        tasks: [evaluate/necessity]
+        context: project
+  - name: decisions
+    title: Set priorities
+    description: Rank possible cuts with the owner and draft the exact changes to the goal and instructions.
+    groups:
+      - name: priorities
+        objective: Rank scope choices with the owner and draft the exact Goal and guidance changes.
+        tasks: [design/priorities, design/goal]
+        context: project
+  - name: approval
+    title: Get owner approval
+    description: Ask the owner to approve the exact edits to the project goal and instructions.
+    groups:
+      - name: consent
+        objective: Obtain the owner’s decision on the exact Goal and guidance edits only.
+        tasks: [design/approval]
+        context: report
+  - name: guidance
+    title: Update the guidance
+    description: Save the approved wording and test it with one request to accept and one to defer.
+    groups:
+      - name: documents
+        objective: Save the approved Goal and instructions and check one allowed and one deferred request.
+        tasks: [change/goal, change/instructions]
+        context: project
+  - name: verification
+    title: Verify the changes
+    description: Report what changed, which promises still stand and which proposals lack approval.
+    groups:
+      - name: report
+        objective: Report verified guidance changes, retained commitments and unapproved proposals.
+        tasks: [evaluate/report]
+        context: project

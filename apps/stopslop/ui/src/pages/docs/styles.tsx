@@ -163,3 +163,119 @@ export const Chips = styled.div`
     min-width: 0;
   }
 `;
+
+export const TemplateModal = styled.dialog`
+  width: min(960px, 94vw);
+  max-height: 92dvh;
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 0 18px 70px #0003;
+  &::backdrop {
+    background: rgb(12 22 42 / 42%);
+  }
+  form {
+    display: flex;
+    flex-direction: column;
+    max-height: 91dvh;
+  }
+  h2 {
+    margin: 0;
+    padding: 18px 22px 12px;
+    font-size: 18px;
+  }
+  main {
+    --md-body: clamp(185px, 34dvh, 420px);
+    overflow: auto;
+    padding: 4px 22px 16px;
+  }
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: 0;
+    margin: 14px 0 0;
+    border: none;
+    min-width: 0;
+  }
+  legend {
+    font-weight: 600;
+    padding: 0 0 5px;
+  }
+  small {
+    color: var(--soft);
+    font-size: 12px;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+  input {
+    margin: 0;
+    accent-color: var(--docs-blue);
+  }
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    gap: 10px;
+    padding: 12px 22px;
+    border-top: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  [role='alert'] {
+    margin-right: auto;
+    color: light-dark(#b42318, #ffaaa2);
+    overflow-wrap: anywhere;
+  }
+`;
+
+export const Fields = styled.fieldset`
+  && {
+    margin: 0 0 16px;
+    gap: 12px;
+  }
+  label {
+    flex: 1 1 145px;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    font-weight: 600;
+  }
+  label:has([name='purpose']) {
+    flex: 3 1 240px;
+  }
+  label:has(textarea[name='rules']) {
+    flex-basis: 100%;
+  }
+  label.folders {
+    flex-direction: row;
+    align-items: center;
+    align-self: end;
+    padding-block: 8px;
+  }
+  textarea {
+    resize: vertical;
+  }
+  input,
+  select,
+  textarea {
+    padding: 8px 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    min-width: 0;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: 2px solid var(--docs-blue);
+  }
+`;

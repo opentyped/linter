@@ -1,37 +1,57 @@
 //! Project source eligible for document links and annotation ranges.
+pub(crate) use crate::folders::validate_file as validate;
 use anyhow::{Context as _, Result, ensure};
 use error::{Error, Kind};
 use hash::Sha256;
 use io::RootedError;
 use std::{io::ErrorKind, path::Path};
 
-pub(crate) fn missing() -> Error {
-    Error::not_found("linked file not found").with_reason("missing_file")
-}
-
-pub(crate) fn validate(path: &str) -> Result<()> {
-    ensure!(
-        path.len() <= 4096
-            && !path.contains(['\\', ':'])
-            && !path.chars().any(char::is_control)
-            && path.split('/').all(valid_component),
-        Kind::InvalidArgument.message("expected a repository-relative path")
-    );
-    ensure!(
-        !crate::local::is_internal(Path::new(path)),
-        Error::invalid_argument("cannot track local stopslop state").with_reason("internal_file")
-    );
-    ensure!(!database(path), Kind::InvalidArgument.message("cannot track a database"));
+// Compare the destination even before it exists. Root reviews exclude project resources.
+pub(crate) fn reject_self_link(resource: &str, path: &str, directory: bool) -> error::Result<()> {
+    let linked = if directory {
+        Path::new(resource)
+            .ancestors()
+            .skip(1)
+            .filter_map(Path::to_str)
+            .any(|parent| parent.eq_ignore_ascii_case(path))
+    } else {
+        resource.eq_ignore_ascii_case(path)
+    };
+    if linked {
+        return Err(Error::invalid_argument("a resource cannot track itself")
+            .with_reason("self_reference")
+            .with("path", path));
+    }
     Ok(())
 }
 
-fn valid_component(part: &str) -> bool {
-    !part.is_empty() && !part.ends_with(['.', ' ']) && !part.eq_ignore_ascii_case(".git")
+// A review of the project root must not hash its own Markdown or annotation.
+// Versioned project resources can still be selected explicitly.
+pub(crate) fn members<'a>(
+    files: &'a crate::folders::Folders,
+    folder: &'a str,
+) -> impl Iterator<Item = &'a String> {
+    files
+        .members(folder)
+        .filter(move |file| folder != "." || !Path::new(file).starts_with(crate::local::PROJECT))
 }
 
-fn database(path: &str) -> bool {
-    let lower = path.to_ascii_lowercase();
-    [".db", ".sqlite", ".sqlite3"].iter().any(|suffix| lower.ends_with(suffix))
+// The membership iterator is sorted by repository path. Frame paths and full
+// file digests separately so a rename changes the directory revision.
+pub(crate) fn directory_digest<'a>(
+    files: &crate::folders::Folders,
+    folder: &str,
+    revision: impl Fn(&str) -> Option<&'a [u8]>,
+) -> Option<String> {
+    let mut parts = members(files, folder)
+        .filter_map(|path| Some([path.as_bytes(), revision(path)?]))
+        .peekable();
+    parts.peek()?;
+    Some(Sha256::of_parts(parts.flatten()).to_string())
+}
+
+pub(crate) fn missing() -> Error {
+    Error::not_found("linked file not found").with_reason("missing_file")
 }
 
 // Git can still list a tracked file after it was removed from the working tree.
@@ -117,7 +137,7 @@ mod tests {
     #[test]
     fn rejects_unsafe_sources() -> Result<()> {
         let root = tempdir()?;
-        for path in ["../file", ".git/HEAD", "Stopslop/UI.JSON", "file.SQLITE3"] {
+        for path in ["../file", ".git/HEAD", ".Stopslop/LOCAL/UI.JSON", "file.SQLITE3"] {
             let failure = Error::from(read(root.path(), path).unwrap_err());
             assert_eq!(failure.kind, Kind::InvalidArgument, "{path}");
         }

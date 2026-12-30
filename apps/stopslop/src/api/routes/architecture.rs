@@ -3,7 +3,6 @@ use crate::api::{
     reply::{Reply, json},
     state::{AppState, Resources, Work},
 };
-use crate::project::SEED;
 use arch::Arch;
 use axum::{extract::State, routing::get};
 use serde::Serialize;
@@ -18,7 +17,7 @@ pub(super) fn routes() -> Resources {
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "action", rename_all = "snake_case")]
 enum Setup {
-    Terminal { commands: Vec<&'static str>, overwrite: bool },
+    Terminal { commands: Vec<&'static str> },
     Start,
     Resume { run: i64 },
 }
@@ -26,11 +25,7 @@ enum Setup {
 impl From<workflow::Setup> for Setup {
     fn from(step: workflow::Setup) -> Self {
         match step {
-            workflow::Setup::Init => {
-                Self::Terminal { commands: vec!["stopslop init", SEED], overwrite: false }
-            }
-            workflow::Setup::Seed => Self::Terminal { commands: vec![SEED], overwrite: false },
-            workflow::Setup::Restore => Self::Terminal { commands: vec![SEED], overwrite: true },
+            workflow::Setup::Init => Self::Terminal { commands: vec!["stopslop init"] },
             workflow::Setup::Start => Self::Start,
             workflow::Setup::Resume { run } => Self::Resume { run },
         }

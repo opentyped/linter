@@ -1,3 +1,4 @@
+use super::input::{self, InputError};
 use std::{
     fmt,
     fs::File,
@@ -80,12 +81,10 @@ pub fn read_rooted(root: &Path, path: &str, limit: u64) -> Result<Vec<u8>, Roote
 }
 
 fn bounded(input: impl Read, limit: u64) -> Result<Vec<u8>, RootedError> {
-    let mut bytes = Vec::new();
-    input.take(limit.saturating_add(1)).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > limit {
-        return Err(RootedError::LimitExceeded);
-    }
-    Ok(bytes)
+    input::bounded(input, limit).map_err(|why| match why {
+        InputError::Read(e) | InputError::Open(e) => RootedError::Io(e),
+        InputError::Limit => RootedError::LimitExceeded,
+    })
 }
 
 #[cfg(unix)]

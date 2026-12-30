@@ -7,14 +7,13 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, DATABASE, Linter};
+use arch::{Arch, Linter};
 use download::Cache;
 use git2::Repository;
 use host::Trust;
-use rusqlite::Connection;
 use serde_json::json;
 use simple_txtar::{Archive, File};
-use spec::{DigestMap, Literal};
+use spec::DigestMap;
 use store::docs;
 
 #[test]
@@ -40,57 +39,16 @@ fn examples_are_found_wrong() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn old_rows_neither_hide_nor_add_findings() -> Result<()> {
-    let (place, _) = apart("history", "domain/linting/rules/architecture/uses")?;
-    let arch = Arch::open(&place, &Cache::locate()?)?;
-    arch.save(&arch.pin(&DigestMap::default())?)?;
-    let reports = || -> Result<_> {
-        let linter = Linter::locked(&arch)?;
-        let (_, selected) = linter.inspect(&["uses"])?;
-        Ok((linter.check(Trust::Nothing)?.findings, selected.findings))
-    };
-    let live = reports()?;
-    let issue = live.1.iter().find(|f| !f.firm).context("expected a uses violation")?;
-    assert!(live.0.contains(issue));
-    let history = format!(
-        "problems {{\n    uses {} {}\n    uses \"gone.rs\" \"private detail\"\n}}\n",
-        Literal(&issue.path),
-        Literal(&issue.message)
-    );
-    let db = Connection::open(place.join(DATABASE))?;
-    for path in ["arch/arch.accepted", "stopslop/stopslop.accepted"] {
-        for content in [history.as_str(), "malformed {"] {
-            db.execute(
-                "INSERT OR REPLACE INTO architecture_state(path, content) VALUES(?1, ?2)",
-                [path, content],
-            )?;
-            assert_eq!(reports()?, live);
-            let saved: String = db.query_row(
-                "SELECT content FROM architecture_state WHERE path = ?1",
-                [path],
-                |row| row.get(0),
-            )?;
-            assert_eq!(saved, content);
-        }
-    }
-    Ok(())
-}
-
-fn docs_fixture(under: &str) -> Result<(PathBuf, Arch, Connection)> {
+fn docs_fixture(under: &str) -> Result<(PathBuf, Arch)> {
     let (place, _) = apart(under, "domain/linting/rules/code/slim")?;
     let arch = Arch::open(&place, &Cache::locate()?)?;
     arch.save(&arch.pin(&DigestMap::default())?)?;
-    let mut db = Connection::open(place.join(DATABASE))?;
-    let tx = db.transaction()?;
-    docs::seed_in(&tx)?;
-    tx.commit()?;
-    Ok((place, arch, db))
+    Ok((place, arch))
 }
 
 #[test]
 fn stale_document_findings() -> Result<()> {
-    let (place, arch, _) = docs_fixture("docs")?;
+    let (place, arch) = docs_fixture("docs")?;
     let linter = Linter::locked(&arch)?;
     let lint = || linter.lint(Trust::Nothing);
     let ordinary = serde_json::to_value(lint()?)?;
@@ -113,7 +71,7 @@ fn stale_document_findings() -> Result<()> {
         findings.push(json!({
             "path": path, "line": null, "rule": "docs", "spec": 0, "firm": true,
             "document": "graph/concepts",
-            "message": "Document 'graph/concepts' needs review because this file changed or was deleted.",
+            "message": "Document 'graph/concepts' needs review because a linked path changed or was removed.",
             "hint": "Review the changes and save the document in Docs."
         }));
     }
@@ -130,7 +88,7 @@ fn stale_document_findings() -> Result<()> {
 
 #[test]
 fn stale_template_alone_reports_the_document() -> Result<()> {
-    let (place, arch, db) = docs_fixture("docs-template")?;
+    let (place, arch) = docs_fixture("docs-template")?;
     fs::write(place.join("src/lib.rs"), "pub struct Byte(pub u8);\n")?;
     let linter = Linter::locked(&arch)?;
     let lint = || linter.lint(Trust::Nothing);
@@ -142,10 +100,9 @@ fn stale_template_alone_reports_the_document() -> Result<()> {
                  | --- | --- | --- |\n| `Byte` | One unsigned octet. | — |"
     });
     docs::save(&place, serde_json::from_value(doc.clone())?)?;
-    db.execute(
-        "UPDATE docs_documents SET body = replace(body, 'One unsigned octet.', '') WHERE id = ?1",
-        [id],
-    )?;
+    let path = ".stopslop/documents/app/concepts.md";
+    let markdown = fs::read_to_string(place.join(path))?;
+    fs::write(place.join(path),markdown.replace("One unsigned octet.", ""))?;
 
     let mut findings = lint()?.findings;
     let finding = findings.pop().context("missing template finding")?;
@@ -153,7 +110,7 @@ fn stale_template_alone_reports_the_document() -> Result<()> {
     assert_eq!(finding.rule, "docs");
     assert_eq!(finding.document.as_deref(), Some(id));
     assert!(finding.firm);
-    assert_eq!(finding.path, DATABASE);
+    assert_eq!(finding.path, path);
     assert_eq!(finding.line, None);
     assert!(finding.message.contains("definition"));
 
@@ -242,7 +199,7 @@ fn apart(under: &str, rule: &str) -> Result<(PathBuf, String)> {
     for File { name: path, content: text } in files.into_iter().filter(|it| it.name != "findings") {
         let full = place.join(&path);
         fs::create_dir_all(full.parent().context("it has no directory")?)?;
-        let text = if path == "stopslop/stopslop.spec" { named(&text)? } else { text };
+        let text = if path == ".stopslop/stopslop.spec" { named(&text)? } else { text };
         fs::write(&full, &text)?;
         // A program of its own stands for the one that is installed.
         if text.starts_with("#!") {

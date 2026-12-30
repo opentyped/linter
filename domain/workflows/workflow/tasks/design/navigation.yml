@@ -1,7 +1,8 @@
+title: Design page navigation
 description: Decide how users find a job, see its answer and act on it.
 when: The current screen map and the user's priorities are available.
 skills: [representation/bearing, representation/interface, representation/layout, structure/concepts]
-goal: |-
+instructions: |-
   Group real jobs by the objects users recognize. Compare two plausible homes for an
   ambiguous action. Choose labels by predicting a first click without implementation names.
 
@@ -16,3 +17,35 @@ example: |-
   - **Input** `ui/orders/list.tsx` and `ui/payments/list.tsx` both offer refunds. Staff search by order number.
   - **Action** Compare starting from Payments and Orders. Trace order 42 from a filtered list through refund cancellation and back on a phone.
   - **Result** Orders opens `/orders/42`. Refund opens a confirmation dialog. Cancel restores the button and Back restores the filtered list. Payments links to that same order.
+outputs:
+  navigation:
+    type: data
+    description: Labeled routes and page priorities with action destinations, return behavior and layout order for wide and narrow screens.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [tree, pages]
+      properties:
+        tree: {type: array, items: {type: string, minLength: 1}}
+        pages:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [route, question, wide, phone, actions]
+            properties:
+              route: {type: string, minLength: 1}
+              question: {type: string, minLength: 1}
+              wide: {type: array, items: {type: string, minLength: 1}}
+              phone: {type: array, items: {type: string, minLength: 1}}
+              actions:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [label, destination, return, recovery]
+                  properties:
+                    label: {type: string, minLength: 1}
+                    destination: {type: string, minLength: 1}
+                    return: {type: string, minLength: 1}
+                    recovery: {type: string, minLength: 1}

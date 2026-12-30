@@ -1,0 +1,80 @@
+description: >-
+  Fix a verified defect from an active review. Use the original requirements and repeat the failed
+  checks.
+stages:
+  - name: requirements
+    title: Confirm requirements
+    description: Compare the reported failure with the original requirements.
+    groups:
+      - name: requirements
+        objective: Record the expected behavior, observed result and reported steps to reproduce it.
+        context: report
+        tasks:
+          - describe/requirements
+  - name: blind
+    title: Design independently
+    description: Two designers use the same requirements to plan separate fixes before seeing the faulty code.
+    groups:
+      - name: independent
+        objective: Design from requirements without seeing the existing implementation.
+        context: blind
+        tasks: [design/independent]
+      - name: primary
+        objective: Identify the affected entities and the rules they own before comparing designs.
+        context: blind
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+  - name: structure
+    title: Choose a design
+    description: Compare how both designs handle adding and removing the same feature, then choose one.
+    groups:
+      - name: structure
+        objective: Compare independent proposals and choose a design that permits removal.
+        context: report
+        tasks: [evaluate/alternatives, design/solution]
+  - name: contracts
+    title: Check the interfaces
+    description: Check whether someone using each proposed function can tell what to pass in and what to expect.
+    groups:
+      - name: contracts
+        objective: Check the proposed signatures from a caller’s perspective.
+        context: report
+        tasks:
+          - design/interfaces
+          - evaluate/outline
+  - name: scope
+    title: Trace the failure
+    description: Reproduce the failure in the checkout and trace its effect on callers.
+    groups:
+      - name: scope
+        objective: Replay the reported steps, record the result and identify the callers and checks affected.
+        tasks:
+          - describe/scope
+          - describe/behavior
+          - evaluate/architecture
+          - evaluate/concepts
+          - evaluate/necessity
+          - design/tests
+  - name: correction
+    title: Fix the defect
+    description: Write a test that catches the defect, correct the behavior and remove the outdated code.
+    groups:
+      - name: correction
+        objective: Correct the defect and remove superseded paths.
+        tasks:
+          - change/tests
+          - change/implementation
+          - change/integration
+          - change/removal
+          - change/documentation
+  - name: verification
+    title: Verify the changes
+    description: Repeat the failed check and confirm that the fix follows the rules for how parts work together.
+    groups:
+      - name: verification
+        objective: Repeat the failing case and verify the architectural boundaries.
+        tasks:
+          - evaluate/behavior
+          - evaluate/interfaces
+          - evaluate/compliance
+          - evaluate/boundaries
+          - evaluate/report

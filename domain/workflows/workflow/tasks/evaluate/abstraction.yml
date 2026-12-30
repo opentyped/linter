@@ -1,3 +1,4 @@
+title: Find common interfaces
 description: Find operations that can share a contract.
 when: A review covers similar operations, polymorphism or shared interfaces.
 skills:
@@ -9,7 +10,7 @@ skills:
   - representation/naming
   - structure/ports
   - structure/isolation
-goal: |-
+instructions: |-
   1. List the types, operations and consumers in scope. Look across packages for the same behavior
      under different names. Compare collections with their members.
   2. Try standard interfaces first. Compare inputs, results, partial progress, exhaustion and
@@ -23,3 +24,26 @@ example: |-
   - **Input** `internal/importer/count.go` counts rows in files and uploaded bytes with separate loops. Both inputs contain `a\nb\n`.
   - **Action** Trace one reader returning `b\n` with the end-of-file error and another returning the error on its next read.
   - **Result** Processing bytes first gives two rows for both sources. Checking the error first loses row `b` in the first case. Share one `countRows(r io.Reader)` loop.
+outputs:
+  contracts:
+    type: data
+    description: Shared contracts ranked by caller work saved, with boundary cases and reasons to keep near matches separate.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [groups, distinctions]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [meaning, members, signature, caller, boundaries, savings]
+            properties:
+              meaning: {type: string, minLength: 1}
+              members: {type: array, items: {type: string, minLength: 1}}
+              signature: {type: string, minLength: 1}
+              caller: {type: string, minLength: 1}
+              boundaries: {type: array, items: {type: string, minLength: 1}}
+              savings: {type: string, minLength: 1}
+        distinctions: {type: array, items: {type: string, minLength: 1}}

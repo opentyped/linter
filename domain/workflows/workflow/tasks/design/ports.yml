@@ -1,3 +1,4 @@
+title: Plan external resource access
 description: "Define the boundary between a use case and its external resources."
 when: "A program reads configuration, opens resources or selects a driver or wrapper."
 skills:
@@ -10,7 +11,7 @@ skills:
   - structure/packages
   - structure/architecture
   - structure/transactions
-goal: |-
+instructions: |-
   Trace each external read or write to its caller. Include flags, environment, clocks, files,
   network, storage and wrappers. Compare existing libraries against the required operations,
   driver support and failure cases. Keep working implementations that meet the contract.
@@ -27,3 +28,26 @@ example: |-
   - **Input** `src/config.rs` selects a chart store. Both the environment and an explicit flag supply the port.
   - **Action** Set the environment to 9000 and the flag to 0. Trace a missing chart on disk and in a bucket. Repeat with an invalid port.
   - **Result** Startup keeps the explicit zero. Both stores return `Missing` for the absent chart. An invalid port stops startup before either store opens.
+outputs:
+  resources:
+    type: data
+    description: External capabilities and contracts by owner, with startup choices, failures and driver replacement checks.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [capabilities]
+      properties:
+        capabilities:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [operation, owner, callers, contract, startup, failures, substitution]
+            properties:
+              operation: {type: string, pattern: '\S'}
+              owner: {type: string, pattern: '\S'}
+              callers: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              contract: {type: string, pattern: '\S'}
+              startup: {type: array, items: {type: string, pattern: '\S'}}
+              failures: {type: array, items: {type: string, pattern: '\S'}}
+              substitution: {type: string, pattern: '\S'}

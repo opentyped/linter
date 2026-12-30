@@ -67,6 +67,7 @@ fn filter_before_limits() -> Result<()> {
         active.push(tool(&api, "save", &draft)?);
     }
     fs::write(root.join(".gitignore"), "archive/\n")?;
+    active.sort_by_key(|item| item["id"].as_i64());
     let first = tool(&api, "read", &json!({}))?;
     assert_eq!(first, json!({"annotations":active[..2], "next":2}));
     let last = tool(&api, "read", &json!({"offset":2}))?;

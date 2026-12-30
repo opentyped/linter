@@ -1,6 +1,7 @@
 import TextField from '@mui/material/TextField';
 import { useId, useState } from 'react';
 
+import { toolPaths } from '@/_components/path/model';
 import { code, type Mode, type Query } from '@/api/code';
 
 import * as S from './styles';
@@ -109,6 +110,33 @@ export function Options({ mode, previous }: { mode: Mode; previous?: Query }) {
       )}
     </S.Options>
   );
+}
+
+function number(data: FormData, key: string) {
+  const value = data.get(key);
+  return value ? Number(value) : undefined;
+}
+
+export function formQuery(mode: Mode, data: FormData): Query {
+  const text = (name: string) => {
+    const value = data.get(name);
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  if (mode === code.search)
+    return {
+      mode,
+      query: text('query'),
+      within: text('within') || undefined,
+      limit: number(data, 'limit'),
+    };
+  const targets = toolPaths(text('targets'), true);
+  const depth = number(data, 'depth');
+  if (mode === code.outline) return { mode, targets, depth, kind: text('kind') || undefined };
+  if (mode === code.expand) {
+    const context = number(data, 'context');
+    if (context !== undefined) return { mode, targets, context };
+  }
+  return { mode, targets, depth };
 }
 
 export function queryIssue(query: Query) {

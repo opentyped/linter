@@ -46,7 +46,8 @@ fn made(name: &str) -> Result<TempDir> {
     for (path, text) in [("bank.py", BANK), ("shop.py", SHOP), ("test_shop.py", TEST)] {
         write(place.join(path), text)?;
     }
-    ask(place, &["init"])?;
+    workflow::Project::init(place)?;
+    ask(place, &["files"])?;
     Ok(directory)
 }
 
@@ -248,8 +249,8 @@ fn finds_what_is_asked_for() -> Result<()> {
     assert_eq!(ask(place, &["find", "save"])?, save);
     assert!(ask(place, &["about", "what is kept for later"])?.starts_with(save));
     assert_eq!(ask(place, &["outline", "bank.py"])?.lines().count(), 3);
-    assert_eq!(ask(place, &["files"])?, "bank.py\nshop.py\ntest_shop.py\n");
-    assert!(ask(place, &["status"])?.contains("3 files, 1 of them tests"));
+    assert_eq!(ask(place, &["files"])?, ".stopslop/.gitignore\nbank.py\nshop.py\ntest_shop.py\n");
+    assert!(ask(place, &["status"])?.contains("4 files, 1 of them tests"));
     let explored = ask(place, &["explore", "what is kept for later, and who pays"])?;
     for line in ["## bank.py", "3\t    return amount", "pay uses save at bank.py:8"] {
         assert!(explored.lines().any(|it| it == line), "no `{line}` in\n{explored}");
@@ -332,12 +333,9 @@ fn follows_the_code() -> Result<()> {
     write(place.join("bank.py"), format!("import os\n\n\n{BANK}"))?;
     let shown = ask(place, &["show", "save"])?;
     assert!(shown.starts_with("bank.py:4") && !shown.contains("rounds down"), "{shown}");
-    // Neither the database nor its generated ignore file belongs in search results.
-    let kept = read_dir(place.join("stopslop"))?
-        .map(|it| Ok(it?.file_name()))
-        .collect::<Result<Vec<_>>>()?;
-    assert_eq!(kept.len(), 2, "{kept:?}");
-    assert!(!ask(place, &["files"])?.contains("stopslop/"));
+    let files = ask(place, &["files"])?;
+    assert!(files.contains(".stopslop/annotations/"), "{files}");
+    assert!(!files.contains(".stopslop/local/"), "{files}");
     Ok(())
 }
 
@@ -384,7 +382,7 @@ fn watches_the_code() -> Result<()> {
 
 // Opening Store directly reads only the watcher's committed state. A CLI query could repair it.
 fn watched_state(place: &Path, path: &str, symbol: &str, linked: bool) -> Result<()> {
-    let db = store::Store::open(&place.join("stopslop/stopslop.db"))?;
+    let db = store::Store::open(&place.join(".stopslop/local/stopslop.db"))?;
     let files = db.files().find_under(&store::Directory::default())?;
     for candidate in ["bank.py", "vault.py"] {
         assert_eq!(files.iter().any(|f| f.path == candidate), candidate == path);
@@ -419,7 +417,6 @@ fn watch_tracks_changes_across_restart() -> Result<()> {
     write(&bank, source)?;
     write(&client, caller)?;
     workflow::Project::init(place)?;
-    workflow::Project::seed(place)?;
     let doc = serde_json::json!({
         "id":"bank", "template":"note", "body":"Bank API", "files":["bank.py"]
     });
@@ -464,7 +461,7 @@ fn several_ask_at_once() -> Result<()> {
     let place = directory.path();
     for is_new in [true, false] {
         if is_new {
-            write(place.join("stopslop/stopslop.db"), "")?;
+            write(place.join(".stopslop/local/stopslop.db"), "")?;
         } else {
             write(place.join("bank.py"), format!("import os\n{BANK}"))?;
         }
@@ -626,6 +623,131 @@ fn isolated_cache(place: &Path) -> Result<std::path::PathBuf> {
     Ok(cache)
 }
 
+fn members(groups: &[Value]) -> impl Iterator<Item = &Value> {
+    groups.iter().flat_map(|group| group["members"].as_array().into_iter().flatten())
+}
+
+fn origins<'a>(groups: &'a [Value], text: &str) -> Result<&'a [Value]> {
+    let mut matches = members(groups).filter(|member| member["content"] == text);
+    let member = matches.next().with_context(|| format!("missing {text}"))?;
+    ensure!(matches.next().is_none(), "duplicate vector for {text}");
+    Ok(member["sources"].as_array().context("missing sources")?)
+}
+
+fn check_persisted_origins(
+    root: &Path,
+    heading: &str,
+    passage: &str,
+    revision: &Value,
+    note_revision: &str,
+) -> Result<()> {
+    use store::{ProjectAccess, embedding, open_existing_project};
+
+    // Inspect the persisted snapshot before any query can populate missing origins.
+    let db =
+        open_existing_project(root, ProjectAccess::ReadOnly, std::time::Duration::from_secs(5))?
+            .context("missing project index")?;
+    let initial = serde_json::to_value(embedding::cluster(&db, 2)?)?;
+    let groups = initial.as_array().context("missing clusters")?;
+    let same_id = origins(groups, heading)?;
+    assert_eq!(same_id.len(), 3);
+    assert!(same_id.iter().any(|s| s["catalog_kind"] == "task" && s["origin"] == "builtin"));
+    assert!(same_id.iter().any(|s| s["catalog_kind"] == "skill" && s["origin"] == "project"));
+    let shared = origins(groups, passage)?;
+    assert_eq!(shared.len(), 3);
+    assert!(shared.iter().any(|s| s["kind"] == "document" && s["revision"] == *revision));
+    assert!(shared.iter().any(|s| s["revision"] == note_revision
+        && s["path"] == "bank.py"
+        && s["start_line"] == 1
+        && s["end_line"] == 1));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the pinned model and Python parser already in the local cache"]
+fn clusters_track_shared_passages_across_revisions_and_deletions() -> Result<()> {
+    use store::{annotations, docs};
+    use workflow::{Catalog, Definition, Project, Skill};
+
+    ensure!(index::Embeddings::new().cached(&Cache::locate()?)?.is_some(), "model not installed");
+    let directory = repository("cluster-origins")?;
+    let root = directory.path();
+    write(root.join("bank.py"), BANK)?;
+    Project::init(root)?;
+    let project = Project::open(root)?;
+    let task = Catalog::builtin()?.tasks.first().context("missing bundled task")?;
+    let id = &task.id;
+    let heading = format!("{id} {}", task.description);
+    let passage = "Keep the amber reserve for future withdrawals.";
+    let body = format!("# {}\n\n{passage}", task.description);
+    project.library().save(&Definition::Skill(Skill { id: id.clone(), body: body.clone() }))?;
+    let doc = docs::save(
+        root,
+        serde_json::from_value(json!({
+            "id": id, "template": "note", "body": body, "files": ["bank.py"]
+        }))?,
+    )?;
+    let note = annotations::save(
+        root,
+        &serde_json::from_value(json!({
+            "path": "bank.py", "start_line": 1, "group": "reserve", "note": passage
+        }))?,
+    )?;
+    let cache = isolated_cache(root)?;
+    let run = |words: &[&str]| -> Result<String> {
+        let output =
+            search().env("XDG_CACHE_HOME", &cache).arg("-C").arg(root).args(words).output()?;
+        ensure!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        Ok(String::from_utf8(output.stdout)?)
+    };
+    run(&["init"])?;
+    let revision = &serde_json::to_value(doc.summary)?["revision"];
+    check_persisted_origins(root, &heading, passage, revision, &note.revision)?;
+
+    let clusters = || -> Result<Vec<Value>> {
+        let groups: Vec<Value> = serde_json::from_str(&run(&["clusters", "2", "--json"])?)?;
+        assert_eq!(groups.len(), 2);
+        for group in &groups {
+            assert_eq!(group["size"], group["members"].as_array().context("members")?.len());
+            assert_eq!(group["links"].as_array().context("links")?.len(), 1);
+        }
+        Ok(groups)
+    };
+    let current = clusters()?;
+    assert_eq!(run(&["clusters", "2"])?.lines().count(), 2);
+    let source: Value = serde_json::from_str(&run(&["show", "save", "--json"])?)?;
+    assert!(
+        members(&current)
+            .flat_map(|m| m["sources"].as_array().into_iter().flatten())
+            .any(|s| s["name"] == "save" && s["source_revision"] == source["source_revision"])
+    );
+
+    let path = root.join(format!(".stopslop/documents/{id}.md"));
+    let updated = passage.replace("amber", "green");
+    write(&path, std::fs::read_to_string(&path)?.replace(passage, &updated))?;
+    remove_file(root.join("bank.py"))?;
+    project.library().delete("skill", id)?;
+    let changed = clusters()?;
+    let live = docs::read(root, Some(id), None, None, None)?;
+    let edited = origins(&changed, &updated)?;
+    assert_eq!(edited.len(), 1);
+    assert_eq!(edited[0]["revision"], live["revision"]);
+    assert_ne!(edited[0]["revision"], *revision);
+    let remaining = origins(&changed, passage)?;
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0]["stale"], true);
+    let stale = annotations::Annotation::read(root, note.content.id)?;
+    assert_eq!(remaining[0]["revision"], stale.revision);
+    annotations::delete(root, note.content.id, &stale.revision)?;
+    remove_file(path)?;
+    run(&["init"])?;
+    let last = clusters()?;
+    assert_eq!(origins(&last, &heading)?.len(), 1);
+    assert_eq!(origins(&last, &heading)?[0]["catalog_kind"], "task");
+    assert!(!members(&last).any(|m| m["content"] == passage || m["content"] == updated));
+    Ok(())
+}
+
 #[test]
 fn repeated_init_preserves_annotations() -> Result<()> {
     let directory = repository("init-notes")?;
@@ -643,9 +765,8 @@ fn repeated_init_preserves_annotations() -> Result<()> {
         Ok(String::from_utf8(output.stdout)?)
     };
     run(&["search", "show", "save"])?;
-    assert!(!place.join("stopslop").exists());
+    assert!(!place.join(".stopslop").exists());
     run(&["init"])?;
-    run(&["seed"])?;
     run(&[
         "annotations",
         "save",
@@ -669,7 +790,7 @@ fn repeated_init_preserves_annotations() -> Result<()> {
 fn watched_cache_yields_to_project_index() -> Result<()> {
     let directory = made("moved")?;
     let place = directory.path();
-    remove_dir_all(place.join("stopslop"))?;
+    remove_dir_all(place.join(".stopslop"))?;
     let cache = isolated_cache(place)?;
     let run = |words: &[&str]| {
         let mut run = search();
@@ -680,31 +801,27 @@ fn watched_cache_yields_to_project_index() -> Result<()> {
     watch.line()?;
     let cached = run(&["show", "save"]).output()?;
     assert!(cached.status.success());
-    assert!(!place.join("stopslop").exists());
-    create_dir_all(place.join("stopslop"))?;
-    write(place.join("stopslop/.gitignore"), "!*.tmp\n")?;
-    assert!(watch.line()?.contains("changed"));
-
-    // In cache mode these are user files. Wait for each publication before any query can refresh.
-    let drafts = store::local::runtime_files()
-        .filter(|name| Path::new(name).extension() == Some("tmp".as_ref()));
-    for name in drafts {
-        let path = place.join("stopslop").join(name);
+    assert!(!place.join(".stopslop").exists());
+    // Drafts outside private storage remain visible across the transition.
+    for name in ["stopslop.spec.tmp", "stopslop.lock.tmp"] {
+        let path = place.join(name);
         write(&path, "first")?;
         assert!(watch.line()?.contains("changed"), "{name}");
         write(&path, "edited in place")?;
         assert!(watch.line()?.contains("changed"), "{name}");
     }
-    write(place.join("stopslop/stopslop.spec"), "")?;
+    create_dir_all(place.join(".stopslop"))?;
+    write(place.join(".stopslop/stopslop.spec"), "")?;
     assert!(watch.line()?.contains("changed"));
     let local = run(&["show", "save"]).output()?;
     drop(watch);
     assert!(local.status.success());
     assert_eq!(local.stdout, cached.stdout);
-    assert!(place.join("stopslop/stopslop.db").is_file());
+    assert!(place.join(".stopslop/local/stopslop.db").is_file());
     // It is no file of the code, also where Git was not told so.
-    let files = String::from_utf8(run(&["files", "stopslop"]).output()?.stdout)?;
-    assert_eq!(files, "stopslop/.gitignore\nstopslop/stopslop.spec\n");
+    let files = String::from_utf8(run(&["files", ".stopslop"]).output()?.stdout)?;
+    assert!(files.lines().any(|path| path == ".stopslop/stopslop.spec"), "{files}");
+    assert!(!files.contains(".stopslop/local/"), "{files}");
     Ok(())
 }
 
@@ -781,7 +898,9 @@ fn project_commands_reject_invalid_directories_consistently() -> Result<()> {
         ("private.ts/child", "invalid_argument"),
     ] {
         let mut expected = None;
-        for command in [&["search", "outline", "main.ts"][..], &["init"], &["check"], &["seed"]] {
+        for command in
+            [&["search", "outline", "main.ts"][..], &["init"], &["check"], &["workflow", "list"]]
+        {
             let output = Command::new(super::STOPSLOP)
                 .current_dir(project.path())
                 .args(["--json", "-C", path])
@@ -795,12 +914,12 @@ fn project_commands_reject_invalid_directories_consistently() -> Result<()> {
             assert_eq!(expected.get_or_insert_with(|| failure.clone()), &failure);
         }
     }
-    assert!(!project.path().join("stopslop").exists());
+    assert!(!project.path().join(".stopslop").exists());
     Ok(())
 }
 
 fn replace_storage(root: &Path) -> Result<()> {
-    rename(root.join("stopslop"), root.join(".git/previous"))?;
+    rename(root.join(".stopslop/local"), root.join(".git/previous"))?;
     workflow::Project::init(root)?;
     Ok(())
 }
@@ -822,7 +941,7 @@ fn reused_index_writes_only_the_current_database() -> Result<()> {
     write(root.join("bank.py"), "def before(): pass")?;
     let cache = Cache::locate()?;
     let first = Arc::new(Index::open(root, &cache)?);
-    workflow::Project::seed(root)?;
+    workflow::Project::init(root)?;
     let (same, published) = Index::open_or_refresh(root, &cache, Some(Arc::clone(&first)))?;
     assert!(!published);
     assert!(Arc::ptr_eq(&first, &same));
@@ -832,10 +951,10 @@ fn reused_index_writes_only_the_current_database() -> Result<()> {
     drop(first);
     let (next, published) = Index::open_or_refresh(root, &cache, Some(same))?;
     assert!(published);
-    stored_symbol(&root.join("stopslop"), "before", "after")?;
+    stored_symbol(&root.join(".stopslop/local"), "before", "after")?;
     write(root.join("bank.py"), "def after(): pass")?;
     next.refresh()?;
-    stored_symbol(&root.join("stopslop"), "after", "before")?;
+    stored_symbol(&root.join(".stopslop/local"), "after", "before")?;
     stored_symbol(&root.join(".git/previous"), "before", "after")
 }
 
@@ -848,7 +967,7 @@ fn watch_tracks_git_membership_without_touching_source() -> Result<()> {
     write(root.join("extra.py"), "def withdrawal(): pass")?;
     let watch = Background::start(search().arg("-C").arg(root).arg("watch"))?;
     assert!(watch.line()?.ends_with("is watched"));
-    let state = root.join("stopslop");
+    let state = root.join(".stopslop/local");
     write(root.join(".git/info/exclude"), "extra.py\n")?;
     assert!(watch.line()?.contains("changed"));
     stored_symbol(&state, "deposit", "withdrawal")?;
@@ -874,10 +993,10 @@ fn watch_switches_to_the_replacement_database() -> Result<()> {
     assert!(watch.line()?.ends_with("is watched"));
     replace_storage(root)?;
     assert!(watch.line()?.contains("changed"));
-    stored_symbol(&root.join("stopslop"), "before", "after")?;
+    stored_symbol(&root.join(".stopslop/local"), "before", "after")?;
     write(root.join("bank.py"), "def after(): pass")?;
     assert!(watch.line()?.contains("changed"));
-    stored_symbol(&root.join("stopslop"), "after", "before")?;
+    stored_symbol(&root.join(".stopslop/local"), "after", "before")?;
     stored_symbol(&root.join(".git/previous"), "before", "after")
 }
 
@@ -888,14 +1007,14 @@ fn cached_index_rejects_refresh_after_project_init() -> Result<()> {
     write(root.join("bank.py"), "def before(): pass")?;
     let cache = Cache::locate()?;
     let cached = index::Index::open(root, &cache)?;
-    assert!(!root.join("stopslop").exists());
+    assert!(!root.join(".stopslop/local").exists());
     workflow::Project::init(root)?;
     write(root.join("bank.py"), "def after(): pass")?;
     let retired = cached.refresh().err().context("the project now owns the index")?;
     assert_eq!(error::Error::from(retired).kind, error::Kind::Aborted);
     let active = index::Index::open(root, &cache)?;
     assert!(!active.refresh()?);
-    stored_symbol(&root.join("stopslop"), "after", "before")
+    stored_symbol(&root.join(".stopslop/local"), "after", "before")
 }
 
 #[test]
@@ -907,8 +1026,8 @@ fn watch_adopts_project_storage_after_init() -> Result<()> {
         search().env("XDG_CACHE_HOME", isolated_cache(root)?).arg("-C").arg(root).arg("watch"),
     )?;
     assert!(watch.line()?.ends_with("is watched"));
-    assert!(!root.join("stopslop").exists());
+    assert!(!root.join(".stopslop/local").exists());
     workflow::Project::init(root)?;
     assert!(watch.line()?.contains("changed"));
-    stored_symbol(&root.join("stopslop"), "before", "after")
+    stored_symbol(&root.join(".stopslop/local"), "before", "after")
 }

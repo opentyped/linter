@@ -1,5 +1,6 @@
+title: Define architecture rules
 description: "Translate the selected architecture into enforceable rules and test cases."
-when: "Setup needs a complete proposal or a feature affects an existing policy boundary."
+when: Setup, design or refactoring needs a policy decision.
 skills:
   - process/conventions
   - process/compliance
@@ -12,7 +13,7 @@ skills:
   - structure/extension
   - representation/code
   - process/refactoring
-goal: |-
+instructions: |-
   Use the chosen owners, imports and entity guarantees. Check supported syntax and settings.
   Map each rule to paths and a specific violation. Cover languages, new siblings, ownership,
   external access, test scope, generated files and justified exclusions. Set limits on
@@ -20,12 +21,49 @@ goal: |-
 
   Try a legal addition and removal plus a forbidden edge. Reject a rule that requires editing
   for each valid sibling. Separate policy from installation and CI steps.
-  For setup, put the entire proposed specification alone in the completion note, without
-  fences or explanations. Otherwise describe only the agreed delta. Do not edit or lock files.
+  Return the full, exact policy in `specification.text`, including final whitespace.
+  If the current policy and pins already cover the work, copy the existing text unchanged
+  and explain the evidence in `coverage`. Leave the versioned files untouched.
+
+  For a lock-only change or a new or revised policy with remote modules, include the complete
+  proposed lock in `specification.lock`. Verify its policy digest and every module pin.
+  A new or changed policy without remote modules can use the generated lock. Put
+  explanations and examples outside both file contents.
 done: |-
-  - **Deliverable** Exact proposed policy for setup, or a scoped change proposal. Keep rationale and coverage evidence separately.
-  - **Check** Every boundary has a valid sibling and an invalid example. Unsupported checks and lost coverage are explicit. The setup note contains only the proposed file contents.
+  - **Deliverable** Complete policy text, exact lock when needed and separate coverage evidence.
+  - **Check** Every boundary has a valid sibling and an invalid example. Identify unsupported checks, lost coverage and any change to a module pin.
 example: |-
-  - **Input** `stopslop/stopslop.spec` must allow all handlers under `api/` to use `booking/` while keeping booking independent.
+  - **Input** `.stopslop/stopslop.spec` must allow all handlers under `api/` to use `booking/` while keeping booking independent.
   - **Action** Test a proposed `api/cancel.rs` and a reverse import in `booking/reserve.rs` against the same directory rule.
   - **Result** Cancellation fits without a policy edit. The reverse import is rejected. Removing cancellation leaves the rule intact.
+outputs:
+  specification:
+    type: data
+    description: Complete policy text even if unchanged. Include the exact lock for lock-only edits or changed policies with remote modules.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string, pattern: '\S'}
+        lock: {type: string, pattern: '\S'}
+  coverage:
+    type: data
+    description: Rationale and sibling checks for each proposed boundary, with unsupported rules or lost coverage.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [rules, gaps]
+      properties:
+        rules:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [boundary, reason, sibling, violation]
+            properties:
+              boundary: {type: string, pattern: '\S'}
+              reason: {type: string, pattern: '\S'}
+              sibling: {type: string, pattern: '\S'}
+              violation: {type: string, pattern: '\S'}
+        gaps: {type: array, items: {type: string, pattern: '\S'}}

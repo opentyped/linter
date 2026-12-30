@@ -104,7 +104,8 @@ struct CreateResponse(Annotation);
 async fn create(State(state): State<Arc<AppState>>, body: Payload) -> Reply<CreateResponse> {
     change(state, "annotations_create", move |state, _| {
         let input = body.decode::<CreateRequest>()?.validate()?;
-        workflow::annotations::save(&workflow::root(&state.directory)?, &input).map(CreateResponse)
+        toolbox::Annotations::write(&workflow::root(&state.directory)?, None, input)
+            .map(CreateResponse)
     })
     .await
 }
@@ -138,7 +139,8 @@ async fn put(State(state): State<Arc<AppState>>, path: Id, body: Payload) -> Rep
     let key = id(&path)?;
     change(state, "annotations_update", move |state, _| {
         let input = body.decode::<PutRequest>()?.validate(key)?;
-        workflow::annotations::save(&workflow::root(&state.directory)?, &input).map(PutResponse)
+        toolbox::Annotations::write(&workflow::root(&state.directory)?, None, input)
+            .map(PutResponse)
     })
     .await
 }

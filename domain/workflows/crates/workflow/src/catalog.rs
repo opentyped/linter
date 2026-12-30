@@ -1,23 +1,15 @@
-//! Project definitions and their ordered assignments.
-use crate::{
-    Instruction, Item, Skill, StagePreview, Step, Task, Workflow,
-    definition::identifier,
-    design,
-    instruction::{operation, scope},
-    setup::{REPORT, is_setup},
-    stage,
-};
-use ::error::Error;
-use anyhow::{Context as _, Result, bail, ensure};
+//! Effective catalog for a single checkout, including project overrides.
+use crate::{Definition, Skill, Task, Workflow, paths::identifier};
+use anyhow::{Context as _, Result, ensure};
+use error::Error;
+use include_dir::{Dir, include_dir};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::collections::BTreeSet;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 use store::ranking::{Query, Ranker, Record};
 
 pub(crate) const EXPECTED_KIND: &str = "expected skill, task or workflow";
-
-// Stage, task and whether this assignment may run beside its siblings.
-type Assignment<'a> = (&'a str, &'a str, bool);
 
 pub(super) fn validate_kind(kind: Option<&str>) -> Result<()> {
     ensure!(
@@ -29,7 +21,7 @@ pub(super) fn validate_kind(kind: Option<&str>) -> Result<()> {
 }
 
 /// The editable part of the catalog.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct Catalog {
     /// Grouped by ID prefix.
     pub skills: Vec<Skill>,
@@ -37,150 +29,86 @@ pub struct Catalog {
     pub tasks: Vec<Task>,
     /// Refer to tasks by ID.
     pub workflows: Vec<Workflow>,
+    /// Storage origin by kind and ID, for example "skill/process/review".
+    pub origins: BTreeMap<String, Origin>,
 }
 
 #[derive(Serialize)]
 struct Summary<'a> {
-    kind: &'static str,
+    kind: &'a str,
     id: &'a str,
     description: &'a str,
 }
 
-#[derive(Serialize)]
-struct CatalogMatch<'a> {
-    kind: &'static str,
-    id: &'a str,
-    description: String,
-    #[serde(skip_serializing_if = "<[String]>::is_empty")]
-    skills: &'a [String],
+/// How a definition entered the current checkout.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "lowercase")]
+#[schema(as=CatalogOrigin)]
+pub enum Origin {
+    /// Compiled into Stopslop. Cannot be deleted.
+    Builtin,
+    /// Replaces a complete built-in definition.
+    Override,
+    /// Exists only in this project.
+    Project,
 }
 
 impl Catalog {
+    /// Origin and repository-relative file for a catalog entry. Built-ins have no project file.
+    ///
+    /// # Errors
+    /// The kind or ID is invalid, or the entry is missing.
+    pub fn source(&self, kind: &str, id: &str) -> Result<(Origin, Option<String>)> {
+        let path = path(kind, id)?;
+        let origin = self.origin(kind, id).with_context(|| missing(kind, id))?;
+        Ok((origin, (origin != Origin::Builtin).then_some(path)))
+    }
+
+    pub(crate) fn origin(&self, kind: &str, id: &str) -> Option<Origin> {
+        self.origins.get(&format!("{kind}/{id}")).copied()
+    }
+
     pub(crate) fn validate(&self) -> Result<()> {
-        let tasks = self.task_ids()?;
-        let mut names = BTreeSet::new();
-        for flow in &self.workflows {
-            ensure!(
-                names.insert(&flow.id),
-                Error::already_exists(format!("duplicate workflow {}", flow.id))
-            );
-            flow.validate(&tasks)?;
-            stage::validate(flow, &self.tasks)?;
+        let skills: BTreeSet<_> = self.skills.iter().map(|s| s.id.as_str()).collect();
+        for skill in &self.skills {
+            skill.validate()?;
+        }
+        for task in &self.tasks {
+            task.validate(&skills)?;
+        }
+        for workflow in &self.workflows {
+            workflow.validate(&self.tasks)?;
         }
         Ok(())
     }
 
-    fn skill_ids(&self) -> Result<BTreeSet<&str>> {
-        let mut skills = BTreeSet::new();
-        for skill in &self.skills {
-            skill.validate()?;
-            ensure!(
-                skills.insert(skill.id.as_str()),
-                Error::already_exists(format!("duplicate skill {}", skill.id))
-            );
-        }
-        Ok(skills)
+    pub(crate) fn workflow(&self, id: &str) -> Result<&Workflow> {
+        self.workflows
+            .iter()
+            .find(|flow| flow.id == id)
+            .with_context(|| Error::not_found(format!("unknown workflow {id}")))
     }
 
-    fn task_ids(&self) -> Result<BTreeSet<&str>> {
-        let skills = self.skill_ids()?;
-        let mut tasks = BTreeSet::new();
-        for task in &self.tasks {
-            task.validate(&skills)?;
-            ensure!(
-                tasks.insert(task.id.as_str()),
-                Error::already_exists(format!("duplicate task {}", task.id))
-            );
+    pub(crate) fn insert(&mut self, definition: Definition, origin: Origin) {
+        let (kind, id) = definition.key();
+        let key = format!("{kind}/{id}");
+        let origin = if origin == Origin::Project && self.origins.contains_key(&key) {
+            Origin::Override
+        } else {
+            origin
+        };
+        self.origins.insert(key, origin);
+        match definition {
+            Definition::Skill(s) => replace(&mut self.skills, s, |s| &s.id),
+            Definition::Task(t) => replace(&mut self.tasks, t, |t| &t.id),
+            Definition::Workflow(w) => replace(&mut self.workflows, w, |w| &w.id),
         }
-        Ok(tasks)
     }
 
-    /// Resolve one stage of a draft against current tasks and skills without starting a run.
+    /// Return a complete entry or concise descriptions for a picker.
     ///
     /// # Errors
-    /// Rejects invalid definitions, unknown stages and unsupported workflow modes.
-    pub fn preview(&self, workflow: &Workflow, stage: &str, mode: &str) -> Result<StagePreview> {
-        workflow.validate(&self.task_ids()?)?;
-        let items = self.checklist(workflow, mode, Some(stage))?;
-        let assignments: Vec<_> = items
-            .into_iter()
-            .map(|mut item| {
-                crate::discovery::add_instructions(&workflow.id, mode, &mut item.task);
-                Instruction { action: item.action(&workflow.id).into(), item }
-            })
-            .collect();
-        ensure!(
-            !assignments.is_empty() || workflow.steps.iter().any(|step| step.name == stage),
-            Error::invalid_argument(format!("unknown stage {stage}"))
-                .field("stage", "unknown stage")
-        );
-        Ok(StagePreview { scope: scope(&workflow.id, mode), assignments })
-    }
-
-    /// Number the whole schedule before selecting a stage. Only selected tasks need their lessons.
-    pub(crate) fn checklist(
-        &self,
-        flow: &Workflow,
-        mode: &str,
-        stage: Option<&str>,
-    ) -> Result<Vec<Item>> {
-        flow.validate_design()?;
-        stage::validate(flow, &self.tasks)?;
-        self.schedule(flow, mode)?
-            .into_iter()
-            .enumerate()
-            .filter(|(_, (name, _, _))| stage.is_none_or(|selected| selected == *name))
-            .map(|(index, entry)| self.pending(&flow.id, entry, index + 1))
-            .collect()
-    }
-
-    fn schedule<'a>(&self, flow: &'a Workflow, mode: &str) -> Result<Vec<Assignment<'a>>> {
-        let mut tasks = Vec::new();
-        for step in stages(flow, mode)?.iter().filter(|step| step.included(&flow.id, mode)) {
-            let ids = step.scheduled(mode);
-            include(&mut tasks, step, ids);
-            if ids.len() < step.tasks.len() {
-                break;
-            }
-        }
-        if mode == "plan" && needs_report(flow, &tasks, self) {
-            tasks.push(("report", REPORT, false));
-            tasks.push(("report", design::CONSOLIDATE, false));
-        }
-        Ok(tasks)
-    }
-
-    /// Freeze the task and its lessons together for this occurrence.
-    fn pending(
-        &self,
-        name: &str,
-        (stage, id, parallel): Assignment<'_>,
-        position: usize,
-    ) -> Result<Item> {
-        let task = self.tasks.iter().find(|task| task.id == id);
-        let task = task.with_context(|| {
-            Error::failed_precondition(format!(
-                "missing task {id}. Run `stopslop seed` to restore bundled tasks"
-            ))
-        })?;
-        Ok(Item {
-            position,
-            operation: operation(name, id).map(str::to_owned),
-            stage: stage.into(),
-            parallel,
-            marks: Vec::new(),
-            task: task.clone(),
-            lessons: lessons_for(self, task)?,
-            status: "pending".into(),
-            note: String::new(),
-        })
-    }
-
-    /// Read one definition or compact summaries, optionally filtered by kind.
-    ///
-    /// # Errors
-    /// An ID requires a kind. Invalid selectors are invalid arguments. A missing
-    /// definition returns `NotFound`, while a list with no matches returns `[]`.
+    /// An invalid kind, ID or missing entry.
     pub fn inspect(&self, kind: Option<&str>, id: Option<&str>) -> Result<Value> {
         validate_kind(kind)?;
         if let Some(id) = id {
@@ -195,36 +123,27 @@ impl Catalog {
             .context(Error::internal("could not serialize catalog summaries"))
     }
 
-    /// Rank definitions with the local encoder or plain text.
+    /// Full records, including descriptions of task outputs and group objectives.
+    #[must_use]
+    pub fn records(&self) -> Vec<Record<Value>> {
+        let skills = self.skills.iter().map(Skill::record);
+        let tasks = self.tasks.iter().map(Task::record);
+        let flows = self.workflows.iter().map(Workflow::record);
+        skills.chain(tasks).chain(flows).collect()
+    }
+
+    /// Search all definitions or limit results to one kind.
     ///
     /// # Errors
-    /// Invalid kind, inconsistent encoder or serialization error.
+    /// Invalid kind, encoder failure or inconsistent cache.
     pub fn search(&self, ranker: &Ranker, query: &Query<'_>, kind: Option<&str>) -> Result<Value> {
         validate_kind(kind)?;
-        let skills = self.skills.iter().map(|skill| {
-            let (heading, body) = skill.body.split_once('\n').unwrap_or((&skill.body, ""));
-            let title = heading.trim_start_matches('#').trim();
-            searchable("skill", &skill.id, title, body.to_owned(), &[])
-        });
-        let tasks = self.tasks.iter().map(|task| {
-            let body = [&*task.when, &task.goal, &task.done, &task.example].join("\n\n");
-            searchable("task", &task.id, &task.description, body, &task.skills)
-        });
-        let flows = self.workflows.iter().map(|flow| {
-            let stages = flow
-                .steps
-                .iter()
-                .map(|step| format!("{} · {}", step.name, step.tasks.join(", ")))
-                .collect::<Vec<_>>()
-                .join("\n\n");
-            searchable("workflow", &flow.id, &flow.description, stages, &[])
-        });
-        let items = skills
-            .chain(tasks)
-            .chain(flows)
-            .filter(|item| kind.is_none_or(|k| k == item.metadata.kind))
+        let records = self
+            .records()
+            .into_iter()
+            .filter(|item| kind.is_none_or(|k| item.metadata["kind"] == k))
             .collect();
-        Ok(serde_json::to_value(ranker.search(query, items)?)?)
+        Ok(serde_json::to_value(ranker.search(query, records)?)?)
     }
 
     fn definition(&self, kind: &str, id: &str) -> Result<Value> {
@@ -235,141 +154,150 @@ impl Catalog {
             _ => self.workflows.iter().find(|w| w.id == id).map(serde_json::to_value),
         };
         entry
-            .with_context(|| Error::not_found(format!("unknown {kind} {id}")))?
+            .with_context(|| missing(kind, id))?
             .context(Error::internal("could not serialize catalog definition"))
     }
 
     fn summaries(&self) -> impl Iterator<Item = Summary<'_>> {
-        let skills = self.skills.iter().map(|s| Summary {
-            kind: "skill",
-            id: &s.id,
-            description: s.body.lines().next().unwrap_or_default(),
-        });
-        let tasks = self.tasks.iter().map(|t| Summary {
-            kind: "task",
-            id: &t.id,
-            description: &t.description,
-        });
-        let workflows = self.workflows.iter().map(|w| Summary {
-            kind: "workflow",
-            id: &w.id,
-            description: &w.description,
-        });
+        let skills = self.skills.iter().map(CatalogEntry::summary);
+        let tasks = self.tasks.iter().map(CatalogEntry::summary);
+        let workflows = self.workflows.iter().map(CatalogEntry::summary);
         skills.chain(tasks).chain(workflows)
     }
 }
 
-fn searchable<'a>(
-    kind: &'static str,
-    id: &'a str,
-    title: &str,
-    body: String,
-    skills: &'a [String],
-) -> Record<CatalogMatch<'a>> {
-    let title = text::flat(title);
-    let description = title.chars().take(260).collect();
-    Record {
-        id: id.to_owned(),
-        title,
-        body,
-        metadata: CatalogMatch { kind, id, description, skills },
+impl<'a> Summary<'a> {
+    fn new(kind: &'a str, id: &'a str, description: &'a str) -> Self {
+        Self { kind, id, description }
     }
 }
 
-fn stages<'a>(flow: &'a Workflow, mode: &str) -> Result<&'a [Step]> {
-    match mode {
-        "full" | "plan" => Ok(&flow.steps),
-        "review" if flow.id == "refactor" => flow.review_stages(),
-        _ => bail!(
-            Error::invalid_argument("use full, plan or review (refactor only)")
-                .field("mode", "expected full, plan or review (refactor only)")
-        ),
+trait CatalogEntry {
+    fn summary(&self) -> Summary<'_>;
+    fn record(&self) -> Record<Value>;
+}
+
+impl CatalogEntry for Skill {
+    fn summary(&self) -> Summary<'_> {
+        Summary::new("skill", &self.id, self.body.lines().next().unwrap_or_default())
+    }
+
+    fn record(&self) -> Record<Value> {
+        let title = self.summary().description.trim_start_matches('#').trim();
+        let body = self.body.split_once('\n').map_or("", |(_, body)| body);
+        searchable("skill", &self.id, title, body.to_owned(), &[])
     }
 }
 
-fn include<'a>(tasks: &mut Vec<Assignment<'a>>, step: &'a Step, ids: &'a [String]) {
-    if !ids.is_empty() {
-        let name = step.name.as_str();
-        tasks.extend(ids.iter().map(|id| (name, id.as_str(), step.parallel)));
-        tasks.push((name, design::CONSOLIDATE, false));
+impl CatalogEntry for Task {
+    fn summary(&self) -> Summary<'_> {
+        Summary::new("task", &self.id, &self.description)
+    }
+
+    fn record(&self) -> Record<Value> {
+        let mut lines = vec![
+            self.when.clone(),
+            self.instructions.clone(),
+            self.done.clone(),
+            self.example.clone(),
+        ];
+        lines.extend(self.title.iter().cloned());
+        lines.extend(self.outputs.iter().map(|(name, out)| format!("{name} {}", out.description)));
+        searchable("task", &self.id, &self.description, lines.join("\n\n"), &self.skills)
     }
 }
 
-fn needs_report(flow: &Workflow, tasks: &[Assignment<'_>], catalog: &Catalog) -> bool {
-    (is_setup(&flow.id)
-        || matches!(flow.id.as_str(), "design" | "refactor" | design::SCOPE | design::UI))
-        && tasks
-            .iter()
-            .rev()
-            .find(|(_, id, _)| *id != design::CONSOLIDATE)
-            .is_some_and(|(_, id, _)| *id != REPORT)
-        && catalog.tasks.iter().any(|t| t.id == REPORT)
-}
-
-fn lessons_for(catalog: &Catalog, task: &Task) -> Result<Vec<Skill>> {
-    task.skills
-        .iter()
-        .map(|id| {
-            catalog
-                .skills
-                .iter()
-                .find(|s| s.id == *id)
-                .cloned()
-                .context(Error::failed_precondition("missing skill"))
-        })
-        .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ::error::Kind;
-
-    fn rejected<T>(result: Result<T>) -> Result<Error> {
-        Ok(Error::from(result.err().context("expected catalog rejection")?))
+impl CatalogEntry for Workflow {
+    fn summary(&self) -> Summary<'_> {
+        Summary::new("workflow", &self.id, &self.description)
     }
 
-    #[test]
-    fn inspection_distinguishes_empty_lists_invalid_queries_and_missing_entries() -> Result<()> {
-        let catalog = Catalog::default();
-        assert_eq!(catalog.inspect(Some("task"), None)?, serde_json::json!([]));
-        for (kind, id) in
-            [(Some("other"), None), (None, Some("design")), (Some("task"), Some("invalid"))]
-        {
-            assert_eq!(rejected(catalog.inspect(kind, id))?.kind, Kind::InvalidArgument);
+    fn record(&self) -> Record<Value> {
+        let mut lines = Vec::new();
+        for stage in &self.stages {
+            lines.extend(stage.heading.title.iter().chain(&stage.heading.description).cloned());
+            for group in &stage.groups {
+                let tasks =
+                    group.tasks.iter().map(crate::TaskRef::id).collect::<Vec<_>>().join(", ");
+                lines.push(format!(
+                    "{} · {} · {} · {tasks}",
+                    stage.name, group.name, group.objective
+                ));
+            }
         }
-        let missing = rejected(catalog.inspect(Some("task"), Some("design/example")))?;
-        assert_eq!(missing.kind, Kind::NotFound);
-        assert!(missing.message.contains("design/example"));
-        Ok(())
+        searchable("workflow", &self.id, &self.description, lines.join("\n\n"), &[])
+    }
+}
+
+fn replace<T>(items: &mut Vec<T>, item: T, id: impl Fn(&T) -> &str) {
+    match items.binary_search_by(|i| id(i).cmp(id(&item))) {
+        Ok(pos) => items[pos] = item,
+        Err(pos) => items.insert(pos, item),
+    }
+}
+
+fn searchable(kind: &str, id: &str, title: &str, body: String, skills: &[String]) -> Record<Value> {
+    let title = text::flat(title);
+    let description: String = title.chars().take(260).collect();
+    let mut metadata = json!(Summary::new(kind, id, &description));
+    if !skills.is_empty() {
+        metadata["skills"] = json!(skills);
+    }
+    Record { id: id.to_owned(), title, body, metadata }
+}
+
+static SOURCE: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../workflow");
+
+pub(super) fn missing(kind: &str, id: &str) -> Error {
+    Error::not_found(format!("unknown {kind} {id}"))
+}
+
+pub(crate) fn path(kind: &str, id: &str) -> Result<String> {
+    validate_kind(Some(kind))?;
+    identifier("id", id, if kind == "workflow" { 1 } else { 2 })?;
+    Ok(format!(".stopslop/{kind}s/{id}.yml"))
+}
+
+fn bundled(dir: &Dir<'_>, catalog: &mut Catalog) -> Result<()> {
+    for sub in dir.dirs() {
+        bundled(sub, catalog)?;
+    }
+    for file in dir.files() {
+        let path = file.path().to_str().context("invalid bundled path")?;
+        if let Some(yaml) = path.strip_suffix(".yml") {
+            let text = file.contents_utf8().context("invalid bundled text")?;
+            catalog.insert(Definition::bundled(yaml, text)?, Origin::Builtin);
+        }
+    }
+    Ok(())
+}
+
+impl Catalog {
+    /// Compiled defaults. Removing an override always restores this entry.
+    ///
+    /// # Errors
+    /// An embedded definition or reference is invalid.
+    pub fn builtin() -> Result<&'static Self> {
+        static DEFAULTS: OnceLock<Catalog> = OnceLock::new();
+        if let Some(catalog) = DEFAULTS.get() {
+            return Ok(catalog);
+        }
+        let mut catalog = Self::default();
+        bundled(&SOURCE, &mut catalog)?;
+        catalog.validate()?;
+        Ok(DEFAULTS.get_or_init(|| catalog))
     }
 
-    #[test]
-    fn empty_body_and_duplicate_id_require_different_corrections() -> Result<()> {
-        let mut catalog = Catalog::default();
-        let mut skill = Skill { id: "behavior/errors".into(), body: " ".into() };
-        catalog.skills.push(skill.clone());
-        assert_eq!(rejected(catalog.validate())?.kind, Kind::InvalidArgument);
-        skill.body = "Lesson".into();
-        catalog.skills = vec![skill.clone(), skill];
-        assert_eq!(rejected(catalog.validate())?.kind, Kind::AlreadyExists);
-        Ok(())
-    }
-
-    #[test]
-    fn missing_dependency_blocks_a_valid_workflow_until_the_task_exists() -> Result<()> {
-        let workflow = Workflow {
-            id: "example".into(),
-            description: "Example".into(),
-            steps: vec![Step {
-                parallel: false,
-                name: "review".into(),
-                tasks: vec!["evaluate/tests".into()],
-            }],
-        };
-        let missing = rejected(workflow.validate(&BTreeSet::new()))?;
-        assert_eq!(missing.kind, Kind::FailedPrecondition);
-        assert!(missing.message.contains("evaluate/tests"));
-        workflow.validate(&BTreeSet::from(["evaluate/tests"]))
+    pub(crate) fn lessons(&self, task: &Task) -> Result<Vec<Skill>> {
+        task.skills
+            .iter()
+            .map(|id| {
+                self.skills
+                    .iter()
+                    .find(|skill| &skill.id == id)
+                    .cloned()
+                    .with_context(|| Error::failed_precondition(format!("missing skill {id}")))
+            })
+            .collect()
     }
 }

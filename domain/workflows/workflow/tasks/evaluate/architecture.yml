@@ -1,3 +1,4 @@
+title: Review the existing architecture
 description: Test each owner and dependency against a requirement.
 when: Existing code needs an architecture review during setup or development.
 skills:
@@ -13,7 +14,7 @@ skills:
   - process/compliance
   - structure/flow
   - structure/domains
-goal: |-
+instructions: |-
   1. Require both designs, domain decisions and the reviewed outline before inspecting source.
      Compare actual paths, calls and imports against the candidate. A discrepancy needs proof.
   2. Treat inherited structure as unproven. For each owner and dependency, cite a required outcome
@@ -33,3 +34,35 @@ example: |-
   - **Input** `packages/money/format.go` imports checkout for a receipt default of USD. Invoices pass EUR explicitly. Shared packages cannot depend on checkout.
   - **Action** Trace both callers for 500 cents. Follow the default back to checkout and trace invoice formatting with receipts removed.
   - **Result** The cycle `checkout → money → checkout` blocks compilation. Move the default to receipts. Check that 500 cents prints `USD 5.00` on receipts and `EUR 5.00` on invoices. Invoices must still work without receipts.
+outputs:
+  ownership:
+    type: data
+    description: Evidence for actual owners and dependency directions, with the smallest correction and caller replays for each mismatch.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [levels, discrepancies]
+      properties:
+        levels:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [level, owners, edges, obligations]
+            properties:
+              level: {type: string, pattern: '\S'}
+              owners: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              edges: {type: array, items: {type: string, pattern: '\S'}}
+              obligations: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        discrepancies:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [chain, decision, reason, replays]
+            properties:
+              chain: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              decision: {type: string, enum: [keep, move, split, remove]}
+              reason: {type: string, pattern: '\S'}
+              replays: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

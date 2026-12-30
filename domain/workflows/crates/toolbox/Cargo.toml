@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+tracing.workspace = true
 error.workspace = true
 anyhow.workspace = true
 clap.workspace = true
@@ -18,7 +19,6 @@ serde_json.workspace = true
 serde_path_to_error.workspace = true
 store.workspace = true
 text.workspace = true
-tokio.workspace = true
 workflow.workspace = true
 
 [lints]

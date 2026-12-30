@@ -137,11 +137,15 @@ export const Editing = styled.div`
     grid-template-columns: minmax(0, 1fr);
   }
   > [data-kind='workflow'] + div {
-    flex-wrap: wrap;
-    padding: 4px 0 10px;
-  }
-  > div:has(> .react-flow) {
     flex: none;
-    height: clamp(355px, 46vh, 640px);
+    height: clamp(355px, 55vh, 650px);
   }
 `;
+
+export const Fields = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+`;
+
+export const Form = Fields.withComponent('form');

@@ -38,10 +38,13 @@ fn catalog_search_refreshes_project_definitions_offline() -> Result<()> {
     let fees = json!({"id":"ledger/fees", "body":"Deduct transfer fees before settlement."});
     let task = json!({
         "id":"review/receipts", "description":"Reconcile cobaltwire receipts",
-        "when":"After settlement", "goal":"Match each receipt to a ledger entry.",
+        "when":"After settlement", "instructions":"Match each receipt to a ledger entry.",
         "done":"- **Deliverable** Unmatched receipts.\n- **Check** Every receipt is accounted for.",
         "example":"- **Input** `bank.csv` lists receipt 34.\n- **Action** Look up 34.\n- **Result** Entry 34 matches.",
-        "skills":[id, fees["id"]], "delegate":false
+        "skills":[id, fees["id"]], "outputs":{
+            "missing":{"type":"data","description":"Unmatched receipt IDs.",
+                       "schema":{"type":"array","items":{"type":"string"}}}
+        }
     });
     for item in [&fees, &task] {
         agent.reply("catalog_save", &json!({"item":item}))?;
@@ -83,18 +86,70 @@ fn every_advertised_tool_is_rejected_on_task_create_and_update() -> Result<()> {
     let mut edit = original.clone();
     for tool in tools {
         let name = tool["name"].as_str().context("missing tool name")?;
-        edit["goal"] = json!(format!("Use `{name}` to trace the line number."));
+        edit["instructions"] = json!(format!("Use `{name}` to trace the line number."));
         for key in [&new, &existing] {
             edit["id"].clone_from(&key["id"]);
             let (text, failed) = agent.call("catalog_save", &json!({"item":edit}))?;
             assert!(failed, "accepted {name} for {key}");
             let error: Value = serde_json::from_str(&text)?;
             assert_eq!(error["kind"], "invalid_argument", "{text}");
-            assert_eq!(error["details"]["fields"][0]["field"], "goal", "{text}");
+            assert_eq!(error["details"]["fields"][0]["field"], "instructions", "{text}");
             assert!(text.contains(name), "{text}");
         }
     }
     agent.refused("catalog_read", &new, "not_found")?;
     assert_eq!(agent.reply("catalog_read", &existing)?, original);
+    Ok(())
+}
+
+#[test]
+fn comparing_overrides_keeps_builtins_available_without_seeding() -> Result<()> {
+    let place = empty_repository("catalog-alternatives")?;
+    let mut agent = Agent::at(&place)?;
+    let key = json!({"kind":"skill","id":"process/review"});
+    let builtin = agent.reply("catalog_read", &key)?;
+    let file = ".stopslop/skills/process/review.yml";
+    assert!(!place.join(file).exists());
+    agent.refused("catalog_delete", &key, "built-in")?;
+    let outputs = json!({
+        "files":{"type":"patch","description":"A revised lesson."}
+    });
+    let edit = super::task("change/lesson", &outputs);
+    agent.reply("catalog_save", &json!({"item":edit}))?;
+    let run = agent.start_flow(&json!([{"name":"choose","consolidation":"compare","groups":[
+        {"name":"short","objective":"Condense the lesson.","tasks":["change/lesson"]},
+        {"name":"long","objective":"Add a counterexample.","tasks":["change/lesson"]}
+    ]}]))?;
+    let groups = &run["stages"][0]["assignments"];
+    let left = &groups[0]["id"];
+    let right = &groups[1]["id"];
+    let lead = &groups[2]["id"];
+    let read = |id: &Value| json!({"assignment":id,"kind":"skill","id":key["id"]});
+    let short = "Trace each transfer.";
+    let long = "Trace each transfer. Flag a retry that changes the key.";
+    for (id, name, body) in [(left, "editor", short), (right, "author", long)] {
+        let brief = agent.claim(id, name)?;
+        let item = json!({"id":key["id"],"body":body});
+        agent.reply("catalog_save", &json!({"assignment":id,"item":item}))?;
+        assert!(super::checkout(&brief)?.join(file).is_file());
+    }
+    assert_eq!(agent.reply("catalog_read", &read(left))?["body"], short);
+    assert_eq!(agent.reply("catalog_read", &read(right))?["body"], long);
+    assert_eq!(agent.reply("catalog_read", &key)?, builtin);
+    for id in [left, right] {
+        agent.reply("workflow_submit", &json!({"assignment":id,"position":1}))?;
+    }
+    let mut claim = json!({"assignment":lead,"agent":"lead"});
+    agent.refused("workflow_claim", &claim, "select")?;
+    claim["select"] = json!("long");
+    agent.reply("workflow_claim", &claim)?;
+    assert_eq!(agent.reply("catalog_read", &read(lead))?["body"], long);
+    let reviews = json!({"short":"Misses retry risk.","long":"Contains the retry check."});
+    let done = agent.reply("workflow_consolidate", &super::handoff(lead, &reviews))?;
+    assert_eq!(done["status"], "review");
+    let diff = agent.reply("workflow_diff", &json!({"run":run["id"]}))?;
+    assert!(diff["text"].as_str().is_some_and(|s| s.contains(file) && s.contains(long)));
+    assert_eq!(agent.reply("catalog_read", &key)?, builtin);
+    assert!(!place.join(file).exists());
     Ok(())
 }

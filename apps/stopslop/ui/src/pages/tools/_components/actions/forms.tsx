@@ -44,7 +44,11 @@ export function isInspection(name: string): name is keyof typeof scopes {
   return Object.hasOwn(scopes, name);
 }
 
-export function Inspect({ name, submit }: FormProps & { name: keyof typeof scopes }) {
+export function Inspect({
+  name,
+  submit,
+  assignment,
+}: FormProps & { name: keyof typeof scopes; assignment?: string }) {
   const [value, set] = useState('');
   const [label, helperText, action] = scopes[name];
   const rules = name === rulesTool;
@@ -62,11 +66,13 @@ export function Inspect({ name, submit }: FormProps & { name: keyof typeof scope
 
   return (
     <>
-      {rules ? (
+      {rules || assignment ? (
         <TextField
-          {...{ label, helperText, value }}
-          multiline
-          minRows={3}
+          {...{ label, value }}
+          error={!!issue}
+          helperText={issue ?? helperText}
+          multiline={rules || multiple}
+          minRows={rules || multiple ? 3 : undefined}
           onChange={(e) => {
             set(e.target.value);
           }}

@@ -1,7 +1,8 @@
+title: Report results and risks
 description: Report verified outcomes, remaining risks and the first repair.
 when: A review, plan, setup or implementation reaches its reporting point.
 skills: [structure/simplicity, representation/bearing, process/review, representation/documentation]
-goal: |-
+instructions: |-
   1. Say what the user can accomplish, what prevents it and which decision matters next.
      Assume the reader knows the project goal and has not read the code. Rank findings by consequence. Merge only those with the same cause and remedy. Cite locations
      and effects. Separate accepted exceptions from open findings. Link each iteration and the latest verified design.
@@ -17,7 +18,7 @@ goal: |-
      List each unread file and explain the gap. Count confirmed findings once each. Cite
      saved notes, or exact ranges for a plan. Separate disproved and unresolved claims.
      Recommend the first repair and wait for authorization.
-  6. For a diff, link or write its simplicity review in the run document. Include changes
+  6. For a diff, link or include the simplicity review in the report. Include changes
      outside code. Confirm every change has a reason to ship and every revision was rechecked.
   7. Group setup findings by rule, including parse failures, severity, effort and choices. Summarize
      planned changes and checks. Distinguish verified outcomes from blocked checks. Keep details in
@@ -29,3 +30,34 @@ example: |-
   - **Input** `checkout/pay.ts` is one of six checkout files. Two findings flag direct bank access for a $12 payment.
   - **Action** Trace both findings to the bank call, compare their remedies and check parser coverage and the rules on bank access.
   - **Result** One direct debit at line 8 caused both findings. Move it to the bank adapter and verify exactly one $12 debit. No rule restricts bank access. Four files are clean. The review is incomplete because `legacy.ts` failed to parse.
+outputs:
+  report:
+    type: data
+    description: Outcome and ranked findings with causes, first repairs, reviewed and unseen areas, policy coverage and requested plans or blockers.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [outcome, findings, examined, unseen, enforcement, risks, plans, blockers]
+      anyOf:
+        - properties: {examined: {minItems: 1}}
+        - properties: {unseen: {minItems: 1}}
+        - properties: {blockers: {minItems: 1}}
+      properties:
+        outcome: {type: string, pattern: '\S'}
+        findings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [location, effect, cause, repair]
+            properties:
+              location: {type: string, pattern: '\S'}
+              effect: {type: string, pattern: '\S'}
+              cause: {type: string, pattern: '\S'}
+              repair: {type: string, pattern: '\S'}
+        examined: {type: array, items: {type: string, pattern: '\S'}}
+        unseen: {type: array, items: {type: string, pattern: '\S'}}
+        enforcement: {type: array, items: {type: string, pattern: '\S'}}
+        risks: {type: array, items: {type: string, pattern: '\S'}}
+        plans: {type: array, items: {type: string, pattern: '\S'}}
+        blockers: {type: array, items: {type: string, pattern: '\S'}}

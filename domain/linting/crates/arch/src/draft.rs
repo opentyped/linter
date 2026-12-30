@@ -22,28 +22,17 @@ pub(super) struct Draft<'a> {
 }
 
 impl<'a> Draft<'a> {
-    pub(super) fn replace(
-        root: &'a Path,
-        before: Option<&str>,
-        text: &'a str,
-        run: Option<i64>,
-    ) -> Result<Self> {
-        let draft = Self::write(root, Spec::FILE, text, run)?;
+    pub(super) fn replace(root: &'a Path, before: Option<&str>, text: &'a str) -> Result<Self> {
+        let draft = Self::write(root, Spec::FILE, text)?;
         check_spec(root, before)?;
         draft.publish()
     }
 
-    pub(super) fn write(
-        root: &'a Path,
-        target: &'static str,
-        text: &'a str,
-        run: Option<i64>,
-    ) -> Result<Self> {
+    pub(super) fn write(root: &'a Path, target: &'static str, text: &'a str) -> Result<Self> {
         let destination = root.join(target);
-        let path = match run {
-            Some(id) => destination.with_file_name(store::local::proposal(id)),
-            None => destination.with_added_extension("tmp"),
-        };
+        let local = root.join(store::local::LOCAL);
+        let path =
+            local.join(destination.file_name().unwrap_or_default()).with_added_extension("tmp");
         let original = match bytes(root, target)? {
             Some(data) => Some((Writable::open(&destination)?, data)),
             None => None,
@@ -91,9 +80,9 @@ impl<'a> Draft<'a> {
         Ok(())
     }
 
-    pub(super) fn restore(&self, before: Option<&str>, run: Option<i64>) -> Result<()> {
+    pub(super) fn restore(&self, before: Option<&str>) -> Result<()> {
         if let Some(original) = before {
-            let rollback = Draft::write(self.root, self.target, original, run)?;
+            let rollback = Draft::write(self.root, self.target, original)?;
             self.verify_install()?;
             return rollback.publish().map(drop);
         }

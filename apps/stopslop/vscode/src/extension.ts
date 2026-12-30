@@ -125,19 +125,12 @@ function watch(session: Session, project: Project) {
     clearTimeout(timer);
     timer = setTimeout(() => void session.refresh(project), 260);
   };
-  const db = vs.workspace.createFileSystemWatcher(
-    new vs.RelativePattern(project.uri, 'stopslop/stopslop.db{,-wal}'),
+  const notes = vs.workspace.createFileSystemWatcher(
+    new vs.RelativePattern(project.uri, '.stopslop/annotations/*.yml'),
   );
-  const changed = async (uri: vs.Uri) => {
-    // Opening SQLite read-only can briefly create an empty WAL. Ignore those events.
-    if (!uri.fsPath.endsWith('-wal') || (await stat(uri.fsPath).catch(() => undefined))?.size)
-      refresh();
-  };
-  db.onDidCreate(changed);
-  db.onDidChange(changed);
-  db.onDidDelete((uri) => {
-    if (!uri.fsPath.endsWith('-wal')) refresh();
-  });
+  notes.onDidCreate(refresh);
+  notes.onDidChange(refresh);
+  notes.onDidDelete(refresh);
   const check = () => {
     void session.checks
       .run(project, false)
@@ -151,7 +144,7 @@ function watch(session: Session, project: Project) {
     lint = setTimeout(check, 650);
   });
   return vs.Disposable.from(
-    db,
+    notes,
     saves,
     new vs.Disposable(() => {
       clearTimeout(timer);

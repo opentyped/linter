@@ -1,7 +1,8 @@
+title: Record current behavior
 description: Check the requirements against a repeatable behavior baseline.
 when: Blind design and concept work are complete and existing behavior needs verification.
 skills: [process/refactoring, purpose/requirements, process/independence]
-goal: |-
+instructions: |-
   1. Compare the brief with actual callers, dependency inputs, outside systems, tests, explanatory comments and reachable branches. Preserve public promises even without local callers.
   2. Compare typical, boundary and failing cases at each affected entrypoint. For a narrow fix, use the failure and nearby cases. In a review, use available evidence only. Leave the project unchanged.
   3. Record repeatable steps, conditions, inputs, outputs, side effects, existing failures and variable values. Classify each case as required, observed only, a requested change or unreachable. Cite evidence and flag conflicts or limits on comparison.
@@ -13,3 +14,31 @@ example: |-
   - **Input** `src/delivery.rs` prices domestic delivery. The tariff promises $8 through 20 kg, but the brief omits the exact limit.
   - **Action** Quote 19, 20 and 21 kg under one tariff. Compare receipts with the checkout tests and record which values vary.
   - **Result** 19 kg costs $8. Both 20 and 21 kg return `overweight`. Quote IDs vary. The 20 kg defect predates the change. The revised blind brief requires $8 at 20 kg.
+outputs:
+  baseline:
+    type: data
+    description: Repeatable entrypoint observations classified against the brief, with known failures and comparison limits.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [cases, discrepancies, gaps]
+      anyOf:
+        - properties: {cases: {minItems: 1}}
+        - properties: {gaps: {minItems: 1}}
+      properties:
+        cases:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [entrypoint, input, steps, result, effects, classification, evidence]
+            properties:
+              entrypoint: {type: string, pattern: '\S'}
+              input: {type: string, pattern: '\S'}
+              steps: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              result: {type: string, pattern: '\S'}
+              effects: {type: array, items: {type: string, pattern: '\S'}}
+              classification: {type: string, pattern: '\S'}
+              evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        discrepancies: {type: array, items: {type: string, pattern: '\S'}}
+        gaps: {type: array, items: {type: string, pattern: '\S'}}

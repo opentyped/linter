@@ -1,3 +1,4 @@
+title: Predict results and state changes
 description: "Predict the result and final state of each operation."
 when: "An operation may fail, change state or run more than once."
 skills:
@@ -6,7 +7,7 @@ skills:
   - behavior/errors
   - structure/isolation
   - structure/transactions
-goal: |-
+instructions: |-
   Identify the owner of each precondition and when it stops holding.
   Trace each acceptance case from initial state through the proposed calls. Show the first
   refusal, any effects that already happened and the result a caller receives.
@@ -19,3 +20,26 @@ example: |-
   - **Input** `src/booking/reserve.rs` commits reservation R4 for evening seat A7 under key K9. The reply is lost.
   - **Action** Trace a retry with K9 and a second clerk claiming the same seat under K10.
   - **Result** The retry returns R4. K10 returns `Taken`. One reservation exists and A7 remains free for the matinee.
+outputs:
+  traces:
+    type: data
+    description: State transitions and caller-visible exits for success, refusal, retry and recovery cases.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [cases]
+      properties:
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [input, initial, decisions, result, final, recovery]
+            properties:
+              input: {type: string, pattern: '\S'}
+              initial: {type: string, pattern: '\S'}
+              decisions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              result: {type: string, pattern: '\S'}
+              final: {type: string, pattern: '\S'}
+              recovery: {type: array, items: {type: string, pattern: '\S'}}

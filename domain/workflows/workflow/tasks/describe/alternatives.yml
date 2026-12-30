@@ -1,8 +1,9 @@
+title: Compare existing options
 description: Compare existing ways to meet a requirement.
-when: A capability may need a shared abstraction or a new dependency.
+when: A feature needs a reusable operation, or existing code implements one by hand.
 skills: [process/selection, process/review]
-goal: |-
-  1. Check the standard library, project code and installed dependencies. Look outside the project only for unmet needs.
+instructions: |-
+  1. Name the operation and its required effects. Check the standard library, installed dependencies and mature alternatives. Cite the supported version or document why no candidate fits.
   2. Compare each option with the current solution on the same cases. Record concrete uses, guarantees, limits, compatibility and adoption costs. Leave installation and selection for later.
   3. Keep options and evidence with the coordinator. Describe any missing requirement in the blind brief without suggesting a solution.
 done: |-
@@ -12,3 +13,28 @@ example: |-
   - **Input** `src/importer.py` splits the row `"Lee, Kim",7` at each comma and produces three fields instead of two.
   - **Action** Compare the current split and the standard CSV reader on that row, `Lee,7` and `Lee,7,9`.
   - **Result** Both return `["Lee", "7"]` for the plain name. Only the CSV reader returns `["Lee, Kim", "7"]` for the quoted name. Both accept three columns, so the importer must check the count.
+outputs:
+  comparison:
+    type: data
+    description: Results for each option on identical cases, including adoption costs and unmet needs.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [trials, unmet]
+      anyOf:
+        - properties: {trials: {minItems: 1}}
+        - properties: {unmet: {minItems: 1}}
+      properties:
+        trials:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [option, scenario, result, limits, cost]
+            properties:
+              option: {type: string, pattern: '\S'}
+              scenario: {type: string, pattern: '\S'}
+              result: {type: string, pattern: '\S'}
+              limits: {type: array, items: {type: string, pattern: '\S'}}
+              cost: {type: string, pattern: '\S'}
+        unmet: {type: array, items: {type: string, pattern: '\S'}}

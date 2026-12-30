@@ -1,4 +1,4 @@
--- stopslop/stopslop.spec --
+-- .stopslop/stopslop.spec --
 language "rust"
 rule "calls"
 

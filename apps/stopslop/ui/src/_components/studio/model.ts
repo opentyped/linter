@@ -1,31 +1,28 @@
-import { trimWhitespace } from '@/_components/markdown/whitespace';
-import {
-  applyRun,
-  deleteCatalogItem,
-  getCatalog,
-  type Kind,
-  markRun,
-  rawTool,
-  saveCatalogItem,
-  type Schema,
-  startRun,
-} from '@/api/http';
+import { getCatalog, type Kind, rawTool, type Schema } from '@/api/http';
 
-import { consolidation, doneStub, exampleStub, needsDesigner, taskSections } from './task';
+import { doneStub, exampleStub, taskSections } from './task';
 
 export type Skill = Schema['Skill'];
 
 export type Task = Schema['Task'];
 
-export type Step = Schema['Step'];
-
 export type Workflow = Schema['Workflow'];
 
-export type Item = Schema['Item'];
+export type Run = Schema['Run'];
 
 export type RunSummary = Schema['RunSummary'];
 
-export type Run = Schema['Run'];
+export type Assignment = Schema['Assignment'];
+
+export type Brief = Schema['Brief'];
+
+export type Artifact = Schema['Artifact'];
+
+export type TaskState = Schema['TaskState'];
+
+export type StageState = Schema['StageState'];
+
+export type Submission = Schema['Submission'];
 
 export type Catalog = Schema['Catalog'];
 
@@ -33,48 +30,25 @@ export type { Kind } from '@/api/http';
 
 export type Document = Schema['Definition'];
 
-export type Progress = Schema['Mark'];
+export type Stage = Workflow['stages'][number];
 
-export const completedAssignments = 'Completed assignments';
+export type Group = Stage['groups'][number];
 
-export const runAnnotationsLabel = 'Run annotations';
+export type TaskRef = Group['tasks'][number];
 
-export const reviewTasks = { goal: 'design/goal', priorities: 'design/priorities' } as const;
+export type Output = Task['outputs'][string];
 
-// The catalog carries delegation only. These exceptions follow design::sequential
-// and instruction::operation for drafts, which may be incomplete for preview.
-const orderedTasks = new Set([
-  'describe/requirements',
-  'design/domains',
-  'design/responsibilities',
-  'design/architecture',
-  'evaluate/alternatives',
-  'design/solution',
-  'design/interfaces',
-  'evaluate/outline',
-  'evaluate/report',
-  'design/interview',
-  'describe/inventory',
-  reviewTasks.priorities,
-  reviewTasks.goal,
-  'evaluate/evidence',
-  'design/approval',
-  consolidation,
-]);
-
-export function parallelTasks(workflow: string, tasks: Task[]) {
-  const setupOrScope = /^(?:start_new|start_existing|scope)$/.test(workflow);
-  return tasks.filter(
-    ({ id, delegate }) =>
-      delegate &&
-      !needsDesigner(id) &&
-      !orderedTasks.has(id) &&
-      !id.startsWith('change/') &&
-      !(setupOrScope && (id === 'design/specification' || id === 'evaluate/compliance')),
-  );
+export function isTask(value: Document): value is Task {
+  return 'outputs' in value;
 }
 
-export type Mark = Progress['status'];
+export function newGroup(name: string): Group {
+  return { name, objective: '', context: 'project', tasks: [] };
+}
+
+export function newStage(name: string): Stage {
+  return { name, groups: [newGroup('group-1')], consolidation: 'combine' };
+}
 
 export function blank(kind: Kind, group = ''): Document {
   const id = group ? group + '/' : '';
@@ -84,13 +58,13 @@ export function blank(kind: Kind, group = ''): Document {
       id,
       description: '',
       when: '',
-      goal: '',
+      instructions: '',
       done: doneStub,
       example: exampleStub,
       skills: [],
-      delegate: false,
+      outputs: {},
     };
-  return { id, description: '', steps: [{ name: '', tasks: [] }] };
+  return { id, description: '', stages: [newStage('stage-1')] };
 }
 
 export { workflowsLink, runLink } from '@/api/routes';
@@ -111,29 +85,11 @@ export function taskInstructions(task: Task) {
     .join('\n\n');
 }
 
-export function finished(item: Pick<Item, 'status'>) {
-  return item.status === 'done' || item.status === 'skipped';
-}
-
-export function current(run: Run) {
-  return run.items.find((item) => !finished(item));
-}
-
-export function readyTasks(run: Run) {
-  if (run.superseded_by !== undefined) return [];
-  const { ready } = run;
-  if (ready) return run.items.filter((item) => ready.includes(item.position) && !finished(item));
-  const next = current(run);
-  return next ? [next] : [];
-}
-
 export { getCatalog as readCatalog };
 
 export const catalogSearch = 'catalog_search';
 
 export const catalogPlaceholder = 'Search by ID or description';
-
-export const previousRunLabel = 'Previous run #';
 
 export const searchByIntent = 'Search by intent';
 
@@ -202,65 +158,8 @@ export function description(item: Document) {
   return heading.replace(/^#{1,6}\s+/, '').trimEnd();
 }
 
-type DefinitionChange = { save: Document } | { remove: string };
-
-export async function writeDefinition(catalog: Catalog, kind: Kind, change: DefinitionChange) {
-  const id = 'remove' in change ? change.remove : change.save.id;
-  const others = records(catalog, kind).filter((item) => item.id !== id);
-  const key = collection[kind];
-  if ('remove' in change) {
-    await deleteCatalogItem(kind, id);
-    return { data: { ...catalog, [key]: others }, saved: undefined };
-  }
-  const saved = await saveCatalogItem(kind, change.save);
-  const items = [saved, ...others].sort((a, b) => a.id.localeCompare(b.id));
-  return { data: { ...catalog, [key]: items }, saved };
+export function originOf(catalog: Catalog, kind: Kind, id: string) {
+  return catalog.origins[kind + '/' + id];
 }
 
-export function proposalFor(run: Run, item: Item) {
-  const prior = run.items.filter((i) => i.position < item.position && i.status === 'done');
-  const proposal = prior.findLast((i) => i.operation === 'proposal');
-  const approved =
-    !!proposal?.note.trim() &&
-    prior.some(
-      (i) => i.operation === 'approval' && i.position > proposal.position && i.note.trim(),
-    );
-  const text = proposal?.note;
-  if (item.status === 'blocked')
-    return { text, refusal: 'Mark this task active before applying the specification.' };
-  if (!approved) return { text, refusal: 'The proposed specification needs human approval.' };
-  return { text };
-}
-
-export function approvalFor(run: Run, item: Item) {
-  if (item.operation !== 'approval') return;
-
-  function completedNote(id: string) {
-    const note = run.items.findLast(
-      (step) => step.position < item.position && step.status === 'done' && step.task.id === id,
-    )?.note;
-    return note && trimWhitespace(note) ? note : undefined;
-  }
-
-  const goal = completedNote(reviewTasks.goal);
-  if (run.name === 'scope' && run.items.some((step) => step.task.id === reviewTasks.priorities)) {
-    const priorities = completedNote(reviewTasks.priorities);
-    return { kind: 'scope', goal, priorities, ready: !!goal && !!priorities } as const;
-  }
-  if (run.items.some((step) => step.operation === 'proposal')) {
-    const { text } = proposalFor(run, item);
-    return { kind: 'setup', goal, specification: text, ready: !!text?.trim() } as const;
-  }
-  return { kind: 'task', ready: true } as const;
-}
-
-export type RunCommand =
-  | { action: 'start'; body: Schema['Start'] }
-  | { action: 'mark'; body: Progress }
-  | { action: 'apply'; body: Schema['Apply'] };
-
-export function executeRun({ action, body }: RunCommand) {
-  if (action === 'start') return startRun(body);
-  if (action === 'mark') return markRun(body);
-  return applyRun(body);
-}
+export const originLabel = { builtin: 'Built-in', override: 'Override', project: 'Project' };

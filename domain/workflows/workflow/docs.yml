@@ -1,8 +1,0 @@
-description: Review project documents, cut repetition and verify the decisions and constraints that remain.
-steps:
-  - review:
-      - evaluate/documentation
-  - edit:
-      - change/documentation
-  - verify:
-      - evaluate/documentation

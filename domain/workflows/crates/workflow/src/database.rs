@@ -1,107 +1,98 @@
-mod entries;
-pub mod goal;
-mod history;
-use entries::{delete_entry, edit, read_catalog, save_entry, seed};
+//! Open the nearest project. Only execution state lives in `SQLite`.
+pub(crate) mod assignments;
+pub(crate) mod history;
+pub(crate) mod lifecycle;
+pub(crate) mod outputs;
+mod stages;
+pub(crate) mod submission;
 
-pub use history::RunSummary;
-use history::{read_run, store};
-
-use crate::catalog::EXPECTED_KIND;
-use crate::setup::{APPLY, GOAL, INIT, NAMES, PROPOSAL, SEED, Setup, is_setup};
-use crate::{Catalog, Definition, Run, bootstrap, design, discovery, revision, schema};
-use ::error::{Error, Kind};
-use anyhow::{Context as _, Result, bail, ensure};
-use arch::SpecWriter;
-use rusqlite::{Connection, TransactionBehavior};
+use crate::{Run, RunSummary, run::Frozen};
+use crate::{Setup, builtin::NAMES, setup::INIT};
+use anyhow::{Context as _, Result, ensure};
+use error::Error;
+use rusqlite::{Connection, OptionalExtension as _};
+use snapshots::Repository;
 use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use store::{
-    ProjectAccess::{ReadOnly, ReadWrite},
-    database_error as storage, docs, open_existing_project,
-};
+use store::resources::random_id;
+use store::{ProjectAccess, database_error, local, open_existing_project};
 
+pub(crate) const LOCK: &str = "workflow.lock";
 const TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Resolve from a subdirectory without walking beyond the nearest project.
+/// Resolve from a subdirectory without crossing a Git boundary.
 ///
 /// # Errors
-/// When the requested directory or a project marker cannot be inspected.
+/// A directory or marker cannot be inspected.
 pub fn root(directory: &Path) -> Result<PathBuf> {
     let dir = source::Root::resolve(directory)?;
     for ancestor in dir.ancestors() {
-        if project_root(ancestor)? {
-            return Ok(ancestor.to_owned());
+        for marker in [local::PROJECT, ".git"] {
+            match ancestor.join(marker).symlink_metadata() {
+                Ok(_) => return Ok(ancestor.to_owned()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(e) => return Err(source::read_error(e, marker)),
+            }
         }
     }
     Ok(dir)
 }
 
-fn project_root(path: &Path) -> Result<bool> {
-    // A dangling marker still bounds the project.
-    let marker = |name: &str| match path.join(name).symlink_metadata() {
-        Ok(_) => Ok(true),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(e) => Err(source::read_error(e, name)),
-    };
-    Ok(path.join("stopslop").is_symlink()
-        || marker(".git")?
-        || marker(spec::Spec::FILE)?
-        || marker(arch::DATABASE)?)
-}
-
-fn seeded(db: &Connection) -> Result<bool> {
-    Ok(schema::initialized(db)? && docs::seeded(db)?)
-}
-
-/// Read setup progress without creating storage or repairing cached summaries.
+/// Infer write authority only for a resolved project root in the managed worktree layout.
 ///
 /// # Errors
-/// Returns an error if local storage is unsafe, unreadable or corrupt.
+/// A managed checkout has no live, writable assignment in its registered owner.
+pub fn writer_run(root: &Path) -> Result<Option<i64>> {
+    let Some((owner, id)) = crate::paths::assignment(root) else { return Ok(None) };
+    let db = open_existing_project(owner, ProjectAccess::ReadOnly, TIMEOUT)?
+        .context(Error::permission_denied("missing assignment owner database"))?;
+    let project = Project { db, root: owner.to_owned() };
+    let (checkout, run) = project.working_directory(id, true)?;
+    ensure!(
+        checkout.canonicalize()? == root,
+        Error::permission_denied("assignment checkout does not match the project root")
+    );
+    Ok(Some(run))
+}
+
+/// Determine how to set up a checkout without creating local state.
+///
+/// # Errors
+/// The project directory or runtime database is invalid.
 pub fn next_setup(directory: &Path) -> Result<Setup> {
-    let Some(db) = open_existing_project(&root(directory)?, ReadOnly, TIMEOUT)? else {
+    let root = root(directory)?;
+    if !root.join(local::PROJECT).try_exists()? {
         return Ok(Setup::Init);
+    }
+    let Some(db) = open_existing_project(&root, ProjectAccess::ReadOnly, TIMEOUT)? else {
+        return Ok(Setup::Start);
     };
-    setup_state(&db)
-}
-
-fn setup_state(db: &Connection) -> Result<Setup> {
-    if !seeded(db)? {
-        return Ok(Setup::Seed);
+    if !db.table_exists(None, store::RUN_TABLE)? {
+        return Ok(Setup::Start);
     }
-    match history::pending_setup(db)? {
-        Some(id) => Ok(Setup::Resume { run: id }),
-        None => setup_definitions(db),
+    let pending=db.query_row(
+        "SELECT id FROM workflow_run WHERE workflow IN (?1,?2) AND status IN ('active','review')
+         ORDER BY started_at DESC, rowid DESC LIMIT 1",NAMES,|row|row.get::<_,String>(0)
+    ).optional().map_err(database_error)?;
+    match pending {
+        Some(id) => Ok(Setup::Resume { run: id.parse()? }),
+        None => Ok(Setup::Start),
     }
 }
 
-fn setup_definitions(db: &Connection) -> Result<Setup> {
-    let count: u8 = db
-        .query_row(
-            "SELECT count(*) FROM workflow_definition WHERE kind='workflow' AND id IN (?1,?2)",
-            NAMES,
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
-    Ok(if usize::from(count) == NAMES.len() { Setup::Start } else { Setup::Restore })
-}
-
-fn connect(directory: &Path) -> Result<Connection> {
-    open_existing_project(directory, ReadWrite, TIMEOUT)?.context(Error::failed_precondition(INIT))
-}
-
-/// The workflow tables in a repository's database.
+/// A checkout and the local execution database for its workflow runs.
 pub struct Project {
-    db: Connection,
-    directory: PathBuf,
+    pub(crate) db: Connection,
+    pub(crate) root: PathBuf,
 }
 
 impl Project {
-    /// Create local storage only. The first setup workflow owns the spec.
+    /// Initialize private storage. Bundled definitions are available immediately.
     ///
     /// # Errors
-    /// If the root, ignore file or database cannot be prepared.
+    /// The project, index or ignore rules cannot be prepared.
     pub fn init(directory: &Path) -> Result<PathBuf> {
         let directory = root(directory)?;
         let cache = download::Cache::locate().ok();
@@ -109,274 +100,164 @@ impl Project {
         Ok(directory)
     }
 
-    /// Open an existing catalog without installing defaults.
+    /// Open a project, recreating the disposable database in a fresh checkout.
     ///
     /// # Errors
-    /// If the project has not been initialized and seeded.
+    /// The project is absent or local storage cannot be opened.
     pub fn open(directory: &Path) -> Result<Self> {
-        let directory = root(directory)?;
-        let db = connect(&directory)?;
-        ensure!(seeded(&db)?, Error::failed_precondition(SEED));
-        Ok(Self { db, directory })
+        let root = root(directory)?;
+        ensure!(root.join(local::PROJECT).is_dir(), Error::failed_precondition(INIT));
+        let open = || open_existing_project(&root, ProjectAccess::ReadWrite, TIMEOUT);
+        let db = match open()? {
+            Some(db) if db.table_exists(None, store::RUN_TABLE)? => db,
+            _ => {
+                Self::init(&root)?;
+                open()?.context(Error::failed_precondition(INIT))?
+            }
+        };
+        Ok(Self { db, root })
     }
 
-    /// Refresh bundled skills, tasks and untouched workflows. Return newly installed template IDs.
-    ///
-    /// # Errors
-    /// Invalid seeds or inaccessible project storage.
-    pub fn seed(directory: &Path) -> Result<Vec<String>> {
-        initialize(&mut connect(&root(directory)?)?)
+    /// Editable definitions for this checkout.
+    #[must_use]
+    pub fn library(&self) -> crate::Library<'_> {
+        crate::Library { root: &self.root }
     }
 
-    /// Read current definitions independent of frozen runs.
-    ///
-    /// # Errors
-    /// When the catalog cannot be decoded.
-    pub fn catalog(&self) -> Result<Catalog> {
-        read_catalog(&self.db)
+    /// The project root, irrespective of the command's working directory.
+    #[must_use]
+    pub fn directory(&self) -> &Path {
+        &self.root
     }
 
-    /// List run progress newest first. Missing summaries are rebuilt from frozen runs.
+    /// Resolve a live, claimed checkout and its run from the same assignment snapshot.
     ///
     /// # Errors
-    /// If the history cannot be read or repaired.
+    /// Missing or unauthorized checkout, or an attempted write by a reviewer.
+    pub fn working_directory(&self, assignment: &str, write: bool) -> Result<(PathBuf, i64)> {
+        let (run, frozen) = self.locate(assignment)?;
+        let stage = run.current()?;
+        let item = stage.assignment(assignment)?;
+        ensure!(
+            run.header.status == "active" && matches!(item.status.as_str(), "active" | "conflict"),
+            Error::failed_precondition("claim the assignment before using its checkout")
+        );
+        if write {
+            let can_write = if item.coordinator() {
+                item.writable(stage, &frozen)?
+            } else {
+                crate::Task::find(&frozen.catalog.tasks, &item.pending()?.task)?.writes()
+            };
+            ensure!(can_write, Error::permission_denied("read-only assignment"));
+        }
+        let path = item
+            .worktree
+            .as_deref()
+            .context(Error::permission_denied("assignment has no project checkout"))?;
+        let path = Path::new(path);
+        self.git()?.worktree(path).check_owner()?;
+        Ok((path.to_owned(), run.header.id))
+    }
+}
+
+pub(crate) fn now() -> Result<i64> {
+    Ok(i64::try_from(
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_millis(),
+    )?)
+}
+
+pub(crate) fn create_stage(
+    db: &Connection,
+    id: i64,
+    position: usize,
+    base: &str,
+    stage: &crate::Stage,
+) -> Result<()> {
+    db.execute("INSERT INTO workflow_stage(run_id,position,name,baseline,status) VALUES (?1,?2,?3,?4,'active')",
+        rusqlite::params![id.to_string(),i64::try_from(position)?,stage.name,base])?;
+    let key = db.last_insert_rowid();
+    for group in &stage.groups {
+        db.execute(
+            "INSERT INTO workflow_assignment(id,stage_id,name,role,status)
+                    VALUES (?1,?2,?3,'group','ready')",
+            rusqlite::params![random_id()?.to_string(), key, group.name],
+        )?;
+    }
+    db.execute(
+        "INSERT INTO workflow_assignment(id,stage_id,name,role,status)
+                VALUES (?1,?2,?3,'coordinator','waiting')",
+        rusqlite::params![random_id()?.to_string(), key, crate::stage::COORDINATOR],
+    )?;
+    Ok(())
+}
+
+impl Project {
+    pub(crate) fn git(&self) -> Result<Repository> {
+        let git = Repository::open(&self.root).context(Error::failed_precondition(
+            "workflow execution requires a Git checkout. Initialize Git in the project root first",
+        ))?;
+        ensure!(
+            git.root() == self.root,
+            Error::failed_precondition("start workflows at the Git checkout root")
+        );
+        Ok(git)
+    }
+
+    /// Keep a workflow's original instructions available for inspection.
+    ///
+    /// # Errors
+    /// Unknown run or stage.
+    pub fn preview_run(&self, run: i64, stage: &str) -> Result<crate::StagePreview> {
+        let (_, frozen) = history::load(&self.db, &self.root, Some(run))?;
+        crate::StagePreview::frozen(&frozen.catalog, frozen.flow()?, stage, &frozen.mode)
+    }
+}
+
+impl Project {
+    pub(crate) fn lock(&self) -> Result<std::fs::File> {
+        store::resources::lock(&self.root, LOCK)
+    }
+    /// Runs in reverse creation order.
+    ///
+    /// # Errors
+    /// The local history cannot be queried.
     pub fn runs(&self) -> Result<Vec<RunSummary>> {
         history::list(&self.db)
     }
-
-    /// Create or replace a complete definition for future runs.
+    /// Read a specific run, or the most recent one.
     ///
     /// # Errors
-    /// Invalid fields, references or storage failure.
-    pub fn save(&mut self, item: &Definition) -> Result<()> {
-        match item {
-            Definition::Task(task) => task.require_evidence()?,
-            Definition::Workflow(flow) => flow.validate_design()?,
-            Definition::Skill(_) => {}
-        }
-        let (kind, id) = item.key();
-        edit(&mut self.db, |tx| save_entry(tx, kind, id, item))
-    }
-
-    /// Remove an unreferenced catalog definition.
-    ///
-    /// # Errors
-    /// Unknown entry, remaining references or storage failure.
-    pub fn delete(&mut self, kind: &str, id: &str) -> Result<()> {
-        ensure!(
-            matches!(kind, "skill" | "task" | "workflow"),
-            Error::invalid_argument(EXPECTED_KIND).field("kind", EXPECTED_KIND)
-        );
-        ensure!(
-            kind != "task" || id != design::CONSOLIDATE,
-            Error::failed_precondition("every stage requires evaluate/consolidation")
-        );
-        edit(&mut self.db, |tx| delete_entry(tx, kind, id))
-    }
-
-    /// Freeze the current catalog and start a run.
-    ///
-    /// # Errors
-    /// When the workflow, mode or request is invalid or cannot be persisted.
-    pub fn start(&mut self, name: &str, request: String, mode: String) -> Result<Run> {
-        self.start_after(name, request, Some(mode), None)
-    }
-
-    /// Start from revised requirements, retaining earlier evidence in its original checklist.
-    ///
-    /// # Errors
-    /// As for [`Self::start`]. An earlier run must be blocked or complete and use the same workflow.
-    pub fn start_after(
-        &mut self,
-        name: &str,
-        request: String,
-        mode: Option<String>,
-        previous_run: Option<i64>,
-    ) -> Result<Run> {
-        let writer = is_setup(name).then(|| SpecWriter::acquire(&self.directory)).transpose()?;
-        let tx =
-            self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
-        let catalog = read_catalog(&tx)?;
-        catalog.validate()?;
-        let prior = previous_run.map(|id| read_run(&tx, Some(id))).transpose()?;
-        let mode = match &prior {
-            Some(earlier) => revision::mode(earlier, name, mode.as_deref())?,
-            None => mode.unwrap_or_else(|| "full".into()),
-        };
-        let mut run = Run::start(&catalog, name, request, mode)?;
-        if let Some(writer) = &writer {
-            run.baseline = writer.current_spec()?;
-        }
-        history::insert(&tx, &mut run, prior)?;
-        tx.commit().map_err(storage)?;
-        Ok(run.handoff())
-    }
-
-    /// Resume a run, defaulting to the most recently started.
-    ///
-    /// # Errors
-    /// When no matching run exists or a snapshot cannot be read.
+    /// The run is missing or its definition is invalid.
     pub fn status(&self, id: Option<i64>) -> Result<Run> {
-        let mut run = read_run(&self.db, id)?;
-        history::suggest(&self.db, &mut run)?;
-        Ok(run.handoff())
+        Ok(history::load(&self.db, &self.root, id)?.0)
     }
+    pub(crate) fn locate(&self, assignment: &str) -> Result<(Run, Frozen)> {
+        let run = history::owner(&self.db, assignment)?;
+        history::load(&self.db, &self.root, Some(run))
+    }
+}
 
-    /// Apply the frozen proposal after approval.
+impl Project {
+    /// Inspect a ready or active assignment without allocating a worktree.
     ///
     /// # Errors
-    /// On missing consent, conflicting edits, invalid policy or unavailable modules.
-    pub fn apply(&self, id: i64) -> Result<()> {
-        let writer = SpecWriter::acquire(&self.directory)?;
-        crate::apply::install(&writer, &self.status(Some(id))?)
-    }
-
-    /// Record a ready task and its document in one write transaction.
-    ///
-    /// # Errors
-    /// On stale positions, invalid outcomes or attempts to bypass approval.
-    pub fn mark(
-        &mut self,
-        (run, position): (i64, usize),
-        update: crate::Update<'_>,
-        note: String,
-    ) -> Result<Run> {
-        let tx =
-            self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
-        let mut run = read_run(&tx, Some(run))?;
-        // Never block a spec writer that might be waiting for this transaction.
-        let applying =
-            is_setup(&run.name) && run.current().is_some_and(|item| item.task.id == APPLY);
-        let _writer = applying.then(|| SpecWriter::try_acquire(&self.directory)).transpose()?;
-        run.mark(position, update, note, |run, note| {
-            verify_assignment(&self.directory, run, note)
-        })?;
-        if let Some(record) = discovery_record(&run, position)? {
-            let root = &self.directory;
-            let digest = discovery::verify(root, record, run.id, run.mode == "plan", |ids| {
-                store::annotations::for_workflow(&tx, root, run.id, ids)
-            })?;
-            ensure!(
-                run.baseline.as_ref().is_none_or(|saved| *saved == digest),
-                Error::failed_precondition("discovery inventory or evidence changed since review")
-            );
-            run.baseline = Some(digest);
-        }
-        if run.mode == "full" && crate::stage::finishing(run.current(), run.items.len()) {
-            if run.name == design::SCOPE && run.links.document_id.is_some() {
-                verify_goal(&self.directory, &run)?;
-            }
-            verify_docs(&tx, &self.directory)?;
-        }
-        store(&tx, &run)?;
-        history::suggest(&tx, &mut run)?;
-        tx.commit().map_err(storage)?;
-        Ok(run.handoff())
-    }
-}
-
-fn discovery_record(run: &Run, position: usize) -> Result<Option<&str>> {
-    let item = &run.items[position - 1];
-    if run.name != design::DISCOVERY || run.links.document_id.is_none() || item.status != "done" {
-        return Ok(None);
-    }
-    let finished = run.current().is_none();
-    let record = discovery::submission(&run.mode, &item.task.id, &item.note, finished)?;
-    let Some(id) = record else { return Ok(None) };
-    let evidence = run.items.iter().find(|i| i.task.id == id && i.status == "done");
-    let evidence = evidence.context(Error::failed_precondition("missing discovery evidence"))?;
-    Ok(Some(&evidence.note))
-}
-
-fn verify_assignment(directory: &Path, run: &Run, note: &str) -> Result<()> {
-    match run.current().map(|i| i.task.id.as_str()) {
-        Some(PROPOSAL) => verify_proposal(note)?,
-        Some(design::GOAL_DRAFT) if run.links.document_id.is_some() => {
-            docs::check_goal(directory, note).context(
-                Error::invalid_argument(
-                    "give the full proposed Goal following the current template",
-                )
-                .at("note"),
-            )?;
-        }
-        Some(GOAL | design::INSTRUCTIONS) => verify_goal(directory, run)?,
-        Some(APPLY) => crate::apply::verify(directory, run)?,
-        _ => {}
-    }
-    Ok(())
-}
-
-fn verify_proposal(note: &str) -> Result<()> {
-    let invalid = |message: &str| Error::invalid_argument(message).at("note");
-    note.parse::<spec::Spec>()
-        .with_context(|| invalid("invalid spec proposal"))?
-        .finished()
-        .with_context(|| invalid("incomplete spec proposal"))?;
-    Ok(())
-}
-
-fn verify_goal(directory: &Path, run: &Run) -> Result<()> {
-    let proposal = goal::expected(run)?;
-    let goal = docs::Markdown::read(directory, "goal").map_err(goal_error)?;
-    ensure!(
-        !goal.summary.stale,
-        Error::failed_precondition(
-            "The project Goal is stale. Review its dependencies in Docs. If the approved text needs to change, block this task and start a revision for approval."
-        )
-        .with_reason(docs::STALE_DOCUMENT)
-        .with("id", "goal")
-        .with("run", run.id.to_string())
-    );
-    if let Some(proposal) = proposal {
+    /// The assignment is unknown, completed or still waiting for other groups.
+    pub fn brief(&self, id: &str) -> Result<crate::Brief> {
+        let (run, frozen) = self.locate(id)?;
+        let current = run.current()?;
+        let item = current.assignment(id)?;
         ensure!(
-            proposal == goal.body,
-            Error::failed_precondition(
-                "The saved Goal must match the approved proposal exactly, including whitespace."
-            )
-            .with("id", "goal")
+            run.header.status == "active"
+                && !matches!(item.status.as_str(), "waiting" | "complete"),
+            Error::failed_precondition("assignment is not available")
         );
-    }
-    Ok(())
-}
 
-fn goal_error(error: anyhow::Error) -> anyhow::Error {
-    if error.downcast_ref::<Error>().is_some_and(|f| f.kind == Kind::NotFound) {
-        error.context(Error::failed_precondition(
-            "save the approved project goal with docs_save before marking done",
-        ))
-    } else {
-        error
+        let conflicts = if item.status == "conflict" {
+            self.git()?.worktree(&crate::paths::checkout(&self.root, &item.id)?).conflicts()?
+        } else {
+            Vec::new()
+        };
+
+        crate::Brief::build(&self.root, &run, &frozen, item, conflicts)
     }
 }
-
-fn verify_docs(db: &Connection, directory: &Path) -> Result<()> {
-    if let Some(doc) = docs::stale_in(db, directory)?.into_iter().next() {
-        let why = doc.template_violation.map_or_else(
-            || format!("is stale after changes to {}.", doc.changed.join(", ")),
-            |violation| format!("fails its template. {violation}"),
-        );
-        let message = format!(
-            "Document '{}' {why} Review docs_read(stale=true) and update stale documents with docs_save before completing this run.",
-            doc.id
-        );
-        bail!(
-            Error::failed_precondition(message)
-                .with_reason(docs::STALE_DOCUMENT)
-                .with("id", doc.id)
-        );
-    }
-    Ok(())
-}
-
-fn initialize(db: &mut Connection) -> Result<Vec<String>> {
-    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
-    schema::install(&tx)?;
-    seed(&tx, bootstrap::Bootstrap::seed()?)?;
-    read_catalog(&tx)?.validate()?;
-    let added = docs::seed_in(&tx)?;
-    tx.commit().map_err(storage)?;
-    Ok(added)
-}
-
-#[cfg(test)]
-mod tests;

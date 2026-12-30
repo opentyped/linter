@@ -1,7 +1,11 @@
 body: |
-  # When to add a dependency
+  # Check for an existing library
 
-  - Try the standard library, project code and installed packages first.
-  - Run the same cases against each candidate, including the current implementation.
-  - Compare code removed, guarantees lost, compatibility, maintenance and switching costs.
-    Reject a replacement if it drops a required case.
+  - Separate the operation from product policy. Python’s `csv.reader` handles quoted commas.
+    The importer decides which rows to keep.
+  - Check project code, the standard library and installed packages first. Search for maintained
+    alternatives even when the current code works. Verify support in a compatible version.
+  - Run the same normal, boundary and failure cases against each option. Reject any that break
+    a required guarantee. For example, a Git merge in a dirty worktree must preserve staged edits.
+  - Weigh code removed against adapter size, build time, switching costs and ongoing maintenance.
+    Record the evidence for replacing the code or the specific gap that justifies keeping it.

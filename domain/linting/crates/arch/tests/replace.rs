@@ -17,9 +17,9 @@ fn replace_module_addresses() -> Result<()> {
     if place.exists() {
         remove_dir_all(&place)?;
     }
-    create_dir_all(place.join("stopslop"))?;
+    create_dir_all(place.join(".stopslop"))?;
     Repository::init(&place)?;
-    let spec = place.join("stopslop/stopslop.spec");
+    let spec = place.join(".stopslop/stopslop.spec");
     let unchanged = r#"// "https://x/v1/a.wasm"
 /- rule "old" "https://x/v1/a.wasm"
 architect "https://x/v1/a.wasm"

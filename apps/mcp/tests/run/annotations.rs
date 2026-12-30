@@ -1,5 +1,5 @@
 //! Source reviews over the public MCP boundary.
-use super::{Agent, DECISION, item, made};
+use super::{Agent, item, made};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::fs::{create_dir_all, remove_dir_all, write};
@@ -207,7 +207,7 @@ fn file_and_directory_reviews_use_the_current_source_revision() -> Result<()> {
     let mut saved = Vec::new();
     for (scope, path) in [("file", "ledger/fee.py"), ("directory", "ledger")] {
         let mut draft = target(scope, path, "Review fees.");
-        draft["workflow_id"].clone_from(&run["run"]);
+        draft["workflow_id"].clone_from(&run["id"]);
         let first = agent.reply(SAVE, &draft)?;
         assert_eq!(first["scope"], scope);
         assert_eq!(first["path"], path);
@@ -228,7 +228,7 @@ fn file_and_directory_reviews_use_the_current_source_revision() -> Result<()> {
         draft["source_revision"].clone_from(&stale["source_revision"]);
         let reviewed = agent.reply(SAVE, draft)?;
         assert_eq!(reviewed["stale"], false);
-        assert_eq!(reviewed["workflow_id"], run["run"]);
+        assert_eq!(reviewed["workflow_id"], run["id"]);
     }
     remove_dir_all(place.join("ledger"))?;
     for (_, first) in saved {
@@ -272,11 +272,11 @@ fn filters_select_exact_files_groups_and_workflows() -> Result<()> {
     let run = agent.reply("workflow_start", &json!({"name":"design","request":"Check fees."}))?;
     let mut note = input();
     agent.reply(SAVE, &note)?;
-    note["workflow_id"].clone_from(&run["run"]);
+    note["workflow_id"].clone_from(&run["id"]);
     let linked = agent.reply(SAVE, &note)?;
-    assert_eq!(linked["workflow_id"], run["run"]);
+    assert_eq!(linked["workflow_id"], run["id"]);
     let mut filters = json!({
-        "path":"bank.py", "group":"payments", "workflow_id":run["run"], "stale":false
+        "path":"bank.py", "group":"payments", "workflow_id":run["id"], "stale":false
     });
     assert_eq!(agent.reply(READ, &filters)?, json!({"annotations":[linked]}));
     for (field, value) in
@@ -297,13 +297,18 @@ fn read_only_runs_reject_new_and_reassigned_notes() -> Result<()> {
     for (name, mode) in [("packages", "plan"), ("refactor", "review")] {
         let start = json!({"name":name,"mode":mode,"request":"Inspect fees."});
         let run = agent.reply("workflow_start", &start)?;
+        let id = &run["stages"][0]["assignments"][0]["id"];
+        agent.claim(id, "reviewer")?;
         let mut note = input();
-        note["workflow_id"].clone_from(&run["run"]);
+        note["assignment"].clone_from(id);
         agent.refused(SAVE, &note, "read-only")?;
-        note["id"].clone_from(&original["id"]);
-        note["revision"].clone_from(&original["revision"]);
+        copy_identity(&mut note, &original);
         agent.refused(SAVE, &note, "read-only")?;
-        assert_eq!(agent.reply(READ, &json!({}))?, json!({"annotations":[original]}));
+        let delete = json!({"assignment":id,"id":original["id"],"revision":original["revision"]});
+        agent.refused(DELETE, &delete, "read-only")?;
+        for args in [json!({}), json!({"assignment":id})] {
+            assert_eq!(agent.reply(READ, &args)?, json!({"annotations":[original]}));
+        }
     }
     Ok(())
 }
@@ -311,34 +316,49 @@ fn read_only_runs_reject_new_and_reassigned_notes() -> Result<()> {
 #[test]
 fn package_notes_keep_their_link_after_the_evidence_stage() -> Result<()> {
     let mut agent = Agent::at(&made("annotation-package")?)?;
-    let start = json!({"name":"packages","request":"Find reusable operations."});
-    let mut run = agent.reply("workflow_start", &start)?;
-    let id = run["run"].as_i64().context("missing run")?;
+    let workflow = agent.reply("catalog_read", &json!({"kind":"workflow","id":"packages"}))?;
+    let stages = workflow["stages"].as_array().context("stages")?;
+    let evidence = stages.iter().find(|s| s["name"] == "evidence").context("evidence stage")?;
+    let run = agent.start_flow(&json!([evidence]))?;
+    let stage = &run["stages"][0];
+    let id = &stage["assignments"][0]["id"];
     let mut note = input();
-    note["workflow_id"] = json!(id);
-    let task = "change/annotations";
-    agent.refused(SAVE, &note, task)?;
-    let mark = |position: &Value, status: &str| json!({"run":id,"position":position,"status":status,"note":DECISION});
-    while run["current"]["task"]["id"] != task {
-        run = agent.reply("workflow_mark", &mark(&run["current"]["position"], "done"))?;
-    }
-    let position = &run["current"]["position"];
-    agent.reply("workflow_mark", &mark(position, "blocked"))?;
-    agent.refused(SAVE, &note, task)?;
-    agent.reply("workflow_mark", &mark(position, "active"))?;
-    agent.refused(SAVE, &note, "missing_source_revision")?;
-    note["source_revision"].clone_from(&reviewed(&mut agent)?["source_revision"]);
-    agent.refused(SAVE, &note, "std/<concept>")?;
+    note["assignment"].clone_from(id);
     note["group"] = json!("std/io");
+    agent.refused(SAVE, &note, "claim")?;
+    let brief = agent.claim(id, "reviewer")?;
+    let blocked = json!({"assignment":id,"position":brief["position"],"blocked":"Confirm IO."});
+    agent.reply("workflow_submit", &blocked)?;
+    agent.refused(SAVE, &note, "claim")?;
+    agent.claim(id, "reviewer")?;
+    let selection = json!({"assignment":id,"targets":["bank.py:2"],"context":0});
+    let page = agent.reply("code_expand", &selection)?;
+    note["source_revision"].clone_from(&item(&page, "selected")?["revision"]);
     let saved = agent.reply(SAVE, &note)?;
-    agent.reply("workflow_mark", &mark(position, "done"))?;
-    agent.refused(SAVE, &note, task)?;
+    assert_eq!(saved["workflow_id"], run["id"]);
+    let mut submit = json!({"assignment":id, "position":brief["position"],"outputs":{
+        "notes":[saved["id"],saved["id"]],
+        "targets":{"links":[{"target":"bank.py:2","group":"std/io","id":saved["id"]}],
+                   "unresolved":[], "omitted":[]}
+    }});
+    agent.refused("workflow_submit", &submit, "duplicate annotation")?;
+    submit["outputs"]["notes"] = json!([saved["id"]]);
+    agent.reply("workflow_submit", &submit)?;
+    agent.refused(SAVE, &note, "claim")?;
+    let lead = &stage["assignments"][1]["id"];
+    agent.claim(lead, "lead")?;
+    let query = json!({"assignment":lead,"workflow_id":run["id"]});
+    assert_eq!(agent.reply(READ, &query)?, json!({"annotations":[saved]}));
     copy_identity(&mut note, &saved);
-    note["source_revision"] = Value::Null;
+    note["assignment"].clone_from(lead);
     note["note"] = json!("Keep the file operation in io.");
     let edited = agent.reply(SAVE, &note)?;
     assert_eq!(edited["id"], saved["id"]);
-    assert_eq!(agent.reply(READ, &json!({}))?, json!({"annotations":[edited]}));
+    assert_eq!(edited["workflow_id"], run["id"]);
+    let reviews = json!({"annotations":"Checked the IO target."});
+    let result = agent.reply("workflow_consolidate", &super::handoff(lead, &reviews))?;
+    assert_eq!(result["status"], "review");
+    assert_eq!(agent.reply(READ, &json!({}))?, json!({"annotations":[]}));
     Ok(())
 }
 
@@ -395,6 +415,7 @@ fn pages_preserve_whole_notes_and_resume_at_the_next_match() -> Result<()> {
         args["offset"].clone_from(next);
     }
     assert!(args.get("offset").is_some());
+    expected.sort_by_key(|note| note["id"].as_i64());
     assert_eq!(received, expected);
     Ok(())
 }

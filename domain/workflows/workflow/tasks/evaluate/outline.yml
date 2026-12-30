@@ -1,3 +1,4 @@
+title: Check paths and signatures
 description: "Test the proposed paths and signatures before writing any bodies."
 when: "After selecting an architecture and outlining calls, before inspecting or writing implementations."
 skills:
@@ -8,7 +9,7 @@ skills:
   - structure/ports
   - representation/naming
   - process/independence
-goal: |-
+instructions: |-
   1. Read each proposed path left to right. Explain how each segment narrows its parent.
      Assign the file one concept, cohesive family or explicit wiring role.
   2. Show a fresh reader only one file's signatures, including type names. Record their
@@ -17,7 +18,8 @@ goal: |-
      Compare both readings with the brief. Withhold bodies, history and earlier predictions.
   3. Exercise each part from a second caller using only the intended interface. Identify
      private helpers that move the caller's state around. Inline a step, move it onto its
-     owner or justify a separate contract. Exempt entry points from the reuse test.
+     owner or justify a separate contract. Explain any entry point without a second
+     caller or supporting file without signatures in exceptions.
   4. Redraft ambiguous paths and calls. Repeat each failed reading with a fresh reader.
      If a boundary changes, repeat the architecture and removal checks.
 done: |-
@@ -27,3 +29,33 @@ example: |-
   - **Input** `orders/refunds/amount.rs` proposes `compute(a, b)` beside a function that sends receipts.
   - **Action** Show only `compute(a, b)`. Record guesses. Then ask for a refund of 30 from 50 after a prior refund of 25. Compare the predicted outcome with the agreed refusal.
   - **Result** The reader cannot identify the arguments. Move sending to receipts. A new reader uses `paid.remaining_after(25)` and predicts that 30 exceeds the remaining 25.
+outputs:
+  verdicts:
+    type: data
+    description: Predictions from signatures alone, second-caller checks and reasons to retain private operations for each proposed path.
+    verify: [review]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [files]
+      properties:
+        files:
+          type: array
+          minItems: 1
+          contains:
+            properties: {signatures: {minItems: 1}}
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, concept, signatures, predictions, calls, exceptions, verdict]
+            anyOf:
+              - properties: {signatures: {minItems: 1}, calls: {minItems: 1}}
+              - properties: {exceptions: {minItems: 1}}
+            properties:
+              path: {type: string, pattern: '\S'}
+              concept: {type: string, pattern: '\S'}
+              signatures: {type: array, items: {type: string, pattern: '\S'}}
+              predictions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              calls: {type: array, items: {type: string, pattern: '\S'}}
+              exceptions: {type: array, items: {type: string, pattern: '\S'}}
+              verdict: {type: string, pattern: '\S'}

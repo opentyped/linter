@@ -1,11 +1,9 @@
 //! The program, run on a repository of its own.
 
 use std::{
-    fmt::{self, Display, Formatter},
     fs::{create_dir_all, read_to_string, write},
     path::Path,
     process::Command,
-    str::FromStr,
 };
 
 use super::{http::Server, repository};
@@ -16,27 +14,6 @@ use tempfile::TempDir;
 
 /// What it says when nothing is wrong.
 const WELL: &str = "0 findings, 0 excepted\n";
-
-// Write an opaque row as an older client would, without depending on its parser.
-struct LegacyRecord(String);
-
-impl Stored for LegacyRecord {
-    const FILE: &'static str = "stopslop/stopslop.accepted";
-}
-
-impl FromStr for LegacyRecord {
-    type Err = anyhow::Error;
-
-    fn from_str(text: &str) -> Result<Self> {
-        Ok(Self(text.to_owned()))
-    }
-}
-
-impl Display for LegacyRecord {
-    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
 
 /// A repository where `low` uses `high`, and may not.
 fn made(name: &str) -> Result<TempDir> {
@@ -59,7 +36,7 @@ layer \"high\" \"high\" {{
 "
     );
     let files = [
-        ("stopslop/stopslop.spec", spec.as_str()),
+        (".stopslop/stopslop.spec", spec.as_str()),
         ("low/a.py", "from high.b import b\n\n\ndef a():\n    return b()\n"),
         ("high/b.py", "def b():\n    return 1\n"),
     ];
@@ -86,7 +63,7 @@ fn says_what_is_not_as_the_spec_says() -> Result<()> {
     let (code, says) = run(place, &["check"])?;
     ensure!(code == Some(2) && says.contains("stopslop lock"), "{says}");
     run(place, &["fmt"])?;
-    assert_eq!(run(place, &["lock"])?, (Some(0), "locked\n".to_owned()));
+    assert_eq!(run(place, &["lock"])?, (Some(0), format!("locked {}\n", Lock::FILE)));
     let (code, says) = run(place, &["check"])?;
     ensure!(code == Some(1) && says.starts_with("low/a.py:1: `low` uses `high`"), "{says}");
     assert!(says.ends_with("1 findings, 0 excepted\n"), "{says}");
@@ -101,36 +78,35 @@ fn says_what_is_not_as_the_spec_says() -> Result<()> {
 }
 
 #[test]
-fn lock_export_supplies_a_clean_checkout() -> Result<()> {
+fn versioned_lock_supplies_a_clean_checkout() -> Result<()> {
     let project = repository("export")?;
     let root = project.path();
     assert_eq!(run(root, &["init"])?.0, Some(0));
-    let ignore = read_to_string(root.join(".gitignore"))?;
+    let ignore = read_to_string(root.join(".stopslop/.gitignore"))?;
     let spec = root.join(Spec::FILE);
     let lock = root.join(Lock::FILE);
     create_dir_all(root.join("src"))?;
     write(root.join("src/lib.rs"), "pub fn start() {}\n")?;
     write(&spec, "layer \"app\" \"src\" { describe std \"Library\" }\n")?;
-    assert_eq!(run(root, &["lock"])?, (Some(0), "locked\n".to_owned()));
-    assert!(root.join(arch::DATABASE).is_file());
-    assert!(!lock.exists());
+    assert_eq!(run(root, &["lock"])?, (Some(0), format!("locked {}\n", Lock::FILE)));
+    assert!(root.join(".stopslop/local/stopslop.db").is_file());
+    assert!(lock.is_file());
     let arch = arch::Arch::open(root, &download::Cache::locate()?)?;
     let approved = arch.locked()??;
-    arch.save(&LegacyRecord("private history".into()))?;
-    let (code, says) = run(&root.join("stopslop"), &["lock", "--export"])?;
+    let (code, says) = run(&root.join(".stopslop"), &["lock"])?;
     assert_eq!(code, Some(0), "{says}");
     assert_eq!(read_to_string(&lock)?, approved.to_string());
-    assert_eq!(read_to_string(root.join(".gitignore"))?, ignore);
+    assert_eq!(read_to_string(root.join(".stopslop/.gitignore"))?, ignore);
 
     let checkout = repository("checkout")?;
     let ci = checkout.path();
-    create_dir_all(ci.join("stopslop"))?;
+    create_dir_all(ci.join(".stopslop"))?;
     create_dir_all(ci.join("src"))?;
     for name in ["src/lib.rs", Spec::FILE, Lock::FILE] {
         std::fs::copy(root.join(name), ci.join(name))?;
     }
     assert_eq!(run(ci, &["check"])?, (Some(0), WELL.to_owned()));
-    assert!(!ci.join(arch::DATABASE).exists());
+    assert!(!ci.join(".stopslop/local/stopslop.db").exists());
     write(ci.join(Spec::FILE), read_to_string(&spec)? + "// edited\n")?;
     let (code, says) = run(ci, &["check"])?;
     ensure!(code == Some(2) && says.contains("changed since it was locked"), "{says}");
@@ -138,31 +114,29 @@ fn lock_export_supplies_a_clean_checkout() -> Result<()> {
 }
 
 #[test]
-fn lock_export_replaces_only_after_success() -> Result<()> {
+fn versioned_lock_replaces_only_after_success() -> Result<()> {
     let project = repository("relock")?;
     let root = project.path();
-    create_dir_all(root.join("stopslop"))?;
+    create_dir_all(root.join(".stopslop"))?;
     let spec = root.join(Spec::FILE);
     let lock = root.join(Lock::FILE);
     write(&spec, "// original\n")?;
-    assert_eq!(run(root, &["lock", "--export"])?.0, Some(0));
+    assert_eq!(run(root, &["lock"])?.0, Some(0));
     let original = read_to_string(&lock)?;
     write(&spec, "undeclared\n")?;
-    assert_eq!(run(root, &["lock", "--export"])?.0, Some(2));
+    assert_eq!(run(root, &["lock"])?.0, Some(2));
     assert_eq!(read_to_string(&lock)?, original);
     let db = || arch::Arch::open(root, &download::Cache::locate()?)?.read::<Lock>();
     let prior = db()?;
     write(&spec, "// revised\n")?;
-    let draft = lock.with_added_extension("tmp");
+    let draft = root.join(".stopslop/local/stopslop.lock.tmp");
     write(&draft, "unrelated")?;
-    assert_eq!(run(root, &["lock", "--update", "--export"])?.0, Some(2));
+    assert_eq!(run(root, &["lock", "--update"])?.0, Some(2));
     assert_eq!(db()?, prior);
     assert_eq!(read_to_string(&lock)?, original);
     assert_eq!(read_to_string(&draft)?, "unrelated");
     std::fs::remove_file(draft)?;
-    assert_eq!(run(root, &["lock"])?.0, Some(0));
-    assert_eq!(read_to_string(&lock)?, original);
-    assert_eq!(run(root, &["lock", "--update", "--export"])?.0, Some(0));
+    assert_eq!(run(root, &["lock", "--update"])?.0, Some(0));
     let arch = arch::Arch::open(root, &download::Cache::locate()?)?;
     let revised = read_to_string(lock)?;
     assert_eq!(revised, arch.locked()??.to_string());
@@ -172,17 +146,18 @@ fn lock_export_replaces_only_after_success() -> Result<()> {
 
 #[cfg(unix)]
 #[test]
-fn lock_export_refuses_symlinks() -> Result<()> {
+fn versioned_lock_refuses_symlinks() -> Result<()> {
     let project = repository("linked-lock")?;
     let root = project.path();
-    create_dir_all(root.join("stopslop"))?;
+    create_dir_all(root.join(".stopslop"))?;
     write(root.join(Spec::FILE), "\n")?;
     assert_eq!(run(root, &["lock"])?.0, Some(0));
     let target = root.join("private");
     write(&target, "keep")?;
     let lock = root.join(Lock::FILE);
+    std::fs::remove_file(&lock)?;
     std::os::unix::fs::symlink(&target, &lock)?;
-    let (code, says) = run(root, &["lock", "--export"])?;
+    let (code, says) = run(root, &["lock"])?;
     ensure!(code == Some(2) && says.contains("symlink"), "{says}");
     assert!(lock.is_symlink());
     assert_eq!(read_to_string(target)?, "keep");
@@ -204,11 +179,12 @@ fn old_writes_cannot_change_cli_or_http_reports() -> Result<()> {
     assert_eq!(report, json!({"findings": [issue], "excepted": [], "unasked": []}));
 
     let arch = arch::Arch::open(place, &download::Cache::locate()?)?;
-    let row = LegacyRecord(format!(
+    let history = place.join(".stopslop/stopslop.accepted");
+    let row = format!(
         "problems {{\n    uses \"low/a.py\" {}\n    uses \"gone.py\" \"private history\"\n}}\n",
         issue["message"]
-    ));
-    arch.save(&row)?;
+    );
+    write(&history, &row)?;
     assert_eq!(check()?, baseline);
     let server = Server::start(place)?;
     let api = server.api();
@@ -222,8 +198,8 @@ fn old_writes_cannot_change_cli_or_http_reports() -> Result<()> {
     write(place.join("low/a.py"), "def a():\n    return 1\n")?;
     assert_eq!(run(place, &["check"])?, (Some(0), WELL.to_owned()));
     assert_eq!(server.get("/problems.json", None, 200)?["findings"], json!([]));
-    assert_eq!(arch.read::<LegacyRecord>()?.context("lost old row")?.0, row.0);
-    arch.save(&LegacyRecord("malformed {".to_owned()))?;
+    assert_eq!(read_to_string(&history)?, row);
+    write(history, "malformed {")?;
     assert_eq!(api.ask("GET", "architecture", &Value::Null, 200)?, project);
     assert_eq!(run(place, &["check"])?, (Some(0), WELL.to_owned()));
     Ok(())
@@ -290,7 +266,7 @@ fn only_justified_exemptions_move_a_finding() -> Result<()> {
     let place = directory.path();
     let source = place.join("low/a.py");
     let original = read_to_string(&source)?;
-    let spec = place.join("stopslop/stopslop.spec");
+    let spec = place.join(".stopslop/stopslop.spec");
     run(place, &["fmt"])?;
     run(place, &["lock"])?;
     let check = |status| -> Result<Value> {
@@ -332,7 +308,7 @@ whole
 "
     );
     let files = [
-        ("stopslop/stopslop.spec", spec.as_str()),
+        (".stopslop/stopslop.spec", spec.as_str()),
         ("Cargo.toml", "[package]\nname = \"app\"\n"),
         ("src/lib.rs", "mod paint;\n"),
         ("src/paint.rs", "mod brush;\n\npub struct Paint;\n"),
@@ -363,7 +339,7 @@ fn knows_test_code() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
     let once = root.join("target/wasm32-wasip2/release/once.wasm");
     let spec = format!("rule \"once\" \"{}\"\nonce length=8\n", once.display());
-    let path = place.join("stopslop/stopslop.spec");
+    let path = place.join(".stopslop/stopslop.spec");
     write(&path, read_to_string(&path)? + &spec)?;
     write(place.join("low/a.py"), "NAME = \"something\"\n")?;
     write(place.join("low/test_a.py"), "NAME = \"something\"\n")?;
@@ -381,14 +357,14 @@ fn knows_test_code() -> Result<()> {
 fn says_a_mistake_of_the_spec_once() -> Result<()> {
     let directory = made("twice")?;
     let place = directory.path();
-    let path = place.join("stopslop/stopslop.spec");
+    let path = place.join(".stopslop/stopslop.spec");
     write(&path, read_to_string(&path)? + "layer \"all\" \"hi*\" { uses \"low\" }\n")?;
     write(place.join("low/a.py"), "")?;
     write(place.join("high/c.py"), "")?;
     run(place, &["fmt"])?;
     run(place, &["lock"])?;
     let (_, says) = run(place, &["check"])?;
-    let wrong = "stopslop/stopslop.spec:13: `high` and `all` both have high/b.py and 1 more";
+    let wrong = ".stopslop/stopslop.spec:13: `high` and `all` both have high/b.py and 1 more";
     assert!(says.starts_with(wrong) && says.contains("\n1 findings"), "{says}");
     Ok(())
 }
@@ -398,7 +374,7 @@ fn says_a_mistake_of_the_spec_once() -> Result<()> {
 fn writes_a_spec_in_its_form() -> Result<()> {
     let directory = made("formed")?;
     let place = directory.path();
-    let path = place.join("stopslop/stopslop.spec");
+    let path = place.join(".stopslop/stopslop.spec");
     write(&path, read_to_string(&path)?.replace("    uses\n", "  uses\n"))?;
     run(place, &["lock"])?;
     let (code, says) = run(place, &["check"])?;
@@ -425,7 +401,7 @@ fn says_what_there_is_and_where_things_go() -> Result<()> {
     assert!(says.contains("in low [std], as low:\n  uses\n"), "{says}");
     write(place.join("lost.py"), "")?;
     let (_, says) = run(place, &["gaps"])?;
-    assert!(says.contains("in no layer:\n  lost.py"), "{says}");
+    assert!(says.starts_with("in no layer:\n") && says.lines().any(|s| s == "  lost.py"), "{says}");
     let (_, says) = run(place, &["describe", "uses"])?;
     assert!(says.starts_with("`uses`: "), "{says}");
     let (_, raw) = run(place, &["--json", "describe", "uses"])?;
@@ -456,15 +432,14 @@ fn a_directory_stands_for_its_files_only_where_it_has_no_other() -> Result<()> {
     let directory = made("folded")?;
     let place = directory.path();
     run(place, &["lock"])?;
-    write(place.join("stopslop/notes.md"), "")?;
-    write(place.join(LegacyRecord::FILE), "malformed {")?;
+    write(place.join(".stopslop/notes.md"), "")?;
     create_dir_all(place.join("new"))?;
     write(place.join("new/a.py"), "")?;
     write(place.join("new/b.sql"), "")?;
     let (_, says) = run(place, &["gaps"])?;
-    // The spec beside it is no gap, and yet it is in `stopslop/`: the directory does not stand for the note alone.
-    assert!(says.contains("in no layer:\n  new/: 1 .py, 1 .sql\n  stopslop/notes.md\n"), "{says}");
-    assert!(!says.contains(LegacyRecord::FILE), "{says}");
+    assert!(says.contains("new/: 1 .py, 1 .sql"), "{says}");
+    assert!(says.lines().any(|line| line == "  .stopslop/notes.md"), "{says}");
+    assert!(!says.contains(Spec::FILE), "{says}");
     Ok(())
 }
 
@@ -570,10 +545,11 @@ fn unknown_arguments_stay_out_of_json() -> Result<()> {
 
 #[test]
 fn json_keeps_declared_fields_and_choices() -> Result<()> {
-    let error = json_failure(&["workflow", "mark", "1", "1", "private-example", "--json"])?;
+    let error =
+        json_failure(&["workflow", "start", "refactor", "--mode", "private-example", "--json"])?;
     let field = &error["details"]["fields"][0];
-    ensure!(field["field"] == "<STATUS>");
-    ensure!(field["message"] == "Expected active, done, skipped, blocked");
+    ensure!(field["field"] == "--mode <MODE>");
+    ensure!(field["message"] == "Expected full, review, plan");
     let error = json_failure(&["--json", "ui", "--port", "private-example"])?;
     ensure!(error["details"]["fields"][0]["field"] == "--port <PORT>");
     let missing = json_failure(&["--json", "ui", "--port"])?;

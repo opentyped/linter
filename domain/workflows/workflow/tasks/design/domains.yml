@@ -1,3 +1,4 @@
+title: Agree on domain boundaries
 description: "Agree with the user on where each responsibility belongs."
 when: "Before modeling a feature, correction or refactor, including a request to remove something."
 skills:
@@ -8,7 +9,7 @@ skills:
   - process/asking
   - purpose/requirements
   - process/independence
-goal: |-
+instructions: |-
   Use the brief without opening the independent proposal. Group outcomes that change for
   the same reason. Compare one broad owner with a narrower split. For each name list required operations, a shared invariant,
   one exclusion and who would have to coordinate a change. Merge empty or inseparable
@@ -29,3 +30,26 @@ example: |-
   - **Input** `requirements/uploads.txt` requires one checksum and signed delivery receipts. The user asks whether checksums need their own domain.
   - **Action** Compare `hash` plus `crypto` with a single `crypto` owner. Ask whether any other feature needs a distinct family of digest operations.
   - **Result** The user confirms one checksum. Keep digest and signing operations in `crypto`. Delivery owns when receipts must be signed. No separate `hash` domain.
+outputs:
+  ownership:
+    type: data
+    description: User decision on each domain, its operations and exclusions, and why the competing split loses.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [domains, decision]
+      properties:
+        domains:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, operations, invariant, exclusions, rationale]
+            properties:
+              name: {type: string, pattern: '\S'}
+              operations: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              invariant: {type: string, pattern: '\S'}
+              exclusions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              rationale: {type: string, pattern: '\S'}
+        decision: {type: string, pattern: '\S'}

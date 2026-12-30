@@ -1,7 +1,8 @@
+title: Confirm user requirements
 description: Write the requirements for a blind design.
 when: A project or change needs a brief before blind design and concept work.
 skills: [representation/requirements, purpose/perspective, representation/bearing, purpose/requirements, purpose/value, process/asking, process/independence]
-goal: |-
+instructions: |-
   1. Read the current project Goal when available. Compare the request with its essential outcomes and exclusions. Ask about conflicts. Use only confirmed goals, public obligations and examples. Keep source and history closed through the blind design, concept model and contract review.
   2. Identify who decides whether to proceed, who does the work and who verifies or recovers it. For each distinct decision, record what that person knows at the time. Describe each user's inputs, outcomes, side effects, failures, exclusions and unavoidable constraints in domain terms. Give examples on both sides of each boundary.
      Draft What, How and Why for each distinct outcome in the run. Keep open questions separate.
@@ -15,3 +16,50 @@ example: |-
   - **Input** `docs/cancellation.md` promises full refunds through 6 pm. A customer reports a $45 refund one minute later.
   - **Action** Compare cancellation of a $45 ticket at the cutoff and a minute later. Keep the terms and receipt with the coordinator.
   - **Result** The brief requires a $45 refund at 6 pm. The later refund is an observation only. Design waits for a decision on the grace period.
+outputs:
+  brief:
+    type: data
+    description: Sanitized decisions and observable cases for both designers. Exclude source references and proposed solutions.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [outcomes, constraints, exclusions]
+      properties:
+        outcomes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [person, decision, why, known, input, result, effects, failures, examples]
+            properties:
+              person: {type: string, pattern: '\S'}
+              decision: {type: string, pattern: '\S'}
+              why: {type: string, pattern: '\S'}
+              known: {type: array, items: {type: string, pattern: '\S'}}
+              input: {type: string, pattern: '\S'}
+              result: {type: string, pattern: '\S'}
+              effects: {type: array, items: {type: string, pattern: '\S'}}
+              failures: {type: array, items: {type: string, pattern: '\S'}}
+              examples: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        constraints: {type: array, items: {type: string, pattern: '\S'}}
+        exclusions: {type: array, items: {type: string, pattern: '\S'}}
+  evidence:
+    type: data
+    description: Coordinator record of sources for each obligation and questions that could change the brief.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [obligations, questions]
+      properties:
+        obligations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [outcome, sources]
+            properties:
+              outcome: {type: string, pattern: '\S'}
+              sources: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        questions: {type: array, items: {type: string, pattern: '\S'}}

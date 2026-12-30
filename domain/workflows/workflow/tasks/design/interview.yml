@@ -1,7 +1,8 @@
+title: Clarify business needs
 description: Establish what the business needs now, what can wait and what would justify growth.
 when: Setting a project's first Goal or reassessing its scope with the owner.
 skills: [purpose/perspective, representation/bearing, purpose/business, purpose/value, process/asking, process/independence]
-goal: |-
+instructions: |-
   Interview the owner before inspecting the implementation. Start from the request and
   any existing Goal. Confirm which answers still hold. Ask one high-impact question at a
   time. Probe vague claims with a recent case, competing alternative or forced tradeoff.
@@ -21,4 +22,22 @@ done: |-
 example: |-
   - **Input** `README.md` promises two desks can sell seats. The owner wants fewer double bookings and mentions paid online tickets.
   - **Action** Ask what happened on the last double sale, who pays, whether both desks may sell A7, what the till handles and when online sales would matter.
-  - **Result** The theater funds a shared seat list. Only one desk confirms A7. The till takes payment. Revisit online sales after a second venue commits. Future fees remain undecided.
+  - **Result** The theater funds a shared seat list. The first desk confirms A7. The second desk must refuse A7 for the same show. The till takes payment. Revisit online sales after a second venue commits. Future fees remain undecided.
+outputs:
+  answers:
+    type: data
+    description: Owner-confirmed business case and minimum release, what to refuse today and when to reconsider growth.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [case, minimum, exclusions, examples, funding, limits, growth, vision, hypotheses]
+      properties:
+        case: {type: string, pattern: '\S'}
+        minimum: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        exclusions: {type: array, items: {type: string, pattern: '\S'}}
+        examples: {type: array, minItems: 2, uniqueItems: true, items: {type: string, pattern: '\S'}}
+        funding: {type: string, pattern: '\S'}
+        limits: {type: array, items: {type: string, pattern: '\S'}}
+        growth: {type: string, pattern: '\S'}
+        vision: {type: string, pattern: '\S'}
+        hypotheses: {type: array, items: {type: string, pattern: '\S'}}

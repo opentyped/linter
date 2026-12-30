@@ -1,11 +1,10 @@
-use super::folders::Folders;
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use error::Error;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::{collections::BTreeMap, path::Path};
 
 use super::{input::file_field, rejection::Rejection};
-use crate::tracked;
+use crate::{folders::Folders, tracked};
 
 pub(super) type Hashes = BTreeMap<String, String>;
 
@@ -17,7 +16,7 @@ pub(super) struct Links {
     pub(super) folders: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
+#[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
 #[schema(as = DocumentPreview)]
 pub(super) struct DocPreview {
     pub(super) title: String,
@@ -40,71 +39,9 @@ pub(super) struct Evidence {
     #[serde(flatten)]
     pub(super) links: Links,
     pub(super) hashes: Hashes,
-    // Only the runner writes this field. A project may own a template named workflow.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) workflow: Option<DocPreview>,
-}
-
-#[derive(Deserialize)]
-struct Stored {
-    files: Vec<String>,
-    location: Option<String>,
-    #[serde(default)]
-    folders: Vec<String>,
-    folder: Option<String>,
-    package: Option<String>,
-    hashes: Hashes,
-    workflow: Option<DocPreview>,
-}
-
-fn parent_folder(path: &str) -> String {
-    path.rsplit_once('/').map_or(".", |(parent, _)| parent).to_owned()
 }
 
 impl Evidence {
-    pub(super) fn workflow(body: &str) -> Result<Self> {
-        ensure!(
-            !body.trim().is_empty() && !body.contains('\0'),
-            Error::invalid_argument("expected nonblank workflow Markdown without NUL").at("body")
-        );
-        let mut preview = DocPreview::from_body(body);
-        preview.title.truncate(preview.title.floor_char_boundary(512));
-        Ok(Self {
-            links: Links { files: vec![], location: ".".into(), folders: vec![] },
-            hashes: Hashes::new(),
-            workflow: Some(preview),
-        })
-    }
-
-    // Early documents stored only the explicit path-to-hash map.
-    pub(super) fn decode(json: &str) -> Result<Self> {
-        if let Ok(mut old) = serde_json::from_str::<Stored>(json) {
-            // Keep the reviewed hashes so newly included nested files require review.
-            let folder = old.folder.or_else(|| old.package.as_deref().map(parent_folder));
-            let location = old.location.or_else(|| folder.clone()).unwrap_or_else(|| ".".into());
-            old.folders.extend(folder);
-            return Ok(Self {
-                links: Links { files: old.files, location, folders: old.folders },
-                hashes: old.hashes,
-                workflow: old.workflow,
-            });
-        }
-        let hashes: Hashes = serde_json::from_str(json)?;
-        Ok(Self {
-            links: Links {
-                files: hashes.keys().cloned().collect(),
-                location: ".".into(),
-                folders: vec![],
-            },
-            hashes,
-            workflow: None,
-        })
-    }
-
-    pub(super) fn covers(&self, live: &Hashes, path: &str) -> bool {
-        self.hashes.contains_key(path) || live.contains_key(path)
-    }
-
     pub(super) fn changed(&self, live: &Hashes) -> Vec<String> {
         let mut paths: Vec<_> = self
             .hashes
@@ -136,43 +73,60 @@ impl<'a> Sources<'a> {
         self.folders.folders()
     }
 
+    pub(super) fn covers(&self, links: &Links, path: &str) -> bool {
+        links.files.iter().any(|file| file == path)
+            || self.folders.listed(path)
+                && links.folders.iter().any(|folder| {
+                    if folder == "." {
+                        !Path::new(path).starts_with(crate::local::PROJECT)
+                    } else {
+                        Path::new(path).starts_with(folder)
+                    }
+                })
+    }
+
     pub(super) fn observe(&mut self, evidence: &Evidence) -> Hashes {
         let mut live = Hashes::new();
         for path in &evidence.links.files {
             live.insert(
                 path.clone(),
-                Self::hash(self.root, &mut self.seen, path).unwrap_or_default(),
+                Self::hash(self.root, &mut self.seen, path)
+                    .as_ref()
+                    .ok()
+                    .and_then(Option::as_ref)
+                    .cloned()
+                    .unwrap_or_default(),
             );
         }
         for folder in &evidence.links.folders {
-            self.folder(&mut live, folder);
+            live.insert(folder.clone(), self.folder(folder));
+        }
+        // Short review markers live in Git. Revision guards and member hashes stay full length.
+        for digest in live.values_mut() {
+            digest.truncate(16);
         }
         live
     }
 
     // Reads mark unreadable evidence stale. Keep the cause for a subsequent save.
-    fn hash(
+    fn hash<'cache>(
         root: &Path,
-        seen: &mut BTreeMap<String, Result<Option<String>>>,
+        seen: &'cache mut BTreeMap<String, Result<Option<String>>>,
         path: &str,
-    ) -> Option<String> {
-        match seen.entry(path.to_owned()).or_insert_with(|| tracked::observed(root, path)) {
-            Ok(hash) => hash.clone(),
-            Err(_) => Some(String::new()),
-        }
+    ) -> &'cache Result<Option<String>> {
+        seen.entry(path.to_owned()).or_insert_with(|| tracked::observed(root, path))
     }
 
-    fn folder(&mut self, live: &mut Hashes, folder: &str) {
-        let mut found = false;
-        for path in self.folders.members(folder) {
-            if let Some(hash) = Self::hash(self.root, &mut self.seen, path) {
-                live.insert(path.clone(), hash);
-                found = true;
+    fn folder(&mut self, folder: &str) -> String {
+        for path in tracked::members(&self.folders, folder) {
+            if Self::hash(self.root, &mut self.seen, path).is_err() {
+                return String::new();
             }
         }
-        if !found {
-            live.insert(folder.to_owned(), String::new());
-        }
+        tracked::directory_digest(&self.folders, folder, |path| {
+            self.seen[path].as_ref().ok()?.as_deref().map(str::as_bytes)
+        })
+        .unwrap_or_default()
     }
 
     pub(super) fn capture(
@@ -184,11 +138,8 @@ impl<'a> Sources<'a> {
         if location != "." && self.folders.members(&location).next().is_none() {
             return Err(self.failure(&location, "location", Rejection::MissingFolder).into());
         }
-        let mut evidence = Evidence {
-            links: Links { files, location, folders },
-            hashes: Hashes::new(),
-            workflow: None,
-        };
+        let mut evidence =
+            Evidence { links: Links { files, location, folders }, hashes: Hashes::new() };
         let live = self.observe(&evidence);
         self.require_hashes(&evidence.links, &live)?;
         evidence.links.files.sort();
@@ -206,7 +157,12 @@ impl<'a> Sources<'a> {
             }
         }
         if let Some((path, _)) = live.iter().find(|(_, hash)| hash.is_empty()) {
-            return Err(self.failure(path, "folders", Rejection::MissingFolder).into());
+            let member = tracked::members(&self.folders, path)
+                .find(|file| self.seen.get(*file).is_some_and(Result::is_err))
+                .cloned();
+            return Err(self
+                .failure(member.as_ref().unwrap_or(path), "folders", Rejection::MissingFolder)
+                .into());
         }
         Ok(())
     }
@@ -221,35 +177,5 @@ impl<'a> Sources<'a> {
             return Error::from(error).at(field);
         }
         missing.into().at(field).with("path", path)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Evidence, Hashes, Path, Result, Sources};
-    use anyhow::Context as _;
-    use error::{Error as Failure, Kind};
-
-    #[test]
-    fn stale_observations_keep_the_save_failure() -> Result<()> {
-        let mut sources = Sources::new(Path::new("."), false)?;
-        let files = vec!["a".to_owned()];
-        let error =
-            anyhow::anyhow!("private cause").context(Kind::PermissionDenied.message("denied"));
-        sources.seen.insert("a".into(), Err(error));
-        let evidence = Evidence {
-            links: super::Links { files: files.clone(), location: ".".into(), folders: vec![] },
-            hashes: Hashes::new(),
-            workflow: None,
-        };
-        assert_eq!(sources.observe(&evidence)["a"], "");
-        let error = sources
-            .capture(files, ".".into(), vec![])
-            .err()
-            .context("unreadable evidence saved")?;
-        let failure = Failure::from(error);
-        assert_eq!(failure.kind, Kind::PermissionDenied);
-        assert_eq!(failure.message, "denied");
-        Ok(())
     }
 }

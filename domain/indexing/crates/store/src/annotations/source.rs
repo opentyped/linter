@@ -1,6 +1,6 @@
 //! Review only the selected lines, a file's exact bytes, or the paths and bytes in a subtree.
-use super::input::{Availability, Draft, Scope, SourceRange};
-use crate::{database::START_LINE, folders::Folders, tracked};
+use super::input::{Availability, Draft, END_LINE, START_LINE, Scope, SourceRange};
+use crate::{folders::Folders, tracked};
 use anyhow::{Context as _, Result, ensure};
 use error::{Error, Kind};
 use hash::Sha256;
@@ -106,19 +106,13 @@ impl<'a> SourceTree<'a> {
     }
 
     fn directory(&mut self, path: &str) -> Result<String> {
-        for file in self.files.members(path) {
+        for file in tracked::members(&self.files, path) {
             Sample::observe(&mut self.samples, self.root, file, false)?;
         }
-        let mut parts = self
-            .files
-            .members(path)
-            .filter_map(|file| Some([file.as_bytes(), self.samples[file].revision()?]))
-            .peekable();
-        ensure!(
-            parts.peek().is_some(),
-            Error::not_found("directory has no visible project files").field("path", path)
-        );
-        Ok(Sha256::of_parts(parts.flatten()).to_string())
+        tracked::directory_digest(&self.files, path, |file| self.samples[file].revision())
+            .with_context(|| {
+                Error::not_found("directory has no visible project files").field("path", path)
+            })
     }
 }
 
@@ -162,7 +156,8 @@ impl<'a> Inventory<'a> {
             return Availability::Unavailable;
         }
         if range.scope == Scope::Directory
-            && self.sources.files.members(&range.path).any(|file| self.visible(file, Scope::File))
+            && tracked::members(&self.sources.files, &range.path)
+                .any(|file| self.visible(file, Scope::File))
         {
             return Availability::Active;
         }
@@ -293,7 +288,7 @@ impl Source {
             let field = if range.start_line.unwrap_or_default() as usize >= self.starts.len() {
                 START_LINE
             } else {
-                "end_line"
+                END_LINE
             };
             Error::invalid_argument("selection extends past the file")
                 .field(field, "line does not exist")

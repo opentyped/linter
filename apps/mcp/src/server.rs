@@ -31,12 +31,15 @@ impl ServerHandler for Server {
     // stopslop:allow vague -- `rmcp` calls it so
     fn get_info(&self) -> ServerConfig {
         let tools = ServerCapabilities::builder().enable_tools().build();
+        let instructions = self.toolbox.assignment().map_or_else(|| ABOUT.to_owned(), |id| {
+            format!("Work only on assignment {id}. Call workflow_brief first. Read only its inputs with workflow_output. Submit at the current position. Project tools use the assigned checkout automatically. Ask the harness to resume blocked work.")
+        });
         ServerConfig::new(tools)
             .with_server_info(Implementation::new(
                 env!("CARGO_PKG_NAME"),
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions(ABOUT)
+            .with_instructions(instructions)
     }
 
     async fn list_tools(
@@ -44,7 +47,8 @@ impl ServerHandler for Server {
         _: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        let all = self.toolbox.tools().into_iter().chain([self.toolbox.scoped(ui::tool())]);
+        let ui = self.toolbox.assignment().is_none().then(|| self.toolbox.scoped(ui::tool()));
+        let all = self.toolbox.tools().into_iter().chain(ui);
         let all = all.map(|one| Tool::new(one.name, one.description, Arc::new(one.takes)));
         Ok(ListToolsResult::with_all_items(all.collect()))
     }
@@ -60,7 +64,7 @@ impl ServerHandler for Server {
         let ui = Arc::clone(&self.ui);
         let answer = spawn_blocking(move || {
             let arguments = arguments.unwrap_or_default();
-            if name == ui::START {
+            if name == ui::START && toolbox.assignment().is_none() {
                 ui.start(&toolbox, arguments)
             } else {
                 toolbox.call(&name, arguments)

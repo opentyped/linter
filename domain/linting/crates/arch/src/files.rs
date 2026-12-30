@@ -63,7 +63,7 @@ pub(crate) fn approval_file(
     root: &Path,
     lock: impl FnOnce(&fs::File) -> Result<()>,
 ) -> Result<Handle> {
-    let directory = root.join("stopslop");
+    let directory = store::local::runtime(root)?;
     let path = directory.join(store::local::APPLY_LOCK);
     ensure!(
         !directory.is_symlink() && !path.is_symlink(),
@@ -163,12 +163,6 @@ impl Writable {
     pub(crate) fn write(&mut self, content: &[u8]) -> io::Result<()> {
         let file = self.handle.as_file_mut();
         file.write_all(content)?;
-        file.sync_all()
-    }
-
-    pub(crate) fn append_lines(&mut self, lines: &[String]) -> io::Result<()> {
-        let file = self.handle.as_file_mut();
-        writeln!(file, "\n{}", lines.join("\n"))?;
         file.sync_all()
     }
 

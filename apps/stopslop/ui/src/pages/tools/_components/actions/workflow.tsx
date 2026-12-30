@@ -1,57 +1,61 @@
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
-import { useState } from 'react';
+import { Alert, Button, MenuItem, TextField } from '@mui/material';
+import { useCallback, useState } from 'react';
 
 import { progress } from '@/_components/loading';
-import { MarkdownPreview } from '@/_components/markdown';
 import { Status } from '@/_components/status';
 import { useRead } from '@/_components/studio/history';
-import {
-  current,
-  proposalFor,
-  type Run,
-  runLink,
-  type RunSummary,
-  taskInstructions,
-  workflowsLink,
-} from '@/_components/studio/model';
-import { EarlierNotes, useProgressNote } from '@/_components/studio/recovery';
-import { ReplacementLink } from '@/_components/studio/revise';
-import { marksFor, RunDocument, useAssignment } from '@/_components/studio/runs';
-import { canMark } from '@/_components/studio/task';
-import { getRun, listRuns } from '@/api/http';
+import type { Assignment, Run, StageState } from '@/_components/studio/model';
+import { coordinator } from '@/_components/studio/workflow';
+import { getRun, listRuns, runBrief, type Schema } from '@/api/http';
+import { runLink, workflowsLink } from '@/api/routes';
+import { resolveConflicts, toolLabel, workflowTools as workflow } from '@/api/tools';
+import { draftGuard } from '@/route';
+import { useResource } from '@/store/app';
 
-import {
-  type Controls,
-  evidenceFields,
-  evidenceIssue,
-  reviewRunLabel,
-  setupWorkflow,
-  type StepProps,
-  type WorkflowProps,
-} from './model';
+import { Consolidate, Delivery } from './delivery';
+import type { Controls, FormProps, WorkflowName } from './model';
+import { Changes, ReadOutput } from './pages';
 import { RunSelect, Start } from './start';
 import * as S from './styles';
 
-type WorkflowControls = WorkflowProps & Controls;
+type Props = Controls & { name: WorkflowName; busy: boolean };
 
-export function Workflow({ name, submit, revision, clear }: WorkflowControls) {
+export function Workflow(props: Props) {
+  const { name, clear, revision, busy } = props;
   const [attempt, retry] = useState(0);
+  const [dirty, edit] = useState(false);
+  const controls = { ...props, revision: revision + attempt };
+
+  function reset() {
+    if (!draftGuard.canLeave(dirty)) return false;
+    edit(false);
+    clear();
+    return true;
+  }
+
+  function submit(args: Record<string, unknown>) {
+    props.submit(args, () => {
+      edit(false);
+    });
+  }
+
   return (
     <>
-      {name === 'start' ? (
-        <Start {...{ submit, clear }} revision={revision + attempt} />
+      {name === workflow.start ? (
+        <Start {...controls} />
+      ) : name === workflow.output ? (
+        <ReadOutput {...controls} />
       ) : (
-        <Picker {...{ name, submit, clear }} revision={revision + attempt} />
+        <>
+          <draftGuard.UnsavedChanges dirty={dirty} saving={busy} />
+          <Picker {...controls} {...{ reset, edit, submit }} />
+        </>
       )}
       <S.Links>
         <Button href={workflowsLink}>Open workflows</Button>
         <Button
           onClick={() => {
-            clear();
-            retry((n) => n + 1);
+            if (reset()) retry((n) => n + 1);
           }}
         >
           Refresh
@@ -61,177 +65,253 @@ export function Workflow({ name, submit, revision, clear }: WorkflowControls) {
   );
 }
 
-function setupRun({ name, status }: RunSummary) {
-  return setupWorkflow(name) && ['pending', 'active', 'blocked'].includes(status);
+type Selection = Props & { reset: () => boolean; edit: (dirty: boolean) => void };
+
+function usePicker({ name, revision }: Selection) {
+  const [id, select] = useState<number>();
+  const list = useRead(listRuns, revision);
+  const status = name === workflow.status;
+  const inspect = status || name === workflow.diff;
+  // Keep the selected run visible when consolidation moves it to review.
+  const runs = list.data?.filter((row) => inspect || row.status === 'active' || row.id === id);
+  const selected = runs?.find((row) => row.id === id);
+  const eligible = selected && (inspect || selected.status === 'active');
+  const detail = useRead(getRun, !status && eligible ? id : undefined, revision);
+  return { runs, error: list.error, id, select, status, inspect, selected, eligible, detail };
 }
 
-function Picker(controls: WorkflowControls) {
-  const { name, revision, clear } = controls;
-  const list = useRead(listRuns, revision);
-  const [id, select] = useState<number>();
-  const applying = name === 'apply';
-  const runs = list.data?.filter((row) => !applying || setupRun(row));
-  const run = runs?.find((row) => row.id === id);
-  const action = useRunAction(controls, run?.id);
-  if (!runs) return <Status error={list.error} label={progress.runs} />;
-  if (!runs.length && !id)
+function Picker(props: Selection) {
+  const { reset, submit } = props;
+  const { runs, error, id, select, status, inspect, selected, eligible, detail } = usePicker(props);
+  if (!runs) return <Status label={progress.runs} error={error} />;
+  return (
+    <>
+      <RunSelect
+        {...{ runs, id }}
+        empty={status ? 'Latest run' : undefined}
+        select={(next) => {
+          if (reset()) select(next);
+        }}
+      />
+      {!runs.length && (
+        <p>
+          No {inspect ? '' : 'active '}runs. <a href={'#/tools/' + workflow.start}>Start a run</a>
+        </p>
+      )}
+      {selected && <a href={runLink(selected.id)}>Open run #{selected.id} for review</a>}
+      {status ? (
+        <Button
+          variant="contained"
+          disabled={!runs.length || (!!id && !selected)}
+          onClick={() => {
+            submit(id ? { run: id } : {});
+          }}
+        >
+          View status
+        </Button>
+      ) : (
+        eligible &&
+        (detail.data ? (
+          <RunForm key={id} {...props} run={detail.data} />
+        ) : (
+          <Status label={progress.run} error={detail.error} />
+        ))
+      )}
+    </>
+  );
+}
+
+function RunForm(props: Selection & { run: Run }) {
+  const { run, name, submit, clear } = props;
+  const stage = run.stages.find((stage) => stage.status === 'active');
+  if (name === workflow.diff) return <Changes {...{ run, submit, clear }} />;
+  if (!stage || run.status !== 'active') return <p>This run has no active stage.</p>;
+  return <Assignments {...props} stage={stage} />;
+}
+
+function available(item: Assignment, name: WorkflowName) {
+  if (name === workflow.submit) return item.role === 'group' && item.status === 'active';
+  if (name === workflow.consolidate)
+    return item.role === coordinator.role && item.status === 'active';
+  return ['ready', 'active', 'blocked', 'conflict'].includes(item.status);
+}
+
+function Assignments({
+  name,
+  stage,
+  run,
+  reset,
+  edit,
+  submit,
+}: Selection & { run: Run; stage: StageState }) {
+  const [id, choose] = useState('');
+  const choices = stage.assignments.filter((item) => available(item, name));
+  const item = choices.find((item) => item.id === id);
+  const load = useCallback(() => runBrief(id), [id]);
+  const brief = useResource(load, 0, !!item && name !== workflow.brief);
+  if (!choices.length)
     return (
       <Alert severity="info">
-        {applying ? 'No unfinished setup runs.' : 'No workflow runs yet.'}{' '}
-        <a href="#/tools/workflow_start">Start a run</a>
+        {name === workflow.consolidate
+          ? 'Complete all groups, then claim the coordinator and resolve any conflicts.'
+          : 'No eligible assignment. Check the run or claim a ready group.'}
       </Alert>
     );
   return (
     <>
-      <RunSelect
-        runs={runs}
-        label={applying ? 'Setup run' : 'Run'}
-        id={id}
-        empty={name === 'status' ? 'Latest run' : undefined}
-        select={(next) => {
-          clear();
-          select(next);
-        }}
-      />
-      {(!id || run) && action}
-    </>
-  );
-}
-
-function useRunAction({ name, submit, clear }: WorkflowControls, id?: number) {
-  const detail = useRead(getRun, name === 'status' ? undefined : id);
-  const assignment = useAssignment(detail.data, clear);
-  if (name === 'status')
-    return (
-      <Button
-        variant="contained"
-        onClick={() => {
-          submit(id === undefined ? {} : { run: id });
-        }}
-      >
-        View status
-      </Button>
-    );
-  if (id === undefined) return null;
-  if (!detail.data) return <Status error={detail.error} label={progress.run} />;
-  return (
-    <>
-      <RunDocument run={detail.data} />
-      <EarlierNotes run={detail.data} />
-      <Update key={id} run={detail.data} {...{ name, submit }} {...assignment} />
-    </>
-  );
-}
-
-type UpdateProps = WorkflowProps & { run: Run } & ReturnType<typeof useAssignment>;
-
-export function Archived({ id }: { id: number }) {
-  return (
-    <Alert severity="info">
-      Archived · Read-only <ReplacementLink id={id} />
-    </Alert>
-  );
-}
-
-function Update({ run, name, submit, selected: item, picker }: UpdateProps) {
-  if (run.superseded_by !== undefined) return <Archived id={run.superseded_by} />;
-  if (!item)
-    return <Alert severity="info">{current(run) ? 'No tasks ready' : 'Run complete'}</Alert>;
-  return (
-    <>
-      <p>{run.request}</p>
-      {picker}
       <strong>
-        {item.position} · {item.stage} / {item.task.id} · {item.status}
+        {stage.name} · {stage.consolidation}
       </strong>
-      {item.note && <p>{item.note}</p>}
-      <MarkdownPreview value={taskInstructions(item.task)} />
-      {name === 'apply' ? (
-        <Apply {...{ run, item, submit }} />
-      ) : (
-        <Mark key={String(item.position) + item.status} {...{ run, item, submit }} />
-      )}
-    </>
-  );
-}
-
-function Apply({ run, item, submit }: StepProps) {
-  const { text, refusal } = proposalFor(run, item);
-  if (item.operation !== 'apply')
-    return <Alert severity="info">Select a setup run at change/specification.</Alert>;
-  if (refusal) return <Alert severity="warning">{refusal}</Alert>;
-  return (
-    <>
-      <strong>Approved specification</strong>
-      <S.Source>{text}</S.Source>
-      <Button
-        variant="contained"
-        onClick={() => {
-          submit({ run: run.id });
-        }}
-      >
-        Apply specification and lock
-      </Button>
-    </>
-  );
-}
-
-const labels: Record<Run['marks'][number], string> = {
-  active: 'Active',
-  done: 'Done',
-  blocked: 'Blocked',
-  skipped: 'Skipped',
-};
-
-function Mark({ run, item, submit }: StepProps) {
-  const [status, set] = useState('');
-  const [note, write] = useProgressNote(run, item);
-  const approval = item.operation === 'approval';
-  const marks = marksFor(run, item);
-  const issue = evidenceIssue(item, note, status);
-  return (
-    <>
-      {approval && (
-        <Alert severity="info">
-          Only a person can approve this task.{' '}
-          <Button href={runLink(run.id)}>{reviewRunLabel(run.id)}</Button>
-        </Alert>
-      )}
       <TextField
         select
         required
-        label="Status"
-        value={status}
-        onChange={(e) => {
-          set(e.target.value);
+        label="Assignment"
+        value={id}
+        onChange={(event) => {
+          if (reset()) choose(event.target.value);
         }}
       >
-        {marks.map((value) => (
-          <MenuItem key={value} value={value}>
-            {labels[value]}
+        {choices.map((option) => (
+          <MenuItem key={option.id} value={option.id}>
+            {option.name} · {option.status} · {option.id}
           </MenuItem>
         ))}
       </TextField>
+      {item && <p>{item.objective}</p>}
+      {name === workflow.brief ? (
+        <Button
+          variant="contained"
+          disabled={!item}
+          onClick={() => {
+            submit({ assignment: id });
+          }}
+        >
+          Read brief
+        </Button>
+      ) : (
+        item &&
+        (brief.data ? (
+          <S.Fields
+            key={id}
+            onChange={() => {
+              edit(true);
+            }}
+          >
+            <AssignmentForm {...{ stage, name, item, submit }} run={run.id} brief={brief.data} />
+          </S.Fields>
+        ) : (
+          <Status label="Loading assignment brief…" error={brief.error} />
+        ))
+      )}
+    </>
+  );
+}
+
+type TaskProps = FormProps & { item: Assignment; stage: StageState };
+
+function AssignmentForm({
+  name,
+  brief,
+  run,
+  item,
+  stage,
+  submit,
+}: TaskProps & {
+  name: WorkflowName;
+  brief: Schema['Brief'];
+  run: number;
+}) {
+  const pending = item.tasks.find((task) => task.attempts.at(-1)?.verdict !== 'passed');
+  if (
+    brief.run !== run ||
+    brief.assignment !== item.id ||
+    brief.stage !== stage.name ||
+    brief.position !== pending?.position ||
+    brief.task.id !== pending.task
+  )
+    return <Alert severity="warning">Assignment changed. Refresh the run.</Alert>;
+  if (brief.approval)
+    return (
+      <Alert severity="info">
+        Only the owner can <a href={runLink(run)}>review this proposal in the run</a>.
+      </Alert>
+    );
+  return (
+    <>
+      <strong>
+        {brief.position} · {brief.task.id}
+      </strong>
+      <p>{brief.instruction}</p>
+      {brief.worktree && <code>{brief.worktree}</code>}
+      {!!brief.conflicts.length && (
+        <Alert severity="warning">{resolveConflicts(brief.conflicts)}</Alert>
+      )}
+      {name === workflow.claim ? (
+        <Claim {...{ stage, item, submit }} />
+      ) : name === workflow.submit ? (
+        <Delivery {...{ brief, submit }} />
+      ) : (
+        <Consolidate {...{ stage, item, submit }} />
+      )}
+    </>
+  );
+}
+
+function Claim({ stage, item, submit }: TaskProps) {
+  const [agent, set] = useState(item.agent ?? '');
+  const [select, choose] = useState(item.selected ?? '');
+  const compare = item.role === coordinator.role && stage.consolidation === 'compare';
+  const conflict = stage.assignments.some((other) => other !== item && other.agent === agent);
+  const valid = agent.trim() && new TextEncoder().encode(agent).length <= 128 && !conflict;
+  return (
+    <>
       <TextField
-        multiline
-        minRows={3}
-        label="Evidence or reason"
-        required={status !== 'active'}
-        value={note}
-        onChange={(e) => {
-          write(e.target.value);
+        required
+        label="Agent identity"
+        value={agent}
+        disabled={!!item.agent}
+        error={!!agent && !valid}
+        helperText={
+          conflict
+            ? 'This agent already owns another assignment.'
+            : 'Unique delegate name, up to 128 bytes.'
+        }
+        onChange={(event) => {
+          set(event.target.value);
         }}
-        {...(status === 'done' && evidenceFields(run, item))}
-        {...(issue && { error: true, helperText: issue })}
       />
+      {compare && (
+        <TextField
+          select
+          required
+          label="Selected alternative"
+          value={select}
+          disabled={!!item.selected}
+          onChange={(event) => {
+            choose(event.target.value);
+          }}
+        >
+          {stage.assignments
+            .filter((group) => group.role === 'group')
+            .map((group) => (
+              <MenuItem key={group.id} value={group.name}>
+                {group.name}
+              </MenuItem>
+            ))}
+        </TextField>
+      )}
       <Button
         variant="contained"
-        disabled={!!issue || !canMark(item, status, note)}
+        disabled={!valid || (compare && !select)}
         onClick={() => {
-          submit({ run: run.id, position: item.position, status, note });
+          submit({
+            assignment: item.id,
+            agent,
+            ...(compare && { select }),
+          } satisfies Schema['Claim']);
         }}
       >
-        Mark progress
+        {item.agent ? 'Resume assignment' : toolLabel(workflow.claim)}
       </Button>
     </>
   );

@@ -93,3 +93,27 @@ fn minimal_template_cannot_be_overwritten_by_create() -> Result<()> {
     assert_eq!(agent.reply("docs_templates_read", &json!({"id":"memo"}))?, created);
     Ok(())
 }
+
+#[test]
+fn template_override_follows_the_reviewed_revision_and_resets_to_bundled_content() -> Result<()> {
+    let place = empty_repository("template-overrides")?;
+    let mut agent = Agent::at(&place)?;
+    let query = json!({"id":"note","compare":true});
+    let base = agent.reply("docs_templates_read", &query)?;
+    assert_eq!(base["origin"], "builtin");
+    let mut template = base["current"].clone();
+    template["description"] = json!("Record a project decision and its source.");
+    let edit = json!({"template":template,"revision":base["revision"]});
+    let saved = agent.reply("docs_templates_edit", &edit)?;
+    assert_eq!(saved["origin"], "override");
+    assert_eq!(saved["current"], template);
+    assert_eq!(saved["builtin"], base["current"]);
+    let (_, failed) = agent.call("docs_templates_edit", &edit)?;
+    assert!(failed);
+    agent.reply("docs_templates_delete", &json!({"id":"note","revision":saved["revision"]}))?;
+    assert_eq!(agent.reply("docs_templates_read", &query)?, base);
+    let (_, failed) =
+        agent.call("docs_templates_delete", &json!({"id":"note","revision":base["revision"]}))?;
+    assert!(failed);
+    Ok(())
+}

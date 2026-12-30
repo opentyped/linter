@@ -1,0 +1,26 @@
+description: Review project documents, cut repetition and verify the decisions and constraints that remain.
+stages:
+  - name: review
+    title: Review the documents
+    description: Find repeated or outdated text and list the decisions and exceptions to keep.
+    groups:
+      - name: audit
+        objective: Identify safe cuts and list the decisions and exceptions each revision must preserve.
+        tasks: [evaluate/documentation]
+        context: project
+  - name: edit
+    title: Revise the documents
+    description: Cut repetition, correct misleading advice and check that the links and examples still work.
+    groups:
+      - name: documents
+        objective: Correct stale or misleading project documents and check their links and examples.
+        tasks: [change/documentation]
+        context: project
+  - name: verify
+    title: Check the revisions
+    description: Check that the shorter text preserves the original decisions and count the words saved.
+    groups:
+      - name: meaning
+        objective: Recheck the saved revisions against the original decisions and measure the savings.
+        tasks: [evaluate/documentation]
+        context: project

@@ -72,7 +72,7 @@ pub enum Target {
 
 /// The table uses are kept in, and its columns.
 #[derive(Clone, Copy, Iden)]
-#[iden = "reference"]
+#[iden = "code_reference"]
 pub(crate) enum ReferenceColumn {
     Table,
     By,

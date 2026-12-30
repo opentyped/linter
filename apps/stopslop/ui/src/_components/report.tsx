@@ -23,10 +23,10 @@ export type Reports = { arch: Resource<Architecture>; problems: Resource<Problem
 
 export type Issue = { id: string; problem: Problem; paths?: string[] };
 
-// Template violations point at the project database, even when the same
-// document also has changed source files. They need a separate fix.
+// A template violation points to the document itself and needs a separate fix.
 function reviewDocument({ rule, line, document, path }: Problem) {
-  if (rule === 'docs' && line === null && path !== 'stopslop/stopslop.db') return document;
+  if (rule !== 'docs' || line !== null || !document) return;
+  if (path !== `.stopslop/documents/${document}.md`) return document;
 }
 
 // Keep links independent of report order and file revisions. Several checks
@@ -79,9 +79,7 @@ export function issueTitle({ problem, paths }: Issue) {
 
 export function issueSource({ problem, paths }: Issue) {
   if (paths)
-    return paths.length === 1
-      ? '1 file changed or deleted'
-      : `${paths.length} files changed or deleted`;
+    return paths.length === 1 ? '1 dependency changed' : `${paths.length} dependencies changed`;
   const { document, line, path } = problem;
   if (document && line === null) return document;
   if (path === '.') return 'Project root';
@@ -375,11 +373,7 @@ function SetupAction({ setup, refresh, refreshing, error }: SetupProps) {
     case 'terminal':
       return (
         <>
-          <p>
-            {setup.overwrite
-              ? 'A setup workflow is missing. Seeding restores it and overwrites bundled skills and tasks.'
-              : 'Run these commands from the project root to install the default workflows, skills, tasks and document templates.'}
-          </p>
+          <p>Run this command from the project root, then refresh setup.</p>
           <pre className="source">{setup.commands.join('\n')}</pre>
           <Choices>
             <Button variant="outlined" onClick={refresh} disabled={refreshing}>

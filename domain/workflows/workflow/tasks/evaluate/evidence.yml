@@ -1,7 +1,8 @@
+title: Verify suspected problems
 description: Try to disprove each suspected problem and identify the cause shared by its symptoms.
 when: Local reviews and dependency checks produced findings or gaps.
 skills: [process/review, process/testing, structure/removal]
-goal: |-
+instructions: |-
   1. Give a fresh reviewer the obligation and concrete case without the first reviewer's verdict. Check alternate paths, guards, generated origins, documented exceptions and actual runtime behavior.
   2. Reproduce in isolation or prove the effect from resolved source, constraints or a binding rule. Compare expected and actual results. When a design is disputed, name a realistic change that crosses an unrelated boundary. Reject preference alone.
   3. Check across packages for conflicting decisions and absent responsibilities. Merge symptoms only when the cause and remedy match. Distinguish a missing feature from an excluded one. Escalate conflicting requirements.
@@ -13,3 +14,29 @@ example: |-
   - **Input** `jobs/import.rs` sends a $60 refund against a $40 balance. `storage/refunds.sql` may reject it.
   - **Action** Run both entry points against disposable storage. Check the balance, ledger and caller response after each request.
   - **Result** Storage rejects both writes. The balance stays $40. Dismiss over-refunding. The importer reports success for the rejected row, violating its failure-reporting promise. Verify a fix by requiring one rejected row.
+outputs:
+  findings:
+    type: data
+    description: Challenges to each suspected cause, ranked by confirmed harm and separated from disproved or unresolved claims.
+    verify: [review]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [claims, gaps]
+      properties:
+        claims:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [obligation, trigger, consequence, support, counterevidence, verdict, repairs, verification]
+            properties:
+              obligation: {type: string, minLength: 1}
+              trigger: {type: string, minLength: 1}
+              consequence: {type: string, minLength: 1}
+              support: {type: array, items: {type: string, minLength: 1}}
+              counterevidence: {type: array, items: {type: string, minLength: 1}}
+              verdict: {type: string, enum: [confirmed, disproved, unresolved]}
+              repairs: {type: array, items: {type: string, minLength: 1}}
+              verification: {type: string, minLength: 1}
+        gaps: {type: array, items: {type: string, minLength: 1}}

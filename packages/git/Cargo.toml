@@ -1,0 +1,14 @@
+[package]
+name = "snapshots"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Private Git snapshots and detached workflow worktrees"
+
+[dependencies]
+anyhow.workspace = true
+git2.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

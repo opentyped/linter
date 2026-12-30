@@ -12,28 +12,26 @@ import Layers from '@mui/icons-material/LayersOutlined';
 import Menu from '@mui/icons-material/Menu';
 import HideList from '@mui/icons-material/MenuOpen';
 import Rules from '@mui/icons-material/Rule';
+import Logs from '@mui/icons-material/SubjectOutlined';
 import Templates from '@mui/icons-material/TextSnippetOutlined';
 import ShowList from '@mui/icons-material/ViewSidebarOutlined';
-import Button from '@mui/material/Button';
-import Drawer from '@mui/material/Drawer';
-import IconButton from '@mui/material/IconButton';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { Button, Drawer, IconButton, useMediaQuery } from '@mui/material';
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import { libraryId } from './_components/library';
 import type { View } from './_components/studio/library';
 import { annotationsPath, documentsPath, templatesPath } from './api/routes';
 import { toolGroups } from './api/tools';
 import { type ToolList, ToolNavigation } from './pages/tools/page';
-import { useRoute } from './route';
+import { libraryId, useRoute } from './route';
 
 const project = [
   ['/overview', 'Overview', GridView, 'overview'],
   ['/layers', 'Layers', Layers, 'layers'],
   ['/rules', 'Rules', Rules, 'rules'],
   ['/issues', 'Issues', Issues, 'issues'],
+  ['/logs', 'Logs', Logs, 'logs'],
 ] as const;
 
 const knowledge = [
@@ -189,8 +187,7 @@ const Viewport = styled.div`
   & :where(.sheet) a:hover {
     text-decoration: underline;
   }
-  & :where(.sheet) small,
-  & :where(.sheet) summary {
+  & :where(.sheet) :is(small, summary) {
     color: var(--soft);
     font-size: 12px;
     white-space: pre-wrap;
@@ -233,24 +230,26 @@ const Viewport = styled.div`
     border-bottom: 1px solid var(--line);
   }
   @media (max-width: 760px) {
-    & :where(.sheet) {
+    & :where(.sheet, .card) {
       padding: 12px;
-      gap: 12px;
     }
-    & :where(.card) {
-      padding: 12px;
+    & :where(.sheet) {
+      gap: 12px;
     }
   }
 `;
 
 export function Layout({ children, ...props }: LayoutProps) {
   const { page, title } = props;
-  const { session } = useRoute();
+  const { session, detail } = useRoute();
   const navigate = useNavigate();
-  const [collapsed, hide] = useState<string>();
-  const expanded = collapsed !== session;
+  const workflows = props.path === '/workflows';
+  const phone = useMediaQuery('(max-width: 760px)');
+  const key = workflows && phone ? session + '/' + detail : session;
+  const [list, setList] = useState<{ key: string; expanded: boolean }>();
+  const expanded = list?.key === key ? list.expanded : !(workflows && phone);
   const label = expanded ? 'Hide list' : 'Show list';
-  const toggle = page === 'docs' && (
+  const toggle = (page === 'docs' || workflows) && (
     <IconButton
       aria-label={label}
       title={label}
@@ -258,7 +257,7 @@ export function Layout({ children, ...props }: LayoutProps) {
       aria-expanded={expanded}
       aria-controls={libraryId}
       onClick={() => {
-        hide(expanded ? session : undefined);
+        setList({ key, expanded: !expanded });
       }}
     >
       {expanded ? <HideList fontSize="small" /> : <ShowList fontSize="small" />}
@@ -290,9 +289,8 @@ export function Layout({ children, ...props }: LayoutProps) {
 }
 
 function clickedLink(event: MouseEvent) {
-  const { metaKey, ctrlKey, shiftKey, altKey } = event;
-  if (event.defaultPrevented || event.button !== 0 || metaKey || ctrlKey || shiftKey || altKey)
-    return;
+  const { defaultPrevented, button, metaKey, ctrlKey, shiftKey, altKey } = event;
+  if (defaultPrevented || button !== 0 || metaKey || ctrlKey || shiftKey || altKey) return;
   if (event.target instanceof Element)
     return event.target.closest<HTMLAnchorElement>('a[href^="#/"]:not([target]):not([download])');
 }

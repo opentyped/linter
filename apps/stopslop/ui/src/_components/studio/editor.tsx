@@ -1,26 +1,28 @@
 import { Button } from '@mui/material';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useState } from 'react';
 
-import { trimWhitespace } from '@/_components/markdown/whitespace';
-
+import { Comparison } from './comparison';
+import { Contracts, contracts, outputIssue, outputRows } from './contracts';
+import { DialogButton } from './dialog-button';
 import { Fields } from './fields';
-import { Graph } from './graph';
 import {
   blank,
   type Catalog,
   type Document,
+  isTask,
   type Kind,
   nameLimit,
-  parallelTasks,
-  part,
+  originLabel,
+  originOf,
   records,
-  type Task,
+  type Stage,
   validId,
-  type Workflow,
 } from './model';
-import { Start } from './runs';
+import { RunRequest } from './revise';
+import { Sequence } from './sequence';
 import * as S from './styles';
-import { consolidation, needsDesigner, taskIssue } from './task';
+import { taskIssue } from './task';
+import { readableName, stageIssue, taskTitle } from './workflow';
 
 type Props = {
   catalog: Catalog;
@@ -28,143 +30,223 @@ type Props = {
   original?: Document;
   group: string;
   save: (value: Document) => void;
-  remove: (id: string) => void;
-  start: (request: string, mode: string) => void;
+  remove: () => void;
+  start: (id: number) => void;
   dirty: (changed: boolean) => void;
 };
 
-function stageIssue({ id, steps, description }: Workflow, tasks: Task[]) {
-  if (!steps.length || steps.some((step) => !step.tasks.length))
-    return 'Add at least one task per stage';
-  const names = steps.map((step) => step.name);
-  if (!names.every((name) => part.test(name)))
-    return 'Use lowercase stage names with digits, - or _';
-  if (new Set(names).size !== names.length) return 'Use unique stage names';
-  if (names.some((name) => name.length > nameLimit))
-    return `Use at most ${nameLimit} characters per stage name.`;
-  const eligible = new Set(parallelTasks(id, tasks).map((task) => task.id));
-  for (const step of steps) {
-    if (!step.parallel) continue;
-    const ordered = step.tasks.find((task) => !eligible.has(task));
-    if (ordered) return `Turn off parallel execution in ${step.name} or remove ${ordered}.`;
-  }
-  return trimWhitespace(description) ? '' : 'Add a workflow description.';
+function validate({ kind, original, catalog }: Props, value: Document) {
+  if (value.id.length > nameLimit) return `Use at most ${nameLimit} characters for the ID.`;
+  if (!validId(value.id, kind)) return 'Enter a valid name.';
+  if (!original && records(catalog, kind).some((item) => item.id === value.id))
+    return 'Name already in use.';
+  if (isTask(value)) return taskIssue(value);
+  if ('stages' in value) return stageIssue(value, catalog.tasks);
+  return value.body.trim() ? '' : 'Add skill instructions.';
 }
 
-function useDraft(base: Document, dirty: Props['dirty']) {
+function useDraft({ original, kind, group, dirty }: Props) {
+  const [base] = useState(() => original ?? blank(kind, group));
   const [value, set] = useState(base);
+  const initial = useMemo(() => outputRows(isTask(base) ? base.outputs : {}), [base]);
+  const [rows, update] = useState(initial);
   const [resetVersion, bump] = useState(0);
-  const changed = JSON.stringify(value) !== JSON.stringify(base);
-  const previous = useRef(false);
+  const changed =
+    JSON.stringify(value) !== JSON.stringify(base) ||
+    JSON.stringify(rows) !== JSON.stringify(initial);
   useLayoutEffect(() => {
-    if (previous.current !== changed) {
-      previous.current = changed;
-      dirty(changed);
-    }
-  }, [changed, dirty]);
+    dirty(changed);
+  }, [dirty, changed]);
 
   return {
     value,
+    rows,
+    update,
     changed,
     resetVersion,
+    document: isTask(value) ? { ...value, outputs: contracts(rows) } : value,
     reset: () => {
       set(base);
-      bump((version) => version + 1);
+      update(initial);
+      bump(resetVersion + 1);
     },
     change: (patch: Partial<Document>) => {
-      // Separate CodeMirror views can report changes in the same render batch.
       set((current) => ({ ...current, ...patch }));
     },
   };
 }
 
-function DeleteDefinition({ original, kind, remove }: Pick<Props, 'original' | 'kind' | 'remove'>) {
+type Draft = ReturnType<typeof useDraft>;
+
+const explanation = {
+  builtin: 'Bundled with Stopslop. Saving creates a full project override in .stopslop/.',
+  override: 'Replaces the entire built-in definition for this project. Reset removes the override.',
+  project: 'Available only in this project under .stopslop/.',
+};
+
+function heading(original: Document) {
+  if (isTask(original)) return taskTitle(original);
+  return 'stages' in original ? readableName(original.id) : original.id;
+}
+
+function Header({ props, draft, issue }: { props: Props; draft: Draft; issue: string }) {
+  const { original, catalog, kind, remove } = props;
+  const { changed, reset, document } = draft;
   const hint = useId();
-  if (!original) return null;
-  const reserved = kind === 'task' && original.id === consolidation;
+  const origin = original && originOf(catalog, kind, original.id);
   return (
     <>
-      {reserved && <small id={hint}>Required at the end of every stage</small>}
-      <Button
-        color="error"
-        disabled={reserved}
-        aria-describedby={reserved ? hint : undefined}
-        onClick={() => {
-          if (confirm('Delete ' + original.id + '?')) remove(original.id);
-        }}
-      >
-        Delete
-      </Button>
+      <S.Bar data-kind={kind}>
+        <S.Actions>
+          <h2 title={original?.id}>{original ? heading(original) : 'New ' + kind}</h2>
+          {original && isTask(original) && <S.Counts>{original.id}</S.Counts>}
+          {'stages' in document && (
+            <>
+              {origin && <S.Origin title={explanation[origin]}>{originLabel[origin]}</S.Origin>}
+              <WorkflowSize stages={document.stages} />
+            </>
+          )}
+        </S.Actions>
+        <S.Actions>
+          <OriginActions {...{ origin, draft, remove, kind }} />
+          {changed && <Button onClick={reset}>Discard edits</Button>}
+          <PrimaryAction {...{ props, draft, issue, hint, origin }} />
+        </S.Actions>
+      </S.Bar>
+      {origin && kind !== 'workflow' && (
+        <S.Hint>
+          <strong>{originLabel[origin]}</strong> · {explanation[origin]}
+        </S.Hint>
+      )}
+      <S.Hint id={hint} aria-live="polite">
+        {issue}
+      </S.Hint>
     </>
   );
 }
 
-export function Editor({ catalog, kind, original, group, save, remove, start, dirty }: Props) {
-  const { value, changed, change, reset, resetVersion } = useDraft(
-    original ?? blank(kind, group),
-    dirty,
-  );
-  const workflow = 'steps' in value;
-
-  function validate() {
-    if (value.id.length > nameLimit) return `Use at most ${nameLimit} characters for the ID.`;
-    if (!validId(value.id, kind)) return 'Enter a valid name';
-    if (!original && records(catalog, kind).some((item) => item.id === value.id))
-      return 'Name already in use';
-    if ('goal' in value) {
-      if (value.id === consolidation && value.delegate)
-        return 'Turn off delegation for the coordinator summary.';
-      return taskIssue(value);
-    }
-    return workflow ? stageIssue(value, catalog.tasks) : '';
-  }
-
-  const hint = useId();
-  const issue = validate();
-  const Container = workflow ? 'div' : S.Scroll;
+function PrimaryAction({
+  props,
+  draft,
+  issue,
+  hint,
+  origin,
+}: {
+  props: Props;
+  draft: Draft;
+  issue: string;
+  hint: string;
+  origin?: keyof typeof originLabel;
+}) {
+  const { kind, save, original, start } = props;
+  const { changed, document } = draft;
+  if (original && kind === 'workflow' && !changed && !issue)
+    return <RunRequest name={original.id} select={start} />;
   return (
-    <S.Editor>
-      <S.Bar>
-        <h2>{original?.id ?? 'New ' + kind}</h2>
-        <S.Actions>
-          <DeleteDefinition {...{ original, kind, remove }} />
-          {changed && <Button onClick={reset}>Reset</Button>}
-          <Button
-            variant="contained"
-            aria-describedby={issue ? hint : undefined}
-            disabled={!changed || !!issue}
-            onClick={() => {
-              save(
-                'goal' in value && needsDesigner(value.id) ? { ...value, delegate: true } : value,
-              );
-            }}
-          >
-            Save {kind}
-          </Button>
-        </S.Actions>
-      </S.Bar>
-      <S.Hint id={hint} aria-live="polite">
-        {issue}
-      </S.Hint>
-      <Container>
+    <Button
+      variant="contained"
+      aria-describedby={issue ? hint : undefined}
+      disabled={!changed || !!issue}
+      onClick={() => {
+        save(document);
+      }}
+    >
+      {origin === 'builtin' ? 'Save override' : 'Save ' + kind}
+    </Button>
+  );
+}
+
+function WorkflowSize({ stages }: { stages: Stage[] }) {
+  const groups = stages.flatMap((s) => s.groups);
+  const tasks = groups.reduce((sum, g) => sum + g.tasks.length, 0);
+  return (
+    <S.Counts>
+      {stages.length} {stages.length === 1 ? 'stage' : 'stages'} · {groups.length}{' '}
+      {groups.length === 1 ? 'group' : 'groups'} · {tasks} {tasks === 1 ? 'task' : 'tasks'}
+    </S.Counts>
+  );
+}
+
+export function Editor(props: Props) {
+  const { catalog, kind, original } = props;
+  const draft = useDraft(props);
+  const { value, change, resetVersion, rows, update } = draft;
+  const issue = validate(props, value) || (isTask(value) ? outputIssue(rows) : '');
+  const Container = 'stages' in value ? 'div' : S.Scroll;
+  return (
+    <S.Editor aria-label={kind === 'workflow' ? 'Workflow diagram' : undefined}>
+      <Header {...{ props, draft, issue }} />
+      <Container key={`fields-${resetVersion}`}>
         <Fields {...{ kind, value, change, catalog, resetVersion }} existing={!!original} />
+        {isTask(value) && (
+          <S.Fields data-kind="task">
+            <Contracts rows={rows} change={update} />
+          </S.Fields>
+        )}
       </Container>
-      {workflow && (
-        <>
-          <Graph
-            workflow={value}
-            tasks={catalog.tasks}
-            change={(steps) => {
-              change({ steps });
-            }}
-          />
-          {original && !changed && !issue ? (
-            <Start name={value.id} start={start} />
-          ) : (
-            <S.Hint>Save the workflow to start a run.</S.Hint>
-          )}
-        </>
+      {'stages' in value && (
+        <Sequence
+          key={resetVersion}
+          workflow={value}
+          tasks={catalog.tasks}
+          creating={!original}
+          change={(stages) => {
+            change({ stages });
+          }}
+        />
       )}
     </S.Editor>
+  );
+}
+
+function OriginActions({
+  origin,
+  draft,
+  remove,
+  kind,
+}: {
+  origin?: keyof typeof originLabel;
+  draft: Draft;
+  remove: () => void;
+  kind: Kind;
+}) {
+  const { changed, document } = draft;
+  const override = origin === 'override';
+  const action = override ? 'Reset to built-in' : 'Delete';
+  return (
+    <>
+      {(override || (origin === 'builtin' && changed)) && (
+        <DialogButton
+          label="Compare with built-in"
+          disabled={isTask(document) && !!outputIssue(draft.rows)}
+        >
+          {(close) => (
+            <Comparison
+              kind={kind}
+              id={document.id}
+              draft={changed ? document : undefined}
+              close={close}
+            />
+          )}
+        </DialogButton>
+      )}
+      {(origin === 'project' || override) && (
+        <Button
+          color="error"
+          onClick={() => {
+            if (
+              confirm(
+                override
+                  ? 'Remove the full project override and restore the built-in definition?'
+                  : 'Delete ' + document.id + '?',
+              )
+            )
+              remove();
+          }}
+        >
+          {action}
+        </Button>
+      )}
+    </>
   );
 }

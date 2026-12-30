@@ -1,0 +1,44 @@
+---
+template: concepts
+directory: domain/indexing/crates/index
+dependencies:
+  directories:
+  - domain/indexing/crates/index
+reviewed:
+  domain/indexing/crates/index: 54785cfa3094fda3
+---
+# Code search and navigation
+
+## Entities
+
+| Entity | Definition | Parts |
+| --- | --- | --- |
+| `Storage` | The project or cache directory holding the index. | — |
+| `Identity` | The open database’s filesystem identity. | — |
+| `Embeddings` | The local encoder shared by code, catalog, document and annotation search. | — |
+| `Inputs` | A working tree inventory with model availability and fingerprint. | — |
+| `Index` | A project’s searchable snapshot and database connection. | `Storage`, `Identity`, `Embeddings` |
+| `Navigator` | A handle to the last index opened for navigation. | `Index` |
+| `Watcher` | An index and its source of file changes, either native events or polling. | `Index` |
+| `Navigation` | A paged request with root-relative targets. | — |
+| `Item` | One target with a role and optional source. | — |
+| `Group` | Navigation items for one path. | `Item` |
+| `CodePage` | Path groups with an optional continuation and notice. | `Group` |
+| `Query` | A command-line request with caller-relative paths. | — |
+| `Declaration` | A location and one-line signature. | — |
+| `Declarations` | Declaration summaries with a truncation flag. | `Declaration` |
+| `Caller` | A use site and its enclosing declaration’s target. | — |
+| `Callee` | A resolved declaration, package or library root. | — |
+| `Suite` | An affected test file. | — |
+| `Consumers<Caller>` | Call sites grouped by certainty. | `Caller` |
+| `Consumers<Suite>` | Test files grouped by certainty. | `Suite` |
+| `Detail` | A selection with source revision, notes and dependencies. | `Declaration`, `Consumers<Caller>`, `Callee` |
+| `Code` | An explored body or the reason for omission. | — |
+| `Piece` | An explored declaration with notes and use counts. | `Declaration`, `Code` |
+| `File` | One file’s matches in source order. | `Piece` |
+| `Reference` | A link between explored declarations. | — |
+| `Exploration` | Ranked files and links between matches. | `File`, `Reference` |
+| `Dependent` | A downstream declaration at minimum distance. | `Declaration` |
+| `Impact` | Confirmed dependents and possible direct callers. | `Dependent`, `Caller` |
+| `Status` | Index coverage and semantic search availability. | — |
+| `SearchResult` | The answer to a command-line query. | `Declarations`, `Detail`, `Exploration`, `Consumers<Caller>`, `Consumers<Suite>`, `Callee`, `Impact`, `Status` |

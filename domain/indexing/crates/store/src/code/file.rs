@@ -25,7 +25,7 @@ impl File {
 
 /// The table files are kept in, and its columns.
 #[derive(Clone, Copy, Iden)]
-#[iden = "file"]
+#[iden = "code_file"]
 pub(crate) enum FileColumn {
     Table,
     /// What the declarations of the file name it by.

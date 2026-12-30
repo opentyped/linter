@@ -6,8 +6,7 @@ import * as vs from 'vscode';
 import { Stopslop } from './cli';
 import type { Entry, UnscopedNote } from './model';
 
-const databasePath = join('stopslop', 'stopslop.db');
-const projectMarkers = ['.git', databasePath, join('stopslop', 'stopslop.spec')];
+const projectMarkers = ['.git', '.stopslop'];
 
 export function setting<T>(uri: vs.Uri, key: string): T {
   return vs.workspace.getConfiguration('stopslop', uri).get<T>(key)!;
@@ -78,14 +77,14 @@ export class Project {
   }
 
   get initialized() {
-    return existsSync(join(this.root, databasePath));
+    return existsSync(join(this.root, '.stopslop'));
   }
 
   async initialize() {
     if (this.initialized) return true;
     const button = 'Initialize Stopslop';
     const action = await vs.window.showInformationMessage(
-      'Create the Stopslop database in ' + basename(this.root) + ' and ignore it in Git?',
+      'Create .stopslop in ' + basename(this.root) + ' for shared annotations and project rules?',
       { modal: true, detail: this.root },
       button,
     );

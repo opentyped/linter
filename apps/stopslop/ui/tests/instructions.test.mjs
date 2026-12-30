@@ -1,63 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { after, test } from 'node:test';
-import { Window } from 'happy-dom';
-import { act, createElement } from 'react';
-import { createServer } from 'vite';
+import { test } from 'node:test';
+import { act } from 'react';
+import { api, button, change, click, field, setup, studio, until } from './studio.mjs';
 
-const window = new Window({ url: 'http://localhost/#/workflows/packages' });
-const { document } = window;
-Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
-for (const key of [
-  'Node',
-  'HTMLElement',
-  'getComputedStyle',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-])
-  globalThis[key] = window[key];
-Object.defineProperty(globalThis, 'navigator', { value: window.navigator });
-globalThis.Request = class extends Request {
-  constructor(input, options) {
-    super(typeof input === 'string' ? new URL(input, window.location.href) : input, options);
-  }
-};
-let respond;
-globalThis.fetch = (request) => respond(request);
+const renderComponent = await setup();
 
-// HappyDOM has no layout. React Flow keeps nodes hidden until it measures them.
-for (const [key, size] of Object.entries({ offsetWidth: 274, offsetHeight: 240 })) {
-  const { get } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
-  Object.defineProperty(HTMLElement.prototype, key, {
-    get() {
-      return this.matches('.react-flow, .react-flow__renderer, .react-flow__node')
-        ? size
-        : get.call(this);
-    },
-  });
-}
-globalThis.ResizeObserver = class extends window.ResizeObserver {
-  constructor(callback) {
-    super(callback);
-    this.callback = callback;
-  }
-  observe(target) {
-    if (target.matches('.react-flow__node')) queueMicrotask(() => this.callback([{ target }]));
-  }
-};
-
-const { createRoot } = await import('react-dom/client');
-const vite = await createServer({
-  configFile: false,
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-  resolve: { alias: { '@': process.cwd() + '/src' } },
-});
-after(async () => {
-  await vite.close();
-  await window.happyDOM.close();
-});
-const css = await vite.ssrLoadModule('@xyflow/react/dist/style.css?inline');
-document.head.appendChild(document.createElement('style')).textContent = css.default;
+const vite = await studio();
 const { Studio } = await vite.ssrLoadModule('/src/_components/studio/index.tsx');
 
 // Both bundled skills store the complete Markdown in a literal body block.
@@ -70,10 +19,17 @@ const lessons = ['structure/packages', 'process/review'].map((id) => {
 });
 const review = {
   id: 'evaluate/generality',
+  title: 'Find reusable behavior',
   description: 'Find reusable behavior.',
-  delegate: true,
+  outputs: {
+    callers: {
+      type: 'data',
+      description: 'Caller locations',
+      schema: { type: 'array', items: { type: 'string' } },
+    },
+  },
   when: 'Reviewing a package.',
-  goal: 'Trace actual callers.',
+  instructions: 'Trace actual callers.',
   done: '- **Deliverable** A caller map.\n- **Check** Every caller has a file and line.',
   example:
     '- **Input** `src/line.ts` exports read.\n- **Action** Trace reads from the editor.\n- **Result** Only `src/editor.ts:24` calls read.',
@@ -81,105 +37,211 @@ const review = {
 };
 const design = {
   id: 'design/extraction',
+  title: 'Plan an extraction',
   description: 'Plan extraction.',
-  delegate: false,
+  outputs: { plan: { type: 'data', description: 'Destination', schema: { type: 'string' } } },
   when: 'Candidates exist.',
-  goal: 'Compare destinations.',
-  done: 'Moves are justified.',
+  instructions: 'Compare destinations.',
+  done: '- **Deliverable** A destination.\n- **Check** Justify the move.',
+  example:
+    '- **Input** `src/editor.ts` owns the only caller.\n- **Action** Compare usage.\n- **Result** Keep the helper local.',
   skills: [],
 };
-const steps = [
-  { name: 'scope', tasks: ['describe/scope'] },
-  { name: 'review', tasks: [review.id, design.id, review.id] },
-  { name: 'evidence', tasks: ['change/annotations'] },
+const coordinator = {
+  ...design,
+  id: 'evaluate/consolidation',
+  title: 'Review group results',
+  description: 'Review all group results.',
+  instructions: 'Account for each candidate and choose a destination.',
+  outputs: {
+    handoff: {
+      type: 'data',
+      description: 'Reconciled result',
+      schema: { type: 'object', required: ['decision', 'action', 'next'] },
+    },
+  },
+};
+const evidence = {
+  ...review,
+  id: 'change/annotations',
+  title: 'Record findings',
+  outputs: { findings: { type: 'annotations', description: 'Locations to revisit' } },
+};
+const callers = {
+  name: 'callers',
+  objective: 'Find every caller.',
+  context: 'project',
+  tasks: [review.id],
+  scope: ['src/**'],
+};
+const moves = {
+  name: 'moves',
+  objective: 'Check destinations independently.',
+  context: 'project',
+  tasks: [{ task: review.id, as: 'first' }, design.id, { task: review.id, as: 'second' }],
+  publish: ['first.callers', 'design/extraction.plan', 'second.callers'],
+};
+const stages = [
+  {
+    name: 'scope',
+    groups: [{ name: 'moves', objective: 'Identify packages.', tasks: [design.id] }],
+  },
+  {
+    name: 'review',
+    title: 'Compare approaches',
+    consolidation: 'compare',
+    groups: [callers, moves],
+  },
+  {
+    name: 'evidence',
+    groups: [{ name: 'record', objective: 'Record the findings.', tasks: [evidence.id] }],
+  },
 ];
-const workflow = { id: 'packages', description: 'Review a directory.', steps };
+const workflow = { id: 'package-review', description: 'Review a directory.', stages };
 const catalog = {
   workflows: [workflow],
-  tasks: [
-    review,
-    design,
-    { ...design, id: 'describe/scope' },
-    { ...design, id: 'change/annotations' },
-  ],
+  tasks: [review, design, coordinator, evidence],
   skills: lessons.map(({ id }) => ({ id, body: 'Old catalog text' })),
+  origins: { 'workflow/package-review': 'project' },
 };
-const scope = 'Only change/ tasks may edit project files.';
+const scope = workflow.description + ' · full';
 
-function preview(tasks = [review, design, review]) {
-  const assignments = tasks.map((task, i) => ({
-    action: task.delegate ? 'Delegate to a fresh reader.' : 'Handle this assignment yourself.',
-    item: {
-      position: i + 2,
-      stage: 'review',
-      task,
-      lessons: task.skills.length ? lessons : [],
-      status: 'pending',
-      operation: null,
-      note: '',
-    },
-  }));
-  return Response.json({ scope, assignments });
+function preview(stage) {
+  const assignments = stage.groups.flatMap((group) =>
+    group.tasks.map((ref, i) => {
+      const task = catalog.tasks.find((t) => t.id === (ref.task ?? ref));
+      return {
+        group: group.name,
+        objective: group.objective,
+        position: i + 1,
+        task,
+        lessons: task.skills.length ? lessons : [],
+      };
+    }),
+  );
+  assignments.push({
+    group: 'coordinator',
+    objective: 'Review the contributions and settle the stage.',
+    position: 1,
+    task: coordinator,
+    lessons: [],
+  });
+  return { scope, assignments };
 }
 
 const find = (selector) => document.querySelector(selector);
-const button = (name) =>
-  [...document.querySelectorAll('button')].find(
-    (b) => b.textContent === name || b.getAttribute('aria-label') === name,
-  );
-const click = (target) =>
-  act(async () => (typeof target === 'string' ? button(target) : target).click());
-const tasks = () => [...document.querySelectorAll('nav[aria-label="Stage tasks"] button')];
+const diagram = () => find('[aria-label="Workflow diagram"]');
+const inspector = () => find('[aria-label="Stage editor"]');
+const inEditor = (name) => click(button(name, inspector()));
+const inDialog = (name) => click(button(name, find('dialog[open]')));
+const tasks = () => [...document.querySelectorAll('dialog nav[aria-label="Stage tasks"] button')];
 const selected = () => tasks().findIndex((b) => b.getAttribute('aria-pressed') === 'true');
-const stage = 'View instructions for stage 2 review';
 const post = (workflow, stage = 'review', mode = 'full') => [
   'POST',
   '/api/workflow-previews',
   { workflow, stage, mode },
 ];
 
-function change(input, value, event = 'input') {
-  return act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
-    input.dispatchEvent(new window.Event(event, { bubbles: true }));
-  });
+function control(label) {
+  const matches = diagram().querySelectorAll(`button[aria-label="${label}"]`);
+  assert.equal(matches.length, 1, label);
+  return matches[0];
 }
 
-async function until(check) {
-  for (let i = 0; i < 100 && !check(); i++)
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-  assert.ok(check(), document.body.textContent.slice(-350));
+async function previewStage(name) {
+  const stage = stages.find((stage) => stage.name === name);
+  await click(control('Edit stage ' + name));
+  assert.equal(field('Stage ID').value, name);
+  assert.equal(field('Group name').value, stage.groups[0].name);
+  await inEditor('Preview instructions');
 }
 
 async function mount(t, ...responses) {
-  const requests = [];
-  respond = async (request) => {
-    const path = new URL(request.url).pathname;
-    if (path === '/api/catalog' && request.method === 'GET') return Response.json(catalog);
-    requests.push([request.method, path, request.body && (await request.json())]);
-    return responses.shift() ?? preview();
-  };
-  const root = createRoot(document.body);
-  t.after(() => act(async () => root.unmount()));
-  await act(async () => root.render(createElement(Studio, { views: ['workflow'] })));
-  await until(() => button(stage)?.closest('.react-flow__node').style.visibility === 'visible');
+  const requests = api(t, (path, body, method) => {
+    if (path === '/api/catalog' && method === 'GET') return catalog;
+    if (path === '/api/workflow-previews')
+      return responses.shift() ?? preview(body.workflow.stages.find((s) => s.name === body.stage));
+  });
+  const render = renderComponent(t, Studio);
+  await render({ views: ['workflow'] });
+  await until(() => button('Edit stage review'));
+  assert.deepEqual(requests.shift(), ['GET', '/api/catalog', null]);
   assert.deepEqual(requests, []);
   return requests;
 }
 
+test('direct previews distinguish groups with the same name across stages while editing', async (t) => {
+  const requests = await mount(t);
+  assert.equal(inspector(), null);
+  assert.ok(button('Start run', diagram()));
+  for (const stage of stages) await click(control('Outputs of ' + stage.name));
+  assert.match(diagram().textContent, /Run result/);
+  for (const label of [
+    'Add stage',
+    'Edit stage scope',
+    'Edit group moves in scope',
+    'Preview Plan an extraction in moves of scope',
+    'Preview coordinator for scope',
+    'Edit stage review',
+    'Edit group callers in review',
+    'Preview Find reusable behavior in callers of review',
+    'Edit group moves in review',
+    'Preview first in moves of review',
+    'Preview Plan an extraction in moves of review',
+    'Preview second in moves of review',
+    'Preview coordinator for review',
+    'Edit stage evidence',
+    'Edit group record in evidence',
+    'Preview Record findings in record of evidence',
+    'Preview coordinator for evidence',
+  ]) {
+    assert.equal(control(label).disabled, false, label);
+  }
+
+  await click(control('Preview second in moves of review'));
+  await until(() => find('dialog h1'));
+  assert.equal(selected(), 3);
+  assert.equal(find('dialog h1').textContent, review.title);
+  assert.match(find('dialog').textContent, /4 of 5 · Moves/);
+  await inDialog('Close instructions');
+  assert.equal(inspector(), null);
+
+  await click(control('Edit group moves in review'));
+  assert.equal(field('Objective').value, moves.objective);
+  const objective = 'Check moves against the caller map.';
+  await change(field('Objective'), objective);
+  await inEditor('Close stage editor');
+  assert.equal(inspector(), null);
+  assert.ok(!button('Start run'));
+
+  await click(control('Edit group moves in scope'));
+  assert.equal(field('Objective').value, stages[0].groups[0].objective);
+  await inEditor('Close stage editor');
+  await click(control('Preview Plan an extraction in moves of review'));
+  await until(() => find('dialog h1'));
+  assert.equal(selected(), 2);
+  assert.equal(find('dialog h1').textContent, design.title);
+  assert.ok(find('dialog').textContent.includes(objective));
+  await inDialog('Close instructions');
+  await click(control('Edit group moves in review'));
+  assert.equal(field('Objective').value, objective);
+  assert.equal(button('Save workflow').disabled, false);
+  const edited = { ...stages[1], groups: [callers, { ...moves, objective }] };
+  const draft = { ...workflow, stages: stages.with(1, edited) };
+  assert.deepEqual(requests, [post(workflow), post(draft)]);
+});
+
 test('stage opens the first assignment with rendered lessons and copies its exact Markdown', async (t) => {
   const requests = await mount(t);
-  const input = document.querySelectorAll('textarea:not([aria-hidden])')[1];
-  await change(input, 'Inspect src/io');
-  await click(stage);
+  await previewStage('review');
   await until(() => find('dialog ol li strong'));
   const dialog = find('dialog[open]');
   assert.equal(
     document.getElementById(dialog.getAttribute('aria-labelledby')).textContent,
-    'Stage 2 · review',
+    'Stage 2 · Compare approaches',
   );
   assert.equal(selected(), 0);
-  assert.equal(find('dialog h1').textContent, review.id);
+  assert.equal(find('dialog h1').textContent, review.title);
   assert.deepEqual(
     [...dialog.querySelectorAll('h3')].map((h) => h.textContent),
     review.skills,
@@ -188,87 +250,103 @@ test('stage opens the first assignment with rendered lessons and copies its exac
   assert.equal(find('dialog ol li strong').textContent, firstRule);
   assert.match(dialog.textContent, /Worked example/);
   assert.match(dialog.textContent, /Only src\/editor\.ts:24 calls read/);
-  await click('Copy Markdown');
+  await inDialog('Copy Markdown');
   assert.equal(find('dialog [role=status]').textContent, 'Copied');
-  await click('Markdown');
+  await inDialog('Markdown');
   assert.equal(find('dialog h1'), null);
   const raw = find('dialog pre').textContent;
-  assert.ok(raw.startsWith('# ' + review.id));
+  assert.ok(raw.startsWith('# ' + review.title) && raw.includes(review.id));
   assert.equal(await navigator.clipboard.readText(), raw);
   for (const text of [
-    'Stage review · Task 2 · Delegate',
+    'Callers · Task 1',
     review.description,
-    'Inspect src/io',
-    'Delegate to a fresh reader.',
+    callers.objective,
+    '## Outputs',
+    JSON.stringify(review.outputs, null, 2),
     scope,
     review.when,
-    review.goal,
+    review.instructions,
     review.done,
     '## Worked example',
     review.example,
     ...lessons.map((lesson) => lesson.body),
   ])
     assert.ok(raw.includes(text), text);
-  assert.ok(!raw.includes(design.goal) && !raw.includes('Old catalog text'));
-  await click('Preview');
+  assert.ok(!raw.includes(design.instructions) && !raw.includes('Old catalog text'));
+  await inDialog('Preview');
   assert.ok(find('dialog ol li strong'));
-  await click(tasks()[1]);
-  assert.equal(selected(), 1);
-  assert.equal(find('dialog h1').textContent, design.id);
-  assert.match(dialog.textContent, /Handle this assignment yourself/);
-  assert.ok(dialog.textContent.includes(design.goal));
-  assert.equal(find('dialog ol li strong'), null);
-  assert.doesNotMatch(
-    dialog.textContent,
-    /Copied|Worked example|Only src\/editor\.ts:24 calls read/,
+  assert.deepEqual(
+    tasks().map((b) => b.querySelector('small').textContent),
+    ['Callers · 1', 'Moves · 1', 'Moves · 2', 'Moves · 3', 'Coordinator · 1'],
   );
-  await click('Copy Markdown');
-  assert.ok((await navigator.clipboard.readText()).includes(design.goal));
-  assert.ok((await navigator.clipboard.readText()).includes('Stage review · Task 3 · Coordinator'));
-  await click('Close instructions');
+  await click(tasks()[2]);
+  assert.equal(selected(), 2);
+  assert.equal(find('dialog h1').textContent, design.title);
+  assert.ok(dialog.textContent.includes(moves.objective));
+  assert.ok(dialog.textContent.includes(design.instructions));
+  assert.equal(find('dialog ol li strong'), null);
+  assert.doesNotMatch(dialog.textContent, /Copied|Only src\/editor\.ts:24 calls read/);
+  await inDialog('Copy Markdown');
+  assert.ok((await navigator.clipboard.readText()).includes(design.instructions));
+  assert.ok((await navigator.clipboard.readText()).includes('Moves · Task 2'));
+  await inDialog('Close instructions');
   assert.equal(find('dialog'), null);
-  assert.equal(input.value, 'Inspect src/io');
-  assert.ok(button('Save workflow').disabled);
+  assert.ok(button('Start run'));
+  assert.equal(button('Save workflow'), undefined);
   assert.deepEqual(requests, [post(workflow)]);
 });
 
-test('an approval step identifies the human decision in the UI and the copied instructions', async (t) => {
-  const data = await preview([design]).json();
-  data.assignments[0].item.operation = 'approval';
-  data.assignments[0].item.task.id = 'design/approval';
-  data.assignments[0].action = 'Stop. A person must approve in the UI or CLI.';
-  await mount(t, Response.json(data));
-  await click(stage);
+test('the automatic coordinator opens after the last group with its own output contract', async (t) => {
+  const requests = await mount(t);
+  await click(control('Outputs of review'));
+  await click(control('Preview coordinator for review'));
   await until(() => find('dialog h1'));
-  assert.match(find('dialog').textContent, /1 of 1 · Human approval/);
-  await click('Copy Markdown');
-  assert.match(await navigator.clipboard.readText(), /Stage review · Task 2 · Human approval/);
+  assert.equal(selected(), 4);
+  assert.equal(find('dialog h1').textContent, coordinator.title);
+  assert.match(find('dialog').textContent, /5 of 5 · Coordinator/);
+  await inDialog('Copy Markdown');
+  const raw = await navigator.clipboard.readText();
+  assert.ok(raw.includes(coordinator.instructions));
+  assert.ok(raw.includes(JSON.stringify(coordinator.outputs, null, 2)));
+  assert.ok(!raw.includes(review.instructions));
+  assert.deepEqual(requests, [post(workflow)]);
 });
 
-test('task rows open the selected occurrence and preserve the draft order without saving', async (t) => {
-  const requests = await mount(t, preview(), preview(), preview([design, review, review]));
-  for (const index of [1, 2]) {
-    const id = steps[1].tasks[index];
-    await click('View instructions for ' + id + ' (task ' + (index + 1) + ')');
-    await until(() => find('dialog h1'));
-    assert.equal(selected(), index);
-    assert.ok(tasks()[index].textContent.includes('Task ' + (index + 2)));
-    assert.ok(tasks()[index].textContent.includes(id));
-    assert.equal(find('dialog h1').textContent, id);
-    await click('Close instructions');
-  }
-  await click(find('[title="Move earlier: design/extraction"]'));
-  assert.equal(find('dialog'), null);
-  await click(stage);
-  await until(() => find('dialog h1'));
-  assert.equal(find('dialog h1').textContent, design.id);
-  await click('Close instructions');
-  assert.ok(!button('Save workflow').disabled);
-  assert.ok(button('View instructions for design/extraction (task 1)'));
-  const draft = {
-    ...workflow,
-    steps: steps.with(1, { name: 'review', tasks: [design.id, review.id, review.id] }),
+test('preview follows repeated tasks across groups, moves and alias changes without saving', async (t) => {
+  const edited = {
+    ...moves,
+    tasks: [design.id, moves.tasks[0], { task: review.id, as: 'final' }],
+    publish: ['first.callers', 'design/extraction.plan', 'final.callers'],
   };
+  const draftStage = { ...stages[1], groups: [callers, edited] };
+  const draft = { ...workflow, stages: stages.with(1, draftStage) };
+  const requests = await mount(t);
+  await click(control('Edit group moves in review'));
+  assert.equal(field('Objective').value, moves.objective);
+  const rows = () => inspector().querySelectorAll('button[title="Preview instructions"]');
+  for (const index of [0, 2]) {
+    await click(rows()[index]);
+    await until(() => find('dialog h1'));
+    assert.equal(selected(), index + 1);
+    assert.equal(tasks()[index + 1].querySelector('small').textContent, 'Moves · ' + (index + 1));
+    assert.equal(find('dialog h1').textContent, review.title);
+    await inDialog('Close instructions');
+  }
+  await inEditor('Move earlier design/extraction');
+  const alias = field('Alias', 2);
+  await act(async () => alias.focus());
+  await change(alias, 'first');
+  assert.match(document.body.textContent, /distinct aliases/);
+  assert.ok(button('Save workflow').disabled);
+  await change(alias, 'final');
+  await act(async () => alias.blur());
+  assert.equal(button('Save workflow').disabled, false);
+  assert.ok(!button('Start run'));
+  await click(rows()[0]);
+  await until(() => find('dialog h1'));
+  assert.equal(selected(), 1);
+  assert.equal(find('dialog h1').textContent, design.title);
+  await inDialog('Close instructions');
   assert.deepEqual(requests, [post(workflow), post(workflow), post(draft)]);
 });
 
@@ -277,27 +355,28 @@ test('clipboard refusal keeps the selected Markdown available for manual copying
   t.mock.method(navigator.clipboard, 'writeText', async () => {
     throw new Error('Denied');
   });
-  await click('View instructions for evaluate/generality (task 1)');
+  await click(control('Preview Find reusable behavior in callers of review'));
   await until(() => find('dialog h1'));
   assert.equal(selected(), 0);
-  await click('Copy Markdown');
+  await inDialog('Copy Markdown');
   assert.match(find('dialog [role=status]').textContent, /Select the Markdown manually/);
-  await click('Markdown');
-  assert.ok(find('dialog pre').textContent.includes(review.goal));
+  await inDialog('Markdown');
+  assert.ok(find('dialog pre').textContent.includes(review.instructions));
   assert.deepEqual(requests, [post(workflow)]);
 });
 
 test('closing a loading stage prevents a late response from replacing the next preview', async (t) => {
   const pending = Promise.withResolvers();
   const requests = await mount(t, pending.promise);
-  await click('View instructions for stage 3 evidence');
+  await previewStage('evidence');
   await until(() => requests.length === 1);
   assert.match(find('dialog [role=status]').textContent, /Loading instructions/);
-  await click('Close instructions');
-  await click(stage);
+  await inDialog('Close instructions');
+  await inEditor('Close stage editor');
+  await previewStage('review');
   await until(() => find('dialog h1'));
-  await act(async () => pending.resolve(preview([])));
-  assert.equal(find('dialog h1').textContent, review.id);
+  await act(async () => pending.resolve(preview(stages[2])));
+  assert.equal(find('dialog h1').textContent, review.title);
   assert.deepEqual(requests, [post(workflow, 'evidence'), post(workflow)]);
 });
 
@@ -306,17 +385,111 @@ test('retry keeps the chosen mode and distinguishes an excluded stage from an er
     { kind: 'failed_precondition', message: 'Missing task' },
     { status: 400 },
   );
-  const requests = await mount(t, failure, preview([]));
-  await change(find('input[aria-hidden=true]'), 'plan', 'change');
-  await click('View instructions for stage 3 evidence');
+  const excluded = { scope: 'Stage excluded from plan mode.', assignments: [] };
+  const requests = await mount(t, preview(stages[2]), failure, excluded);
+  await previewStage('evidence');
+  await until(() => find('dialog h1'));
+  assert.equal(find('dialog h1').textContent, evidence.title);
+  await change(find('select[aria-label="Preview mode"]'), 'plan', 'change');
   await until(() => button('Retry'));
   assert.match(find('dialog [role=alert]').textContent, /Missing task/);
-  await click('Retry');
-  await until(() =>
-    find('dialog')?.textContent.includes('No tasks in this stage run in plan mode.'),
-  );
+  assert.equal(button('Copy Markdown'), undefined);
+  await inDialog('Retry');
+  await until(() => find('dialog [role=status]')?.textContent === excluded.scope);
   assert.equal(find('dialog [role=alert]'), null);
   assert.equal(button('Copy Markdown'), undefined);
   const expected = post(workflow, 'evidence', 'plan');
-  assert.deepEqual(requests, [expected, expected]);
+  assert.deepEqual(requests, [post(workflow, 'evidence'), expected, expected]);
+});
+
+test('a custom approval is labeled for the owner and cannot share its stage with another task', async (t) => {
+  const approval = {
+    ...design,
+    id: 'ui/consent',
+    description: 'Require owner consent.',
+    outputs: {
+      consent: {
+        type: 'data',
+        description: 'Reviewed proposal',
+        schema: { type: 'object', required: ['digest'] },
+        verify: ['approval'],
+      },
+    },
+  };
+  const decision = {
+    name: 'decision',
+    groups: [
+      {
+        name: 'owner',
+        objective: 'Review the selected design.',
+        tasks: [{ task: approval.id, as: 'consent' }],
+      },
+    ],
+  };
+  let current = { ...workflow, stages: [stages[0], decision] };
+  const writes = [];
+  api(t, (path, body, method) => {
+    if (path === '/api/catalog' && method === 'GET')
+      return { ...catalog, workflows: [current], tasks: [...catalog.tasks, approval] };
+    if (path === '/api/workflow-previews')
+      return {
+        scope,
+        assignments: [
+          {
+            group: 'owner',
+            objective: decision.groups[0].objective,
+            position: 1,
+            task: approval,
+            lessons: [],
+          },
+          {
+            group: 'coordinator',
+            objective: 'Confirm consent.',
+            position: 1,
+            task: coordinator,
+            lessons: [],
+          },
+        ],
+      };
+    if (path === '/api/catalog/workflow/package-review' && method === 'PUT') {
+      writes.push(body);
+      current = body;
+      return current;
+    }
+  });
+  await renderComponent(t, Studio)({ views: ['workflow'] });
+  await until(() => button('Edit stage decision'));
+  await click(control('Edit stage decision'));
+  assert.ok(button('Start run'));
+  const objective = 'Check the exact proposal before accepting it.';
+  await change(field('Objective'), objective);
+  const input = field('Add task');
+  await act(async () => input.focus());
+  await change(input, review.id);
+  await until(() => find('[role=option]'));
+  await click(find('[role=option]'));
+  assert.ok(button('Remove ' + review.id, inspector()));
+  assert.match(document.body.textContent, /Put approval in its own stage/);
+  assert.ok(button('Save workflow').disabled);
+  assert.deepEqual(writes, []);
+  assert.equal(field('Objective').value, objective);
+  assert.ok(!button('Start run'));
+  await inEditor('Remove ' + review.id);
+  assert.equal(button('Save workflow').disabled, false);
+  await click('Save workflow');
+  await until(() => button('Start run'));
+  assert.deepEqual(writes, [
+    {
+      ...workflow,
+      stages: [stages[0], { ...decision, groups: [{ ...decision.groups[0], objective }] }],
+    },
+  ]);
+  await click(control('Preview consent in owner of decision'));
+  await until(() => find('dialog h1'));
+  assert.ok(find('[aria-label="Owner approval"]'));
+  await inDialog('Copy Markdown');
+  assert.match(await navigator.clipboard.readText(), /Only the owner can approve/);
+  await click(tasks()[1]);
+  assert.ok(find('[aria-label="Agent instructions"]'));
+  assert.doesNotMatch(find('dialog').textContent, /Only the owner can approve/);
 });

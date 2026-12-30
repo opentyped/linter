@@ -6,7 +6,8 @@ mod entry;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
-use git2::{Status, StatusOptions};
+use git2::{Status, StatusOptions, Worktree};
+use relative_path::RelativePathBuf;
 
 pub use self::{entries::Entries, entry::Entry};
 
@@ -67,12 +68,62 @@ impl Repository {
         Ok(self.git.status_should_ignore(path.strip_prefix(&self.top)?)?)
     }
 
+    /// Keep the project at the same offset in both checkouts. Normalize paths
+    /// beside definitions before adding that offset so they cannot leave the project.
+    pub(super) fn worktree_build(project: &Path, path: &str) -> Option<(PathBuf, String)> {
+        let module = RelativePathBuf::from_path(path).ok()?.normalize();
+        if module.extension() != Some("wasm") {
+            return None;
+        }
+        let checkout = Self::open(project).ok()?;
+        let below = project.strip_prefix(checkout.top()).ok()?;
+        let file = RelativePathBuf::from_path(below).ok()?.join(module).into_string();
+        if file.split('/').any(|part| part.eq_ignore_ascii_case(".git") || part == "..") {
+            return None;
+        }
+        let owner = checkout.containing_worktree()?;
+        let relative = Path::new(&file);
+        (checkout.ignored_build(relative) && owner.ignored_build(relative))
+            .then_some((owner.top, file))
+    }
+
+    fn containing_worktree(&self) -> Option<Self> {
+        let linked = Worktree::open_from_repository(&self.git).ok()?;
+        linked.validate().ok()?;
+        let parent = self.top.parent()?;
+        let owner = Self::open(parent).ok()?;
+        let common = self.git.commondir().canonicalize().ok()?;
+        (linked.path().canonicalize().ok()? == self.top
+            && parent.starts_with(owner.top())
+            && owner.git.commondir().canonicalize().ok()? == common)
+            .then_some(owner)
+    }
+
+    fn ignored_build(&self, path: &Path) -> bool {
+        // Ignore rules also match tracked paths. Check every index stage, including conflicts.
+        let Ok(index) = self.git.index() else { return false };
+        self.git.status_should_ignore(path).unwrap_or(false)
+            && (0..=3).all(|stage| index.get_path(path, stage).is_none())
+    }
+
     /// What it lists under `directory`, by their paths from there.
     ///
     /// # Errors
     ///
     /// When `directory` is not there, or is not in it.
     pub fn entries(&self, directory: &Path) -> Result<Entries> {
+        self.entries_with_deletions(directory, |_| {})
+    }
+
+    /// Also report tracked paths missing from the working tree, relative to `directory`.
+    ///
+    /// # Errors
+    /// As for [`Self::entries`].
+    pub fn entries_with_deletions(
+        &self,
+        directory: &Path,
+        mut deleted: impl FnMut(&str),
+    ) -> Result<Entries> {
         let directory =
             &directory.canonicalize().with_context(|| directory.display().to_string())?;
         let mut options = StatusOptions::new();
@@ -82,6 +133,13 @@ impl Repository {
         let below = directory.strip_prefix(&self.top)?;
         let mut entries = Entries::default();
         for entry in &statuses {
+            if entry.status().contains(Status::WT_DELETED)
+                && let Ok(path) = entry.path()
+                && let Ok(relative) = Path::new(path).strip_prefix(below)
+                && let Some(path) = relative.to_str()
+            {
+                deleted(path);
+            }
             let Some(one) = Entry::listed(directory, below, entry.path_bytes()) else { continue };
             entries.add(one, entry.status().contains(Status::WT_NEW));
         }

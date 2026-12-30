@@ -6,10 +6,7 @@ use anyhow::{Result, ensure};
 use error::Error;
 use rusqlite::Connection;
 
-use super::legacy;
 use crate::Schema;
-
-const EMBEDDING: &str = "embedding";
 
 type Definitions = BTreeMap<String, String>;
 
@@ -65,11 +62,7 @@ pub(crate) fn check_logs(db: &Connection) -> Result<()> {
 pub(super) fn has_index(db: &Connection) -> Result<bool> {
     let expected = expected(Schema::Index, &INDEX)?;
     let actual = definitions(db)?;
-    Ok(expected.iter().all(|(name, sql)| {
-        actual
-            .get(name)
-            .is_some_and(|found| found == sql || (name == EMBEDDING && legacy::owns(name, found)))
-    }))
+    Ok(expected.iter().all(|(name, sql)| actual.get(name) == Some(sql)))
 }
 
 /// A second connection can change ownership between opening the project and refreshing it.
@@ -84,18 +77,13 @@ pub(super) fn rebuild(db: &Connection) -> Result<Vec<String>> {
     let expected = expected(Schema::Index, &INDEX)?;
     let mut owned = Vec::new();
     for (name, sql) in definitions(db)? {
-        let known = expected.get(&name) == Some(&sql) || legacy::owns(&name, &sql);
-        if known {
-            if name != "note" || !db.prepare("SELECT 1 FROM note LIMIT 1")?.exists([])? {
-                owned.push(name);
-            }
+        if expected.get(&name) == Some(&sql) {
+            owned.push(name);
         } else {
             ensure!(!expected.contains_key(&name.to_ascii_lowercase()), conflict());
         }
     }
     ensure!(independent(db, |name| owned.iter().any(|entry| entry == name))?, conflict());
-    // Current and historical embedding definitions use the same columns and constraints.
-    owned.retain(|name| name != EMBEDDING);
     Ok(owned)
 }
 

@@ -186,9 +186,9 @@ impl Languages {
         let twice = self.all.iter().any(|known| known.definition.name == *name);
         ensure!(!twice, "`{name}` is there twice: {location} is another file of it");
         let module = |module: &str, sha256: Option<Sha256>| {
-            let pin = Pin::new(location.beside(module), sha256);
-            pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
-                .load(&root.directory, cache)
+            let pin = Pin::new(location.beside(module), sha256)
+                .with_context(|| format!("{location} gives no sha256 of {module}"))?;
+            root.load_module(&pin, cache)
         };
         let language = match previous {
             Some(grammar) => Arc::clone(grammar),

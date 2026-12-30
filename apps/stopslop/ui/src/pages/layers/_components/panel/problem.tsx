@@ -62,7 +62,7 @@ function Issue({
       )}
       {paths && paths.length > 1 && (
         <details>
-          <summary>{paths.length - 1} more changed files</summary>
+          <summary>{paths.length - 1} more changed paths</summary>
           {paths.slice(1).map((other) => (
             <button
               key={other}

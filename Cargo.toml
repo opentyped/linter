@@ -4,12 +4,17 @@ default-members = ["apps/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.95"
 
 [workspace.dependencies]
+getrandom = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"] }
+jsonschema = { version = "0.68", default-features = false }
 error = { path = "packages/error" }
+snapshots = { path = "packages/git" }
 arch = { path = "domain/linting/crates/arch" }
 setting = { path = "domain/linting/crates/setting" }
 command = { path = "domain/linting/crates/command" }
@@ -38,7 +43,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 cacache = { version = "=13.0.0", default-features = false }
 clap = { version = "4.6", features = ["derive"] }
 # Built in, without the network: only what files a repository has is asked of it.
-git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
+git2 = { version = "0.22", default-features = false, features = ["vendored-libgit2"] }
 globset = "0.4"
 hex = "0.4"
 http-body-util = "0.1"
@@ -66,7 +71,7 @@ semver = "1"
 # The same as JSON Schema: what an agent is told a question takes.
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
-serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize", "serialize"] }
 serde_json = { version = "1", features = ["raw_value"] }
 serde_path_to_error = "0.1"
 sha2 = "0.10"

@@ -1,8 +1,10 @@
+title: Decide which code to share
 description: Group candidate operations by domain and concept, then choose a shared owner or defer.
 when: A package review, design or refactor identifies portable operations.
 skills: [representation/examples, structure/simplicity, structure/packages, structure/architecture, structure/modules, process/selection, process/refactoring]
-goal: |-
+instructions: |-
   1. In a full package review verify one current note per candidate before grouping. Block on missing evidence. Plans and other workflows may use verified ranges or proposed calls. Group across source packages by destination domain, then concept. Split incompatible contracts within a concept.
+     For package reviews copy the ledger group into `concept`, for example `std/io`. Cite each candidate once in `evidence`, including deferrals. In a full review use decimal note IDs as strings. In a plan use exact ledger spans including any labels. Return no groups only when the ledger has no candidates.
   2. Count distinct callers and independent needs. Compare success, failures, limits and side effects on the same examples. Try the standard library, existing packages and mature libraries first.
   3. Choose reuse, extend, extract or defer. A new package needs independent demand or a cohesive family with a stable contract. Weigh imports, maintenance and migration against duplication removed. Defer a lone speculative helper.
   4. Sketch the smallest public call, destination path, exclusions and allowed dependency direction. Order caller moves, duplicate removal and behavior checks for a separate refactor. Change no code.
@@ -13,3 +15,35 @@ example: |-
   - **Input** `domain/orders/quote.rs` and `domain/invoices/load.rs` independently read bounded files. Only Orders computes carrier weight.
   - **Action** Compare both readers at 1,024 and 1,025 bytes for a 1,024-byte limit. Check existing libraries and who chooses each limit.
   - **Result** Both reject overflow. Propose `packages/io::read_bounded(path, limit)` for Orders and Invoices. Keep limits local. Defer shipping until another product needs the same tariff contract.
+outputs:
+  proposals:
+    type: data
+    description: Ranked reuse or deferral decisions for related operations, citing note IDs or ranges and the next safe step.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [concept, evidence, consumers, decision, destinations, examples, exclusions, cost, next]
+            if:
+              properties: {decision: {enum: [reuse, extend, extract]}}
+            then:
+              properties:
+                consumers: {minItems: 1}
+                destinations: {minItems: 1}
+                examples: {minItems: 1}
+            properties:
+              concept: {type: string, pattern: '\S'}
+              evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              consumers: {type: array, items: {type: string, pattern: '\S'}}
+              decision: {type: string, enum: [reuse, extend, extract, defer]}
+              destinations: {type: array, items: {type: string, pattern: '\S'}}
+              examples: {type: array, items: {type: string, pattern: '\S'}}
+              exclusions: {type: array, items: {type: string, pattern: '\S'}}
+              cost: {type: string, pattern: '\S'}
+              next: {type: string, pattern: '\S'}

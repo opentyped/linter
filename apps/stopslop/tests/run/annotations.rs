@@ -339,11 +339,10 @@ fn http_reviews_file_and_directory_notes_without_line_numbers() -> Result<()> {
 fn http_links_an_expanded_method_to_a_run_visible_to_cli_and_tools() -> Result<()> {
     let project = bank("http-annotation-run")?;
     let root = project.path();
-    workflow::Project::seed(root)?;
     let server = Server::start(root)?;
     let api = server.api();
     let start = json!({"name":"design","request":"Review fees."});
-    let run = api.ask("POST", "run/start", &start, 200)?;
+    let run = api.ask("POST", "runs", &start, 200)?;
     let run_id = run["id"].as_i64().context("missing run id")?;
     let mut note = method_note(&api)?;
     note["workflow_id"] = json!(run_id);
@@ -358,6 +357,12 @@ fn http_links_an_expanded_method_to_a_run_visible_to_cli_and_tools() -> Result<(
     let list = api.ask("GET", "annotations", &Value::Null, 200)?;
     assert_eq!(list, json!({"annotations":[saved]}));
     assert_eq!(list, tool(&api, "read", &json!({"workflow_id":run_id}))?);
+    let mut invalid = method_note(&api)?;
+    invalid["workflow_id"] = json!(99);
+    let unknown = api.ask("POST", "tools/annotations_save", &invalid, 404)?;
+    assert_eq!(unknown["kind"], "not_found");
+    assert_eq!(api.ask("POST", "annotations", &invalid, 404)?, unknown);
+    assert_eq!(api.ask("GET", "annotations", &Value::Null, 200)?, list);
     Ok(())
 }
 
@@ -432,7 +437,7 @@ fn http_rejects_bad_selections_and_mismatched_annotation_ids() -> Result<()> {
         ("path", json!("../bank.py"), 400, "invalid_argument"),
         ("path", json!("missing.py"), 404, "not_found"),
         ("path", json!("binary.py"), 422, "failed_precondition"),
-        ("workflow_id", json!(99), 404, "not_found"),
+        ("workflow_id", json!(0), 400, "invalid_argument"),
         ("scope", json!("file"), 400, "invalid_argument"),
         ("start_line", Value::Null, 400, "invalid_argument"),
         ("end_line", json!(4), 400, "invalid_argument"),

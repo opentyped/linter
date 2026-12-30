@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, StrictMode } from 'react';
-import { studio } from './studio.mjs';
+import { finishGroup, finishStage, reviewRun, studio, summary } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/#/annotations' });
 const { document, location, history } = window;
@@ -53,6 +53,10 @@ const stale = {
   revision: 'two',
   note: 'Previous advice',
 };
+const historyRun = reviewRun(3);
+finishGroup(historyRun);
+finishStage(historyRun);
+const { run } = historyRun;
 const tools = ['annotations_read', 'annotations_save', 'annotations_delete', 'code_expand'].map(
   (name) => ({ name, description: name, inputSchema: {} }),
 );
@@ -77,10 +81,10 @@ globalThis.fetch = async (req) => {
   const id = Number(path.split('/').at(-1));
   if (path === '/api/architecture') return Response.json({ spec: '', locked: false });
   if (path === '/api/tools') return Response.json(tools);
-  if (path === '/api/catalog') return Response.json({ skills: [], tasks: [], workflows: [] });
-  if (path === '/api/runs') return Response.json([{ id: 3, name: 'test', status: 'complete' }]);
-  if (path === '/api/runs/3')
-    return Response.json({ id: 3, name: 'test', request: 'My run', items: [], marks: [] });
+  if (path === '/api/catalog')
+    return Response.json({ skills: [], tasks: [], workflows: [], origins: {} });
+  if (path === '/api/runs') return Response.json([summary(run)]);
+  if (path === '/api/runs/3') return Response.json(run);
   if (path === '/api/selections') {
     const { code_expand } = await req.json();
     state.reads.push(code_expand);
@@ -122,7 +126,6 @@ globalThis.fetch = async (req) => {
 };
 const { Root } = await vite.ssrLoadModule('/src/root.tsx');
 const { annotateLink } = await vite.ssrLoadModule('/src/api/routes.ts');
-const { textError, rangeError } = await vite.ssrLoadModule('/src/pages/annotations/model.ts');
 
 const find = (selector) => document.querySelector(selector);
 const button = (name) =>
@@ -506,16 +509,53 @@ test('revision conflict holds navigation, preserves the draft and needs an expli
   );
 });
 
-test('group, note and line validation uses trimmed Unicode characters and inclusive limits', () => {
+test('a single-line draft validates its target and saves trimmed Unicode text at the limits', async (t) => {
+  await mount(t, annotateLink(first.path, 4, 4, sha));
+  await until(() => find('mark'));
   const group = '😀'.repeat(80);
   const note = 'a'.repeat(4000);
-  assert.equal(textError({ group: ' ' + group, note: note + ' ' }), undefined);
-  for (const bad of ['', ' ', group + 'x', 'two\nlines', 'two\tcolumns'])
-    assert.ok(textError({ group: bad, note }));
-  for (const bad of [' ', note + 'x']) assert.ok(textError({ group, note: bad }));
-  for (const start_line of [0, -1, 2.1, NaN, 2 ** 32])
-    assert.ok(rangeError({ ...first, start_line }));
-  assert.equal(rangeError({ ...first, end_line: null }), undefined);
+  const disabled = () => button('Save annotation').disabled;
+  await change(field('note'), ' ' + note + ' ');
+  for (const bad of ['', ' ', group + 'x', 'two\u2028lines', 'two\tcolumns']) {
+    await change(field('group'), bad);
+    assert.ok(disabled());
+  }
+  await change(field('group'), ' ' + group + ' ');
+  assert.equal(disabled(), false);
+  for (const bad of [' ', note + 'x']) {
+    await change(field('note'), bad);
+    assert.ok(disabled());
+  }
+  await change(field('note'), ' ' + note + ' ');
+  await change(field('end_line'), '');
+  for (const bad of ['0', '-1', '2.1', '', String(2 ** 32)]) {
+    await change(field('start_line'), bad);
+    assert.ok(disabled());
+  }
+  await change(field('start_line'), '4');
+  await change(field('path'), '.stopslop/local/stopslop.db');
+  assert.ok(disabled());
+  assert.match(document.body.textContent, /Database files cannot be tracked/);
+  await change(field('path'), first.path);
+  await until(() => !disabled());
+  assert.equal(state.writes.length, 0);
+  await click('Save annotation');
+  await until(() => button('Edit'));
+  assert.deepEqual(state.writes, [
+    [
+      'POST',
+      '/api/annotations',
+      {
+        path: first.path,
+        start_line: 4,
+        end_line: 4,
+        group,
+        note,
+        workflow_id: null,
+        source_revision: sha,
+      },
+    ],
+  ]);
 });
 
 test('tool modes share the workspace, protect an annotation draft and confirm deletion by revision', async (t) => {
@@ -550,6 +590,7 @@ test('tool modes share the workspace, protect an annotation draft and confirm de
 test('a run links to its own annotations and preselects the workflow on create', async (t) => {
   await mount(t, '#/workflows/run:3');
   await until(() => find('a[href="#/docs/annotations/runs/3"]'));
+  assert.ok(document.body.textContent.includes(run.request));
   await visit('#/annotations/run:3');
   await until(() => find('mark'));
   assert.ok(find('a[href="#/workflows/runs/3"]'));

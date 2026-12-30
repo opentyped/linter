@@ -38,7 +38,7 @@ impl From<String> for Fingerprint {
 
 /// The table it is kept in, in one row, and its column.
 #[derive(Clone, Copy, Iden)]
-#[iden = "fingerprint"]
+#[iden = "code_fingerprint"]
 enum FingerprintColumn {
     Table,
     Text,

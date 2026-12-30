@@ -140,14 +140,12 @@ impl Navigation {
             let root = Root::repository(directory, Storage::has_arch)?;
             let storage = Storage::of(&root.directory, cache);
             // A cold line preview must never create a database or refresh the index.
-            let has_database = store::local::inspect(storage.directory())?.is_some();
+            store::local::inspect(storage.directory())?;
             let files = storage.entries(&root.directory)?;
             let selection = source::Builtins::selection(&files, &root.directory)?;
             let mut items =
                 text::Reader::new(&root.directory).context(&selection.read, &targets, radius)?;
-            if has_database {
-                expand::annotate(&root.directory, &mut items)?;
-            }
+            expand::annotate(&root.directory, &mut items)?;
             return Ok(Page::source(items, offset, false));
         }
         let index = open()?;

@@ -25,7 +25,14 @@ impl Encoder for Letters {
         let count = |text: &String, letter: char| {
             f32::from(u8::try_from(text.matches(letter).count()).unwrap_or(u8::MAX))
         };
-        texts.iter().map(|text| self.0.map(|letter| count(text, letter)).to_vec()).collect()
+        texts
+            .iter()
+            .map(|text| {
+                let mut vector = vec![0.0; 256];
+                vector[..2].copy_from_slice(&self.0.map(|letter| count(text, letter)));
+                vector
+            })
+            .collect()
     }
 }
 
@@ -92,20 +99,18 @@ fn store(name: &str) -> Result<(PathBuf, Store)> {
     Ok((place, store))
 }
 
-fn add_annotation(place: &Path, note: &str) -> Result<()> {
+fn add_log(place: &Path, note: &str) -> Result<()> {
     let db = Connection::open(place.join("a.db"))?;
-    db.execute_batch(Schema::Runs.sql()?)?;
-    db.execute_batch(Schema::Annotations.sql()?)?;
+    db.execute_batch(Schema::Logs.sql()?)?;
     db.execute(
-        "INSERT INTO annotation (path, subject, note, start_line, end_line, digest, generation)
-         VALUES ('bank.x', 'review', ?1, 2, 2, ?2, 1)",
-        [note, &"0".repeat(64)],
+        "INSERT INTO log (at, level, target, message, fields) VALUES (1, 'info', 'test', ?1, '{}')",
+        [note],
     )?;
     Ok(())
 }
 
-fn annotation(path: &Path) -> Result<String> {
-    Ok(Connection::open(path)?.query_row("SELECT note FROM annotation", [], |row| row.get(0))?)
+fn log_message(path: &Path) -> Result<String> {
+    Ok(Connection::open(path)?.query_row("SELECT message FROM log", [], |row| row.get(0))?)
 }
 
 #[test]
@@ -137,13 +142,13 @@ fn code_is_found_again() -> Result<()> {
     assert_eq!(names(store.about("who is keeping what?", None::<&Letters>, 9)?), ["save"]);
     assert_eq!(names(store.about("b", Some(&LETTERS), 1)?), ["pay"]);
     // What was read before is gone, and what was said is not.
-    add_annotation(&place, "slow")?;
+    add_log(&place, "slow")?;
     store.keep(&snapshot(&fingerprint("second"), &Graph::default(), &[]), Some(&LETTERS))?;
     assert!(
         store.declarations().get_named("save").is_err()
             && store.about("keeping", Some(&LETTERS), 9)?.is_empty()
     );
-    assert_eq!(annotation(&place.join("a.db"))?, "slow");
+    assert_eq!(log_message(&place.join("a.db"))?, "slow");
     assert_empty_index(&place)?;
     // Who closes it last leaves one file.
     drop(Store::open(&place.join("a.db"))?);
@@ -177,15 +182,15 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
             hashes text not null, generation integer not null
         ) strict;
         insert into docs_documents values ('guide', 'overview', 'reviewed', '{}', 3);
-        create table workflow_run(id integer primary key);
-        insert into workflow_run values (9);
+        insert into workflow_run(id, workflow, request, definition, baseline, status, started_at)
+            values ('test', 'review', 'request', '{}', 'base', 'running', 1);
         create table architecture_state(path text);
         insert into architecture_state values ('accepted');
         pragma user_version = 1;",
     )?;
     let embeddings = |db: &Connection| -> Result<Vec<Embedding>> {
         let mut query =
-            db.prepare("select digest, model, vector from embedding order by digest")?;
+            db.prepare("select digest, content, vector from embedding order by digest")?;
         let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
     };
@@ -202,17 +207,19 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     )?;
     assert_eq!(fields, ("bank.x".into(), "save".into(), "me".into(), "slow".into()));
     drop(legacy);
-    // The code is read again, and a table of the form before is no more.
+    // The version changed, so the code must be read again.
     assert!(
         !store.is_of(&fingerprint("first"))? && store.declarations().get_named("save").is_err()
     );
     let after = Connection::open(place.join("a.db"))?;
     let state = "select id, path from workflow_run cross join architecture_state";
-    assert_eq!(
-        after.query_row(state, [], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?,
-        (9, "accepted".into())
-    );
-    assert!(!after.table_exists(None, "stamp")?);
+    let kept: (String, String) =
+        after.query_row(state, [], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    assert_eq!(kept, ("test".into(), "accepted".into()));
+    assert!(after.table_exists(None, "stamp")?);
+    // The pinned model and disposable index now share one version.
+    assert!(embeddings(&after)?.is_empty());
+    store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&LETTERS))?;
     assert_eq!(embeddings(&after)?, vectors);
     let unrelated = "select value, bookmarks.name, body from origin, bookmarks, docs_documents
                      where origin.name = 'remote' and id = 'guide' and generation = 3";
@@ -283,11 +290,11 @@ fn replacing_declarations_uses_indexed_foreign_keys() -> Result<()> {
     let (place, _store) = store("foreign_keys")?;
     let on = Connection::open(place.join("a.db"))?;
     on.pragma_update(None, "foreign_keys", true)?;
-    let mut plan = on.prepare("explain query plan delete from declaration")?;
+    let mut plan = on.prepare("explain query plan delete from code_declaration")?;
     for detail in plan.query_map([], |row| row.get::<_, String>(3))? {
         let detail = detail?;
         assert!(
-            !detail.starts_with("SCAN mention") && !detail.starts_with("SCAN reference"),
+            !detail.starts_with("SCAN code_mention") && !detail.starts_with("SCAN code_reference"),
             "{detail}"
         );
     }
@@ -317,8 +324,8 @@ fn rejected_replacement(
     assert_eq!(store.about("keeping", None::<&Letters>, 9)?, [save]);
     // Search joins postings to declarations, hiding any orphan.
     let on = Connection::open(place.join("a.db"))?;
-    let orphan =
-        "select exists(select 1 from posting where rowid not in (select id from declaration))";
+    let orphan = "select exists(select 1 from code_posting
+                 where rowid not in (select id from code_declaration))";
     assert!(!on.query_row(orphan, [], |row| row.get::<_, bool>(0))?);
     Ok(())
 }
@@ -362,7 +369,14 @@ fn rejects_cyclic_parent() -> Result<()> {
 
 fn assert_empty_index(place: &Path) -> Result<()> {
     let on = Connection::open(place.join("a.db"))?;
-    for table in ["file", "declaration", "reference", "mention", "posting", "embedding"] {
+    for table in [
+        "code_file",
+        "code_declaration",
+        "code_reference",
+        "code_mention",
+        "code_posting",
+        "embedding",
+    ] {
         let query = format!("select count(*) from {table}");
         assert_eq!(on.query_row(&query, [], |row| row.get::<_, i64>(0))?, 0, "{table}");
     }
@@ -382,18 +396,18 @@ fn corrupt_cache_does_not_preempt_a_retry() -> Result<()> {
     assert!(Store::open_in(&local, Some(&cache)).is_err());
     assert!(!local.join(Store::FILE).exists());
     std::fs::remove_file(&cached)?;
-    add_annotation(&place, "cached")?;
+    add_log(&place, "cached")?;
     original.copy(&cached)?;
     Store::open_in(&local, Some(&cache))?;
-    assert_eq!(annotation(&local.join(Store::FILE))?, "cached");
+    assert_eq!(log_message(&local.join(Store::FILE))?, "cached");
     Ok(())
 }
 
 #[test]
-fn foreign_database_survives_index_and_docs_open() -> Result<()> {
+fn foreign_database_survives_index_open() -> Result<()> {
     let (place, _) = store("foreign-storage")?;
-    create_dir_all(place.join("stopslop"))?;
-    let path = place.join("stopslop").join(Store::FILE);
+    create_dir_all(place.join(store::local::LOCAL))?;
+    let path = place.join(store::local::LOCAL).join(Store::FILE);
     Connection::open(&path)?.execute_batch(
         "CREATE TABLE note(id INTEGER PRIMARY KEY, text TEXT);
          INSERT INTO note VALUES(1, 'private');
@@ -402,11 +416,7 @@ fn foreign_database_survives_index_and_docs_open() -> Result<()> {
          PRAGMA user_version = 1;",
     )?;
     let original = std::fs::read(&path)?;
-    let attempts = [
-        Store::open(&path).map(drop),
-        store::docs::stale(&place).map(drop),
-        store::init(&place, None),
-    ];
+    let attempts = [Store::open(&path).map(drop), store::init(&place, None)];
     for attempt in attempts {
         let failure = error::Error::from(attempt.unwrap_err());
         assert_eq!(failure.kind, error::Kind::FailedPrecondition);
@@ -416,7 +426,7 @@ fn foreign_database_survives_index_and_docs_open() -> Result<()> {
 }
 
 #[test]
-fn failed_import_leaves_project_untouched_and_retry_preserves_annotations() -> Result<()> {
+fn failed_cache_import_preserves_project_files_and_can_retry() -> Result<()> {
     let (place, original) = store("retry_init")?;
     let base = place.join("cache");
     let cache = store::local::cached(&place, &base);
@@ -428,17 +438,16 @@ fn failed_import_leaves_project_untouched_and_retry_preserves_annotations() -> R
     let error = store::init(&place, Some(&base)).unwrap_err();
     assert_eq!(error::Error::from(error).kind, error::Kind::FailedPrecondition);
     assert_eq!(std::fs::read(&ignore)?, b"out/");
-    assert!(!place.join("stopslop").exists());
+    assert!(!place.join(store::local::LOCAL).join(Store::FILE).exists());
     std::fs::remove_file(&cached)?;
-    add_annotation(&place, "retry")?;
+    add_log(&place, "retry")?;
     original.copy(&cached)?;
-    std::fs::create_dir(place.join("stopslop"))?;
-    let ui = place.join("stopslop/ui.json");
+    let ui = place.join(store::local::PROJECT).join("ui.json");
     std::fs::write(&ui, "{}")?;
     store::init(&place, Some(&base))?;
     assert_eq!(std::fs::read(&ui)?, b"{}");
-    assert_eq!(annotation(&place.join("stopslop/stopslop.db"))?, "retry");
-    assert_eq!(std::fs::read(&ignore)?, b"out/\n/stopslop/\n");
+    assert_eq!(log_message(&place.join(store::local::LOCAL).join(Store::FILE))?, "retry");
+    assert_eq!(std::fs::read(&ignore)?, b"out/");
     Ok(())
 }
 
@@ -514,4 +523,80 @@ fn embedding_rejects_two_texts_for_one_declaration() -> Result<()> {
     rejected_replacement("duplicate-document", |_, texts| {
         texts[1].declaration = texts[0].declaration;
     })
+}
+
+/// Identical passages share one vector across code, documentation and annotations.
+/// Changing one collection must preserve every other origin, even without the model.
+#[test]
+fn shared_search_and_clusters_follow_live_origins() -> Result<()> {
+    use store::{
+        embedding::{cluster, rank, reconcile},
+        ranking::{Query, Ranker, Record},
+    };
+
+    let (place, store) = store("shared-semantic-cache")?;
+    let (graph, mut texts) = code();
+    texts[1].text = texts[0].text.clone();
+    store.keep(&snapshot(&fingerprint("shared"), &graph, &texts), Some(&LETTERS))?;
+    let db = Connection::open(place.join("a.db"))?;
+    let record = |id: &str, body: &str| Record {
+        id: id.into(),
+        title: id.into(),
+        body: body.into(),
+        metadata: serde_json::json!({"id": id}),
+    };
+    let mut docs = [record("aaa", "keeps aaa\n\nkeeps aaa"), record("bbb", "bbb")];
+    let notes = [record("aaa", "keeps aaa")];
+    assert_eq!(reconcile(&db, "document", &docs, Some(&Limited(3)))?, 3);
+    assert_eq!(reconcile(&db, "annotation", &notes, Some(&Limited(0)))?, 0);
+
+    let groups = cluster(&db, 2)?;
+    assert_two_directions(&groups);
+    let origins = || -> Result<Vec<serde_json::Value>> {
+        let sql = "SELECT sources FROM embedding WHERE content = 'keeps aaa'";
+        let json: String = db.query_row(sql, [], |row| row.get(0))?;
+        Ok(serde_json::from_str(&json)?)
+    };
+    assert_eq!(origins()?.len(), 5);
+    docs.reverse();
+    reconcile(&db, "document", &docs, Some(&Limited(0)))?;
+    assert_eq!(serde_json::to_value(cluster(&db, 2)?)?, serde_json::to_value(&groups)?);
+
+    // One query vector is enough. A filtered read cannot prune the rest of the cache.
+    let model = Limited(1);
+    let query = Query::cached("bazaar", Some(&model), &db)?;
+    let results = Ranker::new().search(&query, docs.into())?;
+    let json = serde_json::to_value(results)?;
+    assert_eq!(json["ranking"], "hybrid");
+    assert_eq!(json["matches"][0]["id"], "aaa");
+    let offline = Query::cached("keeps", None, &db)?;
+    let hits = Ranker::new().search(&offline, notes.into())?;
+    assert_eq!(serde_json::to_value(hits)?["ranking"], "text");
+    let found = rank(&db, &offline, 1)?;
+    assert_eq!(found[0].sources.len(), 5);
+    assert_eq!(rank(&db, &query, 10)?.len(), 4);
+    assert_eq!(origins()?.len(), 5);
+
+    let bad = [record("new", "replacement")];
+    reconcile(&db, "document", &bad, Some(&Limited(0))).unwrap_err();
+    assert_eq!(serde_json::to_value(cluster(&db, 2)?)?, serde_json::to_value(groups)?);
+    reconcile::<()>(&db, "document", &[], None)?;
+    assert_eq!(origins()?.len(), 3);
+    store.keep(&snapshot(&fingerprint("gone"), &Graph::default(), &[]), None::<&Letters>)?;
+    let note = serde_json::json!({"kind": "annotation", "id": "aaa", "section": 1});
+    assert_eq!(origins()?, [note]);
+    reconcile::<()>(&db, "annotation", &[], None)?;
+    assert!(cluster(&db, 2)?.is_empty());
+    assert_empty_index(&place)
+}
+
+fn assert_two_directions(groups: &[store::embedding::Cluster]) {
+    assert_eq!(groups.len(), 2);
+    for group in groups {
+        assert_eq!(group.members.len(), 2);
+        assert!(group.members.iter().all(|member| member.similarity > 0.999));
+        assert_eq!(group.links.len(), 1);
+        assert_eq!(group.links[0].target, 1 - group.id);
+        assert!(group.links[0].similarity.abs() < 0.001);
+    }
 }

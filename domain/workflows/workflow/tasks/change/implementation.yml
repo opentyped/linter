@@ -1,3 +1,4 @@
+title: Implement the approved change
 description: Implement one authorized change and compare it with the baseline.
 when: A planned increment requires a source or configuration change.
 skills:
@@ -24,16 +25,17 @@ skills:
   - structure/modules
   - structure/models
   - process/configuration
+  - process/selection
   - structure/ports
   - structure/transactions
   - structure/flow
   - process/testing
-goal: |-
+instructions: |-
   Check each new branch, option and dependency against a named current use case or failure. Reuse established guarantees. Keep setup and repair in their designated operations.
 
   1. Before editing, verify a recorded independent structure decision and permission to implement this increment. Stop if either is missing. Check owners, paths, allowed imports and the evidence that a sibling can be added and removed.
-  2. For each affected type, check its responsibility against a concrete call. Record missing boundaries in the task note and assign outside operations to their owners. Resolve conflicting sibling conventions before adding a variant.
-  3. Reuse existing parts and preserve unrelated behavior and policy. For a split, build the simplest parts first with executable public examples. Compose them and map each original exit to the new flow.
+  2. For each affected type, check its responsibility against a concrete call. Record missing boundaries in the decision and assign outside operations to their owners. Resolve conflicting sibling conventions before adding a variant.
+  3. Check the alternatives already compared. For uncovered operations, check existing libraries before writing custom code. Preserve unrelated behavior and policy. For a split, build the simplest parts first with executable public examples. Compose them and map each original exit to the new flow.
   4. Add or update a runnable public example for each affected std or external package. Run it and check the result.
   5. Remove temporary diagnostics. Retain only deep public scenarios and unit tests explicitly approved by the user. Preserve existing tests.
   6. Replay real inputs against the baseline. Build affected targets and rerun relevant tests, including cases from `change/tests`. Record unexpected differences. Stop on a changed requirement and restart from the revised brief before making further changes. Capture a reproducer for each new defect and keep fixes separate.
@@ -44,3 +46,30 @@ example: |-
   - **Input** `src/parcel.rs` rejects 20 kg although the tariff includes it. The recorded independent decision separates weight validation from pricing. Permission covers only that split.
   - **Action** Give `weight(kg)` and `rate(weight)` executable examples. In `quote(kg)` return weight errors before pricing. Replay domestic quotes for −1, 19 and 20 kg.
   - **Result** Before and after, `quote(-1)` returns `invalid`, `quote(19)` returns `$8` and `quote(20)` returns `overweight`. The last case remains a separate limit defect.
+outputs:
+  implementation:
+    type: patch
+    description: Authorized source or configuration changes and public examples for the selected increment.
+    verify: [scope, build, tests]
+  replay:
+    type: data
+    description: Trace the independent decision to changed operations and files, baseline replays and separately scoped defects.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [decision, changes, tests, differences, defects]
+      properties:
+        decision: {type: string, minLength: 1}
+        changes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, operations, examples]
+            properties:
+              path: {type: string, minLength: 1}
+              operations: {type: array, items: {type: string, minLength: 1}}
+              examples: {type: array, items: {type: string, minLength: 1}}
+        tests: {type: array, items: {type: string, minLength: 1}}
+        differences: {type: array, items: {type: string, minLength: 1}}
+        defects: {type: array, items: {type: string, minLength: 1}}

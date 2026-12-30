@@ -1,10 +1,11 @@
+title: Plan migration and recovery
 description: "Plan compatibility and recovery while old and new consumers coexist."
 when: "A deployed caller, stored format or retained dataset must cross a version boundary."
 skills:
   - structure/services
   - process/migrations
   - process/refactoring
-goal: |-
+instructions: |-
   Identify which formats every reader and writer supports, what data must survive and how
   long versions overlap. Decide whether a schema update alone suffices.
   Order compatibility changes, backup, conversion, verification and retirement. Identify the
@@ -16,3 +17,26 @@ example: |-
   - **Input** `db/schema.sql` stores a seat per booking. Every existing sale is for the matinee. Old desks cannot distinguish shows.
   - **Action** Trace an evening booking through an old desk. Plan a backup, assignment of the matinee to existing rows and verification by booking ID.
   - **Result** Every previous ID remains a matinee sale. Keep evening sales disabled until all desks read show IDs. After the first evening sale, an old reader is unsafe.
+outputs:
+  transition:
+    type: data
+    description: Compatible readers and writers at each step, retained records, rollback limits and the condition for retirement.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [steps, retirement]
+      properties:
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [change, readers, writers, retained, checks, recovery]
+            properties:
+              change: {type: string, pattern: '\S'}
+              readers: {type: array, items: {type: string, pattern: '\S'}}
+              writers: {type: array, items: {type: string, pattern: '\S'}}
+              retained: {type: array, items: {type: string, pattern: '\S'}}
+              checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              recovery: {type: string, pattern: '\S'}
+        retirement: {type: array, items: {type: string, pattern: '\S'}}

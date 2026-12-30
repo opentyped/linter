@@ -153,20 +153,17 @@ fn relevant(root: &Path, metadata: &[PathBuf], event: &Event) -> bool {
                 return true;
             }
             let Ok(inside) = path.strip_prefix(root) else { return false };
-            if inside.starts_with(".git") || store::local::is_ui(inside) {
+            if inside.starts_with(".git") {
                 return false;
             }
-            // Until the project owns its index, other runtime names can be user files.
-            !store::local::is_internal(inside)
-                || replaced(inside, event)
-                || !Storage::has_arch(root)
+            !store::local::is_internal(inside) || replaced(inside, event)
         })
 }
 
 /// A replacement changes the active connection. Ordinary writes and WAL updates do not.
 fn replaced(path: &Path, event: &Event) -> bool {
     use notify::{EventKind, event::ModifyKind};
-    path.ends_with(store::Store::FILE)
+    path == Path::new(store::local::LOCAL).join(store::Store::FILE)
         && matches!(
             event.kind,
             EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
@@ -223,8 +220,8 @@ mod tests {
         let root = std::env::temp_dir().join(format!("stopslop-{case}-{}", std::process::id()));
         std::fs::create_dir(&root)?;
         let storage = Storage::arch(&root);
-        std::fs::create_dir(storage.directory())?;
-        std::fs::write(storage.directory().join(store::local::SPEC), "")?;
+        storage.prepare(&root)?;
+        std::fs::write(root.join(store::local::PROJECT).join(store::local::SPEC), "")?;
         Ok(root)
     }
 
@@ -232,11 +229,12 @@ mod tests {
     fn runtime_neighbors() -> Result<()> {
         let root = project("neighbors")?;
         let changed = |file| relevant(&root, &[], &Event::default().add_path(root.join(file)));
-        assert!(changed("stopslop/stopslop.db_helpers.py"));
+        assert!(changed(".stopslop/documents/overview.md"));
+        assert!(!changed(".stopslop/local/worktrees/id/src/main.rs"));
         assert!(changed("src/stopslop/ui.json"));
-        assert!(!changed("stopslop/ui.json"));
-        assert!(!changed("stopslop/stopslop.db.apply"));
-        assert!(!changed("stopslop/stopslop.db.proposal.53.tmp"));
+        assert!(!changed(".stopslop/local/ui.json"));
+        assert!(!changed(".stopslop/local/stopslop.db.apply"));
+        assert!(!changed(".stopslop/local/stopslop.db.proposal.53.tmp"));
         std::fs::remove_dir_all(root)?;
         Ok(())
     }
@@ -250,9 +248,21 @@ mod tests {
         let root = project("replacement")?;
         let renamed = Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::To)));
         let modified = Event::new(EventKind::Modify(ModifyKind::Any));
-        assert!(relevant(&root, &[], &renamed.clone().add_path(root.join("stopslop/stopslop.db"))));
-        assert!(!relevant(&root, &[], &renamed.add_path(root.join("stopslop/stopslop.db-wal"))));
-        assert!(!relevant(&root, &[], &modified.add_path(root.join("stopslop/stopslop.db"))));
+        assert!(relevant(
+            &root,
+            &[],
+            &renamed.clone().add_path(root.join(".stopslop/local/stopslop.db"))
+        ));
+        assert!(!relevant(
+            &root,
+            &[],
+            &renamed.add_path(root.join(".stopslop/local/stopslop.db-wal"))
+        ));
+        assert!(!relevant(
+            &root,
+            &[],
+            &modified.add_path(root.join(".stopslop/local/stopslop.db"))
+        ));
         std::fs::remove_dir_all(root)?;
         Ok(())
     }
@@ -264,7 +274,7 @@ mod tests {
         let report = notifications(root.clone(), vec![], sender);
         let ignored = Event::default()
             .add_path(root.join(".git/index"))
-            .add_path(root.join("stopslop/stopslop.db-wal"));
+            .add_path(root.join(".stopslop/local/stopslop.db-wal"));
         report(Ok(ignored.clone()));
         assert_eq!(changes.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty));
         let rename = ignored.add_path(root.join("main.rs"));

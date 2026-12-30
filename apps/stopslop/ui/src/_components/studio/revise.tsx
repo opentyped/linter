@@ -1,132 +1,172 @@
-import styled from '@emotion/styled';
-import { Alert, Button, TextField } from '@mui/material';
-import { useEffect, useRef } from 'react';
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  TextField,
+} from '@mui/material';
+import { useState } from 'react';
 
-import { Loading, runLabels } from '@/_components/loading';
-import { trimWhitespace } from '@/_components/markdown/whitespace';
-import { ApiError, type Schema } from '@/api/http';
+import { listRuns, startRun } from '@/api/http';
+import { draftGuard } from '@/route';
 
-import { missingRun } from './history';
-import { current, type Run, runLink } from './model';
+import { DialogButton } from './dialog-button';
+import { useRead, useRunAction } from './history';
+import type { Run } from './model';
+import { Stack } from './runs/styles';
+import { Actions } from './styles';
+import { requestLabel } from './workflow';
 
-export const reviseLabel = 'Revise requirements';
+type Props = { name: string; select: (id: number) => void; previous?: Run };
 
-export function ReplacementLink({ id }: { id: number }) {
-  return <Button href={runLink(id)}>Replaced by run #{id}</Button>;
-}
-
-type Props = {
-  run: Run;
-  request: string;
-  saving: boolean;
-  error: string | ApiError;
-  edit: (text: string) => void;
-  cancel: (stale: boolean) => void;
-  start: (body: Schema['Start']) => void;
-};
-
-export function ReviseRequirements({ run, request, saving, error, edit, cancel, start }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const stale =
-    error instanceof ApiError &&
-    (!!missingRun(error, run.id) ||
-      !!error.details.fields?.some(({ field }) => field === 'previous_run'));
-  const ready = !stale && !saving && !!trimWhitespace(request);
-
-  function close() {
-    if (!saving) cancel(stale);
-  }
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-  }, []);
-
+function Resume({ name, select }: Props) {
+  const { data, error } = useRead(listRuns, 0);
+  const open = data?.filter(
+    (row) => row.name === name && ['active', 'review'].includes(row.status),
+  );
+  if (error) return <Alert severity="warning">Could not load previous runs. {error}</Alert>;
+  if (!open?.length) return null;
   return (
-    <Modal
-      ref={dialog}
-      aria-labelledby="revise-title"
-      aria-describedby="revise-effect"
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (ready) start({ name: run.name, mode: run.mode, request, previous_run: run.id });
-        }}
-      >
-        <header>
-          <h2 id="revise-title">{reviseLabel}</h2>
-          <p id="revise-effect">
-            Start <strong>{run.name}</strong> in {run.mode} mode. Run #{run.id}{' '}
-            {current(run) ? 'will be archived.' : 'stays complete.'}
-          </p>
-        </header>
-        <TextField
-          autoFocus
-          required
-          multiline
-          minRows={4}
-          maxRows={10}
-          label="New requirements"
-          helperText="Include the full goal and constraints. Leave out prior designs and implementation details."
-          disabled={saving}
-          value={request}
-          onChange={(event) => {
-            edit(event.target.value);
-          }}
-        />
-        {error && <Alert severity="error">{String(error)}</Alert>}
-        <footer>
-          {saving && <Loading label={runLabels.start} inline />}
-          <Button disabled={saving} onClick={close}>
-            Cancel
+    <details>
+      <summary>Resume an existing run ({open.length})</summary>
+      {open.map((row) => (
+        <Actions key={row.id}>
+          <Button
+            onClick={() => {
+              select(row.id);
+            }}
+          >
+            Resume #{row.id}
           </Button>
-          <Button type="submit" variant="contained" disabled={!ready}>
-            Start new run
-          </Button>
-        </footer>
-      </form>
-    </Modal>
+          <span>
+            {row.mode} · {row.stage} · {row.status}
+          </span>
+          <small>{row.request}</small>
+        </Actions>
+      ))}
+    </details>
   );
 }
 
-const Modal = styled.dialog`
-  width: min(480px, 94vw);
-  max-height: 92dvh;
-  margin: auto;
-  padding: 20px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 18px 70px #0003;
-  &::backdrop {
-    background: #0a162e66;
+const descriptions: Record<string, string> = {
+  full: 'Complete every stage. Review the final changes before applying them.',
+  plan: 'Stop before the first approval or write. Planning is read-only.',
+  review: 'Review the architecture through the assessment stage without applying changes.',
+};
+
+function Mode({
+  name,
+  mode,
+  choose,
+}: {
+  name: string;
+  mode: string;
+  choose: (mode: string) => void;
+}) {
+  return (
+    <TextField
+      select
+      label="Mode"
+      value={mode}
+      onChange={(event) => {
+        choose(event.target.value);
+      }}
+      helperText={descriptions[mode]}
+    >
+      <MenuItem value="full">Full</MenuItem>
+      <MenuItem value="plan">Plan</MenuItem>
+      {name === 'refactor' && <MenuItem value="review">Review</MenuItem>}
+    </TextField>
+  );
+}
+
+type RequestProps = Props & { title: string; close: () => void };
+
+function Request({ name, previous, select, title, close }: RequestProps) {
+  const [mode, choose] = useState(previous?.mode ?? 'full');
+  const initial = previous?.request ?? '';
+  const [request, edit] = useState(initial);
+  const { busy, error, submit } = useRunAction((run) => {
+    select(run.id);
+    close();
+  });
+  const dirty = request !== initial;
+  const ready = !!request.trim() && dirty;
+
+  function dismiss(resume?: number) {
+    if (busy || !draftGuard.canLeave(dirty)) return;
+    if (resume !== undefined) select(resume);
+    close();
   }
-  form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  h2 {
-    font-size: 17px;
-    margin-bottom: 4px;
-  }
-  p {
-    color: var(--soft);
-  }
-  footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  [role='status'] {
-    margin-right: auto;
-  }
-`;
+
+  const cancel = () => {
+    dismiss();
+  };
+  const start = () => startRun({ name, mode, request, previous_run: previous?.id });
+  return (
+    <Dialog open fullWidth onClose={cancel}>
+      <draftGuard.UnsavedChanges dirty={dirty} saving={busy} />
+      <DialogTitle>
+        {title} · {name}
+      </DialogTitle>
+      <DialogContent dividers>
+        <Stack inert={busy}>
+          {previous ? (
+            <Alert severity="info">
+              This starts a new {mode} run from the current project. Run #{previous.id} stays in
+              history. Any pending work is superseded. Decisions and approvals must be made again.
+            </Alert>
+          ) : (
+            <>
+              <Resume name={name} select={dismiss} />
+              <Mode {...{ name, mode, choose }} />
+            </>
+          )}
+          <TextField
+            label={previous ? 'Revised requirements' : requestLabel}
+            required
+            multiline
+            minRows={3}
+            maxRows={10}
+            placeholder="Describe the outcome and any constraints."
+            value={request}
+            onChange={(event) => {
+              edit(event.target.value);
+            }}
+          />
+          <small>
+            Starting creates assignments. Give the instructions to agents in your external harness.
+          </small>
+          {error && <Alert severity="error">{error}</Alert>}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={cancel} disabled={busy}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          loading={busy}
+          disabled={!ready}
+          onClick={() => {
+            void submit(start);
+          }}
+        >
+          {previous ? 'Start revised run' : title}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+export function RunRequest(props: Props) {
+  const title = props.previous ? 'Revise requirements' : 'Start run';
+  return (
+    <DialogButton label={title} variant={props.previous ? 'text' : 'contained'}>
+      {(close) => <Request {...props} title={title} close={close} />}
+    </DialogButton>
+  );
+}

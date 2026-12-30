@@ -4,6 +4,38 @@ export const checkTool = 'arch_check';
 
 export const showDependencies = 'Show dependencies';
 
+export const templateOrigins = {
+  builtin: 'Built-in',
+  override: 'Project override',
+  project: 'Project',
+};
+
+const builtin = templateOrigins.builtin.toLowerCase();
+
+export const resetToBuiltin = `Reset to ${builtin}`;
+
+export const templateActions = {
+  create: 'Create template',
+  edit: 'Edit template',
+  compare: `Compare with ${builtin}`,
+  delete: 'Delete template',
+};
+
+export const workflowTools = {
+  start: 'workflow_start',
+  status: 'workflow_status',
+  brief: 'workflow_brief',
+  claim: 'workflow_claim',
+  submit: 'workflow_submit',
+  consolidate: 'workflow_consolidate',
+  diff: 'workflow_diff',
+  output: 'workflow_output',
+} as const;
+
+export function resolveConflicts(paths: string[]) {
+  return `Resolve conflicts in ${paths.join(', ')}`;
+}
+
 export const toolGroups = {
   code: 'Code',
   arch: 'Architecture',
@@ -28,7 +60,9 @@ const labels = new Map(
     docs_save: 'Save document',
     docs_append: 'Append text',
     docs_templates_read: 'Browse templates',
-    docs_templates_create: 'Create template',
+    docs_templates_create: templateActions.create,
+    docs_templates_edit: templateActions.edit,
+    docs_templates_delete: 'Reset or delete template',
     annotations_search: 'Search annotations',
     annotations_read: 'Read annotations',
     annotations_save: 'Write annotation',
@@ -37,10 +71,14 @@ const labels = new Map(
     annotations_update: 'Update annotation',
     catalog_delete: 'Delete definition',
     ui_start: 'Open project UI',
-    workflow_start: 'Start run',
-    workflow_status: 'Run status',
-    workflow_mark: 'Update progress',
-    workflow_apply: 'Apply spec',
+    [workflowTools.start]: 'Start run',
+    [workflowTools.status]: 'Run status',
+    [workflowTools.brief]: 'View assignment',
+    [workflowTools.claim]: 'Claim assignment',
+    [workflowTools.submit]: 'Submit evidence',
+    [workflowTools.consolidate]: 'Consolidate stage',
+    [workflowTools.diff]: 'Review changes',
+    [workflowTools.output]: 'Read output',
     catalog_search: 'Search catalog',
     catalog_read: 'View definitions',
     catalog_save: 'Save definition',

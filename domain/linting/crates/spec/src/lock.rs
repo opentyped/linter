@@ -40,7 +40,7 @@ impl Lock {
 }
 
 impl Stored for Lock {
-    const FILE: &'static str = "stopslop/stopslop.lock";
+    const FILE: &'static str = ".stopslop/stopslop.lock";
 }
 
 /// One is read from its TOML.

@@ -2,6 +2,7 @@ import styled from '@emotion/styled';
 import type { ComponentProps, ReactNode } from 'react';
 
 import { unavailableTargets } from '@/api/http';
+import { libraryId } from '@/route';
 
 export const LibraryFrame = styled.div`
   --docs-blue: light-dark(#1759d9, #95bcff);
@@ -344,8 +345,6 @@ export function ReviewBadge() {
     </small>
   );
 }
-
-export const libraryId = 'docs-library';
 
 export function LibrarySidebar({ label, children }: { label: string; children: ReactNode }) {
   return (

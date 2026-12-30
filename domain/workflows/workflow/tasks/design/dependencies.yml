@@ -1,3 +1,4 @@
+title: Plan dependency changes
 description: "Propose an acyclic import graph and a safe order for correcting wrong edges."
 when: "A dependency crosses a boundary or the architecture needs an import policy."
 skills:
@@ -8,7 +9,7 @@ skills:
   - process/refactoring
   - process/compliance
   - structure/flow
-goal: |-
+instructions: |-
   Draw actual and intended imports from entry points to packages, modules and types.
   For each disputed edge identify the value or contract that creates it. Decide whether
   to move the owner, merge inseparable parts, extract a shared concept or supply a dependency
@@ -23,3 +24,27 @@ example: |-
   - **Input** `src/booking.rs` returns an HTTP response from `src/api.rs`, which imports booking.
   - **Action** Trace a rejected claim. Identify who needs the HTTP status and who owns the rejection.
   - **Result** Booking returns `Taken`. The API alone maps it to 409. The remaining edge is `api → booking` and neither module imports itself indirectly.
+outputs:
+  graph:
+    type: data
+    description: Target import order and service calls, with a safe transition or justified exception for each disputed edge.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [order, imports, forbidden, services, transitions]
+      properties:
+        order: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        imports: {type: array, items: {type: string, pattern: '\S'}}
+        forbidden: {type: array, items: {type: string, pattern: '\S'}}
+        services: {type: array, items: {type: string, pattern: '\S'}}
+        transitions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [edge, cause, decision, check]
+            properties:
+              edge: {type: string, pattern: '\S'}
+              cause: {type: string, pattern: '\S'}
+              decision: {type: string, pattern: '\S'}
+              check: {type: string, pattern: '\S'}

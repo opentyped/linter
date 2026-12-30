@@ -1,3 +1,4 @@
+title: Propose the system architecture
 description: "Assign every operation and file to an owner with explicit dependency rules."
 when: "Setup, a feature, a fix or a refactor requires a structure decision before edits."
 skills:
@@ -19,7 +20,7 @@ skills:
   - structure/flow
   - structure/domains
   - process/independence
-goal: |-
+instructions: |-
   Work from requirements and the primary model alone. Draw one branch per user action
   from startup through its adapter and use case to models, storage, packages and clients.
   Mark shared calls, failures and resource lifetimes. Name the step that prepares each
@@ -42,3 +43,29 @@ example: |-
   - **Input** `src/api/routes/users.rs` would create users and profiles. A batch import must guarantee the same atomic write.
   - **Action** Draw the registration and import branches. Assign the atomic write and a failed profile insert to one owner.
   - **Result** One service owns registration. API and batch binaries call `src/usecase/register.rs` directly. A failed profile insert leaves neither row. No interservice call is needed.
+outputs:
+  candidate:
+    type: data
+    description: Frozen ownership tree, import rules and service boundaries, with a call trace per user outcome.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [version, branches, allowed, forbidden, services, deployments]
+      properties:
+        version: {type: string, pattern: '\S'}
+        branches:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [outcome, owner, paths, trace]
+            properties:
+              outcome: {type: string, pattern: '\S'}
+              owner: {type: string, pattern: '\S'}
+              paths: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              trace: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        allowed: {type: array, items: {type: string, pattern: '\S'}}
+        forbidden: {type: array, items: {type: string, pattern: '\S'}}
+        services: {type: array, items: {type: string, pattern: '\S'}}
+        deployments: {type: array, items: {type: string, pattern: '\S'}}

@@ -67,7 +67,7 @@ impl Postings<'_> {
 
 /// The table words are kept in, and its columns.
 #[derive(Clone, Copy, Iden)]
-#[iden = "posting"]
+#[iden = "code_posting"]
 enum PostingColumn {
     Table,
     /// The declaration.
@@ -76,6 +76,6 @@ enum PostingColumn {
     /// How good a match is, the least the best.
     Rank,
     /// The table itself, as it is told what to do.
-    #[iden = "posting"]
+    #[iden = "code_posting"]
     Itself,
 }

@@ -1,7 +1,8 @@
+title: Design reusable components
 description: Assign each repeated interaction and visual rule to its smallest useful owner.
 when: Page jobs and navigation are settled, before editing UI code.
 skills: [structure/components, structure/removal, structure/interfaces, representation/layout]
-goal: |-
+instructions: |-
   Compare the rendered controls across pages with their source. Group by behavior and
   the concepts they require. Distinguish general controls, domain controls and page composition.
   For each shared control sketch inputs, states and emitted events at two actual call sites.
@@ -14,3 +15,26 @@ example: |-
   - **Input** `orders/edit.tsx` and `returns/create.tsx` ask for an order number. Only returns asks for a refund reason.
   - **Action** Sketch both callers of `orders/picker.tsx` with a selected order ID and a change event. Remove returns on paper.
   - **Result** The picker owns order lookup and empty results. The library owns keyboard navigation. The reason field disappears with `returns/create.tsx`.
+outputs:
+  controls:
+    type: data
+    description: Repeated controls, their owners and caller examples, shared visual rules and files removed with the feature.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [controls, conventions, remove]
+      properties:
+        controls:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [interaction, owner, inputs, events, examples]
+            properties:
+              interaction: {type: string, minLength: 1}
+              owner: {type: string, minLength: 1}
+              inputs: {type: array, items: {type: string, minLength: 1}}
+              events: {type: array, items: {type: string, minLength: 1}}
+              examples: {type: array, items: {type: string, minLength: 1}}
+        conventions: {type: array, items: {type: string, minLength: 1}}
+        remove: {type: array, items: {type: string, minLength: 1}}

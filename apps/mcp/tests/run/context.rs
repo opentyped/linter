@@ -8,7 +8,7 @@ use std::fs::{create_dir_all, remove_file, write};
 #[test]
 fn a_cold_line_request_needs_no_database() -> Result<()> {
     let place = made("context-cold")?;
-    let db = place.join("stopslop/stopslop.db");
+    let db = place.join(".stopslop/local/stopslop.db");
     remove_file(&db)?;
     let mut agent = Agent::at(&place)?;
     let request = json!({"targets":["bank.py:2"],"context":0});
@@ -28,7 +28,7 @@ fn context_tracks_ignored_installation_markers_and_visible_neighbors() -> Result
     write(folder.join("note.txt"), "example\n")?;
     write(place.join(".gitignore"), "pyvenv.cfg\nsecret.txt\n")?;
     write(place.join("secret.txt"), "hidden")?;
-    write(place.join("stopslop/helpers.txt"), "visible")?;
+    write(place.join(".stopslop/helpers.txt"), "visible")?;
     let mut agent = Agent::at(&place)?;
     let preview = |target: &str| json!({"targets":[target],"context":0});
     let name = "code_expand";
@@ -36,12 +36,12 @@ fn context_tracks_ignored_installation_markers_and_visible_neighbors() -> Result
     let page = agent.reply(name, &note)?;
     assert_eq!(item(&page, "selected")?["source"], "example");
     write(folder.join("pyvenv.cfg"), "")?;
-    for target in ["tools/note.txt:1", "secret.txt:1", "stopslop/stopslop.db:1"] {
+    for target in ["tools/note.txt:1", "secret.txt:1", ".stopslop/local/stopslop.db:1"] {
         let (text, failed) = agent.call(name, &preview(target))?;
         assert!(failed, "{target}");
         assert_eq!(serde_json::from_str::<Value>(&text)?["kind"], "not_found");
     }
-    let neighbor = agent.reply(name, &preview("stopslop/helpers.txt:1"))?;
+    let neighbor = agent.reply(name, &preview(".stopslop/helpers.txt:1"))?;
     assert_eq!(item(&neighbor, "selected")?["source"], "visible");
     remove_file(folder.join("pyvenv.cfg"))?;
     assert_eq!(agent.reply(name, &note)?, page);
@@ -93,7 +93,7 @@ fn context_rejects_linked_sources_and_storage_without_opening_the_database() -> 
         let (text, failed) = agent.call("code_expand", &query(target))?;
         assert!(failed && !text.contains("charge = 2"), "{target}: {text}");
     }
-    let journal = place.join("stopslop/stopslop.db-journal");
+    let journal = place.join(".stopslop/local/stopslop.db-journal");
     symlink(place.join(".git/private-target"), &journal)?;
     let preview = query("bank.py:2");
     let (text, failed) = agent.call("code_expand", &preview)?;

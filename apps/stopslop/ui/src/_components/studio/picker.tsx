@@ -5,15 +5,16 @@ import { type HTMLAttributes, type Key, useMemo } from 'react';
 
 import {
   type Catalog,
-  catalogPlaceholder,
   description,
   type Document,
+  isTask,
   type Kind,
   part,
   records,
   type Skill,
   validId,
 } from './model';
+import { taskTitle } from './workflow';
 
 export const CatalogLabel = styled.span`
   min-width: 0;
@@ -34,6 +35,22 @@ export const CatalogLabel = styled.span`
   }
 `;
 
+type CatalogItemProps = {
+  label: string;
+  id?: string;
+  summary?: string;
+};
+
+export function CatalogItem({ label, id, summary }: CatalogItemProps) {
+  return (
+    <CatalogLabel>
+      {label}
+      {id && id !== label && <small title={id}>{id}</small>}
+      {summary && <small>{summary}</small>}
+    </CatalogLabel>
+  );
+}
+
 const popup = {
   popper: {
     placement: 'bottom-start' as const,
@@ -52,21 +69,18 @@ const popup = {
 
 type OptionProps = HTMLAttributes<HTMLLIElement> & { key: Key };
 
-function picker(summaries: Map<string, string>) {
+function picker(summaries: Map<string, string>, titles: Map<string, string>) {
   return {
     options: [...summaries.keys()],
     filterOptions: createFilterOptions<string>({
       trim: true,
-      stringify: (id) => [id, summaries.get(id)].join(' '),
+      stringify: (id) => [titles.get(id), id, summaries.get(id)].filter(Boolean).join(' '),
     }),
     renderOption({ key, ...props }: OptionProps, id: string) {
       const summary = summaries.get(id);
       return (
         <li key={key} {...props} title={summary}>
-          <CatalogLabel>
-            {id}
-            <small>{summary}</small>
-          </CatalogLabel>
+          <CatalogItem label={titles.get(id) ?? id} id={id} summary={summary} />
         </li>
       );
     },
@@ -138,7 +152,8 @@ export function DefinitionName({ kind, catalog, id, change }: NameProps) {
 // Keep IDs as the controlled values. The catalog order need not match the order of a draft.
 export function catalogOptions(items: Document[]) {
   const summaries = new Map(items.map((item) => [item.id, description(item)]));
-  return { summaries, input: picker(summaries) };
+  const titles = new Map(items.filter(isTask).map((task) => [task.id, taskTitle(task)]));
+  return { summaries, titles, input: picker(summaries, titles) };
 }
 
 type Skills = {
@@ -179,7 +194,6 @@ export function TaskPicker({ choices, add }: Tasks) {
   return (
     <Autocomplete
       {...choices.input}
-      className="nodrag nowheel"
       value={null}
       blurOnSelect
       onChange={(_, id) => {
@@ -187,7 +201,7 @@ export function TaskPicker({ choices, add }: Tasks) {
       }}
       noOptionsText={choices.summaries.size ? 'No matching tasks' : 'No eligible tasks'}
       renderInput={(params) => (
-        <TextField {...params} label="Add task" placeholder={catalogPlaceholder} />
+        <TextField {...params} label="Add task" placeholder="Search by title, ID or description" />
       )}
     />
   );

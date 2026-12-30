@@ -61,14 +61,11 @@ impl Instance {
 }
 
 fn location(root: &Path) -> Result<PathBuf> {
-    let folder = root.join("stopslop");
-    crate::local::inspect(&folder)?;
-    fs::create_dir_all(&folder)?;
-    let path = folder.join(crate::local::UI);
+    let path = crate::local::runtime(root)?.join(crate::local::UI);
     if let Ok(metadata) = path.symlink_metadata() {
         ensure!(
             metadata.is_file(),
-            Error::permission_denied("expected a regular stopslop/ui.json")
+            Error::permission_denied("expected a regular .stopslop/local/ui.json")
         );
     }
     Ok(path)
@@ -89,7 +86,7 @@ fn published(path: &Path) -> Result<Option<Address>> {
     let address: Address = serde_json::from_reader(file.take(1024))?;
     ensure!(
         address.pid > 0 && address.port > 0 && address == Address::new(address.pid, address.port),
-        Error::failed_precondition("invalid stopslop/ui.json")
+        Error::failed_precondition("invalid .stopslop/local/ui.json")
     );
     Ok(Some(address))
 }

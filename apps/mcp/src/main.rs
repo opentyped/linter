@@ -20,17 +20,28 @@ struct Arguments {
     /// A directory of the repository.
     #[arg(long, short = 'C', default_value = ".")]
     directory: PathBuf,
-    /// This is not started where the repository is: each call has to say where that is.
+    /// Pass the absolute project root as `directory`. For a claimed checkout,
+    /// use `assignment` alone on project tools.
     #[arg(long)]
     anywhere: bool,
+    /// Serve only one assignment already claimed by the harness in this project.
+    #[arg(long, value_name = "ID", conflicts_with = "anywhere")]
+    assignment: Option<String>,
 }
 
 /// It ends when who asks does.
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
-    let Arguments { directory, anywhere } = Arguments::parse();
-    let directory = if anywhere { None } else { Some(directory.canonicalize()?) };
-    let server = Server::new(Toolbox::new(directory, Cache::locate()?));
+    let _logs = toolbox::activity::init();
+    let Arguments { directory, anywhere, assignment } = Arguments::parse();
+    let cache = Cache::locate()?;
+    let toolbox = if let Some(id) = assignment {
+        Toolbox::assigned(&directory, cache, id)?
+    } else {
+        let fixed = if anywhere { None } else { Some(directory.canonicalize()?) };
+        Toolbox::new(fixed, cache)
+    };
+    let server = Server::new(toolbox);
     server.serve(stdio()).await?.waiting().await?;
     Ok(())
 }

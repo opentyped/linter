@@ -227,7 +227,7 @@ export const Render = styled.div`
   h3 {
     font-size: 1.1em;
   }
-  & :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, pre, table, hr) {
+  & :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, pre, hr) {
     margin: 0 0 0.8em;
   }
   & :is(ul, ol) {
@@ -261,14 +261,29 @@ export const Render = styled.div`
     padding: 0;
     font-size: inherit;
   }
+`;
+
+export const TableScroll = styled.div`
+  margin-bottom: 0.8em;
+  contain: inline-size;
+  overflow-x: auto;
+  overflow-wrap: normal;
   table {
     border-collapse: collapse;
   }
   & :is(th, td) {
     padding: 4px 8px;
     border: 1px solid var(--line);
+    vertical-align: top;
   }
   th {
     background: var(--md-tint);
+  }
+  code {
+    display: inline-block;
+    max-width: 32ch;
+    vertical-align: middle;
+    /* Keep identifiers in the column's minimum width until they reach the cap. */
+    overflow-wrap: break-word;
   }
 `;

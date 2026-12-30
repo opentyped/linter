@@ -6,6 +6,9 @@ export const ToolPage = styled.div`
   &.document-tool {
     height: 100%;
     grid-template-rows: minmax(0, 1fr);
+    &:has(> :nth-child(2)) {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
   }
   &.sheet {
     padding: 14px 20px;
@@ -40,5 +43,25 @@ export const ToolGroup = styled.div`
     && a.MuiButton-root {
       min-height: 40px;
     }
+  }
+`;
+
+export const Checkout = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  summary {
+    cursor: pointer;
+    color: var(--accent);
+  }
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
   }
 `;

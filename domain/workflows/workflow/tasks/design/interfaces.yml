@@ -1,3 +1,4 @@
+title: Define public interfaces
 description: "Define the smallest public contract that answers each caller's question."
 when: "Before source inspection, after the extension and removal checks pass."
 skills:
@@ -19,7 +20,7 @@ skills:
   - structure/ports
   - structure/flow
   - process/independence
-goal: |-
+instructions: |-
   Sketch the proposed tree without bodies. For every file list its concept, exported
   signatures, allowed imports and private decisions. Trace one real request end to end
   as calls. Specify inputs, results, side effects, failures, retries and invariants.
@@ -35,3 +36,40 @@ example: |-
   - **Input** `src/api/routes/reservations.rs` needs one call that distinguishes a new booking, a replay and a competing claim.
   - **Action** Trace `reserve(evening, A7, K9)` twice, then change the key to K10.
   - **Result** `Created(R4)` maps to 201, `Existing(R4)` to 200 and `Taken` to 409. All three are decided without a separate availability read.
+outputs:
+  contracts:
+    type: data
+    description: Body-free outline by path and public operation, including executable calls, failure semantics and consumers.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [files, operations]
+      properties:
+        files:
+          type: array
+          minItems: 1
+          contains:
+            properties: {signatures: {minItems: 1}}
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, concept, imports, signatures]
+            properties:
+              path: {type: string, pattern: '\S'}
+              concept: {type: string, pattern: '\S'}
+              imports: {type: array, items: {type: string, pattern: '\S'}}
+              signatures: {type: array, items: {type: string, pattern: '\S'}}
+        operations:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [signature, examples, result, effects, failures, consumers]
+            properties:
+              signature: {type: string, pattern: '\S'}
+              examples: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              result: {type: string, pattern: '\S'}
+              effects: {type: array, items: {type: string, pattern: '\S'}}
+              failures: {type: array, items: {type: string, pattern: '\S'}}
+              consumers: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

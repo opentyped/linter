@@ -6,16 +6,19 @@ Choose the job with the user
 - For a direct request such as locating a function or opening the UI, use the relevant tool directly.
 
 Tools
-- With --anywhere, pass the absolute project directory as `directory` on every call.
+- With --anywhere, pass the absolute project root as `directory`. Use workflow_claim or call workflow_brief for an already claimed assignment. Then pass only `assignment` on project tools to use its checkout.
 - Find code with code_search or browse signatures with code_outline. Pass targets to code_expand for source or code_impact for consumers.
 - Inspect layers with arch_overview, edges with arch_dependencies and rule definitions with arch_rules. Run arch_check for findings.
 - Search guidance by meaning with docs_search and source notes with annotations_search. Search uses local embeddings when available and text otherwise.
-- Open or save a document with docs_read or docs_save. Use docs_templates_read and docs_templates_create for formats. Manage notes with annotations_read, annotations_save and annotations_delete.
+- Open or save a document with docs_read or docs_save. Use docs_templates_read with compare to review a template before editing it. Deleting an override restores the built-in. Manage notes with annotations_read, annotations_save and annotations_delete.
 - Find skills, tasks and workflows by purpose with catalog_search. Inspect with catalog_read and edit with catalog_save.
 - Open the project dashboard with ui_start and share its URL.
 
 Running a chosen workflow
-- Use workflow_start for a new run or workflow_status for one the user wants to continue. Follow the returned instructions. For architecture reviews use refactor in review mode. Plan mode makes no project edits.
-- For new projects, changes and architecture reviews, start with the Goal and requirements. Get a fresh designer to propose domains, concepts and dependencies before inspecting source. Withhold code and prior designs until comparison.
-- Delegate only ready tasks. Submit each result once with docs_append or workflow_mark. Consolidate each stage. Only a person can approve a proposal. Use workflow_apply only after approval.
-- For initial setup, run stopslop init and stopslop seed only on request. The project database supplies the workflow list.
+- Start with workflow_start or resume with workflow_status. Use plan for read-only planning or refactor in review mode for architectural assessment. Built-in definitions are available after stopslop init. Project additions and overrides live under .stopslop.
+- Each stage starts at one snapshot. Delegate ready groups in parallel to distinct agents. Inspect a group with workflow_brief. Use workflow_claim for its instructions, input references and checkout. Run one group's tasks in order.
+- For an independent delegate, have the trusted harness claim first, then start `mcp -C /project --assignment <id>` in a fresh session. Call workflow_brief with no arguments. Only current inputs can be paged. Project tools automatically use the assigned checkout. Coordinators inspect selection and omissions in coordination, then pass a group ID from coordination.groups to workflow_diff. The harness resumes blocked claims and conflicts. This limits MCP context only. Isolate other tools and filesystem access separately.
+- Give blind designers only the returned requirements, task and skills. They must work in fresh context without repository access. Use only the assigned checkout for source and project edits. In a normal session, pass the assignment ID to project tools. Never edit the original checkout for a workflow task.
+- Read large inputs in pages with workflow_output. Submit named outputs through workflow_submit with the current position. Explain optional omissions or report a blocker. Leave patches in the checkout for Stopslop to capture. Fix rejected evidence before continuing.
+- Assign a separate coordinator to review all group outputs and inspect workflow_diff. For comparison, select one alternative. Resolve conflicts in the coordinator checkout and resume the claim. Use workflow_consolidate for the group reviews and stage handoff.
+- Ask the user to approve a proposal or apply a reviewed final snapshot through the UI or CLI. Never approve on their behalf.

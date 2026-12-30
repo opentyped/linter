@@ -133,4 +133,4 @@ impl Finding {
 }
 
 /// Where Stopslop has the spec, as `spec::Spec::FILE` says: a rule's module cannot take that crate.
-const SPEC: &str = "stopslop/stopslop.spec";
+const SPEC: &str = ".stopslop/stopslop.spec";

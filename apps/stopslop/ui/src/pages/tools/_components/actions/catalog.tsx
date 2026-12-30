@@ -183,13 +183,16 @@ export function Definition({ submit, clear, saving }: Controls & { saving: boole
   const { kind, draft, unsaved, select, choose, save } = state;
   if (!catalog.data)
     return (
-      <Status
-        label={progress.catalog}
-        error={catalog.error}
-        retry={() => {
-          retry((n) => n + 1);
-        }}
-      />
+      <>
+        <draftGuard.UnsavedChanges dirty={unsaved} saving={saving} />
+        <Status
+          label={progress.catalog}
+          error={catalog.error}
+          retry={() => {
+            retry((n) => n + 1);
+          }}
+        />
+      </>
     );
   const items = catalog.data;
   return (
@@ -221,7 +224,9 @@ export function Definition({ submit, clear, saving }: Controls & { saving: boole
         {...state}
         saving={saving}
         onSave={() => {
-          save(submit, items, catalog.replace);
+          save(submit, items, () => {
+            retry((n) => n + 1);
+          });
         }}
       />
       <Editors />
