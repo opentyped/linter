@@ -34,7 +34,7 @@ stopslop check
 git add .stopslop
 ```
 
-Commit `.stopslop/` to share rules, documents, annotations and custom workflows.
+Commit `.stopslop/` to share rules, designs, documents, annotations and custom workflows.
 Only `.stopslop/local/` is ignored. It holds the index, run history and temporary checkouts.
 
 ## Documents and annotations
@@ -46,6 +46,12 @@ On update, `stopslop docs save` removes any `--file` or `--folder` links you omi
 
 Leave a note on a function, file or folder. In the [VS Code extension](apps/stopslop/vscode/),
 press **Alt+A** (**⌥A** on Mac) to pick a preset or write your own.
+
+## Knowledge graph and flows
+
+Ask your agent to run the `knowledge` workflow on your Goal. In **Design**, trace a
+relationship to its source and code, leave notes or try a scenario in **Flows**.
+Copy a graph to explore an alternative. Share graphs and revisions in `.stopslop/kg/`.
 
 ## Skills, tasks and workflows
 

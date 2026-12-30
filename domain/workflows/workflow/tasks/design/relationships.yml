@@ -1,0 +1,59 @@
+title: Sketch relationships from the brief
+description: Derive the smallest set of claims and cases that explains the required outcomes.
+when: The approved brief is ready for an independent reading before opening any graph or code.
+skills: [purpose/perspective]
+instructions: |-
+  Use only the sanitized brief. Keep all graphs, code, history and other designs closed.
+  1. Follow one request from the person's decision to its visible result. Split independent
+     actions into subject, infinitive verb and object. Keep singular nouns, domain qualifiers
+     and extra participants. A copy can be lent and a title can have several copies.
+  2. Use `descriptive` by default, `required` for must, `permitted` for an explicit permission
+     and `prohibited` for must not. Mark negated descriptions as negative. Keep each condition,
+     unit, exception and deadline with its claim. A prohibition needs no second negation.
+  3. Contrast cases on either side of a decision. List only steps whose order the brief
+     establishes. Leave steps empty when it supplies only an outcome or policy.
+     Phrase missing choices as questions for the owner. Keep suggested answers separate.
+  4. Check every outcome and exclusion against the sketch. Seal it for comparison.
+done: |-
+  - **Deliverable** A model of directed claims, contrasting cases, open questions and optional design ideas.
+  - **Check** Every claim follows from the brief. The cases distinguish which rule applies from which action follows.
+example: |-
+  - **Input** `.stopslop/documents/goal.md` stays with the coordinator. The supplied brief says a librarian must approve loans over 14 days before checkout.
+  - **Action** Put `{"subject":"librarian","predicate":"approve","object":"loan","mode":"required","negative":false,"qualifiers":["over 14 days","before checkout"]}` in `claims`.
+  - **Result** Give both cases empty `steps`. At 14 days the rule is inapplicable. At 15 days explicit refusal violates it. Ask how the desk handles missing approval. Keep a proposed review queue in `ideas`.
+outputs:
+  model:
+    type: data
+    description: Relationships and predicted results in the user's terms, independent of the current implementation.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [claims, cases, questions, ideas]
+      properties:
+        claims:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [subject, predicate, object, mode, negative, qualifiers]
+            properties:
+              subject: {type: string, pattern: '\S'}
+              predicate: {type: string, pattern: '\S'}
+              object: {type: string, pattern: '\S'}
+              mode: {enum: [descriptive, required, permitted, prohibited]}
+              negative: {type: boolean}
+              qualifiers: {type: array, items: {type: string, pattern: '\S'}}
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [input, steps, expected]
+            properties:
+              input: {type: string, pattern: '\S'}
+              steps: {type: array, items: {type: string, pattern: '\S'}}
+              expected: {type: string, pattern: '\S'}
+        questions: {type: array, items: {type: string, pattern: '\S'}}
+        ideas: {type: array, items: {type: string, pattern: '\S'}}

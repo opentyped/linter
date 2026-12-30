@@ -680,7 +680,11 @@ fn clusters_track_shared_passages_across_revisions_and_deletions() -> Result<()>
     let heading = format!("{id} {}", task.description);
     let passage = "Keep the amber reserve for future withdrawals.";
     let body = format!("# {}\n\n{passage}", task.description);
-    project.library().save(&Definition::Skill(Skill { id: id.clone(), body: body.clone() }))?;
+    project.library().save(&Definition::Skill(Skill {
+        id: id.clone(),
+        body: body.clone(),
+        preload: false,
+    }))?;
     let doc = docs::save(
         root,
         serde_json::from_value(json!({

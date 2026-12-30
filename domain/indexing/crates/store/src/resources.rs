@@ -3,17 +3,19 @@
 //! A temporary file beside the destination keeps replacement on one filesystem.
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
+use flate2::{Compression, GzBuilder, bufread::MultiGzDecoder};
 use io::RootedError;
 use std::{
     fs::{self, File},
-    io::{ErrorKind, Write as _},
+    io::{ErrorKind, Read as _, Write as _, copy},
     path::{Path, PathBuf},
 };
 use tempfile::NamedTempFile;
 
 /// Catalog definitions and template requirements are checked under one lock.
 pub const CATALOG_LOCK: &str = "catalog.lock";
-pub(crate) const STALE_REVISION: &str = "stale_revision";
+/// Reason shared by writers when the reviewed data has changed.
+pub const STALE_REVISION: &str = "stale_revision";
 const LIMIT: u64 = 64 * 1024 * 1024;
 
 /// Generate a positive 52-bit resource ID that remains exact in a binary64 number.
@@ -129,11 +131,45 @@ pub fn names(root: &Path, folder: &str, suffix: &str, recursive: bool) -> Result
     Ok(names)
 }
 
-fn read(root: &Path, path: &str) -> Result<Option<String>> {
+fn read(root: &Path, path: &str) -> Result<Option<Vec<u8>>> {
+    validate(path)?;
     match io::read_rooted(root, path, LIMIT) {
-        Ok(bytes) => Ok(Some(String::from_utf8(bytes)?)),
+        Ok(bytes) => Ok(Some(bytes)),
         Err(RootedError::Io(e)) if e.kind() == ErrorKind::NotFound => Ok(None),
         Err(e) => Err(anyhow::Error::new(e).context(format!("cannot read {path}"))),
+    }
+}
+
+fn check_size(size: u64) -> Result<()> {
+    ensure!(size <= LIMIT, Error::invalid_argument("resource too large"));
+    Ok(())
+}
+
+fn decompress(bytes: &[u8]) -> Result<String> {
+    let mut text = String::new();
+    MultiGzDecoder::new(bytes).take(LIMIT + 1).read_to_string(&mut text)?;
+    check_size(text.len() as u64)?;
+    Ok(text)
+}
+
+#[derive(Debug)]
+enum Encoding {
+    Plain,
+    // Keep the original bytes for comparison, even if another writer only recompressed them.
+    Gzip(Option<Vec<u8>>),
+}
+
+impl Encoding {
+    fn write(&self, file: &mut File, text: &str) -> Result<()> {
+        match self {
+            Self::Plain => file.write_all(text.as_bytes())?,
+            Self::Gzip(_) => {
+                let gzip =
+                    GzBuilder::new().mtime(0).buf_read(text.as_bytes(), Compression::default());
+                check_size(copy(&mut gzip.take(LIMIT + 1), file)?)?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -144,6 +180,7 @@ pub struct Resource<'a> {
     root: &'a Path,
     path: String,
     text: Option<String>,
+    encoding: Encoding,
 }
 
 impl<'a> Resource<'a> {
@@ -154,9 +191,20 @@ impl<'a> Resource<'a> {
     /// Invalid path, unsafe links, unreadable file or contents over 64 MiB.
     pub fn open(root: &'a Path, path: impl Into<String>) -> Result<Self> {
         let path = path.into();
-        validate(&path)?;
-        let text = read(root, &path)?;
-        Ok(Self { root, path, text })
+        let text = read(root, &path)?.map(String::from_utf8).transpose()?;
+        Ok(Self { root, path, text, encoding: Encoding::Plain })
+    }
+
+    /// Open a gzip resource as UTF-8 text. Saves use gzip without a timestamp.
+    /// An absent file can be created with [`Self::save`].
+    ///
+    /// # Errors
+    /// As for [`Self::open`], plus malformed gzip or decoded contents over 64 MiB.
+    pub fn open_gzip(root: &'a Path, path: impl Into<String>) -> Result<Self> {
+        let path = path.into();
+        let bytes = read(root, &path)?;
+        let text = bytes.as_deref().map(decompress).transpose()?;
+        Ok(Self { root, path, text, encoding: Encoding::Gzip(bytes) })
     }
 
     /// Exact text at open time, or `None` if the resource was absent.
@@ -167,8 +215,12 @@ impl<'a> Resource<'a> {
 
     // Also detect edits from outside the application during validation.
     fn compare(&self) -> Result<()> {
+        let expected = match &self.encoding {
+            Encoding::Plain => self.current().map(str::as_bytes),
+            Encoding::Gzip(bytes) => bytes.as_deref(),
+        };
         ensure!(
-            read(self.root, &self.path)? == self.text,
+            read(self.root, &self.path)?.as_deref() == expected,
             Error::aborted(format!("outdated revision for {}", self.path))
                 .with_reason(STALE_REVISION)
         );
@@ -191,14 +243,14 @@ impl<'a> Resource<'a> {
     /// # Errors
     /// Changed file, unsafe path, oversized contents or failed publication.
     pub fn save(self, text: &str) -> Result<()> {
-        ensure!(text.len() as u64 <= LIMIT, Error::invalid_argument("resource too large"));
+        check_size(text.len() as u64)?;
         if self.current() == Some(text) {
             return self.compare();
         }
         let (parent, _) = self.path.rsplit_once('/').context("missing resource directory")?;
         let dir = directory(self.root, parent, true)?.context("missing resource directory")?;
         let mut file = NamedTempFile::new_in(dir)?;
-        file.write_all(text.as_bytes())?;
+        self.encoding.write(file.as_file_mut(), text)?;
         file.as_file().sync_all()?;
         self.compare()?;
         let path = self.root.join(self.path);

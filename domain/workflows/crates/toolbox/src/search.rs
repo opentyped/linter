@@ -40,7 +40,7 @@ fn knowledge(catalog: &Catalog) -> Result<Knowledge> {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) enum Search {
-    /// Find relevant skills, tasks or workflows by intent. Returns ranked excerpts and related skill IDs. Use `catalog_read` for the full definition.
+    /// Before planning a change, search by behavior with kind="skill". Returns ranked excerpts and related skill IDs. Use `catalog_read` for full definitions. Also searches tasks and workflows.
     #[serde(rename = "catalog_search")]
     Catalog {
         /// Describe the problem, e.g. "two writes must roll back together".

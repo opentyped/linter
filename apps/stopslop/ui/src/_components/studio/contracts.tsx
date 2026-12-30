@@ -16,10 +16,12 @@ const checks = [
   'scope',
   'coverage',
   'documents',
+  'knowledge',
   'architecture',
   'build',
   'tests',
   'review',
+  'knowledge_review',
   'approval',
 ] satisfies NonNullable<Output['verify']>;
 const kinds = {

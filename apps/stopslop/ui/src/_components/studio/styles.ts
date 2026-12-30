@@ -170,6 +170,18 @@ export const Actions = styled.div`
   flex-wrap: wrap;
 `;
 
+export const SkillPreload = styled(Actions)`
+  label {
+    margin: 0;
+    gap: 4px;
+  }
+  small {
+    flex: 1 1 280px;
+    color: var(--soft);
+    line-height: 1.4;
+  }
+`;
+
 export const Hint = styled.div`
   padding: 5px 20px;
   color: var(--soft);
@@ -196,9 +208,10 @@ export const Fields = styled(Grid)`
     max-width: none;
     height: 100%;
     min-height: 400px;
-    grid-template-rows: minmax(0, 1fr);
-    &:has(> :nth-child(2)) {
-      grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+    grid-template-rows: auto minmax(0, 1fr);
+    &:has(> :nth-child(3)) {
+      grid-template-rows: auto auto minmax(0, 1fr);
     }
     --md-fill: 100%;
     --md-pane: 1fr;

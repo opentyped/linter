@@ -32,7 +32,7 @@ impl Frozen {
         catalog.tasks.retain(|task| tasks.contains(task.id.as_str()));
         let skills: BTreeSet<_> =
             catalog.tasks.iter().flat_map(|task| task.skills.iter()).collect();
-        catalog.skills.retain(|skill| skills.contains(&skill.id));
+        catalog.skills.retain(|skill| skill.preload || skills.contains(&skill.id));
         catalog.workflows = vec![flow];
         catalog.origins.clear();
         Self { catalog, mode, previous_run, templates }

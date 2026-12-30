@@ -1,0 +1,506 @@
+graph:
+  assertions:
+    078eb3b1b6f0f02bb9bfbc7ec12fac228a4c8a7596f3e81985485a204a945c20:
+      evidence:
+      - document: knowledge/review
+        quote: If another reading conflicts, Stopslop holds the relationship for review.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 386
+      senses: {}
+      triple:
+        mode: descriptive
+        object: disputed relationship
+        predicate: hold
+        subject: Stopslop
+    1ad768a927c695cc095077309b3ec464f80a30dc0787480c0c6476b7665db0f7:
+      evidence:
+      - document: goal
+        quote: A finding alone never authorizes removing a feature.
+        revision: 3809d77778998b5b1943f67c837dcfd91c700bd14af2def00c39dd80d6950b71
+        start: 1430
+      rule:
+        any:
+        - - field: basis
+            op: eq
+            value: finding alone
+        effect: forbid
+        target: remove_feature
+        value: ""
+      senses:
+        predicate: 00804987-v
+      triple:
+        mode: prohibited
+        object: feature removal
+        predicate: authorize
+        subject: finding
+    23edcee4b72e0d22ab853bd814692d4524cf15b9d2f2df76c993da84b0247606:
+      evidence:
+      - document: goal
+        quote: Developers can find code and callers across languages
+        revision: 3809d77778998b5b1943f67c837dcfd91c700bd14af2def00c39dd80d6950b71
+        start: 992
+      senses:
+        object: 06367301-n
+        predicate: 02290474-v
+      triple:
+        mode: descriptive
+        object: code
+        predicate: find
+        subject: developer
+    2764737b7dda79bef83cd1a76f4bcd6362efac73442e6f95ede422251d646f40:
+      evidence:
+      - document: goal
+        quote: People decide what to build and approve the architecture.
+        revision: 3809d77778998b5b1943f67c837dcfd91c700bd14af2def00c39dd80d6950b71
+        start: 1372
+      senses:
+        object: 04939455-n
+        predicate: 00808164-v
+      triple:
+        mode: descriptive
+        object: architecture
+        predicate: approve
+        subject: person
+    400a182cb731618209753a6f309a7cad60e321183b3efd42808363c1990ef76a:
+      evidence:
+      - document: knowledge/review
+        quote: >-
+          If another reading conflicts, Stopslop holds the relationship for review.
+          Otherwise Stopslop records the relationship.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 386
+      senses:
+        predicate: 01002259-v
+      triple:
+        mode: descriptive
+        object: undisputed relationship
+        predicate: record
+        subject: Stopslop
+    4c8f95ac983622c942e4b60654268479e09e10a46afdfe24c0cef900de6464d4:
+      evidence:
+      - document: knowledge/review
+        quote: The developer resolves disagreements.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 506
+      senses:
+        predicate: 00700621-v
+      triple:
+        mode: descriptive
+        object: disagreement
+        predicate: resolve
+        subject: developer
+    73fe5e22cad81e8d53c6cec5a1e1c5864b47a927a92ea32c7246739e0a0fe1a3:
+      evidence:
+      - document: knowledge/review
+        quote: Stopslop compares valid submissions with the active claims.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 326
+      senses:
+        predicate: 00654571-v
+      triple:
+        mode: descriptive
+        object: valid submissions
+        participants:
+        - entity: active claims
+          role: against
+        predicate: compare
+        subject: Stopslop
+    7c279015c13babd7f40793ee728f9cd231bd280dd9916d1aa9d0459471aa864f:
+      evidence:
+      - document: knowledge/trace
+        quote: >-
+          For a uniquely identified declaration, Stopslop compares the current code with
+          the reviewed code.
+        revision: 3d366c01b1acba0799b61006ac4b70efaba6c048c0a42427022357e2f7376fc1
+        start: 223
+      senses:
+        object: 06367301-n
+        predicate: 00654571-v
+      triple:
+        mode: descriptive
+        object: current code
+        participants:
+        - entity: reviewed code
+          role: against
+        predicate: compare
+        subject: Stopslop
+    a6148ff2220dc62683784a2f3ba44ab94d0e77c109321a06e9d6aacce6674627:
+      evidence:
+      - document: knowledge/review
+        quote: If the words do not match, Stopslop rejects the edit.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 272
+      senses:
+        predicate: 00687584-v
+      triple:
+        mode: descriptive
+        object: edit with an unmatched quote
+        predicate: reject
+        subject: Stopslop
+    b620f2430cf0724d2292c4a9d3d5947f2d1b019f09fbe269e64546d853f0dad0:
+      evidence:
+      - document: knowledge/review
+        quote: The agent submits a relationship with a quotation.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 190
+      senses:
+        predicate: 00880167-v
+      triple:
+        mode: descriptive
+        object: relationship
+        participants:
+        - entity: quotation
+          role: evidence
+        predicate: submit
+        subject: agent
+    c5832a8211a696f296d75fc45ec18e28e7832c484bcf685929402dd3e2fcc41a:
+      evidence:
+      - document: knowledge/trace
+        quote: >-
+          If they match, Stopslop reports the current line. Otherwise Stopslop flags the
+          change for review.
+        revision: 3d366c01b1acba0799b61006ac4b70efaba6c048c0a42427022357e2f7376fc1
+        start: 321
+      senses:
+        object: 13881240-n
+      triple:
+        mode: descriptive
+        object: change
+        predicate: flag
+        subject: Stopslop
+    c5a2ea6287c85e8d80d5f7b7518a5dfc980ff8aea055430900bf66e3a199590d:
+      evidence:
+      - document: knowledge/review
+        quote: Stopslop checks the quotation.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 241
+      senses:
+        object: 06625409-n
+        predicate: 00663742-v
+      triple:
+        mode: descriptive
+        object: quotation
+        predicate: check
+        subject: Stopslop
+    d05d792897cbb0f5be8c26f0453310fc6059c433d6b6d5c5c3e678cf34d66318:
+      evidence:
+      - document: knowledge/trace
+        quote: The agent selects a relationship.
+        revision: 3d366c01b1acba0799b61006ac4b70efaba6c048c0a42427022357e2f7376fc1
+        start: 153
+      senses:
+        predicate: 00676526-v
+      triple:
+        mode: descriptive
+        object: relationship
+        predicate: select
+        subject: agent
+    d460207a6e0acadbfd38faed0f2e9aad3409103e46abefb26912988bbc526988:
+      evidence:
+      - document: knowledge/trace
+        quote: >-
+          Stopslop compares the current code with the reviewed code. If they match,
+          Stopslop reports the current line.
+        revision: 3d366c01b1acba0799b61006ac4b70efaba6c048c0a42427022357e2f7376fc1
+        start: 262
+      senses:
+        object: 07025650-n
+        predicate: 00967067-v
+      triple:
+        mode: descriptive
+        object: current line
+        predicate: report
+        subject: Stopslop
+    e7014843be5d42efeee39c76cf3b7d17579ffdf97ae41d542c7a0f7758dd9b4b:
+      evidence:
+      - document: knowledge/review
+        quote: The agent reads the Goal.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 164
+      - document: knowledge/trace
+        quote: The agent reads the Goal.
+        revision: 3d366c01b1acba0799b61006ac4b70efaba6c048c0a42427022357e2f7376fc1
+        start: 127
+      senses:
+        predicate: 00626756-v
+      triple:
+        mode: descriptive
+        object: Goal
+        predicate: read
+        subject: agent
+    fac2935e7b7b4a0a4ddb875d6a560c96da6f4da0f90dbba89acfe9a3b6f1e7ee:
+      evidence:
+      - document: knowledge/trace
+        quote: Stopslop finds its code references.
+        revision: 3d366c01b1acba0799b61006ac4b70efaba6c048c0a42427022357e2f7376fc1
+        start: 187
+      senses:
+        predicate: 02290474-v
+      triple:
+        mode: descriptive
+        object: code references
+        predicate: find
+        subject: Stopslop
+  flows:
+    Review a relationship:
+      definition:
+        description: >-
+          Check one new claim. Set matches to 1 for an exact quote. Set conflict to 1
+          when another reading disagrees.
+        initial: {}
+        scenarios:
+          Agreed wording:
+            conflict: 0
+            matches: 1
+          Competing reading:
+            conflict: 1
+            matches: 1
+          Wrong quotation:
+            conflict: 0
+            matches: 0
+        start: Read Goal
+        steps:
+          Ask for review:
+            assertion: 078eb3b1b6f0f02bb9bfbc7ec12fac228a4c8a7596f3e81985485a204a945c20
+            exit:
+              end: Needs a decision
+            set: {}
+          Compare readings:
+            assertion: 73fe5e22cad81e8d53c6cec5a1e1c5864b47a927a92ea32c7246739e0a0fe1a3
+            exit:
+              branch:
+                "no": Record claim
+                test: conflict == 1
+                "yes": Ask for review
+            set: {}
+          Read Goal:
+            assertion: e7014843be5d42efeee39c76cf3b7d17579ffdf97ae41d542c7a0f7758dd9b4b
+            exit:
+              next: Submit claim
+            set: {}
+          Record claim:
+            assertion: 400a182cb731618209753a6f309a7cad60e321183b3efd42808363c1990ef76a
+            exit:
+              end: Recorded
+            set: {}
+          Reject edit:
+            assertion: a6148ff2220dc62683784a2f3ba44ab94d0e77c109321a06e9d6aacce6674627
+            exit:
+              end: Quote rejected
+            set: {}
+          Submit claim:
+            assertion: b620f2430cf0724d2292c4a9d3d5947f2d1b019f09fbe269e64546d853f0dad0
+            exit:
+              next: Verify wording
+            set: {}
+          Verify wording:
+            assertion: c5a2ea6287c85e8d80d5f7b7518a5dfc980ff8aea055430900bf66e3a199590d
+            exit:
+              branch:
+                "no": Reject edit
+                test: matches == 1
+                "yes": Compare readings
+            set: {}
+      source:
+        document: knowledge/review
+        quote: >-
+          The agent reads the Goal. The agent submits a relationship with a quotation.
+          Stopslop checks the quotation. If the words do not match, Stopslop rejects the
+          edit. Stopslop compares valid submissions with the active claims. If another reading
+          conflicts, Stopslop holds the relationship for review. Otherwise Stopslop records
+          the relationship.
+        revision: 3c289e074974ff03a48420c35fba61be77df8877b6a61ed45ddaea84212842af
+        start: 164
+    Trace an implementation:
+      definition:
+        description: >-
+          Trace one uniquely identified declaration. Set unchanged to 1 if its contents
+          still match, or 0 after an edit.
+        initial: {}
+        scenarios:
+          Declaration moved:
+            unchanged: 1
+          Implementation changed:
+            unchanged: 0
+        start: Read Goal
+        steps:
+          Choose relationship:
+            assertion: d05d792897cbb0f5be8c26f0453310fc6059c433d6b6d5c5c3e678cf34d66318
+            exit:
+              next: Find code
+            set: {}
+          Compare code:
+            assertion: 7c279015c13babd7f40793ee728f9cd231bd280dd9916d1aa9d0459471aa864f
+            exit:
+              branch:
+                "no": Flag change
+                test: unchanged == 1
+                "yes": Show line
+            set: {}
+          Find code:
+            assertion: fac2935e7b7b4a0a4ddb875d6a560c96da6f4da0f90dbba89acfe9a3b6f1e7ee
+            exit:
+              next: Compare code
+            set: {}
+          Flag change:
+            assertion: c5832a8211a696f296d75fc45ec18e28e7832c484bcf685929402dd3e2fcc41a
+            exit:
+              end: Review code
+            set: {}
+          Read Goal:
+            assertion: e7014843be5d42efeee39c76cf3b7d17579ffdf97ae41d542c7a0f7758dd9b4b
+            exit:
+              next: Choose relationship
+            set: {}
+          Show line:
+            assertion: d460207a6e0acadbfd38faed0f2e9aad3409103e46abefb26912988bbc526988
+            exit:
+              end: Current
+            set: {}
+      source:
+        document: knowledge/trace
+        quote: >-
+          The agent reads the Goal. The agent selects a relationship. Stopslop finds its
+          code references. For a uniquely identified declaration, Stopslop compares the
+          current code with the reviewed code. If they match, Stopslop reports the current
+          line. Otherwise Stopslop flags the change for review.
+        revision: 3d366c01b1acba0799b61006ac4b70efaba6c048c0a42427022357e2f7376fc1
+        start: 127
+  vocabulary: 5bfe5b59cff17119d2ae585ff4b2c0a443fd4aadcfe398cd3114e007077eb742
+references:
+  14bc451f71d2742ffaa7679a76fdeb4db8f99b742e2f84a7a6add2f46635332c:
+    anchor:
+      declaration: Graph.revise
+      fingerprint: 19ca957a29fa1f3eb6fd2cfcb6683401d371fd8b8a62061972fcf63f7aed32c8
+      line: 212
+      path: domain/knowledge/crates/ontology/src/graph.rs
+      repeated: false
+      signature: 057ac5c5adc069b52a48847b94f4020bf1f183c0a42b9d78a1a3b73b1677fe48
+    target:
+      assertion: 4c8f95ac983622c942e4b60654268479e09e10a46afdfe24c0cef900de6464d4
+  26252387420712ccbba113a783481a77d8b2ee059f02e3a8085f68a150f51411:
+    anchor:
+      declaration: Evidence
+      fingerprint: 17181eff63fa55dc17d97cdfd4016ced15365038da28d8d8acf293f314529cfb
+      line: 15
+      path: domain/knowledge/crates/ontology/src/assertion.rs
+      repeated: false
+      signature: e0d19bc23004dcbb94ac04d31ab9dc2d892e900f330031a0cbed18f88ac1252c
+    target:
+      concept: 900fa5d0cd66279644e390f9ffe177340a122d6ffa3268cd1a317f5a13623bb5
+  26f694132a8a807fd7c15fa63aa4cb1c6ebbe1f202df1b9355a44eafa618cac3:
+    anchor:
+      declaration: null
+      fingerprint: 084b0838bede3ed867fe6a1f6793011960d8a878af7c90be7455662ff86e678e
+      line: null
+      path: domain/workflows/crates/toolbox/src/search.rs
+      repeated: false
+      signature: null
+    target:
+      assertion: 23edcee4b72e0d22ab853bd814692d4524cf15b9d2f2df76c993da84b0247606
+  3a642bcedd9feb4a065a03e80b9648f83d387079574a45969e2bddd609f3cc2c:
+    anchor:
+      declaration: Graph.activate
+      fingerprint: e465f5210f7e54d9ab40d2ba590ff18727ad1249ea43d2b03c57941412d92132
+      line: 159
+      path: domain/knowledge/crates/ontology/src/graph.rs
+      repeated: false
+      signature: 199407cc580568d5cc9284cd87408c4923c6014cc1ccd74140754fcfc5b5bcf8
+    target:
+      assertion: 400a182cb731618209753a6f309a7cad60e321183b3efd42808363c1990ef76a
+  4e1d5d1c66fffb15c314381f80cef98aa26c53cd2e37ee03cab00ff90c3ba85a:
+    anchor:
+      declaration: Sources.cite
+      fingerprint: 077e1469384fe3bd95a22c54df34304f34a92649ee7672068330f7451ca61225
+      line: 136
+      path: domain/knowledge/crates/knowledge/src/sources.rs
+      repeated: false
+      signature: 2ef3e8591ebf664c29083d0cd0ad7d73525ab2bbe7b556002f3940deeb00549b
+    target:
+      assertion: c5a2ea6287c85e8d80d5f7b7518a5dfc980ff8aea055430900bf66e3a199590d
+  56da222bae0024e5dcf67694829e91cd6da7f485fc0d3758d6574826c27c7b66:
+    anchor:
+      declaration: Source.locate
+      fingerprint: 44a5fb3fdcd4a76a2876aa5c69a97cb53e2c18880a36cfb1a0b916a25faddd46
+      line: 54
+      path: domain/knowledge/crates/knowledge/src/sources.rs
+      repeated: false
+      signature: bec379cae9761cd8813b3ef21909563df8bf8c9ffb3f199dce1dfb1d8095667b
+    target:
+      step:
+        flow: Review a relationship
+        step: Reject edit
+  7dbc341f9142733184cc0fa491cf8417e9cbbd786273adf0510a29ecf97ec191:
+    anchor:
+      declaration: Assertion.conflicts
+      fingerprint: 055880a87552e4562b4513abbf99a94817a225e33e7f7c238beec4bebaca0025
+      line: 195
+      path: domain/knowledge/crates/ontology/src/assertion.rs
+      repeated: false
+      signature: f72306518cf6a7d0217fd9617530b227b473009e3706a381925a0c2ca4949edd
+    target:
+      step:
+        flow: Review a relationship
+        step: Compare readings
+  89d04ff1f10c6443ed36be9656f2bf1d94fc77e4fcef0bf28a6989f9834511b7:
+    anchor:
+      declaration: Markdown.read_body
+      fingerprint: 00e310dc2b3a0a25a9e9ad33126919298f1fe4c67316c21a64bae76e6af274c9
+      line: 77
+      path: domain/indexing/crates/store/src/docs.rs
+      repeated: false
+      signature: e97a539763e80b65df94e64073f3a50fbb06d730fe18ddb53b7c6574303f5c6a
+    target:
+      assertion: e7014843be5d42efeee39c76cf3b7d17579ffdf97ae41d542c7a0f7758dd9b4b
+  92e925bba7b34bb7e70ddd4f3e94b747bc063deec14a4acf891cec32a85b916d:
+    anchor:
+      declaration: Claim.record
+      fingerprint: 73ebf6b6da6829461873c5076ed0e45c65242a0661d146cfd7c5fba885a8c345
+      line: 99
+      path: domain/knowledge/crates/knowledge/src/edit.rs
+      repeated: false
+      signature: 3f7250a68b4f0ae28bb2189244501e97bb4ec02e8432bc1ab081928836ae719a
+    target:
+      assertion: b620f2430cf0724d2292c4a9d3d5947f2d1b019f09fbe269e64546d853f0dad0
+  afd7549363baea10d4d05ca11547707bb0a673920bf295a4678001c6464d1c7c:
+    anchor:
+      declaration: Anchor.compare
+      fingerprint: b4513e78aab50f228e71753d373664a26e022299d2ac0c1c8fc28c15661b63e9
+      line: 218
+      path: domain/knowledge/crates/knowledge/src/references.rs
+      repeated: false
+      signature: 1a481aa1323ef308d8f850084ba941bdf6364bcc00325cd21ffd3d36c38c5c94
+    target:
+      step:
+        flow: Trace an implementation
+        step: Compare code
+  d670e957cf5f551cba3cecc97124c7d3f02581bad6450368dbfa3e4e0c177566:
+    anchor:
+      declaration: Graph.record
+      fingerprint: e08537aa9a440279bd0824325e16c693dc5aee5b91394dad03fe914f1816813c
+      line: 117
+      path: domain/knowledge/crates/ontology/src/graph.rs
+      repeated: false
+      signature: 7af73245be004db8eed11ce076430628af27551e982120d05d5e8d957af52463
+    target:
+      assertion: 078eb3b1b6f0f02bb9bfbc7ec12fac228a4c8a7596f3e81985485a204a945c20
+  deed8a18a09536b8847762e7e59ccf57cd6840fa7d36d3b39b6172e2d185618d:
+    anchor:
+      declaration: inspect
+      fingerprint: 47c16929c6b6abc55772fef4cc75b2847add9d4622c0d7f5ca9e8225322479fd
+      line: 124
+      path: domain/knowledge/crates/knowledge/src/references.rs
+      repeated: false
+      signature: 448685bb5c12a8d845fe0ff930975d871d906d4288150acd9704f2272a115a32
+    target:
+      assertion: fac2935e7b7b4a0a4ddb875d6a560c96da6f4da0f90dbba89acfe9a3b6f1e7ee
+  e38965447c17528d0aaad0752ed0633a2a77b56ffd5cbecd3ee8de684ea77177:
+    anchor:
+      declaration: Browse.read
+      fingerprint: 0266b0dca33f6b78ff75bdd72a30111c1014b8733d7f7a05f76c14883088d313
+      line: 69
+      path: domain/knowledge/crates/knowledge/src/browse.rs
+      repeated: false
+      signature: 921cb6b537e393a3659ae918b8247c495ef7e17907ab4450e2ca4c9c1f34eba8
+    target:
+      assertion: d05d792897cbb0f5be8c26f0453310fc6059c433d6b6d5c5c3e678cf34d66318

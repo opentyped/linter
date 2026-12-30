@@ -1,5 +1,8 @@
-use crate::ui;
-use std::sync::Arc;
+use crate::{preload::Preload, ui};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
@@ -12,18 +15,22 @@ use rmcp::{
 use tokio::task::spawn_blocking;
 use toolbox::Toolbox;
 
-/// One introduction for raw MCP connections and the optional plugin.
-const ABOUT: &str = include_str!("guide.txt");
-
 /// Who answers agents.
 pub(crate) struct Server {
     toolbox: Arc<Toolbox>,
     ui: Arc<ui::Sessions>,
+    instructions: String,
+    anywhere: Option<Arc<Preload>>,
 }
 
 impl Server {
-    pub(crate) fn new(toolbox: Toolbox) -> Self {
-        Self { toolbox: Arc::new(toolbox), ui: Arc::default() }
+    pub(crate) fn new(toolbox: Toolbox, directory: Option<&Path>) -> Self {
+        Self {
+            instructions: Preload::instructions(directory, toolbox.assignment()),
+            anywhere: directory.is_none().then(Arc::default),
+            toolbox: Arc::new(toolbox),
+            ui: Arc::default(),
+        }
     }
 }
 
@@ -31,15 +38,12 @@ impl ServerHandler for Server {
     // stopslop:allow vague -- `rmcp` calls it so
     fn get_info(&self) -> ServerConfig {
         let tools = ServerCapabilities::builder().enable_tools().build();
-        let instructions = self.toolbox.assignment().map_or_else(|| ABOUT.to_owned(), |id| {
-            format!("Work only on assignment {id}. Call workflow_brief first. Read only its inputs with workflow_output. Submit at the current position. Project tools use the assigned checkout automatically. Ask the harness to resume blocked work.")
-        });
         ServerConfig::new(tools)
             .with_server_info(Implementation::new(
                 env!("CARGO_PKG_NAME"),
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions(instructions)
+            .with_instructions(self.instructions.clone())
     }
 
     async fn list_tools(
@@ -62,21 +66,36 @@ impl ServerHandler for Server {
         let CallToolRequestParams { name, arguments, .. } = request;
         // It reads a whole codebase: others are answered meanwhile.
         let ui = Arc::clone(&self.ui);
+        let anywhere = self.anywhere.clone();
         let answer = spawn_blocking(move || {
             let arguments = arguments.unwrap_or_default();
-            if name == ui::START && toolbox.assignment().is_none() {
+            // Assignment briefs already carry the skills frozen for that task.
+            let directory = arguments
+                .get("directory")
+                .filter(|_| !arguments.contains_key(workflow::Question::ASSIGNMENT))
+                .and_then(|d| d.as_str())
+                .map(PathBuf::from);
+            let result = if name == ui::START && toolbox.assignment().is_none() {
                 ui.start(&toolbox, arguments)
             } else {
                 toolbox.call(&name, arguments)
-            }
+            };
+            result.map(|text| {
+                let mut content = vec![ContentBlock::text(text)];
+                if let (Some(skills), Some(path)) = (anywhere, directory)
+                    && let Some(message) = skills.select(&path)
+                {
+                    content.push(ContentBlock::text(message));
+                }
+                content
+            })
         });
         let answer = answer
             .await
             .map_err(|_worker| ErrorData::internal_error("tool worker failed", None))?;
         // What fails is for the agent to read.
-        let text = |text: String| vec![ContentBlock::text(text)];
         Ok(match answer {
-            Ok(answer) => CallToolResult::success(text(answer)),
+            Ok(content) => CallToolResult::success(content),
             Err(error) => CallToolResult::structured_error(serde_json::json!(error)),
         }
         .into())

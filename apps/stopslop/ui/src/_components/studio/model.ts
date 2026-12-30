@@ -85,7 +85,14 @@ export function taskInstructions(task: Task) {
     .join('\n\n');
 }
 
-export { getCatalog as readCatalog };
+export async function readCatalog() {
+  const catalog = await getCatalog();
+  // Toggling Preload on and back off should leave the draft unchanged.
+  for (const skill of catalog.skills) {
+    if (skill.preload === false) delete skill.preload;
+  }
+  return catalog;
+}
 
 export const catalogSearch = 'catalog_search';
 

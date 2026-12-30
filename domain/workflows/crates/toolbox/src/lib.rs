@@ -15,6 +15,7 @@ pub use annotations::{AnnotationReply, Annotations};
 mod architecture;
 mod catalog;
 mod delegation;
+mod design;
 mod registry;
 mod scope;
 pub mod search;

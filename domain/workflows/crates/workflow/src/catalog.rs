@@ -288,8 +288,9 @@ impl Catalog {
         Ok(DEFAULTS.get_or_init(|| catalog))
     }
 
-    pub(crate) fn lessons(&self, task: &Task) -> Result<Vec<Skill>> {
-        task.skills
+    pub(crate) fn lessons(&self, task: &Task, context: crate::Context) -> Result<Vec<Skill>> {
+        let mut lessons: Vec<Skill> = task
+            .skills
             .iter()
             .map(|id| {
                 self.skills
@@ -298,6 +299,12 @@ impl Catalog {
                     .cloned()
                     .with_context(|| Error::failed_precondition(format!("missing skill {id}")))
             })
-            .collect()
+            .collect::<Result<_>>()?;
+        if context == crate::Context::Project {
+            lessons.extend(
+                self.skills.iter().filter(|s| s.preload && !task.skills.contains(&s.id)).cloned(),
+            );
+        }
+        Ok(lessons)
     }
 }

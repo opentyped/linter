@@ -1,5 +1,5 @@
 //! Definition previews use the same tasks and skills selected for execution.
-use crate::{Catalog, Skill, Task, Workflow, builtin};
+use crate::{Catalog, Context, Skill, Task, Workflow, builtin};
 use anyhow::Result;
 use serde::Serialize;
 
@@ -51,39 +51,29 @@ impl StagePreview {
             });
         };
         let mut assignments = Vec::new();
+        let mut assign = |id, group: &str, objective: &str, context, position| -> Result<()> {
+            let task = Task::find(&catalog.tasks, id)?;
+            assignments.push(Instruction {
+                group: group.into(),
+                objective: objective.into(),
+                position,
+                lessons: catalog.lessons(task, context)?,
+                task: task.clone(),
+            });
+            Ok(())
+        };
         for group in &stage.groups {
             for (i, item) in group.tasks.iter().enumerate() {
-                let lesson =
-                    Instruction::new(catalog, item.id(), &group.name, &group.objective, i + 1)?;
-                assignments.push(lesson);
+                assign(item.id(), &group.name, &group.objective, group.context, i + 1)?;
             }
         }
-        assignments.push(Instruction::new(
-            catalog,
+        assign(
             builtin::CONSOLIDATE,
             crate::stage::COORDINATOR,
             stage.coordinator_objective(),
+            Context::Report,
             1,
-        )?);
+        )?;
         Ok(Self { scope: format!("{} · {mode}", flow.description), assignments })
-    }
-}
-
-impl Instruction {
-    fn new(
-        catalog: &Catalog,
-        id: &str,
-        group: &str,
-        objective: &str,
-        position: usize,
-    ) -> Result<Self> {
-        let task = Task::find(&catalog.tasks, id)?;
-        Ok(Self {
-            group: group.into(),
-            objective: objective.into(),
-            position,
-            lessons: catalog.lessons(task)?,
-            task: task.clone(),
-        })
     }
 }

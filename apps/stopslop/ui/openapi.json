@@ -3061,6 +3061,772 @@
         }
       }
     },
+    "/api/flows/{name}/runs": {
+      "post": {
+        "summary": "Simulate a saved application flow. No project code or handlers are executed.",
+        "operationId": "runFlow",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/knowledge": {
+      "get": {
+        "summary": "Read individual claims, citations, code links, flows and their projected relationships.",
+        "operationId": "getKnowledge",
+        "parameters": [
+          {
+            "name": "graph",
+            "in": "query",
+            "description": "Working graph name. Defaults to main.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Saved, read-only version. Omit to open the working graph.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "description": "Word sense depth. Omit for individual meanings.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeReadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create or copy a graph, save a compressed revision, or restore a reviewed revision.",
+        "operationId": "manageGraph",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Apply reviewed graph edits to a specific revision. Stale changes fail together.",
+        "operationId": "updateKnowledge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgePatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgePatchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/knowledge/notes": {
+      "post": {
+        "summary": "Add, edit or remove a note on a graph node, relationship or flow step.",
+        "operationId": "saveDesignNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeApplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeApplyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/logs": {
       "get": {
         "summary": "Newest matching events first. Poll with after for subsequent events in insertion order.",
@@ -6256,6 +7022,52 @@
   },
   "components": {
     "schemas": {
+      "Anchor": {
+        "type": "object",
+        "description": "The reviewed source. Inspection never updates this record.",
+        "required": [
+          "path",
+          "fingerprint",
+          "repeated"
+        ],
+        "properties": {
+          "declaration": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Full name including enclosing declarations, absent for a file."
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "SHA-256 of the file or the selected declaration and its attributes."
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Original one-based declaration start line, absent for a file.",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string",
+            "description": "Project-relative file path."
+          },
+          "repeated": {
+            "type": "boolean",
+            "description": "Whether another declaration had the same signature when reviewed."
+          },
+          "signature": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Digest of the enclosing scopes, declaration kind and overload signature."
+          }
+        },
+        "additionalProperties": false
+      },
       "Annotation": {
         "allOf": [
           {
@@ -6670,6 +7482,49 @@
           }
         }
       },
+      "Assertion": {
+        "type": "object",
+        "description": "A specific relationship and its origin. Proposals and citations are mutually exclusive.",
+        "required": [
+          "triple"
+        ],
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "description": "All sources for the same assertion."
+          },
+          "proposal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Design rationale, only for proposed relationships."
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Rule",
+                "description": "Applicable conditions and effect."
+              }
+            ]
+          },
+          "senses": {
+            "$ref": "#/components/schemas/Senses",
+            "description": "Selected meanings at this occurrence."
+          },
+          "triple": {
+            "$ref": "#/components/schemas/Triple",
+            "description": "Direction, participants, polarity and modality."
+          }
+        },
+        "additionalProperties": false
+      },
       "Assignment": {
         "allOf": [
           {
@@ -6947,6 +7802,8 @@
           "scope",
           "coverage",
           "documents",
+          "knowledge",
+          "knowledge_review",
           "architecture",
           "build",
           "tests",
@@ -6974,6 +7831,70 @@
           }
         }
       },
+      "Citation": {
+        "type": "object",
+        "description": "A proposed citation. Stopslop looks up the document and records the reviewed bytes.",
+        "required": [
+          "quote"
+        ],
+        "properties": {
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Document ID, defaulting to goal."
+          },
+          "quote": {
+            "type": "string",
+            "description": "Exact text including punctuation, copied from the Markdown body."
+          },
+          "start": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Zero-based UTF-8 byte position. Required if the text occurs more than once.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "CitationEdit": {
+        "type": "object",
+        "description": "Change a single occurrence from the last graph read. Equal text at other offsets\nand citations in other documents keep their own review history.",
+        "required": [
+          "assertion",
+          "index"
+        ],
+        "properties": {
+          "assertion": {
+            "type": "string",
+            "description": "Active assertion or pending candidate ID."
+          },
+          "index": {
+            "type": "integer",
+            "description": "Zero-based index in this assertion's evidence array at the submitted revision.",
+            "minimum": 0
+          },
+          "remove": {
+            "type": "boolean",
+            "description": "Explicitly withdraw this citation. Sourced assertions must retain evidence."
+          },
+          "replace": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Citation",
+                "description": "Replace the selected occurrence with a newly reviewed quotation."
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "Claim": {
         "type": "object",
         "description": "Claim or resume an assignment. The checkout is allocated only when needed.",
@@ -6999,6 +7920,37 @@
           }
         },
         "additionalProperties": false
+      },
+      "ClaimSupport": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Citation in a project document. The default source is goal.",
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "$ref": "#/components/schemas/Citation",
+                "description": "Citation in a project document. The default source is goal."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A rationale for a suggested design. Proposals cannot impose policy.",
+            "required": [
+              "proposal"
+            ],
+            "properties": {
+              "proposal": {
+                "type": "string",
+                "description": "A rationale for a suggested design. Proposals cannot impose policy."
+              }
+            }
+          }
+        ],
+        "description": "Either a verbatim document quote or a suggestion for discussion."
       },
       "ClaimsCreateResponse": {
         "$ref": "#/components/schemas/Brief"
@@ -7085,6 +8037,77 @@
           },
           "notice": {
             "type": "string"
+          }
+        }
+      },
+      "CodeReference": {
+        "type": "object",
+        "description": "A reviewed link and the current position of its source.",
+        "required": [
+          "id",
+          "target",
+          "anchor",
+          "status"
+        ],
+        "properties": {
+          "anchor": {
+            "$ref": "#/components/schemas/Anchor",
+            "description": "Saved declaration identity or file digest."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable link ID for removal."
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "description": "Live source status, independent of the citation."
+          },
+          "target": {
+            "$ref": "#/components/schemas/KnowledgeTarget",
+            "description": "Graph item implemented here."
+          }
+        }
+      },
+      "Concept": {
+        "type": "object",
+        "description": "A term and its chosen meaning. The paths are rebuilt from the pinned vocabulary.",
+        "required": [
+          "name",
+          "pos",
+          "paths"
+        ],
+        "properties": {
+          "broader": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The matched head noun if only a broader reading is available."
+          },
+          "gloss": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Definition of the selected sense. Unclassified terms have none."
+          },
+          "name": {
+            "type": "string",
+            "description": "Domain name, with any qualifiers intact."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Sense"
+              }
+            },
+            "description": "Every available parent chain, starting at the broadest sense."
+          },
+          "pos": {
+            "type": "string",
+            "description": "Noun (n) or verb (v)."
           }
         }
       },
@@ -7260,6 +8283,15 @@
         },
         "additionalProperties": false
       },
+      "Decision": {
+        "type": "string",
+        "description": "Explicit decision on a competing interpretation.",
+        "enum": [
+          "reject",
+          "keep_both",
+          "replace"
+        ]
+      },
       "Definition": {
         "oneOf": [
           {
@@ -7279,6 +8311,100 @@
       },
       "DescriptionsReadResponse": {
         "$ref": "#/components/schemas/RuleDescription"
+      },
+      "DesignAuthor": {
+        "type": "string",
+        "description": "Where a comment was submitted.",
+        "enum": [
+          "user",
+          "agent"
+        ]
+      },
+      "DesignNote": {
+        "type": "object",
+        "description": "One comment on an individual concept, assertion or step.",
+        "required": [
+          "id",
+          "target",
+          "author",
+          "text"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/DesignAuthor",
+            "description": "Origin assigned by the transport."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable within the graph, including its copies and revisions."
+          },
+          "operation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a flow step, the assertion it used when this note was written."
+          },
+          "target": {
+            "$ref": "#/components/schemas/KnowledgeTarget",
+            "description": "Always a concrete ID, independent of the displayed depth."
+          },
+          "text": {
+            "type": "string",
+            "description": "Discussion text, kept separate from requirement evidence."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DesignNoteEdit": {
+        "type": "object",
+        "description": "Supply a target and text to add a note. Use its ID to edit or delete it.",
+        "required": [
+          "revision"
+        ],
+        "properties": {
+          "delete": {
+            "type": "boolean",
+            "description": "Remove one note by ID."
+          },
+          "graph": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Working graph name. Defaults to main."
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Existing note ID. Omit for a new comment."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Latest working graph revision."
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/KnowledgeTarget",
+                "description": "A concrete concept, assertion or flow step. Only for a new comment."
+              }
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "New message, or the replacement text for your own comment."
+          }
+        },
+        "additionalProperties": false
       },
       "Details": {
         "type": "object",
@@ -7574,6 +8700,38 @@
         ],
         "description": "Writing rules and validation constraints from the project's template catalog."
       },
+      "Edge": {
+        "type": "object",
+        "description": "A displayed relationship. Its members retain their own meanings and conditions.",
+        "required": [
+          "ids",
+          "labels",
+          "members"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Displayed noun, verb and noun identities. Homonyms remain distinct."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Terms at the selected depth."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Concrete assertion IDs in this group."
+          }
+        }
+      },
       "EditTemplate": {
         "type": "object",
         "description": "Replace the complete definition reviewed in a template comparison.",
@@ -7592,6 +8750,18 @@
           }
         },
         "additionalProperties": false
+      },
+      "Effect": {
+        "type": "string",
+        "description": "The outcome of an applicable rule. Effects never invoke external services.",
+        "enum": [
+          "require",
+          "allow",
+          "forbid",
+          "notify",
+          "set",
+          "record"
+        ]
       },
       "Error": {
         "type": "object",
@@ -7618,6 +8788,99 @@
             "description": "A fixed machine string a client acts on: `stale_revision`."
           }
         }
+      },
+      "Evidence": {
+        "type": "object",
+        "description": "Exact wording reviewed in a project document. Byte offsets refer to its Markdown body.",
+        "required": [
+          "document",
+          "revision",
+          "start",
+          "quote"
+        ],
+        "properties": {
+          "document": {
+            "type": "string",
+            "description": "Stopslop document ID."
+          },
+          "quote": {
+            "type": "string",
+            "description": "Verbatim excerpt retained for review if the document changes."
+          },
+          "revision": {
+            "type": "string",
+            "description": "SHA-256 of the reviewed Markdown."
+          },
+          "start": {
+            "type": "integer",
+            "description": "Zero-based UTF-8 byte position of the quote.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "Exit": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Continue to the named step.",
+            "required": [
+              "next"
+            ],
+            "properties": {
+              "next": {
+                "type": "string",
+                "description": "Continue to the named step."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Choose a successor by comparing two integers.",
+            "required": [
+              "branch"
+            ],
+            "properties": {
+              "branch": {
+                "type": "object",
+                "description": "Choose a successor by comparing two integers.",
+                "required": [
+                  "test",
+                  "yes",
+                  "no"
+                ],
+                "properties": {
+                  "no": {
+                    "type": "string",
+                    "description": "Successor when the comparison fails."
+                  },
+                  "test": {
+                    "type": "string",
+                    "description": "Comparison over the updated slots."
+                  },
+                  "yes": {
+                    "type": "string",
+                    "description": "Successor when the comparison holds."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Finish with a named outcome.",
+            "required": [
+              "end"
+            ],
+            "properties": {
+              "end": {
+                "type": "string",
+                "description": "Finish with a named outcome."
+              }
+            }
+          }
+        ],
+        "description": "The possible ways to leave a step."
       },
       "Field": {
         "type": "object",
@@ -7734,6 +8997,324 @@
             "format": "u-int32",
             "description": "The line of `stopslop.spec` that asks for it.",
             "minimum": 0
+          }
+        }
+      },
+      "Flow": {
+        "type": "object",
+        "description": "A named entry point and the local steps it can reach.",
+        "required": [
+          "description",
+          "start",
+          "initial",
+          "scenarios",
+          "steps"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Scope, input units and assumptions."
+          },
+          "initial": {
+            "type": "object",
+            "description": "Initial values of every writable slot.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "scenarios": {
+            "type": "object",
+            "description": "Named examples defining the read-only input keys.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "start": {
+            "type": "string",
+            "description": "First step to visit."
+          },
+          "steps": {
+            "type": "object",
+            "description": "Local step names and their transitions.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "FlowRunRequest": {
+        "$ref": "#/components/schemas/Simulation"
+      },
+      "FlowRunResponse": {
+        "$ref": "#/components/schemas/FlowTrace"
+      },
+      "FlowTrace": {
+        "type": "object",
+        "description": "The result of a complete traversal.",
+        "required": [
+          "outcome",
+          "frames"
+        ],
+        "properties": {
+          "frames": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Frame"
+            },
+            "description": "Visits in execution order, including the terminal step."
+          },
+          "outcome": {
+            "type": "string",
+            "description": "Name supplied by the terminal exit."
+          }
+        }
+      },
+      "Frame": {
+        "type": "object",
+        "description": "A single visit, including the relationship used and the decision made.",
+        "required": [
+          "assertion",
+          "step",
+          "state"
+        ],
+        "properties": {
+          "assertion": {
+            "type": "string",
+            "description": "Key of the referenced assertion."
+          },
+          "decision": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Comparison result for a branch."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Successor, absent at the terminal step."
+          },
+          "state": {
+            "type": "object",
+            "description": "Snapshot after all assignments.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "step": {
+            "type": "string",
+            "description": "Local step name, which can recur in a loop."
+          }
+        }
+      },
+      "Graph": {
+        "type": "object",
+        "description": "The durable definition. Concepts, ancestry, views and traces are derived on demand.",
+        "required": [
+          "vocabulary",
+          "assertions"
+        ],
+        "properties": {
+          "assertions": {
+            "type": "object",
+            "description": "Concrete claims, including explicitly marked design proposals.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Assertion"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "flows": {
+            "type": "object",
+            "description": "Named procedures and the citations establishing their order.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Procedure"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "pending": {
+            "type": "object",
+            "description": "Claims awaiting resolution, indexed by candidate ID.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Pending"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "prerequisites": {
+            "type": "object",
+            "description": "Permission ID to required checks for that action.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Unsettled product questions for the next design conversation.",
+            "uniqueItems": true
+          },
+          "vocabulary": {
+            "type": "string",
+            "description": "Fingerprint of the vocabulary that gives the sense IDs their meaning."
+          }
+        },
+        "additionalProperties": false
+      },
+      "GraphAction": {
+        "type": "string",
+        "description": "Lifecycle operations for working graphs and saved revisions.",
+        "enum": [
+          "create",
+          "copy",
+          "save_revision",
+          "restore"
+        ]
+      },
+      "GraphEntry": {
+        "type": "object",
+        "description": "A working graph and its immutable, compressed revisions.",
+        "required": [
+          "name",
+          "versions"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name used for graph reads and edits."
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names accepted as the version for read-only access."
+          }
+        }
+      },
+      "GraphRequest": {
+        "type": "object",
+        "description": "Name a new graph or snapshot, or restore a saved version to the working graph.",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/GraphAction",
+            "description": "Select one operation."
+          },
+          "graph": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Source graph, defaults to main. Omit for create."
+          },
+          "head_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for restore. Digest of the working copy that the user agreed to replace."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "New name for create, copy or `save_revision`."
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Digest of the source being copied or saved. For restore, use the saved version's digest."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Saved revision to copy or restore. Omit when copying the working graph."
+          }
+        },
+        "additionalProperties": false
+      },
+      "GraphResult": {
+        "type": "object",
+        "description": "The graph or snapshot written by a management operation.",
+        "required": [
+          "graph",
+          "revision",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "description": "Decoded length.",
+            "minimum": 0
+          },
+          "compressed_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "u-int64",
+            "description": "On `save_revision`, actual size of the compressed snapshot.",
+            "minimum": 0
+          },
+          "graph": {
+            "type": "string",
+            "description": "Selected graph after the operation."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Content digest of the resulting YAML."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Newly saved version, or null for a working graph."
           }
         }
       },
@@ -7867,6 +9448,370 @@
           "data_loss",
           "unauthenticated"
         ]
+      },
+      "KnowledgeApplyRequest": {
+        "$ref": "#/components/schemas/DesignNoteEdit"
+      },
+      "KnowledgeApplyResponse": {
+        "$ref": "#/components/schemas/KnowledgeReceipt"
+      },
+      "KnowledgeClaim": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClaimSupport",
+            "description": "One source or proposal per entry."
+          },
+          {
+            "type": "object",
+            "required": [
+              "triple"
+            ],
+            "properties": {
+              "conflicts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Active assertion IDs this interpretation might supersede. Held for review.",
+                "uniqueItems": true
+              },
+              "rule": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Rule",
+                    "description": "Required for obligations, permissions and prohibitions."
+                  }
+                ]
+              },
+              "senses": {
+                "$ref": "#/components/schemas/Senses",
+                "description": "Exact noun and verb IDs returned by the sense lookup. Omit uncertain choices."
+              },
+              "triple": {
+                "$ref": "#/components/schemas/Triple",
+                "description": "Keep a single directed verb, its nouns and any extra participants."
+              }
+            }
+          }
+        ],
+        "description": "Provide a source quote or a design rationale, never both."
+      },
+      "KnowledgeCreateRequest": {
+        "$ref": "#/components/schemas/GraphRequest"
+      },
+      "KnowledgeCreateResponse": {
+        "$ref": "#/components/schemas/GraphResult"
+      },
+      "KnowledgeEdit": {
+        "type": "object",
+        "description": "Incremental changes, guarded by the revision from a graph read.",
+        "required": [
+          "revision"
+        ],
+        "properties": {
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CitationEdit"
+            },
+            "description": "Review individual citations. Adding a claim never overwrites existing evidence."
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeClaim"
+            },
+            "description": "Add evidence, new relationships or proposed refinements."
+          },
+          "decisions": {
+            "type": "object",
+            "description": "Resolve competing interpretations by candidate ID after consultation.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "graph": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Working graph name. Defaults to main."
+          },
+          "prerequisites": {
+            "type": "object",
+            "description": "Permission ID to required checks. An empty set detaches its checks.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "questions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Replace the open questions. Omit to keep the current questions.",
+            "uniqueItems": true
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Active assertion IDs to remove. Dependent code links and steps must be detached first."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Exact graph revision. Use the value returned even for an empty graph."
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgePatchRequest": {
+        "$ref": "#/components/schemas/KnowledgeEdit"
+      },
+      "KnowledgePatchResponse": {
+        "$ref": "#/components/schemas/KnowledgeReceipt"
+      },
+      "KnowledgeReadResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/KnowledgeView"
+          },
+          {
+            "type": "object",
+            "required": [
+              "graph_name",
+              "head_revision",
+              "graphs"
+            ],
+            "properties": {
+              "graph_name": {
+                "type": "string"
+              },
+              "graphs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GraphEntry"
+                }
+              },
+              "head_revision": {
+                "type": "string"
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "KnowledgeReceipt": {
+        "type": "object",
+        "description": "The identities assigned to this edit. Use the revision for the next operation.",
+        "required": [
+          "revision",
+          "assertions",
+          "pending",
+          "flows",
+          "references"
+        ],
+        "properties": {
+          "assertions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Saved assertion IDs in input order, excluding candidates."
+          },
+          "flows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "New or updated flow names."
+          },
+          "note_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The note added, updated or removed by a single discussion edit."
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Competing interpretations that require a decision."
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "New or refreshed implementation references."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Digest of the new file."
+          }
+        }
+      },
+      "KnowledgeTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "One noun or verb ID from the concrete graph.",
+            "required": [
+              "concept"
+            ],
+            "properties": {
+              "concept": {
+                "type": "string",
+                "description": "One noun or verb ID from the concrete graph."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A specific relationship ID, never a projected edge.",
+            "required": [
+              "assertion"
+            ],
+            "properties": {
+              "assertion": {
+                "type": "string",
+                "description": "A specific relationship ID, never a projected edge."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One use of a relationship in a flow.",
+            "required": [
+              "step"
+            ],
+            "properties": {
+              "step": {
+                "type": "object",
+                "description": "One use of a relationship in a flow.",
+                "required": [
+                  "flow",
+                  "step"
+                ],
+                "properties": {
+                  "flow": {
+                    "type": "string",
+                    "description": "Flow name."
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "Step name in this flow."
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "A concrete definition or one occurrence in a flow."
+      },
+      "KnowledgeView": {
+        "type": "object",
+        "description": "The full design for the local UI. Agent clients can page through a selected neighborhood.",
+        "required": [
+          "revision",
+          "graph",
+          "projection",
+          "concepts",
+          "terms",
+          "stale",
+          "stale_flows",
+          "references",
+          "notes"
+        ],
+        "properties": {
+          "concepts": {
+            "type": "object",
+            "description": "Unique concept IDs with definitions and ancestry.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Concept"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph",
+            "description": "Concrete relationships, open questions and flow definitions."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignNote"
+            },
+            "description": "Discussion on concrete concepts, assertions and flow steps."
+          },
+          "projection": {
+            "$ref": "#/components/schemas/Projection",
+            "description": "Lexical grouping of the concrete claims."
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeReference"
+            },
+            "description": "File and declaration links, including current status."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Revision shared by the graph and its flows."
+          },
+          "stale": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Assertion IDs with a missing or changed document."
+          },
+          "stale_flows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Procedures whose order or decisions need source review."
+          },
+          "terms": {
+            "type": "object",
+            "description": "Each assertion ID maps to three concrete concept IDs.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
       },
       "LayerUnit": {
         "type": "object",
@@ -8119,6 +10064,16 @@
           }
         }
       },
+      "Mode": {
+        "type": "string",
+        "description": "The force of a statement, independent of grammatical polarity.",
+        "enum": [
+          "descriptive",
+          "required",
+          "permitted",
+          "prohibited"
+        ]
+      },
       "Navigation": {
         "oneOf": [
           {
@@ -8322,6 +10277,18 @@
         ],
         "description": "Public navigation requests. All returned targets are relative to the repository root."
       },
+      "Op": {
+        "type": "string",
+        "description": "Supported scalar comparisons.",
+        "enum": [
+          "eq",
+          "ne",
+          "gt",
+          "ge",
+          "lt",
+          "le"
+        ]
+      },
       "Output": {
         "type": "object",
         "description": "A named deliverable and its acceptance criteria.",
@@ -8375,6 +10342,56 @@
       "OutputsCreateResponse": {
         "$ref": "#/components/schemas/WorkflowPage"
       },
+      "Participant": {
+        "type": "object",
+        "description": "Additional event role beyond the subject and object.",
+        "required": [
+          "role",
+          "entity"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string",
+            "description": "Name from the requirement."
+          },
+          "role": {
+            "type": "string",
+            "description": "Semantic role such as recipient."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Pending": {
+        "type": "object",
+        "description": "A competing interpretation stays out of the active graph until reviewed.",
+        "required": [
+          "assertion",
+          "conflicts"
+        ],
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion",
+            "description": "The proposed replacement, including its citations."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Active claims the reviewer must compare.",
+            "uniqueItems": true
+          },
+          "withdrawn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Explicit links to removed claims. Restore these if the same reading returns.",
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
       "Place": {
         "type": "object",
         "description": "A layer a file is in, and the instance of it the file is in.",
@@ -8390,6 +10407,58 @@
           "layer": {
             "type": "string",
             "description": "The layer, as the map's `layers` name it."
+          }
+        }
+      },
+      "Procedure": {
+        "type": "object",
+        "description": "A claim describes what can happen. The procedure's own source establishes\nwhen and in which order those actions happen.",
+        "required": [
+          "source",
+          "definition"
+        ],
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/Flow",
+            "description": "Named occurrences and possible paths."
+          },
+          "source": {
+            "$ref": "#/components/schemas/Evidence",
+            "description": "Reviewed wording establishing the transitions."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Projection": {
+        "type": "object",
+        "description": "A read-only view over the active graph at one level of detail.",
+        "required": [
+          "depth",
+          "max_depth",
+          "edges",
+          "vocabulary_license"
+        ],
+        "properties": {
+          "depth": {
+            "type": "integer",
+            "description": "Current lexical depth.",
+            "minimum": 0
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            },
+            "description": "Every active assertion belongs to exactly one edge."
+          },
+          "max_depth": {
+            "type": "integer",
+            "description": "The deepest selected meaning or unresolved term.",
+            "minimum": 0
+          },
+          "vocabulary_license": {
+            "type": "string",
+            "description": "Attribution for the bundled vocabulary and its parent relationships."
           }
         }
       },
@@ -8456,6 +10525,59 @@
             "description": "The rules that were not asked, as they run programs: whatever they find is not here."
           }
         }
+      },
+      "Rule": {
+        "type": "object",
+        "description": "A conditional effect. Any complete AND group can activate it. Exceptions veto it.",
+        "required": [
+          "effect",
+          "target",
+          "value"
+        ],
+        "properties": {
+          "after": {
+            "type": "string",
+            "description": "Prior event that must have occurred, or empty."
+          },
+          "any": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Test"
+              }
+            },
+            "description": "Disjunction of conjunctions. Empty means unconditional."
+          },
+          "before": {
+            "type": "string",
+            "description": "Action gated by the rule, or empty."
+          },
+          "effect": {
+            "$ref": "#/components/schemas/Effect",
+            "description": "Outcome when all guards hold."
+          },
+          "target": {
+            "type": "string",
+            "description": "Field or action affected by the rule."
+          },
+          "trigger": {
+            "type": "string",
+            "description": "Required event flag, or empty."
+          },
+          "unless": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Test"
+            },
+            "description": "Any matching exception disables the rule."
+          },
+          "value": {
+            "type": "string",
+            "description": "Expected or assigned value."
+          }
+        },
+        "additionalProperties": false
       },
       "RuleDescription": {
         "type": "object",
@@ -8646,6 +10768,53 @@
       "SelectionResponse": {
         "$ref": "#/components/schemas/CodePage"
       },
+      "Sense": {
+        "type": "object",
+        "description": "One lexical meaning. Equal labels can identify different meanings.",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`WordNet` synset including part of speech."
+          },
+          "label": {
+            "type": "string",
+            "description": "Lemma shown on the path."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Senses": {
+        "type": "object",
+        "description": "Optional `WordNet` meanings. Omit an unresolved term.",
+        "properties": {
+          "object": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Noun sense ID of the object."
+          },
+          "predicate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Verb sense ID of the predicate."
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Noun sense ID of the subject."
+          }
+        },
+        "additionalProperties": false
+      },
       "Setup": {
         "oneOf": [
           {
@@ -8704,6 +10873,55 @@
           }
         ]
       },
+      "Simulation": {
+        "type": "object",
+        "description": "Provide a saved scenario name or a complete set of integer inputs.",
+        "properties": {
+          "graph": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Graph containing the flow. Defaults to main."
+          },
+          "inputs": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Values for every read-only input slot.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Simulate only the revision shown in the viewer or returned by `flows_read`."
+          },
+          "scenario": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name from the selected flow."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Named read-only snapshot. Omit for the working graph."
+          }
+        },
+        "additionalProperties": false
+      },
       "Skill": {
         "type": "object",
         "description": "One Markdown lesson. The first segment of its ID is its group.",
@@ -8719,6 +10937,10 @@
           "id": {
             "type": "string",
             "description": "group/name"
+          },
+          "preload": {
+            "type": "boolean",
+            "description": "Include in project sessions and project assignments without an explicit task link."
           }
         },
         "additionalProperties": false
@@ -8940,6 +11162,67 @@
         },
         "additionalProperties": false
       },
+      "State": {
+        "type": "string",
+        "description": "How the working tree compares with the reviewed source.",
+        "enum": [
+          "current",
+          "changed",
+          "missing",
+          "ambiguous",
+          "unavailable"
+        ]
+      },
+      "Status": {
+        "type": "object",
+        "description": "A live observation of an anchor.",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current one-based start line, only for an identified declaration.",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/State",
+            "description": "Result of comparing the current source with the anchor."
+          }
+        }
+      },
+      "Step": {
+        "type": "object",
+        "description": "One use of an existing assertion in a flow.",
+        "required": [
+          "assertion",
+          "exit"
+        ],
+        "properties": {
+          "assertion": {
+            "type": "string",
+            "description": "Key in the graph's assertion map."
+          },
+          "exit": {
+            "$ref": "#/components/schemas/Exit",
+            "description": "Transition evaluated after assignments."
+          },
+          "set": {
+            "type": "object",
+            "description": "Simultaneous assignments reading the state on entry.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "Submission": {
         "type": "object",
         "description": "Recorded verification of one attempt.",
@@ -9118,7 +11401,7 @@
             "items": {
               "$ref": "#/components/schemas/Skill"
             },
-            "description": "Lessons attached to the task."
+            "description": "Assigned lessons followed by preloaded skills for project work."
           },
           "task": {
             "$ref": "#/components/schemas/Task",
@@ -9333,6 +11616,34 @@
       "TemplatesReadResponse": {
         "$ref": "#/components/schemas/TemplateComparison"
       },
+      "Test": {
+        "type": "object",
+        "description": "A typed operator over a field and a literal with an optional unit.",
+        "required": [
+          "field",
+          "op",
+          "value"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Dotted path into the observed inputs."
+          },
+          "op": {
+            "$ref": "#/components/schemas/Op",
+            "description": "Comparison to perform."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Expected unit, or empty for a dimensionless value."
+          },
+          "value": {
+            "type": "string",
+            "description": "Literal as written, preserving decimal precision."
+          }
+        },
+        "additionalProperties": false
+      },
       "Tool": {
         "type": "object",
         "description": "One, as an agent is told of it.",
@@ -9378,6 +11689,45 @@
             "type": "string"
           }
         }
+      },
+      "Triple": {
+        "type": "object",
+        "description": "A directed subject, predicate and object with optional named participants.",
+        "required": [
+          "subject",
+          "predicate",
+          "object"
+        ],
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode",
+            "description": "Requirement, permission, prohibition or description."
+          },
+          "negative": {
+            "type": "boolean",
+            "description": "True for negated propositions."
+          },
+          "object": {
+            "type": "string",
+            "description": "Target concept."
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Participant"
+            },
+            "description": "Additional named roles in the same event."
+          },
+          "predicate": {
+            "type": "string",
+            "description": "Infinitive verb."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Actor or source concept."
+          }
+        },
+        "additionalProperties": false
       },
       "Workflow": {
         "type": "object",

@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/parsing/crates/source
 reviewed:
-  domain/parsing/crates/source: e3a054a592cbc1ad
+  domain/parsing/crates/source: 349af0396ae40633
 ---
 # Selecting and reading project files
 
@@ -38,6 +38,8 @@ Built-in previews match full selection without loading modules. Use installation
 Use the first language matching the final extension. Flag duplicate language names at the second definition. Resolve modules beside definitions. A nested Git worktree may read a missing relative WASM build from its containing checkout of the same repository. Both must ignore the untracked path. Verify any declared digest. Require SHA-256 for grammars and remote readers. Distinguish module, grammar initialization and reader errors by language.
 
 Honor caller tests. Apply globs from the nearest directory with a selected manifest of any active language, otherwise the root. A single `*` cannot cross `/`.
+
+For offline declaration lookup, parse one text at a time with the built-in language definitions and pinned local grammars. An unrecognized extension yields no unit. An unavailable grammar fails that lookup without a download.
 
 **Reading**
 

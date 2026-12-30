@@ -78,7 +78,7 @@ pub struct TaskBrief {
     pub position: usize,
     /// Task and its schema.
     pub task: Task,
-    /// Lessons attached to the task.
+    /// Assigned lessons followed by preloaded skills for project work.
     pub skills: Vec<Skill>,
     /// The next action or any blockers.
     pub instruction: String,
@@ -134,7 +134,7 @@ impl TaskBrief {
         Ok(Self {
             position: pending.position,
             task: task.clone(),
-            skills: frozen.catalog.lessons(task)?,
+            skills: frozen.catalog.lessons(task, item.mandate.context)?,
             instruction: instruction(item, task).into(),
             approval: task.approval().then(consent),
         })

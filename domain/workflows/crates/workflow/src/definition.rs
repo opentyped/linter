@@ -14,6 +14,9 @@ pub struct Skill {
     pub id: String,
     /// Complete Markdown.
     pub body: String,
+    /// Include in project sessions and project assignments without an explicit task link.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub preload: bool,
 }
 
 /// Definitions are distinguished by their required fields.

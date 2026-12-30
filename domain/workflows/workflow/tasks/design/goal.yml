@@ -1,11 +1,13 @@
 title: Draft the business goal
 description: Draft the business Goal the owner will approve.
 when: Setup or a scope review needs an initial or revised product decision.
-skills: [representation/requirements, representation/bearing, purpose/business, purpose/value, process/asking, representation/documentation, structure/services]
+skills: [purpose/goal, representation/requirements, representation/bearing, purpose/value, process/asking, representation/documentation, structure/services]
 instructions: |-
   Use the owner-confirmed interview to resolve stale or missing guidance. Keep undecided economics open and name a test that would change the decision.
   Read the Goal template, prior decisions and interview answers. Draft one page in the
-  owner's language. Describe the business case, minimum outcomes today, exclusions,
+  owner's language. Open with the change the project makes possible for a person.
+  Tell one before-and-after story that shows why it matters. Connect it to the
+  long-term ambition. Describe the business case, minimum outcomes today, exclusions,
   economics, growth and vision. Mark untested ideas as hypotheses. State the smallest
   delivery approach and what must happen before investing more.
 

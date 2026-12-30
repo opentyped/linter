@@ -101,6 +101,7 @@ function Entry({ kind, id, label, title, summary, detail, selected, pick }: Entr
     <S.Entry
       title={title}
       aria-label={!task && id !== label ? id : undefined}
+      aria-description={kind === 'skill' && id !== label ? detail : undefined}
       aria-current={id === selected}
       onClick={() => {
         if (id !== selected) pick(id);
@@ -130,19 +131,20 @@ function Matches({ catalog, kind, query, attempt, selected, pick }: SearchProps)
   const { data, error } = useResource(load, attempt);
   if (error) return <Alert severity="error">{error}</Alert>;
   if (!data) return <Loading label={progress.catalogSearch} inline />;
-  const labels = new Map(
-    records(catalog, kind).map((item) => [item.id, isTask(item) ? taskTitle(item) : item.id]),
-  );
-  const matches = data.matches.filter((item) => item.kind === kind && labels.has(item.id));
+  const items = new Map(records(catalog, kind).map((item) => [item.id, item]));
+  const matches = data.matches.flatMap((match) => {
+    const item = items.get(match.id);
+    return match.kind === kind && item ? [{ ...match, item }] : [];
+  });
   return (
     <S.List>
       <S.Group role="status">{matchSummary({ ...data, matches })}</S.Group>
-      {matches.map(({ id, description, excerpt }) => (
+      {matches.map(({ id, description, excerpt, item }) => (
         <Entry
           key={id}
           {...{ kind, id, selected, pick }}
-          label={labels.get(id) ?? id}
-          detail={libraryOrigin(catalog, kind, id)}
+          label={isTask(item) ? taskTitle(item) : id}
+          detail={libraryDetail(catalog, kind, item)}
           summary={description}
           title={excerpt ?? description}
         />
@@ -154,7 +156,7 @@ function Matches({ catalog, kind, query, attempt, selected, pick }: SearchProps)
 function Groups({ catalog, view, selected, pick, query }: Props & { query: string }) {
   const source = records(catalog, view);
   const rows = source
-    .map((item) => libraryRow(item, libraryOrigin(catalog, view, item.id)))
+    .map((item) => libraryRow(item, libraryDetail(catalog, view, item)))
     .filter(({ id, label, detail, summary }) =>
       [id, label, detail, summary].join(' ').toLowerCase().includes(query),
     );
@@ -204,7 +206,8 @@ function libraryRow(item: Document, detail?: string) {
   };
 }
 
-function libraryOrigin(catalog: Catalog, kind: Kind, id: string) {
-  const origin = originOf(catalog, kind, id);
-  return origin && originLabel[origin];
+function libraryDetail(catalog: Catalog, kind: Kind, item: Document) {
+  const origin = originOf(catalog, kind, item.id);
+  const preload = 'body' in item && item.preload;
+  return [origin && originLabel[origin], preload && 'Preload'].filter(Boolean).join(' · ');
 }

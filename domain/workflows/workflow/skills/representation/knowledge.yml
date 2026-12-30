@@ -1,0 +1,37 @@
+body: |
+  # Trace a promise through the knowledge graph
+
+  Keep all graphs closed through requirements and blind design. In project context,
+  choose capabilities by their descriptions and input schemas. Use the assigned worktree.
+  For a behavior baseline without a graph, continue from the documents and code.
+
+  - Use `main` when the request names no graph. If a requested graph is missing,
+    block and ask the owner. Pass the same `graph` name on reads, edits, simulations
+    and reports. Copies can share IDs and a revision.
+  - Only a task assigned to change knowledge may update `.stopslop/kg/<graph>.yaml`.
+    Never edit files directly. Copy a graph or save a named revision only on explicit
+    request outside the run. Saved revisions are compressed and immutable.
+  - Read notes on affected graph nodes and flow steps before acting. Check the user's
+    intent against the request and ask about conflicts. Notes never count as evidence.
+  - Start with an affected path and declaration, or a term. Follow links both ways
+    through neighboring concepts, rules and flow steps to find other affected callers.
+    Check all pages and expand grouped edges to concrete IDs. Two approvals can
+    share a label and still have different thresholds and deadlines.
+  - Check citation freshness and code status separately. Compare the exact quote with
+    the current Goal or named Stopslop document. Reopen the linked code. Flag stale
+    sources, changed or missing declarations and disputes before relying on a claim.
+    Code shows implementation. A proposal offers a design. Neither supplies a requirement.
+  - Look up the whole qualified noun or verb. Compare definitions in context, then inspect
+    a candidate ID's ancestry. A library can be an institution or a building.
+    Keep the domain name and omit the sense if none fits. When only a broader noun
+    matches, check whether every instance qualifies. “Limit price” is a price.
+    “Support ticket” need not be an admission ticket. Leave proposals unresolved
+    unless the full term matches.
+  - For authorized changes, read the revision even for an empty graph. Make small edits
+    against the latest revision through the matching capability. On conflict, reread and
+    reconcile. Preserve unrelated work. Read back the resulting IDs and revision.
+    If unchanged, return the existing revision without writing.
+  - Preserve separate occurrences of the same words. Use the zero-based evidence index
+    at the revision you inspected to replace one quote. A new citation adds support.
+    Before changing a step's action, detach its code link and inspect the new operation
+    before relinking it.

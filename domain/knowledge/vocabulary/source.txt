@@ -1,0 +1,42 @@
+Open English WordNet 2026
+https://en-word.net/static/english-wordnet-2026.xml.gz
+Uncompressed WN-LMF XML SHA-256 recorded by Strata in explorer/WORDNET.md
+5bfe5b59cff17119d2ae585ff4b2c0a443fd4aadcfe398cd3114e007077eb742
+
+Strata's explorer/wordset.js extracts all 71,880 noun and 13,822 verb
+synsets, their lemmas, definitions, hypernyms and instance hypernyms.
+See license.txt for attribution and license terms.
+
+wordnet.gz stores these rows as compact UTF-8 JSON arrays. Each row contains
+the synset ID, lemmas, parent row numbers and definition, in that order.
+Row numbers start at zero. The order of rows, aliases and parents is
+unchanged. Only the repeated release name is omitted. Parent order
+breaks ties between ancestry paths of the same length.
+
+Rebuild offline from the linter root with Python 3.9 (zlib 1.2.12).
+The gzip header contains no filename or timestamp. Other compressors
+may produce different bytes for the same uncompressed content.
+
+Uncompressed JSON SHA-256
+1683048993ba0a89d93e94076b4b6f208043b68a980c9c9cce561435431ac94c
+wordnet.gz SHA-256
+781eb2c38a613b756ccc0f5659c50f24b161267a31d0c24f6cfd1a6f85a1a1a5
+
+python3 - <<'PY'
+import gzip, hashlib, json
+from pathlib import Path
+
+src = Path("../stopslop_ontology/explorer/wordset.js").read_bytes()
+assert hashlib.sha256(src).hexdigest() == "f7f47251f83c1d63121b82516aeb30240b75aad5e8cfc288f8c3536b5952cd3b"
+rows = json.loads(src.strip().removeprefix(b"const initialSenses=").removesuffix(b";"))
+index = {row[0]: i for i, row in enumerate(rows)}
+assert len(index) == len(rows) == 85702 and list(index) == sorted(index)
+assert all(row[3] == "OEWN 2026" for row in rows)
+packed = [[key, words, [index[p] for p in parents], gloss]
+          for key, words, parents, _, gloss in rows]
+payload = json.dumps(packed, ensure_ascii=False, separators=(",", ":")).encode()
+with Path("domain/knowledge/vocabulary/wordnet.gz").open("wb") as file:
+    with gzip.GzipFile(filename="", mode="wb", fileobj=file, mtime=0, compresslevel=9) as out:
+        out.write(payload)
+print(hashlib.sha256(payload).hexdigest())
+PY

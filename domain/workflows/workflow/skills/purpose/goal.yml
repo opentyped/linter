@@ -1,0 +1,15 @@
+preload: true
+body: |
+  # Project Goal interview — what are we building and why?
+
+  Reuse known answers. Ask the owner one question at a time.
+
+  - **Business case** — Who struggled last time? What did it cost them?
+  - **Vision** — What should become possible for them?
+  - **Essential now** — What must work today? How can they tell?
+  - **Exclusions** — What can wait? What must never happen? Who decides?
+  - **Economics** — Who pays or saves effort?
+  - **Growth** — What breaks first? When should we invest?
+
+  Tell the story back. Confirm promises, mark unknowns and give each requirement
+  its own What, How and Why.

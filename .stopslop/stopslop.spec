@@ -198,7 +198,9 @@ deny "*Option::unwrap" "*Result::unwrap" "*Option::expect" "*Result::expect" "st
 
 layer "stopslop" ".stopslop" {
     describe std "versioned project knowledge, rules and module pins"
-    files { only "*.spec" "*.lock" ".gitignore" "documents" "annotations" "skills" "tasks" "workflows" "templates" }
+    files {
+        only "*.spec" "*.lock" ".gitignore" "kg" "documents" "annotations" "skills" "tasks" "workflows" "templates"
+    }
 }
 layer "schema" "schema.sql" {
     describe domain "SQLite tables, indexes and triggers for the project database"
@@ -243,9 +245,9 @@ layer "packages" "packages" {
 // its domain: the next one is held to the same.
 layer "domain" "domain" {
     once length=12
-    describe domain "parsing, code search, architecture checks and workflows"
+    describe domain "parsing, code search, design knowledge, architecture checks and workflows"
     uses "packages" "schema"
-    files { only "parsing" "indexing" "linting" "workflows" }
+    files { only "parsing" "indexing" "knowledge" "linting" "workflows" }
     tree {
         directory "*" {
             file "*.wit" case="snake" words=1
@@ -305,6 +307,10 @@ layer "domain" "domain" {
         describe domain "indexes symbols, resolves references and finds relevant code"
         uses "parsing"
     }
+    layer "knowledge" "knowledge" {
+        describe domain "connects documented requirements and proposed designs to flows and source declarations"
+        uses "parsing" "indexing"
+    }
     layer "linting" "linting" {
         describe domain "checks project files and dependencies against stopslop.spec"
         uses "parsing" "indexing"
@@ -336,7 +342,7 @@ layer "domain" "domain" {
     }
     layer "workflows" "workflows" {
         describe domain "defines workflows, tasks and skills and guides agents through each run"
-        uses "parsing" "indexing" "linting"
+        uses "parsing" "indexing" "knowledge" "linting"
         layer "verification" "crates/workflow/src/verify/checks.rs" {
             describe "runs build and test commands configured by the operator"
         }
@@ -451,8 +457,12 @@ layer "apps" "apps/*" {
                 uses "loading"
             }
             layer "source" "source" {
-                describe "numbered source excerpts and syntax highlighting"
-                uses
+                describe "code references, numbered excerpts and syntax highlighting"
+                uses "loading" "status"
+            }
+            layer "design" "design" {
+                describe "graph tabs, revision selection, diagram controls and node notes shared with flows"
+                uses "status"
             }
             layer "report" "report.tsx" "finding.tsx" {
                 describe "check summaries, issue previews and project setup prompts"
@@ -483,14 +493,22 @@ layer "apps" "apps/*" {
             describe entrypoint "routed screens and their private components"
             uses "api" "navigation" "theme" "components" "store"
             tree {
-                directory "overview" "logs" "issues" "rules" "layers" "skills" "workflows" "docs" "annotations" \
-                    "tools" {
+                directory "overview" "logs" "design" "flows" "issues" "rules" "layers" "skills" "workflows" "docs" \
+                    "annotations" "tools" {
                     file "page.tsx" required=#true
                     any
                 }
             }
             layer "overview" "overview" {
                 describe "recent activity and issues needing attention"
+                uses
+            }
+            layer "design" "design" {
+                describe "explore relationships, proposed refinements, source evidence and code links"
+                uses
+            }
+            layer "flows" "flows" {
+                describe "trace application procedures and inspect each simulated visit"
                 uses
             }
             layer "logs" "logs" {

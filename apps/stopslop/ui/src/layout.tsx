@@ -1,5 +1,6 @@
 import styled from '@emotion/styled';
 import Workflows from '@mui/icons-material/AccountTreeOutlined';
+import Flows from '@mui/icons-material/AltRouteOutlined';
 import Skills from '@mui/icons-material/AutoStoriesOutlined';
 import Tasks from '@mui/icons-material/ChecklistOutlined';
 import Close from '@mui/icons-material/Close';
@@ -8,6 +9,7 @@ import Documents from '@mui/icons-material/DescriptionOutlined';
 import Issues from '@mui/icons-material/ErrorOutlineOutlined';
 import GridView from '@mui/icons-material/GridView';
 import Runs from '@mui/icons-material/History';
+import Graph from '@mui/icons-material/HubOutlined';
 import Layers from '@mui/icons-material/LayersOutlined';
 import Menu from '@mui/icons-material/Menu';
 import HideList from '@mui/icons-material/MenuOpen';
@@ -21,35 +23,39 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import type { View } from './_components/studio/library';
-import { annotationsPath, documentsPath, templatesPath } from './api/routes';
+import { annotationsPath, designPath, documentsPath, graphAt, templatesPath } from './api/routes';
 import { toolGroups } from './api/tools';
 import { type ToolList, ToolNavigation } from './pages/tools/page';
-import { libraryId, useRoute } from './route';
+import { clickedLink, libraryId, useRoute } from './route';
 
-const project = [
-  ['/overview', 'Overview', GridView, 'overview'],
-  ['/layers', 'Layers', Layers, 'layers'],
-  ['/rules', 'Rules', Rules, 'rules'],
-  ['/issues', 'Issues', Issues, 'issues'],
-  ['/logs', 'Logs', Logs, 'logs'],
-] as const;
+const groups = {
+  Project: [
+    ['/overview', 'Overview', GridView, 'overview'],
+    ['/layers', 'Layers', Layers, 'layers'],
+    ['/rules', 'Rules', Rules, 'rules'],
+    ['/issues', 'Issues', Issues, 'issues'],
+    ['/logs', 'Logs', Logs, 'logs'],
+  ],
+  Design: [
+    ['/graph', toolGroups.knowledge, Graph, 'graph'],
+    ['/flows', toolGroups.flows, Flows, 'flows'],
+  ],
+  Library: [
+    [documentsPath, toolGroups.docs, Documents, 'docs'],
+    [annotationsPath, toolGroups.annotations, Annotations, 'docs'],
+    [templatesPath, 'Templates', Templates, 'docs'],
+  ],
+  Automation: [
+    ['/skills', 'Skills', Skills, 'skills'],
+    ['/tasks', 'Tasks', Tasks, 'workflows', 'task'],
+    ['/workflows', toolGroups.workflow, Workflows, 'workflows', 'workflow'],
+    ['/runs', 'Runs', Runs, 'workflows', 'run'],
+  ],
+} as const;
 
-const knowledge = [
-  [documentsPath, toolGroups.docs, Documents, 'docs'],
-  [annotationsPath, toolGroups.annotations, Annotations, 'docs'],
-  [templatesPath, 'Templates', Templates, 'docs'],
-] as const;
+const pages = Object.values(groups).flat();
 
-const automation = [
-  ['/skills', 'Skills', Skills, 'skills'],
-  ['/tasks', 'Tasks', Tasks, 'workflows', 'task'],
-  ['/workflows', toolGroups.workflow, Workflows, 'workflows', 'workflow'],
-  ['/runs', 'Runs', Runs, 'workflows', 'run'],
-] as const;
-
-const groups = { Project: project, Knowledge: knowledge, Automation: automation };
-
-export const pages = [...project, ...knowledge, ...automation] as const;
+export const pageAt = (path: string) => pages.find(([to]) => to === path) ?? groups.Project[0];
 
 type LayoutProps = {
   page: string;
@@ -288,13 +294,6 @@ export function Layout({ children, ...props }: LayoutProps) {
   );
 }
 
-function clickedLink(event: MouseEvent) {
-  const { defaultPrevented, button, metaKey, ctrlKey, shiftKey, altKey } = event;
-  if (defaultPrevented || button !== 0 || metaKey || ctrlKey || shiftKey || altKey) return;
-  if (event.target instanceof Element)
-    return event.target.closest<HTMLAnchorElement>('a[href^="#/"]:not([target]):not([download])');
-}
-
 function useSelect({ page, path, switchView }: LayoutProps, close: () => void) {
   const { detail } = useRoute();
   const navigate = useNavigate();
@@ -307,13 +306,13 @@ function useSelect({ page, path, switchView }: LayoutProps, close: () => void) {
       paths.current.set(path, pathname);
   }, [page, path, pathname]);
 
-  const reset = detail && ['layers', 'rules', 'issues'].includes(page);
+  const reset = detail && ['layers', 'rules', 'issues', 'graph', 'flows'].includes(page);
   return (event: MouseEvent) => {
     const link = clickedLink(event);
     if (!link) return;
     close();
     const target = link.hash.slice(1);
-    const view = pages.find(([to]) => to === target)?.[4];
+    const view = pageAt(target)[4];
     const remembered = paths.current.get(target);
     if (view && switchView.current) {
       event.preventDefault();
@@ -330,6 +329,7 @@ function useSelect({ page, path, switchView }: LayoutProps, close: () => void) {
 
 function Sidebar(props: LayoutProps) {
   const { title, path, children, tools, active } = props;
+  const graph = graphAt(useLocation().search);
   const mobile = useMediaQuery(narrow);
   const [open, show] = useState(false);
   const selected = useRef<HTMLAnchorElement>(null);
@@ -355,7 +355,7 @@ function Sidebar(props: LayoutProps) {
               <Button
                 component={Link}
                 ref={path === to ? selected : undefined}
-                to={to}
+                to={group === 'Design' ? designPath(to, graph) : to}
                 title={label}
                 aria-current={path === to ? 'page' : undefined}
               >

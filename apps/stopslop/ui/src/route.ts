@@ -1,5 +1,6 @@
 import {
   createContext,
+  type MouseEvent,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -17,6 +18,13 @@ import {
   useMatch,
   useNavigate,
 } from 'react-router';
+
+export function clickedLink(event: MouseEvent) {
+  const { defaultPrevented, button, metaKey, ctrlKey, shiftKey, altKey } = event;
+  if (defaultPrevented || button !== 0 || metaKey || ctrlKey || shiftKey || altKey) return;
+  if (event.target instanceof Element)
+    return event.target.closest<HTMLAnchorElement>('a[href^="#/"]:not([target]):not([download])');
+}
 
 function decode(value: string) {
   try {

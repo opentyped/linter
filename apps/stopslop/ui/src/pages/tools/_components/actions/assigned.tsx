@@ -11,13 +11,16 @@ import * as S from './styles';
 
 type Field = {
   type?: string | string[];
+  items?: Field;
   description?: string;
   enum?: string[];
   anyOf?: Field[];
 };
 
 function kind(field: Field) {
-  return Array.isArray(field.type) ? field.type.find((type) => type !== 'null') : field.type;
+  const type = Array.isArray(field.type) ? field.type.find((t) => t !== 'null') : field.type;
+  if (type === 'array' && field.items?.type === 'object') return 'records';
+  return type;
 }
 
 function choices(field: Field) {
@@ -39,6 +42,7 @@ function parse(name: string, field: Field, value: string) {
         .filter(Boolean);
     case 'boolean':
       return value === 'true';
+    case 'records':
     case 'object':
       return JSON.parse(value) as unknown;
     default:
@@ -48,17 +52,18 @@ function parse(name: string, field: Field, value: string) {
 
 function Input({ name, field, required }: { name: string; field: Field; required: boolean }) {
   const options = choices(field);
-  const number = kind(field) === 'integer';
-  const lines = kind(field) === 'array';
-  const multiline =
-    lines ||
-    kind(field) === 'object' ||
-    ['body', 'note', 'starter', 'item', 'request'].includes(name);
+  const type = kind(field);
+  const number = type === 'integer';
+  const lines = type === 'array';
+  const json = name === 'item' || type === 'records' || type === 'object';
+  const multiline = lines || json || ['body', 'note', 'starter', 'request'].includes(name);
   const suffix = lines
     ? ' · One per line'
-    : name === 'item' || kind(field) === 'object'
-      ? ' · JSON'
-      : '';
+    : type === 'records'
+      ? ' · JSON array'
+      : json
+        ? ' · JSON'
+        : '';
   return (
     <TextField
       name={name}
@@ -94,7 +99,10 @@ export function AssignedFields({ tool, submit, busy, assignment }: Props) {
   const fields = Object.entries(schema.properties ?? {}).filter(
     ([name]) => (name !== assignmentParam || workflow) && (name !== 'directory' || !assignment),
   );
-  const writes = /_(?:save|create|append|delete|claim|submit|consolidate|start)$/.test(tool.name);
+  const writes =
+    /_(?:save|link|manage|note|create|append|delete|claim|submit|consolidate|start)$/.test(
+      tool.name,
+    );
 
   function run(form: HTMLFormElement) {
     const data = new FormData(form);

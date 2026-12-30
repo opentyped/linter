@@ -8,6 +8,8 @@ mod contributions;
 mod delegates;
 #[path = "run/dependencies.rs"]
 mod dependencies;
+#[path = "run/design.rs"]
+mod design;
 #[path = "run/docs.rs"]
 mod docs;
 #[path = "run/links.rs"]
@@ -159,6 +161,24 @@ fn only_the_public_contract_is_offered() -> Result<()> {
         ("code_outline", "depth kind offset targets"),
         ("code_expand", "context depth offset targets"),
         ("code_impact", "depth offset targets"),
+        ("knowledge_graphs", ""),
+        ("knowledge_notes", "author graph limit offset version"),
+        ("knowledge_manage", "action graph head_revision name revision version"),
+        ("knowledge_note", "delete graph id revision target text"),
+        (
+            "knowledge_read",
+            "declaration depth document focus graph limit offset origin path pins query summary version",
+        ),
+        ("knowledge_senses", "terms"),
+        (
+            "knowledge_save",
+            "citations claims decisions graph prerequisites questions remove revision",
+        ),
+        ("knowledge_link", "add graph remove revision"),
+        ("knowledge_evaluate", "graph scenario version"),
+        ("flows_read", "assertion graph name version"),
+        ("flows_save", "definition delete graph name revision source"),
+        ("flows_run", "graph inputs name offset revision scenario version"),
         ("arch_overview", "path"),
         ("arch_dependencies", "path"),
         ("arch_rules", "names"),

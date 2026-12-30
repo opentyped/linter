@@ -14,7 +14,7 @@ dependencies:
   directories:
   - domain/workflows/workflow/workflows
 reviewed:
-  domain/workflows/crates/workflow/src/brief.rs: 652455bcbbcbbcc6
+  domain/workflows/crates/workflow/src/brief.rs: 8d4f669b6454a886
   domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
   domain/workflows/crates/workflow/src/integration.rs: f2dfc281247475fe
@@ -22,11 +22,11 @@ reviewed:
   domain/workflows/crates/workflow/src/submission.rs: f35291fe17c1a990
   domain/workflows/crates/workflow/src/task.rs: c8046ffdbc717086
   domain/workflows/crates/workflow/src/workflow.rs: df444f2865fb3c9a
-  domain/workflows/workflow/workflows: 215044295ced6592
+  domain/workflows/workflow/workflows: 3c8bb1ddb156a5d9
 ---
 # Choosing and running a workflow
 
-A workflow delivers one outcome. Each stage has a short title, a sentence describing its purpose and a stable ID. Its groups share one starting snapshot. One agent completes a group’s tasks in order. A task defines evidence. A skill teaches a decision.
+A workflow delivers one outcome. Each stage has a short title, a sentence describing its purpose and a stable ID. Its groups share one starting snapshot. One agent completes a group’s tasks in order. A task defines evidence. A skill teaches a decision. A project group receives its task skills and the skills marked **Preload** at the start of the run. A blind or report group receives only the skills its tasks name.
 
 ## Steps
 
@@ -37,6 +37,7 @@ A workflow delivers one outcome. Each stage has a short title, a sentence descri
 | Agree on a new project’s Goal and rules | `start_new` |
 | Introduce checks on existing code | `start_existing` |
 | Find reproducible problems across the project | `discovery` |
+| Model a saved Goal as relationships and application flows | `knowledge` |
 | Verify a complete browser journey | `ui` |
 | Change behavior or fix a bug | `design` |
 | Improve structure while preserving behavior | `refactor` |
@@ -45,6 +46,8 @@ A workflow delivers one outcome. Each stage has a short title, a sentence descri
 | Review and shorten documents | `docs` |
 
 Ask before setup. Run prerequisites first. Use `plan` for a proposal without edits or `refactor` in `review` mode for assessment. Start a separate full run for authorized changes.
+
+Name the target graph when requesting `knowledge`. The default is `main`. Design one decision at a time. Two readers work from the same brief in isolation. Compare their cases with the original wording, resolve any material conflict with the owner, then link procedures to evidence and code. Replay the cases and inspect the working YAML diff. Save named revisions outside the workflow. A workflow coordinates agents. A flow describes the application they are designing.
 
 ### Write a task
 

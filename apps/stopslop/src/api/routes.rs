@@ -3,6 +3,8 @@ mod architecture;
 mod catalog;
 mod descriptions;
 mod docs;
+mod flows;
+mod knowledge;
 mod logs;
 mod map;
 mod openapi;
@@ -28,6 +30,8 @@ pub(super) fn all() -> Resources {
         .merge(selections::routes())
         .merge(targets::routes())
         .merge(tools::routes())
+        .merge(flows::routes())
+        .merge(knowledge::routes())
         .merge(logs::routes())
         .merge(map::routes())
         .merge(previews::routes())

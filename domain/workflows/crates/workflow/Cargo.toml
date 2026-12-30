@@ -17,6 +17,7 @@ download.workspace = true
 source.workspace = true
 spec.workspace = true
 store.workspace = true
+knowledge.workspace = true
 text.workspace = true
 anyhow.workspace = true
 include_dir.workspace = true

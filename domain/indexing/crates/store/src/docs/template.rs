@@ -11,22 +11,27 @@ const GOAL_EXAMPLE: &str = "\
 # Goal
 
 ## Business case
-Bakers track phone orders on paper and sometimes promise the same loaf twice.
+A baker wants regulars to count on fresh bread after work. Staff take phone orders on
+paper. When the counter sells a reserved loaf, someone makes a wasted trip.
 
 ## Essential now
-Staff can reserve each loaf only once and see who will collect it.
+Staff reserve each loaf once. The counter sees what remains for sale. A customer
+with a confirmed order finds their loaf waiting, even at closing time.
 
 ## Exclusions
-Text reminders can wait. Delivery is out of scope.
+Staff must never promise the same loaf twice. Reminders can wait. The bakery
+does not deliver.
 
 ## Economics
-The bakery funds the pilot. Customers pay for bread at pickup.
+The bakery funds the pilot to keep repeat customers. Customers pay at pickup.
 
 ## Growth
-At 30 pickups a day, connect the till so each sale updates the stock count.
+At 30 pickups a day, staff expect to lose track of counter sales. If the count
+starts slipping, connect the till so each sale updates it.
 
 ## Vision
-Bakers plan each batch from preorders and waste less bread.
+Regulars can plan meals around a reliable pickup. Bakers use the pattern of
+preorders to choose each batch size and throw away less bread.
 ";
 
 const USE_CASE_EXAMPLE: &str = "\

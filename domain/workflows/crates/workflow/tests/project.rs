@@ -18,6 +18,7 @@ fn overrides_survive_a_fresh_checkout_and_reset_to_builtins() -> Result<()> {
     project.library().save(&Definition::Skill(Skill {
         id: id.into(),
         body: "# Read the requirements first\n".into(),
+        preload: false,
     }))?;
     let overlay = project.library().compare("skill", id)?;
     assert_eq!(overlay["origin"], "override");

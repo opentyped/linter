@@ -1,0 +1,21 @@
+body: |
+  # Distinguish a policy from a procedure
+
+  - A policy answers which rule applies. Evaluate it at the boundary, with an exception
+    and with information missing. Unknown approval differs from explicit refusal.
+    “Approval required” cannot prove “approval received.”
+  - A procedure answers what happens next. Each graph step needs an active, undisputed,
+    positive `descriptive` assertion with current source evidence and no rule or
+    prerequisite. Never run proposals or turn a permission into a step. Keep conditions
+    intact even if that leaves no eligible step. Ask which action or decision is missing.
+  - Cite the exact text that establishes the order and branches separately from the step
+    assertions. If that wording changes, review the transitions before using the flow again.
+    Reuse the assertion ID at each occurrence. A second visit can see different state.
+    Name the input units, how each branch changes the outcome and why each loop ends.
+    For example, a count of one leads to a loan and zero leads to a hold only when
+    the requirements specify that choice.
+  - After blind design, if a working graph exists, use the same graph for the
+    assertions, flow and simulation. Choose each capability by description.
+    Read step notes for user intent. Base predictions on cited requirements.
+    Compare visits, decisions and final state. A simulation proves a route through
+    the model. Check the actual implementation separately.

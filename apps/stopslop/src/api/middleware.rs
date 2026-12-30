@@ -46,7 +46,10 @@ fn allowed(request: &Request) -> bool {
     let headers = request.headers();
     request.method() == Method::GET
         || (request.uri().path().starts_with("/api/")
-            && matches!(*request.method(), Method::POST | Method::PUT | Method::DELETE)
+            && matches!(
+                *request.method(),
+                Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+            )
             && value(headers, header::CONTENT_TYPE).and_then(|v| v.split(';').next())
                 == Some(APPLICATION_JSON.as_ref()))
 }

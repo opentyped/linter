@@ -117,6 +117,13 @@ impl<'a> Attempt<'a> {
                         resources::documents(self.dir()?, self.frozen, &self.git, baseline, value)?;
                     declared.extend(reviewed);
                 }
+                let edits_graph = output.verify.contains(&Check::Knowledge);
+                if edits_graph || output.verify.contains(&Check::KnowledgeReview) {
+                    let path = resources::graph(self.dir()?, value)?;
+                    if edits_graph {
+                        declared.insert(path);
+                    }
+                }
                 Ok("data")
             }
             Kind::Document => {
@@ -314,7 +321,8 @@ impl<'a> Delivery<'a> {
                 ))
             );
             ensure!(
-                patch || self.declared.contains(path),
+                self.declared.contains(path)
+                    || (patch && !Path::new(path).starts_with(knowledge::FOLDER)),
                 Error::failed_precondition(format!(
                     "undeclared change to {path}. Submit the corresponding output or revert it"
                 ))

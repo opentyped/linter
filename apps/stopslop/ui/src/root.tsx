@@ -11,13 +11,17 @@ import { getArchitecture, listTools } from './api/http';
 import { check, load } from './api/read';
 import { annotationSection, docsAddress } from './api/routes';
 import { toolLabel } from './api/tools';
-import { Layout, pages } from './layout';
+import { Layout, pageAt } from './layout';
 import { Overview } from './pages/overview/page';
 import { selectedTool, Tools } from './pages/tools/page';
 import { createAppRouter, Navigation, useNavigationGuard, useRoute, workflowView } from './route';
 import { ProjectVersion, useResource } from './store/app';
 import { fontFamily } from './theme';
 
+const KnowledgeGraph = lazy(async () => ({
+  default: (await import('./pages/design/page')).KnowledgeGraph,
+}));
+const Flows = lazy(async () => ({ default: (await import('./pages/flows/page')).Flows }));
 const Docs = lazy(async () => ({ default: (await import('./pages/docs/page')).Docs }));
 const Logs = lazy(async () => ({ default: (await import('./pages/logs/page')).Logs }));
 const Findings = lazy(async () => ({ default: (await import('./pages/issues/page')).Findings }));
@@ -61,12 +65,13 @@ export function Root() {
   );
 }
 
-function useProject() {
+function useProject(page: string) {
   const [{ version, previousSetup }, reload] = useState<{
     version: number;
     previousSetup?: Architecture['setup'];
   }>({ version: 0 });
-  const arch = useResource(getArchitecture, version);
+  const reports = ['overview', 'rules', 'layers', 'issues'].includes(page);
+  const arch = useResource(getArchitecture, version, reports);
   const setup = arch.data ? arch.data.setup : previousSetup;
 
   // Leaving the page can cancel a recheck. Only a completed check permits reuse.
@@ -84,7 +89,18 @@ function useProject() {
     reload((current) => ({ version: current.version + 1, previousSetup: setup }));
   }
 
-  return { arch, setup, version, refresh, readIssues };
+  const blocked = arch.data && unavailable(arch);
+  const ready = !!arch.data && !blocked;
+  const repo = useResource(load, version, ready && page === 'layers');
+  const report = useResource(
+    readIssues,
+    version,
+    ready && ['overview', 'layers', 'issues'].includes(page),
+  );
+  const skipped = report.data?.unasked ?? [];
+  const problems = { data: report.data?.problems, error: report.error };
+
+  return { arch, setup, version, refresh, skipped, problems, blocked, repo };
 }
 
 function useTools(active: boolean) {
@@ -114,7 +130,7 @@ function usePage() {
     return { page: section, path: '/tools', title, active, detail, session, tools };
   }
   const target = destination(section, detail);
-  const [path, title, , page] = pages.find(([to]) => to === target) ?? pages[0];
+  const [path, title, , page] = pageAt(target);
   return { page, path, title, detail, session, tools };
 }
 
@@ -122,20 +138,14 @@ function Workspace() {
   const navigation = useNavigationGuard();
   const switchView = useRef<((view: View) => void) | null>(null);
   const { page, path, title, active, detail, session, tools } = usePage();
-  const { arch, setup, version, refresh, readIssues } = useProject();
-  const blocked = arch.data && unavailable(arch);
-  const ready = !!arch.data && !blocked;
-  const repo = useResource(load, version, ready && page === 'layers');
-  const report = useResource(
-    readIssues,
-    version,
-    ready && ['overview', 'layers', 'issues'].includes(page),
-  );
-  const skipped = report.data?.unasked ?? [];
-  const problems = { data: report.data?.problems, error: report.error };
+  const { arch, setup, version, refresh, skipped, problems, blocked, repo } = useProject(page);
 
   function content() {
     switch (page) {
+      case 'graph':
+        return <KnowledgeGraph detail={detail} />;
+      case 'flows':
+        return <Flows detail={detail} />;
       case 'docs':
         return <Docs />;
       case 'skills':

@@ -1,9 +1,10 @@
 title: Record current behavior
 description: Check the requirements against a repeatable behavior baseline.
 when: Blind design and concept work are complete and existing behavior needs verification.
-skills: [process/refactoring, purpose/requirements, process/independence]
+skills: [process/refactoring, purpose/requirements, process/independence, representation/knowledge]
 instructions: |-
   1. Compare the brief with actual callers, dependency inputs, outside systems, tests, explanatory comments and reachable branches. Preserve public promises even without local callers.
+     If the selected working graph exists, trace affected files and declarations to linked claims, neighboring concepts and flow uses. Check quotes against current documents and links against current code. Cite the graph name and revision with these observations. Leave all graphs unchanged.
   2. Compare typical, boundary and failing cases at each affected entrypoint. For a narrow fix, use the failure and nearby cases. In a review, use available evidence only. Leave the project unchanged.
   3. Record repeatable steps, conditions, inputs, outputs, side effects, existing failures and variable values. Classify each case as required, observed only, a requested change or unreachable. Cite evidence and flag conflicts or limits on comparison.
   4. If the brief missed a material case, stop and resolve it. Give fresh readers the revised sanitized brief and repeat blind design and concept work separately. Keep evidence with the coordinator.
@@ -12,8 +13,8 @@ done: |-
   - **Check** Each observation can be repeated or has a documented limit. Every material omission has been resolved and the blind work repeated.
 example: |-
   - **Input** `src/delivery.rs` prices domestic delivery. The tariff promises $8 through 20 kg, but the brief omits the exact limit.
-  - **Action** Quote 19, 20 and 21 kg under one tariff. Compare receipts with the checkout tests and record which values vary.
-  - **Result** 19 kg costs $8. Both 20 and 21 kg return `overweight`. Quote IDs vary. The 20 kg defect predates the change. The revised blind brief requires $8 at 20 kg.
+  - **Action** Quote 19, 20 and 21 kg under one tariff. Compare receipts with the checkout tests. A linked claim cites an older tariff, so recheck the current wording.
+  - **Result** Record $8 at 19 kg and `overweight` at 20 and 21 kg in `cases`. Note the stale citation and preexisting 20 kg defect in `discrepancies`. The revised blind brief requires $8 at 20 kg.
 outputs:
   baseline:
     type: data

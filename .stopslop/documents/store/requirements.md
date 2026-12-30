@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/indexing/crates/store
 reviewed:
-  domain/indexing/crates/store: 1f7305130f8c87e8
+  domain/indexing/crates/store: 00e2e1a6caeec28f
   schema.sql: 9d746c021438fdce
 ---
 # Project storage and search
@@ -32,7 +32,7 @@ Rank case-insensitive name matches by exactness, usage and declaration order. Co
 
 **Reviews**
 
-Return exact Markdown and a summary. Changed paths and template violations independently make documents stale. Full-length revisions cover authored content and live evidence but exclude diagnostics.
+Return exact Markdown and a summary. For quotations, read the Markdown body alone without scanning linked directories. Changed paths and template violations independently make documents stale. Full-length revisions cover authored content and live evidence but exclude diagnostics.
 
 **Activity**
 
@@ -42,7 +42,7 @@ Keep up to 5,000 public events. Only a locked UI record identifies the active se
 
 **Storage**
 
-Keep Markdown in `.stopslop/documents/` and YAML in `.stopslop/templates/` and `.stopslop/annotations/`. Reads need no database. Serialize writes, detect intervening edits and replace atomically.
+Keep documents in `.stopslop/documents/`, templates in `.stopslop/templates/`, annotations in `.stopslop/annotations/` and designs in `.stopslop/kg/`. Read plain or gzip text without a database. Limit decoded resources to 64 MiB. Serialize writes, check the original bytes and replace atomically.
 
 Import cached data only when `.stopslop/local/stopslop.db` is absent. Reject linked or foreign databases. Publish code, relationships, postings, vectors and fingerprint atomically. Failure leaves the previous snapshot intact. Preserve workflows and logs.
 
@@ -56,7 +56,7 @@ Store one 16-character review digest per linked file or directory. Hash each dir
 
 **Documents**
 
-A document’s path under `.stopslop/documents/` gives its ID. Front matter records dependencies and review digests. Deleting a template override restores the built-in. Replacements require the current revision. A missing revision returns `already_exists`. An outdated one returns `aborted`. Omitted link lists become empty. Changed links or evidence require a correction beyond whitespace. Appends preserve links, validate the combined body and reject stale documents with `stale_document` and the ID.
+A document’s path under `.stopslop/documents/` gives its ID. Front matter records dependencies and review digests. The Goal template asks who benefits, what success looks like and when to invest. A use case covers one promised outcome. Deleting a template override restores the built-in. Replacements require the current revision. A missing revision returns `already_exists`. An outdated one returns `aborted`. Omitted link lists become empty. Changed links or evidence require a correction beyond whitespace. Appends preserve links, validate the combined body and reject stale documents with `stale_document` and the ID.
 
 **Workflow documents**
 

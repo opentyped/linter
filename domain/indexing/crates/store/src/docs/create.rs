@@ -55,16 +55,16 @@ impl CreateTemplate {
             ["Business case", "Essential now", "Exclusions", "Economics", "Growth", "Vision"];
         Self::outline(
             "goal",
-            "The business case, scope and long-term direction confirmed by the owner.",
+            "Who the project serves, what changes for them now and what success makes possible.",
             &format!("# Goal\n\n## {}\n", sections.join("\n\n## ")),
             &sections,
             &[
-                "Ask the owner who needs this, what they do today and why that workaround fails.",
-                "List only the outcomes the owner requires now.",
-                "Separate nice-to-haves the owner deferred from work they ruled out.",
-                "State the funding or revenue model, or write “unknown”.",
-                "Name the trigger for the next stage and how to build it.",
-                "Describe the long-term change the owner wants for users.",
+                "Use the purpose/goal interview. Open with a real situation, the people involved and the cost of the current workaround.",
+                "Walk through a successful day. Name the outcomes people rely on and how they recognise success. Give each requirement a separate use case.",
+                "Say what must never happen, who decides and what can wait.",
+                "Describe who pays or saves effort, the main cost and any open funding question.",
+                "Name the first limit to growth, the signal to act and the smallest next investment.",
+                "Describe the future the owner wants for users. Show how today’s work moves them toward it.",
             ],
         )
     }

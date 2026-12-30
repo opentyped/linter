@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/store
 reviewed:
-  domain/indexing/crates/store: 1f7305130f8c87e8
+  domain/indexing/crates/store: 00e2e1a6caeec28f
 ---
 # Code snapshots and project records
 
@@ -16,6 +16,7 @@ reviewed:
 | `Database` | A local SQLite connection. | — |
 | `Store` | The searchable code index. | `Database` |
 | `Fingerprint` | The identity of a snapshot’s inputs. | — |
+| `resources::Resource` | A project file with its original bytes and decoded text for guarded replacement. | — |
 | `File` | An indexed source or test file. | — |
 | `declaration::Id` | A definition’s snapshot-local position. | — |
 | `Declaration` | An indexed definition with source ranges. | `declaration::Id` |
@@ -26,13 +27,13 @@ reviewed:
 | `Document` | Search text for a file outline or declaration. | — |
 | `Outline` | The searchable declarations in one source file, in nesting order. | `Declaration` |
 | `Snapshot` | A complete code graph with search text and unresolved mentions. | `Fingerprint`, `Document` |
-| `Template` | The structure and limits for one document kind. | — |
+| `Template` | The sections, writing rules, size limits and optional example for one document kind. | — |
 | `Links` | A document’s home and tracked files and directories. | — |
 | `Hashes` | One 16-character digest per linked file or directory. | — |
 | `Evidence` | Links and their saved review digests. | `Links`, `Hashes` |
 | `ReviewedDoc` | An authored Markdown body with review evidence. | `Evidence` |
 | `Summary` | A document’s revision and current review status. | `Links` |
-| `Markdown` | A versioned document’s Markdown body and review status. | `Summary` |
+| `Markdown` | The quotable text of one saved document together with its review status. | `Summary` |
 | `DocumentList` | Project summaries and available folders. | `Summary` |
 | `SourceRange` | A note’s line range, file or directory. | — |
 | `Content` | A saved note and its target. | `SourceRange` |

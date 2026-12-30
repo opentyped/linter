@@ -36,7 +36,7 @@ pub enum Kind {
     JsonSchema,
     utoipa::ToSchema,
 )]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum Check {
     /// Every supplied path must exist.
     Source,
@@ -46,6 +46,10 @@ pub enum Check {
     Coverage,
     /// Verify every listed document's revision, freshness and word counts against the stage baseline.
     Documents,
+    /// Verify the checked-out graph revision, Goal citations, scenarios and implementation links.
+    Knowledge,
+    /// Check the same evidence without authorizing any graph edits.
+    KnowledgeReview,
     /// Run the locked architecture checks.
     Architecture,
     /// Execute the project's trusted build command.
@@ -106,7 +110,8 @@ impl Output {
     }
 
     pub(crate) fn writes(&self) -> bool {
-        self.kind != Kind::Data || self.verify.contains(&Check::Documents)
+        self.kind != Kind::Data
+            || self.verify.iter().any(|c| matches!(c, Check::Documents | Check::Knowledge))
     }
 
     pub(crate) fn validate(&self) -> Result<()> {
@@ -165,15 +170,20 @@ impl Output {
 impl Check {
     fn applies_to(self, output: &Output) -> Result<()> {
         match self {
-            Self::Source | Self::Coverage | Self::Documents | Self::Approval => ensure!(
+            Self::Source
+            | Self::Coverage
+            | Self::Documents
+            | Self::Knowledge
+            | Self::KnowledgeReview
+            | Self::Approval => ensure!(
                 output.kind == Kind::Data,
                 Error::invalid_argument(
-                    "source, coverage, documents and approval checks require data"
+                    "source, coverage, documents, knowledge, knowledge_review and approval checks require data"
                 )
             ),
             Self::Scope => ensure!(
                 output.writes(),
-                Error::invalid_argument("scope checks require a patch, document or annotations")
+                Error::invalid_argument("scope checks require a file-writing output")
             ),
             _ => {}
         }

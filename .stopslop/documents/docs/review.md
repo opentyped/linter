@@ -19,7 +19,7 @@ A maintainer can see which documents need revision after a code change.
 
 Link the files and directories that support the claim. Each link has one 16-digit review hash. For a directory it covers the sorted paths and contents of all Git-visible files beneath it. Renames, edits, additions and deletions flag the directory once. A document cannot track itself.
 
-Review the linked changes and revise the claim. A stale document rejects an append or a whitespace-only edit. If another writer saves first, reread the document before retrying.
+Stopslop compares the linked paths with their review hashes. When they match, the evidence is current. Otherwise Stopslop flags the document. The maintainer reviews the changed source and revises the claim. If another writer saved first, Stopslop rejects the outdated revision. Otherwise Stopslop saves the reviewed document. A stale document rejects an append or a whitespace-only edit.
 
 ## Why
 

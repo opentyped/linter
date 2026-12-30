@@ -13,8 +13,8 @@ dependencies:
 reviewed:
   .github/workflows/ci.yml: 20e22739546219d0
   .github/workflows/release.yml: 33418b3fcff36b60
-  .stopslop/stopslop.spec: dbdf20d4b60f1549
-  Cargo.toml: a0a4026bae0bd75b
+  .stopslop/stopslop.spec: d7273e91f361c7a3
+  Cargo.toml: 8e283f1a24691f13
   apps/stopslop/ui/package.json: 31e697aa83e251fc
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   schema.sql: 9d746c021438fdce
@@ -23,15 +23,15 @@ reviewed:
 
 ## Steps
 
-Start with the Goal and the caller's expected result. Identify the smallest owner. Parsing reads source and manifests. Indexing links references. Linting checks the graph. Workflows guide agents. An earlier domain cannot import a later one. Keep reusable, product-independent operations in `packages/`.
+Start with the Goal and the caller's expected result. Identify the smallest owner. Parsing reads source and manifests. Indexing links code references. Knowledge connects requirements and procedures to their implementations. Linting checks the architecture. Workflows guide agents. An earlier domain cannot import a later one. Keep reusable, product-independent operations in `packages/`.
 
 - Give each type a real call and a nearby operation owned elsewhere. Every struct has fields. Inspect private functions with one direct call and four or more arguments for misplaced responsibility.
 - Generate the TypeScript client from OpenAPI. Keep CLI, MCP and UI behavior aligned. A resource owns its request, validation, handler and reply. Each `Reply<T>` documents a success. Match each 2xx body to `T`, including lists and optionality. On type errors name the public top-level field without revealing nested keys or values.
-- Keep HTTP calls in `src/api/`, routes in `src/route.ts` and screen controls in `src/pages/<name>/_components/`. Put shared controls in `src/_components/`. Preserve drafts on cancelled navigation. Link directly to selections. Show ordered stages as a list that works with a keyboard and on small screens.
+- Keep HTTP calls in `src/api/`, routes in `src/route.ts` and screen controls in `src/pages/<name>/_components/`. Put shared controls in `src/_components/`. Keep unsaved drafts when a user cancels navigation, including notes on graph nodes and flow steps. Link directly to selections. Show ordered stages as a list that works with a keyboard and on small screens.
 - Before writing an adapter, exercise an available library against real cases. For Git changes, verify the staged index stays byte-identical and a missing index stays absent.
 - Preserve project language definitions on upgrade. Pin remote modules by SHA-256. Keep Wasmtime and WASI compatible across grammars, packs and rules. Rules have read-only project access, no network and no inherited environment. External programs run outside that sandbox. Reject unknown settings.
 - Base findings on syntax, manifests or the spec. Record a possible reference separately when its target is uncertain. Try adding and removing a feature. Its contracts should go with it. Shared data and other consumers must still work.
-- Keep authored resources under `.stopslop/` and compiled defaults under `domain/workflows/workflow/`. Keep the disposable database schema in `schema.sql`. Verify a fresh checkout can load project definitions and documents without local state.
+- Keep authored resources under `.stopslop/`. Share working graphs as YAML and named revisions as compressed snapshots in `.stopslop/kg/`. Built-in definitions live under `domain/workflows/workflow/`. Keep the disposable database schema in `schema.sql`. Verify a fresh checkout can load project definitions and documents without local state.
 
 ## Checks
 

@@ -70,6 +70,14 @@ impl Markdown {
         Ok(body.split_whitespace().count())
     }
 
+    /// Read the exact text that can be quoted without scanning the document's dependencies.
+    ///
+    /// # Errors
+    /// Invalid document ID, malformed document or inaccessible project files.
+    pub fn read_body(root: &Path, id: &str) -> Result<Option<String>> {
+        Ok(storage::open(root, id)?.1.map(|doc| doc.body))
+    }
+
     /// Read one document and check its current dependencies.
     ///
     /// # Errors

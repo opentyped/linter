@@ -1,0 +1,63 @@
+title: Record claims and design questions
+description: Reconcile the blind model with exact source evidence and the existing graph in the assigned worktree.
+when: The Goal supports a relationship and the independent sketches are sealed.
+skills: [representation/knowledge, process/asking]
+instructions: |-
+  1. Read the current Goal and named Stopslop documents. Open the working graph named
+     in the request, or `main` if unspecified. Inspect nearby concepts.
+     Compare the sketches with existing assertions, open questions, proposals and conflicts.
+     Reuse equivalent terms. Recheck stale quotes and links against their current sources.
+     For a changed passage, replace its exact evidence index at the revision you read.
+     Recheck existing procedures affected by the document edit and cite the current order.
+     A second citation adds evidence and leaves the original intact. Block if a repair
+     needs an owner decision.
+  2. For each sourced claim copy a contiguous quote from the document body with its conditions.
+     Use the document ID (`goal` by default) and supply a zero-based UTF-8 start byte for a
+     repeated quote. Verify the match in the saved document. Block and ask the owner if the
+     Goal is missing, supports no claim or a material requirement is unsettled. Never cite
+     the brief or chat.
+  3. Check direction, participants, polarity and mode. Choose only returned WordNet IDs for
+     each subject and object (n) and predicate (v), or abstain. Keep rules with the claim.
+     Map required, permitted and prohibited to require, allow and forbid. Preserve units,
+     exceptions and timing. Test actual completion of a prerequisite before the named action.
+  4. Show competing interpretations with a case where they differ. Ask the owner whether to
+     reject, replace or keep both for distinct scopes. Leave undecided alternatives pending.
+     For co-design, offer a small related refinement and explain its consequence. Save a draft
+     only as a positive descriptive proposal with a rationale in the same graph, without
+     evidence or a rule. Merge nonblocking questions with those still open.
+  5. Apply only supported differences in the worktree. Check affected flows and references
+     before changing an identity. Read back the revision, active IDs and exact evidence.
+     Include the working graph's name in `graph` (optional for `main`).
+done: |-
+  - **Deliverable** The resulting or unchanged revision, active assertion IDs including one current Goal claim, sense rationale, owner decisions and outstanding questions.
+  - **Check** Every sourced claim matches its quote. Proposals remain distinct, disputed claims stay out of procedures and unrelated knowledge survives.
+example: |-
+  - **Input** `.stopslop/documents/goal.md` says “A librarian must approve loans over 14 days before checkout.” The owner wants this rule in the `library` graph.
+  - **Action** Copy the sentence into `source.quote`. Set `triple.mode` to `required` and `senses.predicate` to `00808164-v` for formal authorization. Use `[[{"field":"loan.duration","op":"gt","value":"14","unit":"days"}]]` for `rule.any`.
+  - **Result** The rule requires `loan.approved` to be true before checkout. Return `"graph":"library"`, the saved `revision`, the ID in `assertions` and the sense and reason in `meanings`. Keep the review queue question open.
+outputs:
+  graph:
+    type: data
+    verify: [knowledge]
+    description: Current revision and active IDs. Explain a sense choice or abstention, omitting sense when unresolved. Include owner decisions and open questions.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [revision, assertions, meanings, decisions, questions]
+      properties:
+        graph: {type: string, pattern: '\S', default: main}
+        revision: {type: string, pattern: '\S'}
+        assertions: {type: array, minItems: 1, uniqueItems: true, items: {type: string, pattern: '\S'}}
+        meanings:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [term, reason]
+            properties:
+              term: {type: string, pattern: '\S'}
+              sense: {type: string, pattern: '^[0-9]{8}-[nv]$'}
+              reason: {type: string, pattern: '\S'}
+        decisions: {type: array, items: {type: string, pattern: '\S'}}
+        questions: {type: array, items: {type: string, pattern: '\S'}}

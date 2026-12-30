@@ -10,7 +10,7 @@ use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use hash::Sha256;
 use include_dir::{Dir, File, include_dir};
-use lang::{Definition, Language, definition::Packaging};
+use lang::{Definition, Language, Parser, Unit, definition::Packaging};
 use packaging::Pack;
 use wasm::{
     module::{Location, Pin},
@@ -89,6 +89,17 @@ fn grammar_module(language: &str, cause: anyhow::Error) -> anyhow::Error {
     )
 }
 
+fn pinned(location: Location, digest: Sha256) -> Result<Vec<u8>> {
+    match location {
+        Location::Address(_) => Cache::locate()?.get(digest),
+        Location::File(path) => {
+            let bytes = std::fs::read(&path).with_context(|| path)?;
+            digest.check(&bytes)?;
+            Ok(bytes)
+        }
+    }
+}
+
 /// Module resolution and execution context for a single language selection.
 pub(super) struct Loader<'a> {
     pub root: &'a Root,
@@ -159,6 +170,39 @@ impl Languages {
         runtime: &Engine,
     ) -> Result<Self> {
         Self::load(Self::selected(entries)?, root, cache, runtime)
+    }
+
+    /// Parse individual files without package readers or downloads. The returned
+    /// reader reuses its parser and pinned grammars, and returns `None` for an
+    /// unknown extension or an error if loading or parsing fails.
+    pub fn offline() -> impl FnMut(&str, &str) -> Result<Option<Unit>> {
+        let mut languages = Self::default();
+        let mut active = None;
+        move |path, text| {
+            let (engine, parser) = if let Some(pair) = &mut active {
+                pair
+            } else {
+                let engine = wasm::runtime::start()?;
+                let parser = Parser::new(&engine)?;
+                active.insert((engine, parser))
+            };
+            let Some(language) = languages.cached(path, engine)? else { return Ok(None) };
+            parser.read(&language, path.rsplit('/').next().unwrap_or_default(), text).map(Some)
+        }
+    }
+
+    fn cached(&mut self, path: &str, runtime: &Engine) -> Result<Option<Arc<Language>>> {
+        if let Some(language) = self.reading(path) {
+            return Ok(Some(Arc::clone(language)));
+        }
+        let mut builtins = definitions()?.into_iter();
+        let Some((location, definition)) = builtins.find(|(_, item)| item.reads(path)) else {
+            return Ok(None);
+        };
+        let language =
+            grammar(runtime, definition, |module, digest| pinned(location.beside(module), digest))?;
+        self.all.push(Arc::clone(&language));
+        Ok(Some(language))
     }
 
     pub(super) fn selected(entries: &[Entry]) -> Result<Vec<(Location, Definition)>> {

@@ -17,7 +17,7 @@ Before editing a function, find its callers and affected tests.
 
 ## How
 
-Select the declaration or a line in its file. Follow confirmed callers to the requested depth. Tests can surface beyond that depth. Inspect possible name matches separately.
+The developer selects a declaration or a line in its file. Stopslop follows confirmed callers to the requested depth and reports affected tests, even beyond that depth. The developer inspects possible name matches separately. When a matching name refers to another method, it supplies no evidence of a caller.
 
 ## Why
 

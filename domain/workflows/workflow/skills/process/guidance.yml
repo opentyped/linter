@@ -1,0 +1,13 @@
+preload: true
+body: |
+  # Find the project's guidance first
+
+  Before planning or changing anything, search skills by the intended behavior.
+  Read the relevant matches. For an endpoint, try “REST resource”, “service
+  boundary” and “request validation”. A filename alone can miss all three.
+
+  State which constraint affects the work. Search again when the task crosses
+  a boundary. If nothing fits, say so and use the Goal and requirements.
+
+  When a correction recurs, propose a skill or a check with a passing example
+  and a counterexample. Wait for the owner's approval before changing guidance.

@@ -1,0 +1,23 @@
+[package]
+name = "knowledge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Bind design claims to project documents and source declarations"
+
+[dependencies]
+anyhow.workspace = true
+error.workspace = true
+hash.workspace = true
+ontology.workspace = true
+schemars.workspace = true
+utoipa.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr.workspace = true
+store.workspace = true
+source.workspace = true
+lang.workspace = true
+
+[lints]
+workspace = true

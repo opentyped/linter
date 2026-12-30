@@ -10,6 +10,14 @@ export { ApiError };
 
 export type Schema = components['schemas'];
 
+export type KnowledgeView = Schema['KnowledgeReadResponse'];
+
+export type KnowledgeTarget = Schema['KnowledgeTarget'];
+
+export type KnowledgeEdit = Schema['KnowledgeEdit'];
+
+export type CodeReference = Schema['CodeReference'];
+
 export type Kind = operations['deleteCatalogItem']['parameters']['path']['kind'];
 
 export type Tool = Schema['Tool'];
@@ -41,6 +49,30 @@ async function responseBody<T>(
     throw new Error('The server returned an empty response.');
   return data;
 }
+
+export const getKnowledge = (
+  signal: AbortSignal,
+  depth?: number,
+  graph?: string,
+  version?: string,
+): Promise<KnowledgeView> =>
+  responseBody(
+    client.GET('/api/knowledge', { signal, params: { query: { depth, graph, version } } }),
+  );
+
+export const manageGraph = (body: Schema['GraphRequest']): Promise<Schema['GraphResult']> =>
+  responseBody(client.POST('/api/knowledge', { body }));
+
+export const saveDesignNote = (
+  body: Schema['DesignNoteEdit'],
+): Promise<Schema['KnowledgeReceipt']> =>
+  responseBody(client.POST('/api/knowledge/notes', { body }));
+
+export const updateKnowledge = (body: KnowledgeEdit) =>
+  responseBody(client.PATCH('/api/knowledge', { body }));
+
+export const runFlow = (name: string, body: Schema['Simulation']): Promise<Schema['FlowTrace']> =>
+  responseBody(client.POST('/api/flows/{name}/runs', { params: { path: { name } }, body }));
 
 export const getMap = (signal: AbortSignal) => responseBody(client.GET(MAP, { signal }));
 

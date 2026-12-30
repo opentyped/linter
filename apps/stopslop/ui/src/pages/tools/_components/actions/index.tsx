@@ -44,7 +44,7 @@ function Fields({
   if (name === catalogSave) return <Definition {...controls} saving={busy} />;
   if (name === docsAppend) return <DocsAppend {...controls} busy={busy} />;
   if (isWorkflow(name)) return <Workflow name={name} busy={busy} {...controls} />;
-  return <Alert severity="warning">Unsupported tool</Alert>;
+  return <AssignedFields {...{ tool, submit, busy }} />;
 }
 
 function operation(name: string): LoadingLabel {

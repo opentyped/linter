@@ -9,7 +9,7 @@ use workflow::{Definition, Project};
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) enum Operation {
-    /// For a workflow menu use kind workflow and omit id. Lists built-ins with project definitions and overrides applied. Read one full definition by kind and id before editing. Skill and task IDs include a group, e.g. structure/api.
+    /// List built-ins and project definitions by kind, or read one complete definition by kind and id. For a project Goal interview use kind="skill", id="purpose/goal". For the workflow menu use kind="workflow" without id.
     #[serde(rename = "catalog_read")]
     Read {
         /// skill, task or workflow. Omit both fields to list all.

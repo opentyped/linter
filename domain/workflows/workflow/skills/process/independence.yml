@@ -4,6 +4,8 @@ body: |
   Ask a fresh designer to reconstruct the package from requirements. Require a concept
   model, composition tree, acyclic dependency order, flows in pseudocode and variants.
 
+  - Leave all knowledge graphs, saved revisions and flows closed while preparing
+    the brief and throughout blind design.
   - Keep evidence, internal names, tools, paths, findings and prior designs with the
     coordinator. Supply only the behavioral brief, constraints and general principles.
     Withhold worked examples and implementation advice.

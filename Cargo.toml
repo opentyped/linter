@@ -10,6 +10,7 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 getrandom = "0.4"
+flate2 = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"] }
 jsonschema = { version = "0.68", default-features = false }
@@ -35,10 +36,12 @@ index = { path = "domain/indexing/crates/index" }
 store = { path = "domain/indexing/crates/store" }
 pack = { path = "domain/parsing/crates/pack" }
 spec = { path = "domain/linting/crates/spec" }
+ontology = { path = "domain/knowledge/crates/ontology" }
+knowledge = { path = "domain/knowledge/crates/knowledge" }
 workflow = { path = "domain/workflows/crates/workflow" }
 toolbox = { path = "domain/workflows/crates/toolbox" }
 anyhow = "1"
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
 # 13.1 does not build without an async runtime, of which nothing here has use.
 cacache = { version = "=13.0.0", default-features = false }
 clap = { version = "4.6", features = ["derive"] }

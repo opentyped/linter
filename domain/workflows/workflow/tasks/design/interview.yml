@@ -1,21 +1,14 @@
-title: Clarify business needs
-description: Establish what the business needs now, what can wait and what would justify growth.
+title: Interview the owner about the Goal
+description: Establish who needs the project, what changes for them now and what success would make possible.
 when: Setting a project's first Goal or reassessing its scope with the owner.
-skills: [purpose/perspective, representation/bearing, purpose/business, purpose/value, process/asking, process/independence]
+skills: [purpose/goal, purpose/perspective, representation/bearing, purpose/value, process/asking, process/independence]
 instructions: |-
-  Interview the owner before inspecting the implementation. Start from the request and
-  any existing Goal. Confirm which answers still hold. Ask one high-impact question at a
-  time. Probe vague claims with a recent case, competing alternative or forced tradeoff.
-
-  Identify the user, buyer, current workaround, loss and measurable success. Walk through
-  the minimum useful release, a refusal, an integrity failure and what can be removed.
-  Ask how to reach users, fund delivery and test a plausible alternative revenue model.
-  Explore the long-term vision, binding constraints, first delivery approach, next
-  bottleneck and signal that justifies expansion. Keep speculative demand out of scope.
-
-  Read the conclusions back. Resolve conflicting commitments. Mark unknown economics or
-  growth assumptions open, with evidence that would settle them. Block on missing decisions
-  that affect today's product. Keep proposed architecture out of the brief.
+  Interview the owner before inspecting implementation. Walk through one real case
+  from the first sign of trouble to the result they would trust. Contrast a request
+  they would accept with one they would refuse. Ask what would reverse that choice.
+  Check delivery constraints and how the first users would find and fund the product.
+  Read back the commitments for correction. Keep future bets and unknowns separate.
+  Block only on missing decisions that affect today's product. Omit architecture.
 done: |-
   - **Deliverable** Owner-confirmed case, current minimum, exclusions, funding assumptions, delivery limits, growth trigger, vision and open hypotheses.
   - **Check** Every commitment traces to an answer. One success and one refusal distinguish today's promise from future options. No material conflict remains.

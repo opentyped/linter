@@ -1,8 +1,9 @@
-import { TextField } from '@mui/material';
+import { FormControlLabel, Switch, TextField } from '@mui/material';
+import { useId } from 'react';
 
 import { Markdown } from '@/_components/markdown';
 
-import { type Catalog, type Document, isTask, type Kind } from './model';
+import { type Catalog, type Document, isTask, type Kind, type Skill } from './model';
 import { DefinitionName, SkillPicker } from './picker';
 import * as S from './styles';
 import { sectionText, taskSections } from './task';
@@ -16,6 +17,40 @@ type FieldsProps = {
   catalog: Catalog;
   resetVersion: number;
 };
+
+function SkillFields({ value, change }: { value: Skill; change: FieldsProps['change'] }) {
+  const hint = useId();
+  return (
+    <>
+      <S.SkillPreload>
+        <FormControlLabel
+          label="Preload"
+          control={
+            <Switch
+              size="small"
+              checked={value.preload ?? false}
+              slotProps={{ input: { 'aria-describedby': hint } }}
+              onChange={(_, checked) => {
+                change({ preload: checked || undefined });
+              }}
+            />
+          }
+        />
+        <small id={hint}>
+          For project sessions and workflow assignments with project access. Never automatic for
+          blind designers.
+        </small>
+      </S.SkillPreload>
+      <Markdown
+        label="Skill instructions"
+        value={value.body}
+        onChange={(body) => {
+          change({ body });
+        }}
+      />
+    </>
+  );
+}
 
 export function Fields({ kind, value, existing, change, catalog, resetVersion }: FieldsProps) {
   return (
@@ -42,13 +77,7 @@ export function Fields({ kind, value, existing, change, catalog, resetVersion }:
         />
       )}
       {'body' in value ? (
-        <Markdown
-          label="Skill instructions"
-          value={value.body}
-          onChange={(body) => {
-            change({ body });
-          }}
-        />
+        <SkillFields value={value} change={change} />
       ) : (
         <TextField
           variant={existing && kind === 'workflow' ? 'standard' : 'outlined'}

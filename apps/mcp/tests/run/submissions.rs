@@ -7,14 +7,15 @@ use serde_json::{Value, json};
 fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Result<()> {
     let place = made("frozen")?;
     let mut agent = Agent::at(&place)?;
-    let skill = json!({"id":"bank/calls","body":"Trace each caller."});
+    let skill = json!({"id":"bank/calls","body":"Trace each caller.","preload":true});
+    let guidance = json!({"id":"bank/ledger","body":"Check both ledger entries.","preload":true});
     let outputs = json!({
         "count":{"type":"data","description":"Number of callers.","schema":{"type":"integer","minimum":1}},
         "risks":{"type":"data","description":"Risks found.","schema":{"type":"string"},"optional":true}
     });
     let mut original = task("review/bank", &outputs);
     original["skills"] = json!(["bank/calls"]);
-    for item in [&skill, &original] {
+    for item in [&skill, &guidance, &original] {
         agent.reply("catalog_save", &json!({"item":item}))?;
     }
     let run = agent.start_flow(&json!([{"name":"review","groups":[
@@ -31,7 +32,10 @@ fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Res
     assert_eq!(agent.reply("workflow_status", &json!({"run":run["id"]}))?, run);
     let first = agent.claim(id, "reader")?;
     assert_eq!(first["task"], original);
-    assert_eq!(first["skills"], json!([skill]));
+    let lessons = first["skills"].as_array().context("missing skills")?;
+    assert_eq!(lessons.first(), Some(&skill));
+    assert_eq!(lessons.iter().filter(|s| *s == &skill).count(), 1);
+    assert!(lessons.contains(&guidance));
     let mut submit = json!({"assignment":id, "position":first["position"],
                             "outputs":{"count":1}});
     agent.refused("workflow_submit", &submit, "missing output risks")?;
@@ -74,6 +78,7 @@ fn change_catalog(agent: &mut Agent, run: &Value, original: &Value) -> Result<()
     revised["instructions"] = json!("Trace save only.");
     revised["outputs"]["count"]["schema"]["minimum"] = json!(2);
     let lesson = json!({"id":"bank/calls","body":"Check return values."});
+    agent.reply("catalog_delete", &json!({"kind":"skill","id":"bank/ledger"}))?;
     for item in [&lesson, &revised, &flow] {
         agent.reply("catalog_save", &json!({"item":item}))?;
     }
@@ -84,7 +89,9 @@ fn change_catalog(agent: &mut Agent, run: &Value, original: &Value) -> Result<()
     assert_eq!(group["tasks"].as_array().context("tasks")?.len(), 1);
     let brief = agent.reply("workflow_brief", &json!({"assignment":group["id"]}))?;
     assert_eq!(brief["task"], revised);
-    assert_eq!(brief["skills"], json!([lesson]));
+    let lessons = brief["skills"].as_array().context("missing skills")?;
+    assert_eq!(lessons.first(), Some(&lesson));
+    assert!(lessons.iter().all(|s| s["id"] != "bank/ledger"));
     agent.reply("catalog_delete", &key)?;
     agent.refused("catalog_read", &key, "not_found")?;
     Ok(())

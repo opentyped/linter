@@ -48,13 +48,30 @@ pub(crate) fn apply(
 
 fn review(dir: &Path, frozen: &Frozen, path: &str) -> Result<()> {
     let key = |folder| path.strip_prefix(folder).and_then(|s| s.strip_prefix('/'));
-    if let Some(id) = key(docs::FOLDER).and_then(|p| p.strip_suffix(".md")) {
+    if let Some(file) = key(knowledge::FOLDER) {
+        let name = file.strip_suffix(".yaml").context(Error::failed_precondition(
+            "only working graphs can change during a workflow",
+        ))?;
+        knowledge::verify(dir, name, None)?;
+    } else if let Some(id) = key(docs::FOLDER).and_then(|p| p.strip_suffix(".md")) {
         current(dir, frozen, id, None)?;
     } else if let Some(id) = key(annotations::FOLDER).and_then(|p| p.strip_suffix(".yml")) {
         let note = Annotation::read(dir, id.parse()?)?;
         ensure!(!note.stale, Error::failed_precondition(format!("annotation {id} is stale")));
     }
     Ok(())
+}
+
+/// A report identifies one working graph. Copies can have identical revisions and IDs.
+pub(super) fn graph(dir: &Path, value: &Value) -> Result<String> {
+    let name = match value.get("graph") {
+        None => knowledge::MAIN,
+        Some(Value::String(name)) => name,
+        Some(_) => return Err(Error::invalid_argument("graph must be a string").into()),
+    };
+    let path = knowledge::path(name)?;
+    knowledge::verify(dir, name, Some(value))?;
+    Ok(path)
 }
 
 pub(super) fn document(
@@ -196,4 +213,38 @@ pub(crate) fn latest<'a>(run: &'a Run, id: &str, name: &str) -> Option<&'a Artif
         .flat_map(|group| group.tasks.iter().rev())
         .filter(|task| task.task == id)
         .find_map(|task| task.accepted()?.outputs.iter().find(|a| a.name == name))
+}
+
+#[test]
+fn copied_graph_reports() -> Result<()> {
+    use knowledge::{Edit, GraphRequest};
+    use serde_json::json;
+
+    let checkout = tempfile::tempdir()?;
+    let root = checkout.path();
+    let quote = "A reader borrows a copy.";
+    store::resources::Resource::open(root, docs::path("goal"))?
+        .save(&format!("---\ntemplate: goal\ndirectory: .\n---\n{quote}\n"))?;
+    let edit = json!({"revision":"new","claims":[{
+        "triple":{"subject":"reader","predicate":"borrow","object":"copy"},
+        "source":{"quote":quote}
+    }]});
+    let saved = Edit::Graph(serde_json::from_value(edit)?).save(root)?;
+    let copy = json!({"action":"copy","name":"Library desk","revision":saved.revision});
+    let copied = serde_json::from_value::<GraphRequest>(copy)?.apply(root, true)?;
+    assert_eq!(copied.revision, saved.revision);
+
+    let mut report = json!({"revision":saved.revision,"assertions":saved.assertions});
+    assert_eq!(graph(root, &report)?, knowledge::path(knowledge::MAIN)?);
+    report["graph"] = json!(copied.graph);
+    assert_eq!(graph(root, &report)?, knowledge::path(&copied.graph)?);
+
+    let change = json!({"graph":copied.graph,"revision":saved.revision,"questions":["Due date?"]});
+    Edit::Graph(serde_json::from_value(change)?).save(root)?;
+    graph(root, &report).unwrap_err();
+    for invalid in [Value::Null, json!(42), json!("../main")] {
+        report["graph"] = invalid;
+        graph(root, &report).unwrap_err();
+    }
+    Ok(())
 }

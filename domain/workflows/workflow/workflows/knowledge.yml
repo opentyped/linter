@@ -1,0 +1,59 @@
+description: Turn an existing Goal into cited relationships, supported flows and code links in one working graph.
+stages:
+  - name: requirements
+    title: Agree on the outcomes
+    description: Read the Goal with the owner and settle the decisions that would change the design.
+    groups:
+      - name: brief
+        objective: >-
+          Find the document reader by description. Start from the saved Goal and relevant named
+          Stopslop documents. Keep all graphs, code and history closed. Block and ask the owner
+          if the Goal is missing, supports no concrete relationship or leaves a material choice open.
+          Keep document IDs and quotes in the evidence only. Give both designers the same
+          concrete cases without graph names or revisions. Leave the Goal unchanged.
+        tasks: [describe/requirements]
+        context: project
+        publish: [describe/requirements.brief, describe/requirements.evidence]
+  - name: blind
+    title: Model the relationships
+    description: Compare independent readings of the same brief before opening any graph or code.
+    groups:
+      - name: outcomes
+        objective: Start from each user's goal and explain who acts on what and which outcomes follow.
+        tasks: [design/relationships]
+        context: blind
+        publish: [design/relationships.model]
+      - name: boundaries
+        objective: Start from exceptions and refusals. Identify exactly when each claim applies and what remains undecided.
+        tasks: [design/relationships]
+        context: blind
+        publish: [design/relationships.model]
+  - name: claims
+    title: Check claims against the source
+    description: Reconcile the sketches with exact quotes and existing relationships. Discuss conflicts and missing decisions.
+    groups:
+      - name: graph
+        objective: Record claims in the requested working graph (default main). Check each meaning and source. Preserve unrelated claims and all other graphs.
+        tasks: [change/claims]
+        context: project
+        scope: ['.stopslop/kg/*.yaml']
+        publish: [change/claims.graph]
+  - name: flows
+    title: Trace behavior and link code
+    description: Simulate the procedures the requirements support. Connect the design to its current implementation.
+    groups:
+      - name: behavior
+        objective: Use the graph and revision from the claims report. Reuse its assertions for supported flows and attach current code references.
+        tasks: [change/flows]
+        context: project
+        scope: ['.stopslop/kg/*.yaml']
+        publish: [change/flows.behavior]
+  - name: review
+    title: Check the result
+    description: Challenge the model against the Goal, replay the examples and show the owner what remains open.
+    groups:
+      - name: audit
+        objective: Independently verify the working graph from the behavior report, its current evidence and code links without edits.
+        tasks: [evaluate/knowledge]
+        context: project
+        publish: [evaluate/knowledge.review]

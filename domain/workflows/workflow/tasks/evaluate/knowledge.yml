@@ -1,0 +1,54 @@
+title: Audit the graph against the Goal
+description: Challenge coverage, meanings, rule applicability, simulated outcomes and links to current code.
+when: The worktree contains a knowledge graph ready for independent review.
+skills: [representation/knowledge, behavior/procedures, process/asking]
+instructions: |-
+  Open the working graph from the behavior report (`main` if `graph` is absent).
+  Check its revision without edits. Return the same `graph` name in the review
+  (optional for `main`). Start from the Goal and named documents again.
+  1. Account for each in-scope clause and exclusion using the blind cases. Trace claims
+     back to complete quotes. Look for an omitted actor, reversed direction, lost negation,
+     changed threshold, invented step or proposal presented as a promise.
+  2. Challenge ambiguous senses with a rival meaning. Zoom out and reopen the concrete
+     members. Their evidence, rules and identities must survive grouping. An unresolved
+     sense can still carry a sound claim.
+  3. Check applicable and inapplicable cases, including missing inputs. Verify each flow's
+     source quote supports its order and branches. Replay its named scenarios and compare
+     visits and end labels with the predictions and submitted outcomes. Explain where no
+     policy, procedure or implementation applies.
+  4. Follow references back from the files and declarations to their concepts, assertions
+     or steps. Report stale links, uncovered behavior and disagreements with code separately.
+     Block on an inaccurate graph or material decision. Put remaining gaps to the owner as questions.
+done: |-
+  - **Deliverable** The exact graph revision in the audit checkout, coverage summary, expected and observed evidence for each check, and remaining questions.
+  - **Check** At least one current claim cites the Goal. Each applicable check has evidence and each inapplicable check has a reason. No simulation is reported as an implementation test.
+example: |-
+  - **Input** `.stopslop/kg/library.yaml` links the library's loan approval rule to checkout. Approval is required for loans over 14 days.
+  - **Action** Evaluate `{"action":"checkout","loan":{"duration":{"value":15,"unit":"days"},"approved":false}}`. Repeat at 14 days and at 15 with `approved` omitted.
+  - **Result** Report `"graph":"library"` and include `{"kind":"policy","case":"15 days, approval false","expected":"violation","observed":"violation"}` in `checks`. The other states are `not_applicable` and `unknown`. Ask how the desk handles unknown approval.
+outputs:
+  review:
+    type: data
+    verify: [knowledge_review]
+    description: Read-only comparison of this graph revision with the promised outcomes and current implementation.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [revision, coverage, checks, questions]
+      properties:
+        graph: {type: string, pattern: '\S', default: main}
+        revision: {type: string, pattern: '\S'}
+        coverage: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        checks:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, case, expected, observed]
+            properties:
+              kind: {enum: [source, sense, policy, flow, reference]}
+              case: {type: string, pattern: '\S'}
+              expected: {type: string, pattern: '\S'}
+              observed: {type: string, pattern: '\S'}
+        questions: {type: array, items: {type: string, pattern: '\S'}}

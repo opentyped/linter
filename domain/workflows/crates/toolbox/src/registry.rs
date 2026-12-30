@@ -3,6 +3,7 @@ use crate::{
     activity::{Journal, Origin, Target},
     architecture::Inquiry,
     catalog::Operation,
+    design::Design,
     scope::{Projects, Scope},
     search::{Lookup, Search},
     tool::MOST_BYTES,
@@ -39,6 +40,7 @@ enum Family {
     Spec,
     Docs,
     Annotations,
+    Design,
     Workflow,
     Catalog,
     Search,
@@ -65,6 +67,7 @@ static PUBLIC: LazyLock<Vec<(Tool, Family)>> = LazyLock::new(|| {
         (Family::Spec, Tool::of::<Inquiry>()),
         (Family::Docs, Tool::of::<Docs>()),
         (Family::Annotations, Tool::of::<Annotations>()),
+        (Family::Design, Tool::of::<Design>()),
         (Family::Workflow, Tool::of::<Question>()),
         (Family::Catalog, Tool::of::<Operation>()),
         (Family::Search, Tool::of::<Search>()),
@@ -262,6 +265,7 @@ impl Toolbox {
                 let query: Annotations = tool.decode(arguments)?;
                 query.execute(&scope, target)
             }
+            Family::Design => tool.decode::<Design>(arguments)?.answer(&scope, target),
             Family::Workflow => {
                 let query = tool.decode(arguments)?;
                 self.workflow(query, &scope, target)

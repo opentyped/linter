@@ -1,0 +1,73 @@
+title: Build supported flows and link code
+description: Turn confirmed procedures into named scenarios and connect the graph to current files and declarations.
+when: Active assertions and their current sources have been checked in the worktree.
+skills: [representation/knowledge, behavior/procedures]
+instructions: |-
+  1. Open the working graph identified by the claims report (`main` if `graph` is absent).
+     Check its revision against the report, then read the relevant flow definitions.
+     Compare the blind cases with the cited procedure. Confirm material choices with the owner.
+     Never infer order from adjacent relationships or from the code.
+  2. Create or adapt one supported flow at a time. Alongside `definition`, supply `source`
+     with the document ID and an exact quote establishing the order and branches. Include
+     `start` as a zero-based UTF-8 byte offset for a repeated quote. Describe the units.
+     Use concrete assertion IDs, a start step and exits to a next step, two branches or an
+     end. Give scenarios the same read-only input names with integer values. Initialize
+     writable slots separately. Apply assignments together from the incoming state,
+     then test the updated state.
+  3. Read back each flow and simulate its saved scenarios. Compare visits to the predicted
+     trace, including a boundary or refusal where applicable. Without a supported procedure,
+     leave flows alone and explain why. Ask about gaps without inventing steps.
+  4. Inspect the relevant code paths, declarations, callers and effects in the worktree.
+     Connect a concept, assertion or local flow step only to a current file or declaration
+     that realizes it. Disambiguate by qualified name and start line. Recheck each link.
+     Ask about missing implementations. Leave code and unrelated links unchanged.
+  5. Return the same `graph` name (optional for `main`), final revision and reviewed IDs
+     or names. In `outcomes`, report the exact end label once for every saved scenario
+     of each listed flow. Only when the graph has no flows, return empty `flows` and
+     `outcomes` and explain why in `no_flow_reason`.
+     Use an empty list for absent references. If unchanged, submit without a write.
+done: |-
+  - **Deliverable** The revision, assertion IDs, flow names, reference IDs, scenario results or reasons to omit flows, and open questions.
+  - **Check** Each procedure has source support and terminates on its examples. Each reference resolves to the code inspected. A graph with no supported procedure needs no flow.
+example: |-
+  - **Input** `.stopslop/documents/borrow.md` says “Count copies. Open a loan if any remain, otherwise place a hold.” The `library` graph has a Goal claim for each operation.
+  - **Action** Set `source` to `{"document":"borrow","quote":"Count copies. Open a loan if any remain, otherwise place a hold."}`. Start `borrow` at `count`. Branch on `copies > 0` to `loan` or `hold`. Use `{"last":{"copies":1},"empty":{"copies":0}}` for `scenarios`. Link `hold` to the inspected `Desk.place_hold` in `src/desk.rs`.
+  - **Result** Return `"graph":"library"`, the revision, three assertion IDs, `["borrow"]` in `flows` and the link ID in `references`. Set `outcomes` to `[{"flow":"borrow","scenario":"last","outcome":"loaned"},{"flow":"borrow","scenario":"empty","outcome":"held"}]`.
+outputs:
+  behavior:
+    type: data
+    verify: [knowledge]
+    description: Latest graph revision, reviewed IDs and flow names, and one observed end label per named scenario. Explain an empty flow list.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [revision, assertions, flows, references, outcomes, questions]
+      if:
+        properties:
+          flows: {maxItems: 0}
+      then:
+        required: [no_flow_reason]
+        properties:
+          outcomes: {maxItems: 0}
+      else:
+        properties:
+          outcomes: {minItems: 1}
+          no_flow_reason: false
+      properties:
+        graph: {type: string, pattern: '\S', default: main}
+        revision: {type: string, pattern: '\S'}
+        assertions: {type: array, uniqueItems: true, items: {type: string, pattern: '\S'}}
+        flows: {type: array, uniqueItems: true, items: {type: string, pattern: '\S'}}
+        references: {type: array, uniqueItems: true, items: {type: string, pattern: '\S'}}
+        outcomes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [flow, scenario, outcome]
+            properties:
+              flow: {type: string, pattern: '\S'}
+              scenario: {type: string, pattern: '\S'}
+              outcome: {type: string, pattern: '\S'}
+        no_flow_reason: {type: string, pattern: '\S'}
+        questions: {type: array, items: {type: string, pattern: '\S'}}
