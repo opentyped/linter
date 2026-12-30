@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: 54785cfa3094fda3
+  domain/indexing/crates/index: 1329223fb56a47c1
 ---
 # Code search and navigation
 
@@ -19,7 +19,7 @@ reviewed:
 | `Inputs` | A working tree inventory with model availability and fingerprint. | — |
 | `Index` | A project’s searchable snapshot and database connection. | `Storage`, `Identity`, `Embeddings` |
 | `Navigator` | A handle to the last index opened for navigation. | `Index` |
-| `Watcher` | An index and its source of file changes, either native events or polling. | `Index` |
+| `Watcher` | A live index that follows source edits and storage replacements. | `Index` |
 | `Navigation` | A paged request with root-relative targets. | — |
 | `Item` | One target with a role and optional source. | — |
 | `Group` | Navigation items for one path. | `Item` |

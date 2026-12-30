@@ -919,8 +919,11 @@ fn project_commands_reject_invalid_directories_consistently() -> Result<()> {
 }
 
 fn replace_storage(root: &Path) -> Result<()> {
+    // Prepare the database elsewhere so the watcher sees only the directory swap.
+    let fresh = repository("fresh-index")?;
+    workflow::Project::init(fresh.path())?;
     rename(root.join(".stopslop/local"), root.join(".git/previous"))?;
-    workflow::Project::init(root)?;
+    rename(fresh.path().join(".stopslop/local"), root.join(".stopslop/local"))?;
     Ok(())
 }
 

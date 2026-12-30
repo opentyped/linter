@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: 54785cfa3094fda3
+  domain/indexing/crates/index: 1329223fb56a47c1
 ---
 # Code search and navigation
 
@@ -38,7 +38,7 @@ Use the nearest `.stopslop/` within the Git boundary. Marked projects and initia
 
 `Navigator` refreshes before graph requests. Recheck database identity, file membership, metadata, readers, languages, indexer version and model availability. Lock rebuilds and verify inputs again after reading. Retry once, then return `aborted` without publication if inputs keep changing.
 
-Watch before refreshing. Batch changes, retry aborted refreshes and notify after publication. Ignore routine database writes. Reopen a replaced database. Poll every two seconds if native watching fails.
+Watch before refreshing. Batch changes, retry aborted refreshes and notify after publication. Ignore routine database writes. Reopen the index when the database file or its parent directory is replaced. Poll every two seconds if native watching fails.
 
 ## No requirements
 

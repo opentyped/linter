@@ -160,14 +160,14 @@ fn relevant(root: &Path, metadata: &[PathBuf], event: &Event) -> bool {
         })
 }
 
-/// A replacement changes the active connection. Ordinary writes and WAL updates do not.
+/// A directory swap can replace the database without an event for the file itself.
 fn replaced(path: &Path, event: &Event) -> bool {
     use notify::{EventKind, event::ModifyKind};
-    path == Path::new(store::local::LOCAL).join(store::Store::FILE)
-        && matches!(
-            event.kind,
-            EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
-        )
+    let local = Path::new(store::local::LOCAL);
+    matches!(
+        event.kind,
+        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
+    ) && (path == local || path == local.join(store::Store::FILE))
 }
 
 fn interrupted(error: &anyhow::Error) -> bool {
