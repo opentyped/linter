@@ -10,6 +10,24 @@ use std::{
 };
 use store::local;
 
+/// Submission and cancellation must never operate on the same checkout together.
+pub(crate) struct CheckoutLease(File);
+
+impl CheckoutLease {
+    pub(crate) fn acquire(dir: &Path) -> Result<Self> {
+        let file = File::open(dir.join(".git"))?;
+        file.try_lock().context(Error::aborted("another submission is in progress"))?;
+        Ok(Self(file))
+    }
+}
+
+impl Drop for CheckoutLease {
+    fn drop(&mut self) {
+        // A concurrently spawning child can briefly keep the file open after close.
+        drop(self.0.unlock());
+    }
+}
+
 pub(crate) fn release_idle(
     git: &Repository,
     item: &Assignment,
@@ -107,10 +125,9 @@ pub(crate) fn release_run(project: &Project, run: &Run) -> Result<()> {
             git.worktree(path).verify(expected).context(Error::failed_precondition(format!(
                 "save or revert unsubmitted edits in {dir} before closing this run"
             )))?;
-            let file = File::open(path.join(".git"))?;
-            file.try_lock().context(Error::aborted("submission in progress"))?;
+            let lease = CheckoutLease::acquire(path)?;
             preflight(&git, path)?;
-            leases.insert(dir, (expected, file));
+            leases.insert(dir, (expected, lease));
         }
     }
     for (dir, (head, _lease)) in leases {

@@ -10,6 +10,7 @@ pub(crate) use resources::apply;
 
 use crate::{
     Artifact, Assignment, Check, Group, Kind, Output, Project, Run, StageState, Task,
+    cleanup::CheckoutLease,
     run::{Evidence, Frozen},
 };
 use anyhow::{Context as _, Result, ensure};
@@ -49,14 +50,13 @@ impl<'a> Attempt<'a> {
     }
 
     // Writers can build and test in parallel. Only publication takes the project lock.
-    pub(crate) fn exclusive(&self) -> Result<Option<std::fs::File>> {
+    pub(crate) fn exclusive(&self) -> Result<Option<CheckoutLease>> {
         if !self.item.writable(self.stage, self.frozen)? {
             return Ok(None);
         }
-        self.git.worktree(self.dir()?).check_owner()?;
-        let file = std::fs::File::open(self.dir()?.join(".git"))?;
-        file.try_lock().context(Error::aborted("another submission is in progress"))?;
-        Ok(Some(file))
+        let dir = self.dir()?;
+        self.git.worktree(dir).check_owner()?;
+        CheckoutLease::acquire(dir).map(Some)
     }
 
     pub(crate) fn dir(&self) -> Result<&Path> {
