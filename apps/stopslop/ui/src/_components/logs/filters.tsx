@@ -75,7 +75,7 @@ export function FilterBar({ filters, apply }: { filters: Filters; apply: Apply }
 
 const Form = styled.form`
   display: grid;
-  grid-template-columns: minmax(100px, 0.7fr) 1fr 1fr 1fr 1.4fr auto;
+  grid-template-columns: minmax(108px, 0.7fr) 1fr 1fr 1fr 1.4fr auto;
   align-items: end;
   gap: 10px;
   padding: 14px 16px;
@@ -91,21 +91,10 @@ const Form = styled.form`
     display: block;
     margin-top: 5px;
     width: 100%;
-    border: 1px solid var(--edge);
-    background: var(--surface);
-    color: var(--ink);
-    height: 34px;
-    border-radius: 6px;
-    padding: 0 9px;
-    font-size: 13px;
-    &:focus-visible {
-      outline: 2px solid var(--focus);
-    }
   }
   div {
     display: flex;
     gap: 4px;
-    height: 34px;
   }
   @container (max-width: 860px) {
     grid-template-columns: repeat(3, minmax(0, 1fr));

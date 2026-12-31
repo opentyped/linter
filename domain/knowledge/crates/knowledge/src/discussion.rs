@@ -1,6 +1,8 @@
 //! An agent can start with the owner's questions without expanding every graph relationship.
 use crate::{
-    Author, MAIN, Note,
+    Author, Note,
+    flows::Process,
+    link::Owner,
     project::Design,
     view::{Window, with_revision},
 };
@@ -14,8 +16,10 @@ use std::path::Path;
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NoteQuery {
-    /// Graph name. Defaults to main.
+    /// Name of the graph. Omit for a flow.
     graph: Option<String>,
+    /// Name of the flow. Omit for a graph.
+    flow: Option<String>,
     /// Read a named snapshot. Omit for the working graph.
     version: Option<String>,
     /// Restrict to user or agent notes. Omit for both sides of the discussion.
@@ -30,17 +34,37 @@ impl NoteQuery {
     /// # Errors
     /// Invalid selection, invalid stored graph or unreadable notes.
     pub fn read(self, root: &Path) -> Result<Value> {
-        let graph = self.graph.as_deref().unwrap_or(MAIN);
-        let (design, revision) = Design::read(root, graph, self.version.as_deref())?;
-        let terms = design.validate()?;
+        match (self.graph.as_deref(), self.flow.as_deref(), self.version.as_deref()) {
+            (Some(graph), None, version) => {
+                let (design, revision) = Design::read(root, graph, version)?;
+                let terms = design.validate(root)?;
+                let result = self.page(&design.notes, Owner::Graph(&design.graph, &terms))?;
+                Ok(with_revision(graph, version, revision, result))
+            }
+            (None, Some(name), None) => {
+                let (flow, revision) = Process::read(root, name)?;
+                flow.validate(root, name)?;
+                let mut result = self.page(&flow.notes, Owner::Flow(name, &flow.definition))?;
+                result["flow"] = name.into();
+                result["revision"] = revision.into();
+                Ok(result)
+            }
+            _ => Err(error::Error::invalid_argument(
+                "select a graph with an optional version, or a flow",
+            )
+            .into()),
+        }
+    }
+
+    fn page(&self, items: &[Note], owner: Owner<'_>) -> Result<Value> {
         let limit = self.window.limit()?;
-        let selected = design.notes.iter().filter(|n| self.author.is_none_or(|a| a == n.author));
+        let selected = items.iter().filter(|n| self.author.is_none_or(|a| a == n.author));
         let total = selected.clone().count();
         let mut notes = Vec::new();
         let mut budget = 32_000usize;
         for note in selected.skip(self.window.offset).take(limit) {
             let mut item = serde_json::to_value(note)?;
-            item["context"] = note.context(&design.graph, &terms);
+            item["context"] = note.context(owner);
             let bytes = serde_json::to_vec(&item)?.len();
             if !notes.is_empty() && bytes > budget {
                 break;
@@ -50,7 +74,7 @@ impl NoteQuery {
         }
         let next = self.window.next(notes.len(), total);
         let result = json!({"notes":notes,"total":total,"next":next});
-        Ok(with_revision(graph, self.version.as_deref(), revision, result))
+        Ok(result)
     }
 }
 

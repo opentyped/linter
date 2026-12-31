@@ -12,11 +12,11 @@ dependencies:
   - domain/linting/crates/arch/src/checks.rs
   - install.sh
 reviewed:
-  apps/mcp/src/guide.txt: a29d146a09b3e6b8
-  apps/mcp/src/server.rs: 8129cecbc5767792
+  apps/mcp/src/guide.txt: 7d69188ecb438056
+  apps/mcp/src/server.rs: 4fc6a67be95290bb
   apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: d6971520a4b3fc7f
+  apps/stopslop/ui/openapi.json: 54d922411bb2be1d
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   domain/linting/crates/arch/src/checks.rs: 39866dca709737ee
   install.sh: add5319325f8a020
@@ -36,25 +36,30 @@ stopslop init
 stopslop ui
 ```
 
-`init` creates `.stopslop/`. Built-in workflows, skills, tasks and templates are available immediately. Commit project additions, full overrides, documents, annotations, named graphs and their revisions, the spec and its lock. Only `.stopslop/local/` is disposable. Finish or cancel active assignments before removing local state.
+`init` creates `.stopslop/`. Built-in workflows, skills, tasks and templates are available immediately. Commit project additions, full overrides, documents, annotations, project ontologies, graphs, saved revisions, flows, the spec and its lock. Only `.stopslop/local/` is disposable. Finish or cancel active assignments before removing local state.
 
 `ui` prints the local URL and reuses a running server. To give an agent project access, start `mcp -C /path/to/checkout` over stdio.
 
 ### Agree on the architecture
 
-Choose `start_new` or `start_existing` with the owner. For example, run `stopslop workflow start start_existing` and inspect `stopslop workflow status`. In Workflows, each stage lists its groups and ordered tasks. Select a task to preview its instructions. Expand Outputs to see what carries forward. Claim each ready group for a distinct agent. Start its restricted server with `mcp -C /path/to/checkout --assignment ID`. The delegate reads `workflow_brief` with no arguments. In a shared session, use `assignment` instead of `directory`.
+In **Workflows**, preview tasks and expand Outputs to see what passes between stages. Ask your agent to run `start_new` for an empty project or `start_existing` for existing code. The agent starts the chosen workflow through MCP and assigns each ready group to a separate agent. Follow progress and review changes in **Runs**.
 
-Read the Goal with the owner. To start or revisit it, ask the agent for `purpose/goal`. Each agreed outcome gets one What, How and Why requirement. In **Skills**, choose **Preload** to include a skill in new sessions. Reconnect MCP after changes. Project assignments keep the selection from the start of the run. Blind and report groups receive only the skills named in their tasks. Approve proposals in the UI or with `stopslop workflow approve ASSIGNMENT DIGEST`. Inspect the combined result with `stopslop workflow diff RUN` before `stopslop workflow apply RUN SNAPSHOT`. Applying leaves changes unstaged.
+For a delegate, claim the group first. Start its restricted server with `mcp -C /path/to/checkout --assignment ID`. The delegate reads `workflow_brief` with no arguments. In a shared session, use `assignment` instead of `directory`.
+
+Read the Goal with the owner. To start or revisit it, ask the agent for `purpose/goal`. Each agreed outcome gets one What, How and Why requirement. In **Skills**, choose **Preload** to include a skill in new sessions. Reconnect MCP after changes. A multi-project server sends the project selection on the first ordinary request and when switching projects. Project assignments keep the selection from the start of the run. Blind and report groups receive only the skills named in their tasks. Approve proposals in the UI or with `stopslop workflow approve ASSIGNMENT DIGEST`. Inspect the combined result with `stopslop workflow diff RUN` before `stopslop workflow apply RUN SNAPSHOT`. Applying leaves changes unstaged.
 
 To edit policy directly, add languages and rules, use each rule in its layer, then run `stopslop lock` and `stopslop check`. Commit `.stopslop/stopslop.spec` and `.stopslop/stopslop.lock` together.
 
 ### Model a decision
 
-Save your Goal and ask your agent to run the `knowledge` workflow on a decision that could go two ways. In **Design → Knowledge graph**, select a noun or verb to inspect its meaning, quotations and code. Use **Add note** on a concept, relationship or flow step. Ask your agent to read your feedback with `knowledge_notes` and reply on the same item with `knowledge_note`. That returns the note ID. Refresh to see the reply.
+Ask your agent to run `knowledge` with the Goal and one question. For example, what survives deleting a workflow run?
 
-In **Flows**, simulate a scenario. Select a step to inspect its branch, state and implementation. Check the real application separately.
+1. In **Design → Ontology**, open Database. Compare foreign keys with application joins. Agents can inspect the vocabulary with `ontology_read` or define a project vocabulary with `ontology_save`.
+2. In **Knowledge graph**, create a named graph for that question. Each tab is one graph with one ontology. Select a node for its properties and code, or a relationship for its evidence. Use **Containers** to group related entities. A shared table can stay outside every group. Agents manage graphs with `knowledge_manage` and update facts and containers with `knowledge_save`.
+3. Use `knowledge_link` to attach a model by declaration or a table by its first and last SQL lines. Start the range on a unique line such as `CREATE TABLE IF NOT EXISTS workflow_run (`. Use **Add note** to question a specific item. Agents read feedback with `knowledge_notes` and reply with `knowledge_note`.
+4. Save an independent process with `flows_save`. Each step names its graph and entity. A single process may visit several graphs. Open **Flow** to try a scenario and follow the steps back to their nodes. Compare the simulated result with actual behavior.
 
-Each tab shares one `.stopslop/kg/<graph>.yaml` file across both views. **Copy** starts an independent design. **Save revision** stores an exact snapshot in `.stopslop/kg/<graph>/<revision>.yaml.gz`. Open **Revisions** to inspect or copy a snapshot. **Restore** replaces the working graph, including its notes. Review both versions before confirming.
+Project ontologies live in `.stopslop/ontologies/`, graphs in `.stopslop/kg/` and flows in `.stopslop/flows/`. Each has its own YAML file. **Copy** duplicates one graph. **Save revision** preserves that graph with its current ontology in `.stopslop/kg/<graph>/<revision>.yaml.gz`. Review both versions before restoring a working graph.
 
 ### Trace a change
 

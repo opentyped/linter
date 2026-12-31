@@ -21,23 +21,21 @@ outputs:
     verify: [scope]
   survivors:
     type: data
-    description: Removed files, migrated callers, reasons for remaining references and results for each retained guarantee.
+    description: Account for each removed, migrated or remaining path once. Check every retained guarantee.
     schema:
       type: object
       additionalProperties: false
-      required: [removed, migrated, references, checks]
+      required: [paths, checks]
       properties:
-        removed: {type: array, items: {type: string, minLength: 1}}
-        migrated: {type: array, items: {type: string, minLength: 1}}
-        references:
+        paths:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [location, reason]
+            required: [path, disposition]
             properties:
-              location: {type: string, minLength: 1}
-              reason: {type: string, minLength: 1}
+              path: {type: string, pattern: '\S'}
+              disposition: {type: string, pattern: '\S'}
         checks:
           type: array
           items:

@@ -10,7 +10,7 @@ instructions: |-
   3. Check what each option costs and which existing calls it preserves. Prefer a single operation
      when a pattern adds no benefit. Leave changes to implementation.
 done: |-
-  - **Deliverable** Rank recommendations by concrete work saved. Show the simplest viable alternative and its cost, or explain why no pattern helps.
+  - **Deliverable** Rank options for each recurring problem in one table. Compare work saved against the direct solution and explain the preferred option once.
   - **Check** Trace the new case and one existing case through each option. Identify every edit needed to add and remove the new behavior.
 example: |-
   - **Input** `checkout/labels.go` and renewals each switch between carriers A and B. Carrier C must support the same label purchase.
@@ -19,30 +19,18 @@ example: |-
 outputs:
   options:
     type: data
-    description: Pattern and direct alternatives ranked by work saved on the same addition, removal and existing call.
+    description: Name the problem and design together. Compare edits in both directions, cost and replay. Recommend the preferred option once.
     schema:
-      type: object
-      additionalProperties: false
-      required: [problems]
-      properties:
-        problems:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [recurrence, options, recommendation]
-            properties:
-              recurrence: {type: string, minLength: 1}
-              options:
-                type: array
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [design, addition, removal, replay, cost]
-                  properties:
-                    design: {type: string, minLength: 1}
-                    addition: {type: array, items: {type: string, minLength: 1}}
-                    removal: {type: array, items: {type: string, minLength: 1}}
-                    replay: {type: string, minLength: 1}
-                    cost: {type: string, minLength: 1}
-              recommendation: {type: string, minLength: 1}
+      type: array
+      if: {minItems: 1}
+      then:
+        contains: {required: [recommendation]}
+      items:
+        type: object
+        additionalProperties: false
+        required: [design, edits, replay]
+        properties:
+          design: {type: string, pattern: '\S'}
+          edits: {type: string, pattern: '\S'}
+          replay: {type: string, pattern: '\S'}
+          recommendation: {type: string, pattern: '\S'}

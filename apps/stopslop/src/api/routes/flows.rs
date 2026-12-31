@@ -5,15 +5,70 @@ use crate::api::{
     reply::{Reply, json},
     state::{AppState, Resources, Work},
 };
-use axum::extract::{Path, State, rejection::PathRejection};
-use knowledge::{Simulation, Trace};
+use axum::extract::{
+    Path, Query, State,
+    rejection::{PathRejection, QueryRejection},
+};
+use knowledge::{FlowEdit, FlowLibrary, FlowQuery, Receipt, Simulation, Trace};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use utoipa::ToSchema;
 use utoipa_axum::routes;
 
 pub(super) fn routes() -> Resources {
-    Resources::new().routes(routes!(create))
+    Resources::new().routes(routes!(create)).routes(routes!(read, apply))
+}
+
+#[derive(Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in=Query)]
+struct ReadRequest {
+    /// Select a flow to read its steps and source.
+    name: Option<String>,
+    /// Filter by graph.
+    graph: Option<String>,
+    /// Narrow the graph filter to one entity.
+    entity: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = FlowReadResponse)]
+struct ReadResponse(FlowLibrary);
+
+/// List independent application flows or read a named procedure.
+#[utoipa::path(
+    get, path = "/api/flows", operation_id = "getFlows", params(ReadRequest),
+    responses((status = 200, body = ReadResponse), Error)
+)]
+async fn read(
+    State(state): State<Arc<AppState>>,
+    params: Result<Query<ReadRequest>, QueryRejection>,
+) -> Reply<ReadResponse> {
+    let Query(ReadRequest { name, graph, entity }) = params.map_err(|cause| {
+        Error(::error::Error::invalid_argument("invalid flow selection").caused_by(cause))
+    })?;
+    json(state, Work::Read, move |state| {
+        FlowQuery { name, graph, entity }.read(&workflow::root(&state.directory)?).map(ReadResponse)
+    })
+    .await
+}
+
+#[derive(Deserialize, ToSchema)]
+#[schema(as = FlowApplyRequest)]
+struct ApplyRequest(FlowEdit);
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = FlowApplyResponse)]
+struct ApplyResponse(Receipt);
+
+/// Save or remove a named flow independently of the graphs it visits.
+#[utoipa::path(
+    post, path = "/api/flows", operation_id = "saveFlow", request_body = ApplyRequest,
+    responses((status = 200, body = ApplyResponse), Error)
+)]
+async fn apply(State(state): State<Arc<AppState>>, body: Payload) -> Reply<ApplyResponse> {
+    let ApplyRequest(edit) = body.decode().map_err(Error)?;
+    super::knowledge::save(state, move |root| edit.save(root), ApplyResponse).await
 }
 
 #[derive(Deserialize, ToSchema)]

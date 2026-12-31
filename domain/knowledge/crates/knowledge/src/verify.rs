@@ -1,8 +1,8 @@
 //! Rebuild a workflow's proof from the actual checked-out design.
-use crate::{CodeReference, KnowledgeView, Receipt, invalid, references::State};
+use crate::{CodeReference, Receipt, flows, invalid, project::Design, sources::Sources};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
-use ontology::{Graph, flow::Flow};
+use ontology::{Graph, flow::Procedure};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{collections::BTreeMap, path::Path};
@@ -14,19 +14,36 @@ fn check_ids(ids: &[String], kind: &str, exists: impl Fn(&str) -> bool) -> Resul
     Ok(())
 }
 
-fn check_receipt(value: &Value, design: &KnowledgeView) -> Result<Vec<String>> {
+fn check_receipt(
+    value: &Value,
+    design: &Design,
+    procedures: &BTreeMap<String, Procedure>,
+) -> Result<()> {
     let receipt = Receipt::deserialize(value).map_err(|e| {
         Error::invalid_argument("provide a graph revision and lists of IDs").caused_by(e)
     })?;
-    ensure!(
-        receipt.revision == design.revision,
-        Error::failed_precondition("report the exact graph revision in this checkout")
-    );
-    let KnowledgeView { graph, references, .. } = design;
+    if let Some(overview) = value.get("overview") {
+        check_overview(&design.graph, overview)?;
+    }
+    let Design { graph, references, .. } = design;
     check_ids(&receipt.assertions, "active assertion", |id| graph.assertions.contains_key(id))?;
-    check_ids(&receipt.flows, "flow", |name| graph.flows.contains_key(name))?;
-    check_ids(&receipt.references, "code reference", |id| references.iter().any(|r| r.id == id))?;
-    Ok(receipt.flows)
+    check_ids(&receipt.pending, "competing assertion", |id| graph.pending.contains_key(id))?;
+    check_ids(&receipt.flows, "related flow", |id| procedures.contains_key(id))?;
+    check_ids(&receipt.references, "code reference", |id| references.contains_key(id))
+}
+
+fn check_overview(graph: &Graph, overview: &Value) -> Result<()> {
+    ensure!(
+        overview == &serde_json::json!(graph.guide.overview),
+        Error::failed_precondition("report the saved overview in reading order")
+    );
+    ensure!(
+        graph.guide.overview.iter().any(|id| {
+            graph.assertions[id].evidence.iter().any(|source| source.document == "goal")
+        }),
+        Error::failed_precondition("include a relationship from the Goal in the overview")
+    );
+    Ok(())
 }
 
 type Outcomes<'a> = BTreeMap<(&'a str, &'a str), String>;
@@ -44,7 +61,7 @@ impl<'a> ReportedOutcome<'a> {
         let Self { flow, scenario, outcome } = self;
         let label = actual.remove(&(flow, scenario)).with_context(|| {
             Error::invalid_argument(format!(
-                "unknown, unlisted or repeated scenario {flow}/{scenario}"
+                "unknown, unrelated or repeated scenario {flow}/{scenario}"
             ))
         })?;
         ensure!(
@@ -71,7 +88,7 @@ fn corroborate<'a>(value: &'a Value, mut actual: Outcomes<'a>) -> Result<()> {
     Ok(())
 }
 
-fn check_citations(graph: &Graph, stale_claims: &[String], stale_flows: &[String]) -> Result<()> {
+fn check_citations(graph: &Graph, stale_claims: &[String]) -> Result<()> {
     ensure!(
         graph.assertions.values().flat_map(|a| &a.evidence).any(|e| e.document == "goal"),
         Error::failed_precondition("cite the Goal in a current sourced assertion")
@@ -80,69 +97,49 @@ fn check_citations(graph: &Graph, stale_claims: &[String], stale_flows: &[String
         stale_claims.is_empty(),
         Error::failed_precondition("review changed or missing design citations")
     );
-    ensure!(
-        stale_flows.is_empty(),
-        Error::failed_precondition("review changed or missing flow citations")
-    );
     Ok(())
 }
 
-fn check_links(links: &[CodeReference]) -> Result<()> {
-    for link in links {
-        ensure!(
-            link.status.state == State::Current,
-            Error::failed_precondition(format!(
-                "review reference {} to {}",
-                link.id, link.anchor.path
-            ))
-        );
-    }
-    Ok(())
-}
-
-fn check_steps(graph: &Graph, name: &str, flow: &Flow) -> Result<()> {
-    for step in flow.steps.values() {
-        ensure!(
-            !graph.disputed(&step.assertion),
-            Error::failed_precondition(format!("resolve the disputed step in {name}"))
-        );
-    }
-    Ok(())
-}
-
-// Every saved scenario must terminate, including flows outside the submitted list.
-fn replay<'a>(graph: &'a Graph, listed: &[String]) -> Result<Outcomes<'a>> {
+// A graph revision says nothing about the independent procedures that visit its nodes.
+fn replay(procedures: &BTreeMap<String, Procedure>) -> Result<Outcomes<'_>> {
     let mut actual = Outcomes::new();
-    for (name, procedure) in &graph.flows {
+    for (name, procedure) in procedures {
         let flow = &procedure.definition;
-        check_steps(graph, name, flow)?;
-        let reviewed = listed.contains(name);
         for (scenario, values) in &flow.scenarios {
             let trace = flow.run(values).map_err(invalid)?;
-            if reviewed {
-                actual.insert((name.as_str(), scenario.as_str()), trace.outcome);
-            }
+            actual.insert((name.as_str(), scenario.as_str()), trace.outcome);
         }
     }
     Ok(actual)
 }
 
 /// Check a working graph before submission and again before publishing a merged patch.
-/// A report can contain other deliverables alongside the revision and the cited IDs.
+/// A report must identify this graph and revision. If it reports outcomes, every
+/// saved scenario of every flow visiting this graph must appear exactly once.
 ///
 /// # Errors
 /// Missing Goal evidence, broken references, stale citations, a failed scenario or an
 /// inconsistent handoff.
 pub fn verify(root: &Path, graph: &str, report: Option<&Value>) -> Result<()> {
-    let design = KnowledgeView::read(root, graph, None, None, &BTreeMap::new())?;
-    let listed = report.map(|value| check_receipt(value, &design)).transpose()?.unwrap_or_default();
-    let behavior = report.filter(|v| v.get("flows").is_some());
-    ensure!(
-        behavior.is_none() || !listed.is_empty() || design.graph.flows.is_empty(),
-        Error::failed_precondition("report named scenarios for the saved flows")
-    );
-    check_citations(&design.graph, &design.stale, &design.stale_flows)?;
-    check_links(&design.references)?;
-    let actual = replay(&design.graph, &listed)?;
-    behavior.map_or(Ok(()), |value| corroborate(&value["outcomes"], actual))
+    let (design, revision) = Design::read(root, graph, None)?;
+    design.validate(root)?;
+    let procedures = flows::for_graph(root, graph)?;
+    if let Some(value) = report {
+        ensure!(
+            value["graph"] == graph,
+            Error::failed_precondition(format!("report the selected graph {graph}"))
+        );
+        ensure!(
+            value["revision"] == revision,
+            Error::failed_precondition("report the exact graph revision in this checkout")
+        );
+        check_receipt(value, &design, &procedures)?;
+    }
+    check_citations(&design.graph, &design.stale(&mut Sources::new(root))?)?;
+    CodeReference::verify(root, design.references)?;
+    let actual = replay(&procedures)?;
+    if let Some(outcomes) = report.and_then(|value| value.get("outcomes")) {
+        corroborate(outcomes, actual)?;
+    }
+    Ok(())
 }

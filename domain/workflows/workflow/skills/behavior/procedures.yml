@@ -1,21 +1,30 @@
 body: |
   # Distinguish a policy from a procedure
 
+  Give each procedure a name and one purpose. A flow lives independently in
+  `.stopslop/flows/<name>.yaml` and has its own revision. It has no parent graph
+  or ontology. Each graph's ontology defines its node types.
+
   - A policy answers which rule applies. Evaluate it at the boundary, with an exception
     and with information missing. Unknown approval differs from explicit refusal.
     “Approval required” cannot prove “approval received.”
-  - A procedure answers what happens next. Each graph step needs an active, undisputed,
-    positive `descriptive` assertion with current source evidence and no rule or
-    prerequisite. Never run proposals or turn a permission into a step. Keep conditions
-    intact even if that leaves no eligible step. Ask which action or decision is missing.
-  - Cite the exact text that establishes the order and branches separately from the step
-    assertions. If that wording changes, review the transitions before using the flow again.
-    Reuse the assertion ID at each occurrence. A second visit can see different state.
+  - A procedure answers what happens next. Name each step for an action and
+    identify its node, for example `{"node":{"graph":"loans","entity":"Reader"}}`.
+    Use only the graph and entity names. Check that the typed node exists in
+    that graph. The next step can visit a graph with a different vocabulary.
+    Establish the action, order and branches with a current quote
+    from a project document. Never infer a procedure from permission or proximity.
+  - Reuse the node at each occurrence. A second visit can see different state.
     Name the input units, how each branch changes the outcome and why each loop ends.
     For example, a count of one leads to a loan and zero leads to a hold only when
-    the requirements specify that choice.
-  - After blind design, if a working graph exists, use the same graph for the
-    assertions, flow and simulation. Choose each capability by description.
-    Read step notes for user intent. Base predictions on cited requirements.
-    Compare visits, decisions and final state. A simulation proves a route through
-    the model. Check the actual implementation separately.
+    the requirements specify that choice. The librarian can handle both actions.
+    Use the count in the branch. Run both cases against the policy and the
+    flow to catch a changed threshold. If the count is missing, leave the
+    policy result unknown. Never invent zero to run the flow.
+  - After blind design, list flows. Filter by graph or by graph and entity.
+    Open a flow by name. For authorized changes, save the name, flow revision
+    (`new` on creation), complete definition and source. Run it by name with
+    a scenario or a complete input map. Pin the flow revision for comparisons.
+    Review changed wording before relying on any transition. Replay every
+    affected scenario and compare visits, decisions and final state with
+    predictions. Check the actual implementation separately.

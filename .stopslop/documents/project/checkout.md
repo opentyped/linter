@@ -17,7 +17,7 @@ A maintainer can give another developer the project decisions without copying a 
 
 ## How
 
-The developer opens a checkout. Stopslop reads project documents and the knowledge graph from files. The developer requests a code search. Stopslop checks the index fingerprint. With a matching index, the search uses that index. With no index or a changed fingerprint, Stopslop rebuilds the code index before the search uses it.
+Git carries the accepted project knowledge. The developer opens a checkout. Stopslop reads project documents and the knowledge graph from files. The developer requests a code search. Stopslop checks the index fingerprint. With a matching index, the search uses that index. With no index or a changed fingerprint, Stopslop rebuilds the code index before the search uses it. The local database holds the code index.
 
 ## Why
 

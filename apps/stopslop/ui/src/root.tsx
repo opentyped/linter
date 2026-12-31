@@ -3,13 +3,16 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { RouterProvider } from 'react-router';
 
+import { controls } from './_components/controls';
+import { useKnowledge } from './_components/design/knowledge';
+import { GraphStatus } from './_components/design/tabs';
 import { Loading } from './_components/loading';
 import { SetupPanel } from './_components/report';
 import { type Architecture, Status, unavailable } from './_components/status';
 import type { View } from './_components/studio/library';
 import { getArchitecture, listTools } from './api/http';
 import { check, load } from './api/read';
-import { annotationSection, docsAddress } from './api/routes';
+import { annotationSection, docsAddress, graphPath } from './api/routes';
 import { toolLabel } from './api/tools';
 import { Layout, pageAt } from './layout';
 import { Overview } from './pages/overview/page';
@@ -21,6 +24,7 @@ import { fontFamily } from './theme';
 const KnowledgeGraph = lazy(async () => ({
   default: (await import('./pages/design/page')).KnowledgeGraph,
 }));
+const Ontology = lazy(() => import('./pages/ontology/page'));
 const Flows = lazy(async () => ({ default: (await import('./pages/flows/page')).Flows }));
 const Docs = lazy(async () => ({ default: (await import('./pages/docs/page')).Docs }));
 const Logs = lazy(async () => ({ default: (await import('./pages/logs/page')).Logs }));
@@ -41,7 +45,7 @@ export function Root() {
         palette: {
           mode: dark ? 'dark' : 'light',
           primary: { main: dark ? '#91baff' : '#245ec7' },
-          divider: dark ? '#343942' : '#e2e6ed',
+          divider: dark ? '#333336' : '#e6e6e8',
         },
         typography: {
           fontFamily,
@@ -49,12 +53,7 @@ export function Root() {
           button: { textTransform: 'none', fontWeight: 600 },
         },
         shape: { borderRadius: 7 },
-        components: {
-          MuiButton: { defaultProps: { size: 'small', disableElevation: true } },
-          MuiTextField: { defaultProps: { size: 'small' } },
-          MuiTab: { styleOverrides: { root: { minHeight: 40 } } },
-          MuiTabs: { styleOverrides: { root: { minHeight: 40 } } },
-        },
+        components: controls,
       }),
     [dark],
   );
@@ -134,16 +133,39 @@ function usePage() {
   return { page, path, title, detail, session, tools };
 }
 
+function Design({
+  page,
+  detail,
+  design,
+}: {
+  page: 'ontology' | 'graph';
+  detail: string;
+  design: ReturnType<typeof useKnowledge>;
+}) {
+  const { view, ...state } = design;
+  if (!view) return <GraphStatus path={`/${page}`} error={state.error} reload={state.reload} />;
+  const props = { ...state, view, detail };
+  switch (page) {
+    case 'ontology':
+      return <Ontology {...props} />;
+    case 'graph':
+      return <KnowledgeGraph key={graphPath(view)} {...props} />;
+  }
+}
+
 function Workspace() {
   const navigation = useNavigationGuard();
   const switchView = useRef<((view: View) => void) | null>(null);
   const { page, path, title, active, detail, session, tools } = usePage();
   const { arch, setup, version, refresh, skipped, problems, blocked, repo } = useProject(page);
 
+  const design = useKnowledge(page, detail, version);
+
   function content() {
     switch (page) {
+      case 'ontology':
       case 'graph':
-        return <KnowledgeGraph detail={detail} />;
+        return <Design {...{ page, detail, design }} />;
       case 'flows':
         return <Flows detail={detail} />;
       case 'docs':
@@ -196,7 +218,7 @@ function Workspace() {
   }
 
   return (
-    <Layout {...{ page, path, title, active, tools, switchView }}>
+    <Layout {...{ page, path, title, active, tools, switchView }} links={design.links}>
       <Navigation value={navigation}>
         <ProjectVersion value={version}>
           <Suspense fallback={<Loading label={`Loading ${title.toLowerCase()}…`} />}>

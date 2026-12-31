@@ -20,7 +20,7 @@ example: |-
 outputs:
   revisions:
     type: data
-    description: List each reviewed document once. Use its saved revision and word counts at stage start and now, including headings and code. Use zero for new documents. A blocked review cannot pass.
+    description: One row per document. Count all words from stage start to save. Use zero for new documents. Resolve blockers before finishing.
     verify: [documents]
     schema:
       type: object
@@ -32,7 +32,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [id, revision, before, after, disposition, usage, checks]
+            required: [id, revision, before, after, disposition, checks]
             properties:
               id: {type: string, minLength: 1}
               revision: {type: string, minLength: 1}

@@ -6,7 +6,7 @@ dependencies:
   - domain/indexing/crates/store/src/docs/evidence.rs
   - domain/indexing/crates/store/src/docs/reviewed.rs
 reviewed:
-  domain/indexing/crates/store/src/docs/evidence.rs: d0d51d92af3d1a47
+  domain/indexing/crates/store/src/docs/evidence.rs: dec72c2e2ac3f738
   domain/indexing/crates/store/src/docs/reviewed.rs: f85fe817b3894e25
 ---
 # Keeping a decision current
@@ -23,4 +23,4 @@ Stopslop compares the linked paths with their review hashes. When they match, th
 
 ## Why
 
-Future agents need to know which decisions still match the code.
+Readers of the document and its cited decisions need to know which version the reviewer checked.

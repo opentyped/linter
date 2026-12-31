@@ -18,23 +18,21 @@ example: |-
 outputs:
   controls:
     type: data
-    description: Repeated controls, their owners and caller examples, shared visual rules and files removed with the feature.
+    description: Show inputs and emitted events through real calls to each control. State conventions and removal paths once.
     schema:
       type: object
       additionalProperties: false
-      required: [controls, conventions, remove]
+      required: [controls]
       properties:
         controls:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [interaction, owner, inputs, events, examples]
+            required: [interaction, owner, examples]
             properties:
               interaction: {type: string, minLength: 1}
               owner: {type: string, minLength: 1}
-              inputs: {type: array, items: {type: string, minLength: 1}}
-              events: {type: array, items: {type: string, minLength: 1}}
               examples: {type: array, items: {type: string, minLength: 1}}
         conventions: {type: array, items: {type: string, minLength: 1}}
         remove: {type: array, items: {type: string, minLength: 1}}

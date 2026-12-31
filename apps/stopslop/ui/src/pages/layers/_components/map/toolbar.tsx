@@ -91,6 +91,7 @@ const Toolbar = styled.header`
   }
   label input {
     border: none;
+    box-shadow: none;
     outline: none;
     width: 100%;
     min-width: 0;

@@ -11,7 +11,7 @@ instructions: |-
   3. For each page, name the user's first question from the Goal. Compare its answer with
      the most prominent item. Record the first mismatch and the steps needed to find the answer.
 done: |-
-  - **Deliverable** A route map, representative browser captures and a region and action inventory with each page’s primary question.
+  - **Deliverable** One row per route with the capture, primary question, visible regions and action destinations. Account for unreachable screens.
   - **Check** Follow every visible action to a destination, outcome or stated blocker. Identify unreachable screens and the evidence still needed.
 example: |-
   - **Input** `orders/sample.csv` contains order 42 with a declined payment. Staff need to find failed orders.
@@ -20,31 +20,21 @@ example: |-
 outputs:
   screens:
     type: data
-    description: Browser captures and routes with each page’s first question, visible order and action destinations.
+    description: Pair the page’s question with any mismatch. List actions by visible region in reading order as label → destination.
     schema:
       type: object
       additionalProperties: false
-      required: [pages, unreachable]
+      required: [pages]
       properties:
         pages:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [route, capture, question, regions, actions, mismatches]
+            required: [route, capture, question, actions]
             properties:
               route: {type: string, minLength: 1}
               capture: {type: string, minLength: 1}
               question: {type: string, minLength: 1}
-              regions: {type: array, items: {type: string, minLength: 1}}
-              actions:
-                type: array
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [label, destination]
-                  properties:
-                    label: {type: string, minLength: 1}
-                    destination: {type: string, minLength: 1}
-              mismatches: {type: array, items: {type: string, minLength: 1}}
+              actions: {type: array, items: {type: string, pattern: '\S'}}
         unreachable: {type: array, items: {type: string, minLength: 1}}

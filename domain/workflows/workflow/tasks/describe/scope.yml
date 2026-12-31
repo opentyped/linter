@@ -18,21 +18,23 @@ example: |-
 outputs:
   files:
     type: data
-    description: Current source paths in scope and their consumers. Keep proposed paths and excluded areas separate.
+    description: List current paths and affected consumers. Give origin evidence for exclusions or uncertain ownership.
     verify: [source]
     schema:
       type: object
       additionalProperties: false
-      required: [paths, consumers, origins, exclusions, uncertain, proposed]
+      required: [paths]
       anyOf:
         - properties: {paths: {minItems: 1}}
-        - properties: {proposed: {minItems: 1}}
-        - properties: {exclusions: {minItems: 1}}
-        - properties: {uncertain: {minItems: 1}}
+        - required: [proposed]
+          properties: {proposed: {minItems: 1}}
+        - required: [exclusions]
+          properties: {exclusions: {minItems: 1}}
+        - required: [uncertain]
+          properties: {uncertain: {minItems: 1}}
       properties:
         paths: {type: array, items: {type: string, pattern: '\S'}}
         consumers: {type: array, items: {type: string, pattern: '\S'}}
-        origins: {type: array, items: {type: string, pattern: '\S'}}
         exclusions:
           type: array
           items:

@@ -123,20 +123,15 @@ impl Assertion {
         let t = &self.triple;
         let key = if self.proposal.is_some() {
             let names = self.words().map(|(name, _, _)| norm(name));
-            serde_json::to_vec(&("proposal", names, &t.participants))?
+            serde_json::to_vec(&("proposal", names, &t.roles))?
         } else {
-            serde_json::to_vec(&(self.terms(), t.mode, t.negative, &t.participants, &self.rule))?
+            serde_json::to_vec(&(self.terms(), t.mode, t.negative, &t.roles, &self.rule))?
         };
         Ok(Sha256::of(&key).to_string())
     }
 
     pub(crate) fn validate(&self) -> Result<()> {
         let t = &self.triple;
-        ensure!(
-            t.participants.iter().all(|p| !p.entity.trim().is_empty() && !p.role.trim().is_empty())
-                && t.participants.windows(2).all(|pair| pair[0] < pair[1]),
-            "participants need distinct roles and entities in sorted order"
-        );
         if let Some(reason) = &self.proposal {
             ensure!(
                 !reason.trim().is_empty()
@@ -199,7 +194,7 @@ impl Assertion {
         // Describing an operation and restricting it are compatible. Two different
         // conditions on the same operation still deserve an explicit review.
         let same = self.rule.is_some() == other.rule.is_some()
-            && self.triple.participants == other.triple.participants
+            && self.triple.roles == other.triple.roles
             && self.senses == other.senses
             && self
                 .words()

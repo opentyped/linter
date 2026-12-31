@@ -1,5 +1,12 @@
 //! Projecting relationships and simulating flows are read-only operations.
-use crate::{CodeReference, MAIN, Note, invalid, project::Design};
+use crate::{
+    CodeReference, Note,
+    catalog::Catalog,
+    flows::{self, FlowLink, FlowSummary, Process},
+    invalid,
+    project::Design,
+    sources::Sources,
+};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use ontology::{
@@ -47,26 +54,74 @@ pub(super) fn with_revision(
     result
 }
 
-/// The full design for the local UI. Agent clients can page through a selected neighborhood.
+/// Titles and evidence checks from the same reading of each cited document.
 #[derive(Debug, Serialize, ToSchema)]
-pub struct KnowledgeView {
-    /// Revision shared by the graph and its flows.
-    pub revision: String,
-    /// Concrete relationships, open questions and flow definitions.
-    pub graph: Graph,
-    /// Lexical grouping of the concrete claims.
-    pub projection: Projection,
+pub struct DocumentReview {
+    /// Current document titles for navigating by source. A missing document keeps its ID.
+    pub document_titles: BTreeMap<String, String>,
+    /// Assertion IDs with a missing or changed document.
+    pub stale: Vec<String>,
+}
+
+/// Concrete noun identities and the lexical evidence for the types in each domain.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct EntityIndex {
+    /// Available vocabularies and their revisions.
+    #[serde(flatten)]
+    pub(super) catalog: Catalog,
+    /// Local entity names mapped to their concrete noun IDs for links and notes.
+    pub entity_ids: BTreeMap<String, String>,
     /// Unique concept IDs with definitions and ancestry.
     pub concepts: BTreeMap<String, Concept>,
     /// Each assertion ID maps to three concrete concept IDs.
     pub terms: BTreeMap<String, [String; 3]>,
-    /// Assertion IDs with a missing or changed document.
-    pub stale: Vec<String>,
-    /// Procedures whose order or decisions need source review.
-    pub stale_flows: Vec<String>,
+    /// Chosen type senses with their definitions and parent paths.
+    pub type_meanings: BTreeMap<String, Concept>,
+}
+
+impl EntityIndex {
+    fn new(
+        root: &Path,
+        graph: &Graph,
+        frozen: Option<ontology::Ontology>,
+        concepts: BTreeMap<String, Concept>,
+    ) -> Result<Self> {
+        let terms = graph.assertions.iter().map(|(id, a)| (id.clone(), a.terms())).collect();
+        let entity_ids = graph.terms();
+        let mut catalog = Catalog::read(root)?;
+        if let Some(schema) = frozen {
+            catalog.ontologies.insert(graph.ontology.clone(), schema);
+        }
+        let mut type_meanings = BTreeMap::new();
+        for schema in catalog.ontologies.values() {
+            type_meanings.extend(schema.meanings()?);
+        }
+        Ok(Self { catalog, entity_ids, concepts, terms, type_meanings })
+    }
+}
+
+/// The full design for the local UI. Agent clients can page through a selected neighborhood.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct KnowledgeView {
+    /// Revision of the selected graph.
+    pub revision: String,
+    /// Concrete entities, relationships and open questions.
+    pub graph: Graph,
+    /// Bind each local entity to its inspectable noun and type.
+    #[serde(flatten)]
+    pub entities: EntityIndex,
+    /// Lexical grouping of the concrete claims.
+    pub projection: Projection,
+    /// Source documents and relationships needing review.
+    #[serde(flatten)]
+    pub documents: DocumentReview,
     /// File and declaration links, including current status.
     pub references: Vec<CodeReference>,
-    /// Discussion on concrete concepts, assertions and flow steps.
+    /// Independent processes available for navigation.
+    pub flows: Vec<FlowSummary>,
+    /// Step references to this working graph's entities.
+    pub flow_links: Vec<FlowLink>,
+    /// Discussion on concrete concepts and assertions.
     pub notes: Vec<Note>,
 }
 
@@ -82,26 +137,31 @@ impl KnowledgeView {
         depth: Option<usize>,
         pins: &BTreeMap<String, usize>,
     ) -> Result<Self> {
-        let (design, revision) = Design::read(root, graph, version)?;
-        let concepts = design.validate()?;
+        let (design, revision, concepts) = if graph.is_empty() && version.is_none() {
+            (Design::default(), String::new(), BTreeMap::new())
+        } else {
+            let (design, revision) = Design::read(root, graph, version)?;
+            let concepts = design.validate(root)?;
+            (design, revision, concepts)
+        };
+        let (flows, flow_links) = flows::list_all(root, version.is_none().then_some(graph))?;
         ensure!(
             pins.keys().all(|id| concepts.contains_key(id)),
             Error::invalid_argument("pin a concrete concept ID")
         );
         let projection = Projection::new(&design.graph, &concepts, depth, pins).map_err(invalid)?;
-        let stale = design.stale(root)?;
-        let stale_flows = design.stale_flows(root)?;
+        let mut sources = Sources::new(root);
+        let stale = design.stale(&mut sources)?;
         let references = CodeReference::inspect(root, design.references)?;
         let graph = design.graph;
-        let terms = graph.assertions.iter().map(|(id, a)| (id.clone(), a.terms())).collect();
         Ok(Self {
+            entities: EntityIndex::new(root, &graph, design.frozen, concepts)?,
+            flows,
+            flow_links,
             revision,
             graph,
             projection,
-            concepts,
-            terms,
-            stale,
-            stale_flows,
+            documents: DocumentReview { stale, document_titles: sources.titles() },
             references,
             notes: design.notes,
         })
@@ -112,10 +172,6 @@ impl KnowledgeView {
 #[derive(Debug, Deserialize, ToSchema, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Simulation {
-    /// Graph containing the flow. Defaults to main.
-    pub graph: Option<String>,
-    /// Named read-only snapshot. Omit for the working graph.
-    pub version: Option<String>,
     /// Simulate only the revision shown in the viewer or returned by `flows_read`.
     pub revision: Option<String>,
     /// Name from the selected flow.
@@ -140,16 +196,13 @@ impl Simulation {
     /// Run the selected flow in memory. Never invoke project code or handlers.
     ///
     /// # Errors
-    /// Missing flow or inputs, obsolete evidence, disputed step, arithmetic or traversal failure.
+    /// Missing flow or inputs, obsolete evidence, missing node, arithmetic or traversal failure.
     pub fn run(&self, root: &Path, name: &str) -> Result<Trace> {
-        let (design, revision) =
-            Design::read(root, self.graph.as_deref().unwrap_or(MAIN), self.version.as_deref())?;
+        let (procedure, revision) = Process::read(root, name)?;
         if let Some(expected) = &self.revision {
-            crate::project::check_revision(expected, &revision)?;
+            crate::files::check_revision(expected, &revision)?;
         }
-        design.validate()?;
-        let procedure = design.flow(name)?;
-        design.ready(root, procedure)?;
+        procedure.ready(root, name)?;
         let flow = &procedure.definition;
         flow.run(self.arguments(flow)?).map_err(invalid).map_err(Into::into)
     }

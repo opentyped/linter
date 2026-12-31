@@ -69,10 +69,13 @@ impl ServerHandler for Server {
         let anywhere = self.anywhere.clone();
         let answer = spawn_blocking(move || {
             let arguments = arguments.unwrap_or_default();
-            // Assignment briefs already carry the skills frozen for that task.
+            // A harness may forward assignment briefs and output pages verbatim.
             let directory = arguments
                 .get("directory")
-                .filter(|_| !arguments.contains_key(workflow::Question::ASSIGNMENT))
+                .filter(|_| {
+                    name != "workflow_output"
+                        && !arguments.contains_key(workflow::Question::ASSIGNMENT)
+                })
                 .and_then(|d| d.as_str())
                 .map(PathBuf::from);
             let result = if name == ui::START && toolbox.assignment().is_none() {

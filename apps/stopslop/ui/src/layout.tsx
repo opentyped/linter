@@ -14,6 +14,7 @@ import Layers from '@mui/icons-material/LayersOutlined';
 import Menu from '@mui/icons-material/Menu';
 import HideList from '@mui/icons-material/MenuOpen';
 import Rules from '@mui/icons-material/Rule';
+import Ontology from '@mui/icons-material/SchemaOutlined';
 import Logs from '@mui/icons-material/SubjectOutlined';
 import Templates from '@mui/icons-material/TextSnippetOutlined';
 import ShowList from '@mui/icons-material/ViewSidebarOutlined';
@@ -22,8 +23,9 @@ import type { MouseEvent, ReactNode, RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
+import { usePopup } from './_components/popup';
 import type { View } from './_components/studio/library';
-import { annotationsPath, designPath, documentsPath, graphAt, templatesPath } from './api/routes';
+import { annotationsPath, documentsPath, templatesPath } from './api/routes';
 import { toolGroups } from './api/tools';
 import { type ToolList, ToolNavigation } from './pages/tools/page';
 import { clickedLink, libraryId, useRoute } from './route';
@@ -37,6 +39,7 @@ const groups = {
     ['/logs', 'Logs', Logs, 'logs'],
   ],
   Design: [
+    ['/ontology', toolGroups.ontology, Ontology, 'ontology'],
     ['/graph', toolGroups.knowledge, Graph, 'graph'],
     ['/flows', toolGroups.flows, Flows, 'flows'],
   ],
@@ -64,6 +67,7 @@ type LayoutProps = {
   children: ReactNode;
   tools: ToolList;
   active?: string;
+  links?: Record<string, string>;
   switchView: RefObject<((view: View) => void) | null>;
 };
 
@@ -306,7 +310,8 @@ function useSelect({ page, path, switchView }: LayoutProps, close: () => void) {
       paths.current.set(path, pathname);
   }, [page, path, pathname]);
 
-  const reset = detail && ['layers', 'rules', 'issues', 'graph', 'flows'].includes(page);
+  const reset =
+    detail && ['layers', 'rules', 'issues', 'ontology', 'graph', 'flows'].includes(page);
   return (event: MouseEvent) => {
     const link = clickedLink(event);
     if (!link) return;
@@ -329,19 +334,16 @@ function useSelect({ page, path, switchView }: LayoutProps, close: () => void) {
 
 function Sidebar(props: LayoutProps) {
   const { title, path, children, tools, active } = props;
-  const graph = graphAt(useLocation().search);
   const mobile = useMediaQuery(narrow);
-  const [open, show] = useState(false);
+  const { button, anchor, close, label } = usePopup('dialog');
+  const open = !!anchor;
   const selected = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     selected.current?.scrollIntoView({ block: 'nearest' });
   }, [path, mobile, open]);
-  const close = () => {
-    show(false);
-  };
   const select = useSelect(props, close);
   const rail = (
-    <Rail id="rail" className="rail" aria-label="Workspace" onClickCapture={select}>
+    <Rail className="rail" aria-label="Workspace" onClickCapture={select}>
       {mobile && (
         <IconButton aria-label="Close navigation" onClick={close}>
           <Close fontSize="small" />
@@ -355,7 +357,7 @@ function Sidebar(props: LayoutProps) {
               <Button
                 component={Link}
                 ref={path === to ? selected : undefined}
-                to={group === 'Design' ? designPath(to, graph) : to}
+                to={props.links?.[to] ?? to}
                 title={label}
                 aria-current={path === to ? 'page' : undefined}
               >
@@ -377,19 +379,12 @@ function Sidebar(props: LayoutProps) {
   return (
     <>
       <header>
-        <Button
-          startIcon={<Menu />}
-          aria-label={'Open navigation, ' + title}
-          aria-expanded={open}
-          onClick={() => {
-            show(true);
-          }}
-        >
+        <Button startIcon={<Menu />} aria-label={'Open navigation, ' + title} {...button}>
           {title}
         </Button>
         {children}
       </header>
-      <Drawer open={open} onClose={close} slotProps={{ paper: { 'aria-labelledby': 'rail' } }}>
+      <Drawer open={open} onClose={close} slotProps={{ paper: label }}>
         {rail}
       </Drawer>
     </>

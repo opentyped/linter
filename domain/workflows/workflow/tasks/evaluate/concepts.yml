@@ -31,7 +31,7 @@ example: |-
 outputs:
   concepts:
     type: data
-    description: Count reviewed and simple concepts. Cite retained owners and rank mismatches with replacement calls and checks.
+    description: Cite each retained concept. For each mismatch include the first repair in the decision and the calls to preserve.
     schema:
       type: object
       additionalProperties: false
@@ -48,10 +48,9 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [concept, evidence, decision, repair, calls]
+            required: [concept, evidence, decision, calls]
             properties:
               concept: {type: string, pattern: '\S'}
               evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
               decision: {type: string, pattern: '\S'}
-              repair: {type: string, pattern: '\S'}
               calls: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

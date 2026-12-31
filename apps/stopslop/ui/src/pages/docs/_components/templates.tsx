@@ -5,7 +5,7 @@ import { LibraryFrame, LibraryHeader, LibrarySidebar } from '@/_components/libra
 import { Markdown } from '@/_components/markdown';
 import { deleteTemplate, getTemplateComparison, type TemplateComparison } from '@/api/http';
 import { templatesPath } from '@/api/routes';
-import { resetToBuiltin, templateActions, templateOrigins } from '@/api/tools';
+import { resetToBuiltin, resourceOrigins, templateActions } from '@/api/tools';
 import { draftGuard, useReplace } from '@/route';
 import { useResource } from '@/store/app';
 
@@ -121,7 +121,7 @@ function TemplateDetails({ item, busy, setBusy, update }: DetailProps) {
         <strong>{id}</strong>
         {data?.current && (
           <>
-            <small>{templateOrigins[data.origin]}</small>
+            <small>{resourceOrigins[data.origin]}</small>
             <TemplateDialog source={data} onSaved={saved} disabled={busy} reload={refresh} />
             {data.origin !== 'builtin' && (
               <button
@@ -193,11 +193,11 @@ function Comparison({ builtin, current }: { builtin: Template; current: Template
           <b>{key.replaceAll('_', ' ')}</b>
           <div>
             <div>
-              {templateOrigins.builtin}
+              {resourceOrigins.builtin}
               <pre>{display(builtin[key])}</pre>
             </div>
             <div>
-              {templateOrigins.project}
+              {resourceOrigins.project}
               <pre>{display(current[key])}</pre>
             </div>
           </div>

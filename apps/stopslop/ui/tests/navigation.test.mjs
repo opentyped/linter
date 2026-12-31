@@ -81,11 +81,9 @@ const resources = {
     { id: 'note', starter: '', max_chars: 1000, sections: [], min_files: 0, max_files: 10 },
   ],
   '/api/docs': { documents, folders: [] },
-  '/api/tools': ['arch_check', 'docs_read', 'docs_save'].map((name) => ({
-    name,
-    description: name,
-    inputSchema: {},
-  })),
+  '/api/tools': ['workflow_start', 'arch_check', 'docs_read', 'docs_save', 'workflow_submit'].map(
+    (name) => ({ name, description: name, inputSchema: {} }),
+  ),
   '/api/runs': [
     {
       id: 3,
@@ -236,6 +234,17 @@ test('Docs keeps the exact editor on Cancel and prompts once per discarded selec
 const toolGroup = (name) => find('nav button[aria-label="Tools for ' + name + '"]');
 const toggleTools = (name) => act(async () => toolGroup(name).click());
 const selectTool = (name) => act(async () => find('a[href="#/tools/' + name + '"]').click());
+
+test('Tools skips workflow_start in the sidebar and on a direct visit', async (t) => {
+  await mount(t, '#/tools/workflow_start');
+  await until(() => button('Check project'));
+  assert.equal(find('nav a[aria-current=page]').getAttribute('href'), '#/tools/arch_check');
+  await toggleTools('workflows');
+  assert.equal(find('nav a[href="#/tools/workflow_start"]'), null);
+  await selectTool('workflow_submit');
+  await until(() => find('h3')?.textContent === 'Submit evidence');
+  assert.equal(find('nav a[aria-current=page]').getAttribute('href'), '#/tools/workflow_submit');
+});
 
 test('browsing tool groups preserves a document draft until an explicit departure', async (t) => {
   const state = await mount(t, '#/tools/docs_save');

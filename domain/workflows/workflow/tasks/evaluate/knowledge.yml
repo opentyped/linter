@@ -1,31 +1,50 @@
 title: Audit the graph against the Goal
-description: Challenge coverage, meanings, rule applicability, simulated outcomes and links to current code.
+description: Check the graph, its ontology, supporting evidence, related flows and links to current code.
 when: The worktree contains a knowledge graph ready for independent review.
-skills: [representation/knowledge, behavior/procedures, process/asking]
+skills: [representation/overview, representation/knowledge, representation/ontology, behavior/procedures, process/asking]
 instructions: |-
-  Open the working graph from the behavior report (`main` if `graph` is absent).
-  Check its revision without edits. Return the same `graph` name in the review
-  (optional for `main`). Start from the Goal and named documents again.
-  1. Account for each in-scope clause and exclusion using the blind cases. Trace claims
-     back to complete quotes. Look for an omitted actor, reversed direction, lost negation,
-     changed threshold, invented step or proposal presented as a promise.
-  2. Challenge ambiguous senses with a rival meaning. Zoom out and reopen the concrete
-     members. Their evidence, rules and identities must survive grouping. An unresolved
-     sense can still carry a sound claim.
-  3. Check applicable and inapplicable cases, including missing inputs. Verify each flow's
-     source quote supports its order and branches. Replay its named scenarios and compare
-     visits and end labels with the predictions and submitted outcomes. Explain where no
-     policy, procedure or implementation applies.
-  4. Follow references back from the files and declarations to their concepts, assertions
-     or steps. Report stale links, uncovered behavior and disagreements with code separately.
-     Block on an inaccurate graph or material decision. Put remaining gaps to the owner as questions.
+  Stay read-only. Check the behavior report's graph and revision. Return the
+  same `graph` name and `revision`. From the overview alone, explain who
+  can do what and who decides. Compare that reading with the Goal and gaps.
+  1. Match the reported graph and its ontology to coverage. Check the graph's
+     purpose and vocabulary against `choices`. Follow sourced links both ways
+     from one entity across all pages of the graph. Block on
+     unreachable entities, duplicate nodes or invented links.
+  2. For each claim, name the document, explain what it says in plain words and
+     check the full quote. Keep proposals separate. Compare the blind cases and
+     exclusions. Look for missing actors, lost negation and changed limits.
+  3. Check entity properties, typed relationship roles and verb direction
+     against the ontology. Compare WordNet parent paths. Reopen
+     grouped relationships and check their IDs, evidence and rules. Flag redundant
+     types or verbs and any grouping that changes an effect.
+  4. Retest a documented relationship, a near miss and a new valid case. After a change,
+     rerun every dependent example, including boundary values and missing inputs.
+     Find every flow that visits this graph. Read each by name at its own
+     revision. Resolve each step's `node` by graph and entity name. Check
+     its type in that graph, even when the next graph uses a different vocabulary.
+     Check the procedure source for each condition and branch. Replay every
+     scenario and compare visits and end labels with predictions and reported outcomes.
+  5. Follow files and declarations back to concepts, assertions or flow steps. Separate
+     stale links, missing behavior and disagreements with code. Block on a wrong
+     model or an unresolved decision. Name the correction and cases to retry.
 done: |-
-  - **Deliverable** The exact graph revision in the audit checkout, coverage summary, expected and observed evidence for each check, and remaining questions.
-  - **Check** At least one current claim cites the Goal. Each applicable check has evidence and each inapplicable check has a reason. No simulation is reported as an implementation test.
+  - **Deliverable** The graph name and revision with one table covering the first reading, purpose, connectivity and scenario results.
+  - **Check** At least one current claim in the overview cites the Goal. Each applicable check has evidence and each inapplicable check has a reason. No simulation is reported as an implementation test.
 example: |-
-  - **Input** `.stopslop/kg/library.yaml` links the library's loan approval rule to checkout. Approval is required for loans over 14 days.
-  - **Action** Evaluate `{"action":"checkout","loan":{"duration":{"value":15,"unit":"days"},"approved":false}}`. Repeat at 14 days and at 15 with `approved` omitted.
-  - **Result** Report `"graph":"library"` and include `{"kind":"policy","case":"15 days, approval false","expected":"violation","observed":"violation"}` in `checks`. The other states are `not_applicable` and `unknown`. Ask how the desk handles unknown approval.
+  - **Input** `.stopslop/kg/loans.yaml` uses the project's `lending` ontology. The Goal says software records loans and a librarian must approve loans over 14 days before checkout.
+  - **Action** Evaluate `{"action":"checkout","loan":{"duration":{"value":15,"unit":"days"},"approved":false}}`. Repeat at 14 days, at 15 with `approved` omitted and at 21 with `approved` true. Compare `.stopslop/flows/Route checkout.yaml` with `.stopslop/documents/checkout.md`. Resolve its nodes and replay both scenarios.
+  - **Result** Return `graph` set to `loans`, the reviewed graph `revision` and these `checks`. Keep the request for approval separate from the decision.
+
+  | case | expected | observed |
+  | --- | --- | --- |
+  | First reading | A reader can tell who approves long loans | The overview names the librarian and the 14-day threshold. |
+  | Purpose of `loans` | Separate recording from approval | The Goal requires a librarian's approval for long loans. A software record alone cannot prove it. |
+  | Connectivity | All three entities share one model | The software and librarian both point to the same loan ID. All three are reachable. |
+  | 14 days, no approval | This rule does not apply | not_applicable |
+  | 15 days, approval refused | Checkout violates policy | violation |
+  | 15 days, approval omitted | Cannot decide | unknown |
+  | 21 days, approval confirmed | The approval rule is satisfied | satisfied |
+  | Route checkout | Record at 14 days and request approval at 15 | The 14-day loan reaches `checkout software` in `loans` and ends with “Loan recorded”. The 15-day loan reaches `staff inbox` in `notifications` and ends with “Approval requested”. |
 outputs:
   review:
     type: data
@@ -34,21 +53,18 @@ outputs:
     schema:
       type: object
       additionalProperties: false
-      required: [revision, coverage, checks, questions]
+      required: [graph, revision, checks]
       properties:
-        graph: {type: string, pattern: '\S', default: main}
+        graph: {type: string, pattern: '\S'}
         revision: {type: string, pattern: '\S'}
-        coverage: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
         checks:
           type: array
           minItems: 1
           items:
             type: object
             additionalProperties: false
-            required: [kind, case, expected, observed]
+            required: [case, expected, observed]
             properties:
-              kind: {enum: [source, sense, policy, flow, reference]}
               case: {type: string, pattern: '\S'}
               expected: {type: string, pattern: '\S'}
               observed: {type: string, pattern: '\S'}
-        questions: {type: array, items: {type: string, pattern: '\S'}}

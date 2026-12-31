@@ -1,12 +1,13 @@
-//! Bounded traversals over assertion IDs. Each visit records its own state.
+//! Bounded traversals over named entities. Each visit records its own state.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::ControlFlow::{self, Break, Continue};
 
 use anyhow::{Context, Result, bail, ensure};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Assertion, Evidence, Mode};
+use crate::{Evidence, check_name};
 
 const LIMIT: i64 = (1 << 53) - 1;
 const VISITS: usize = 256;
@@ -14,8 +15,7 @@ const VISITS: usize = 256;
 /// Integer slots in the exact range shared by JSON clients.
 pub type State = BTreeMap<String, i64>;
 
-/// A claim describes what can happen. The procedure's own source establishes
-/// when and in which order those actions happen.
+/// A flow and the document excerpt supporting its sequence and choices.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Procedure {
@@ -43,12 +43,23 @@ pub struct Flow {
     pub steps: BTreeMap<String, Step>,
 }
 
-/// One use of an existing assertion in a flow.
+/// An entity in a named working graph.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(as = FlowNodeTarget)]
+pub struct Node {
+    /// Name of the graph containing the entity.
+    pub graph: String,
+    /// Exact label in the graph's entity map.
+    pub entity: String,
+}
+
+/// One visit to an entity in a flow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
-    /// Key in the graph's assertion map.
-    pub assertion: String,
+    /// Entity visited by this step.
+    pub node: Node,
     /// Simultaneous assignments reading the state on entry.
     #[serde(default)]
     pub set: BTreeMap<String, String>,
@@ -85,11 +96,11 @@ pub struct Trace {
     pub frames: Vec<Frame>,
 }
 
-/// A single visit, including the relationship used and the decision made.
+/// A single visit, including the entity and the decision made.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, utoipa::ToSchema)]
 pub struct Frame {
-    /// Key of the referenced assertion.
-    pub assertion: String,
+    /// Entity visited by this step.
+    pub node: Node,
     /// Local step name, which can recur in a loop.
     pub step: String,
     /// Snapshot after all assignments.
@@ -148,23 +159,25 @@ fn comparison(text: &str, state: &State) -> Result<bool> {
 }
 
 impl Step {
-    fn validate(
-        &self,
-        assertions: &BTreeMap<String, Assertion>,
-        slots: &State,
-        initial: &State,
-    ) -> Result<Vec<&str>> {
-        let id = &self.assertion;
-        let claim = assertions.get(id).with_context(|| format!("missing assertion {id}"))?;
-        ensure!(
-            claim.proposal.is_none()
-                && !claim.triple.negative
-                && claim.triple.mode == Mode::Descriptive
-                && claim.rule.is_none(),
-            "{id} must be a positive unconditional statement"
-        );
+    fn validate(&self, slots: &State, initial: &State) -> Result<Vec<&str>> {
+        check_name(&self.node.graph).context("invalid node graph name")?;
+        check_name(&self.node.entity).context("invalid node entity name")?;
         self.updates(slots, initial)?;
         self.exit.targets(slots)
+    }
+
+    fn enter(&self, name: &str, state: &mut State, initial: &State) -> Result<Frame> {
+        for (key, value) in self.updates(state, initial)? {
+            let narrowed = i64::try_from(value).context("arithmetic overflow")?;
+            state.insert(key.to_owned(), checked(narrowed)?);
+        }
+        Ok(Frame {
+            node: self.node.clone(),
+            step: name.to_owned(),
+            state: state.clone(),
+            decision: None,
+            next: None,
+        })
     }
 
     fn updates(&self, state: &State, initial: &State) -> Result<Vec<(&str, i128)>> {
@@ -181,6 +194,20 @@ impl Step {
 }
 
 impl Exit {
+    fn follow(&self, frame: &mut Frame) -> Result<ControlFlow<&str, &str>> {
+        let next = match self {
+            Self::End(outcome) => return Ok(Break(outcome)),
+            Self::Next(to) => to,
+            Self::Branch { test, yes, no } => {
+                let pass = comparison(test, &frame.state)?;
+                frame.decision = Some(pass);
+                if pass { yes } else { no }
+            }
+        };
+        frame.next = Some(next.clone());
+        Ok(Continue(next))
+    }
+
     fn targets(&self, slots: &State) -> Result<Vec<&str>> {
         match self {
             Self::Next(to) => Ok(vec![to]),
@@ -254,61 +281,43 @@ impl Flow {
         Ok(state)
     }
 
-    /// Check all examples, references, assignments and paths to a terminal outcome.
+    /// Check names, examples, assignments and paths to a terminal outcome.
+    /// The project resolves each node against its named graph.
     ///
     /// # Errors
     /// Returns an error for an invalid declaration, unreachable step or closed cycle.
-    pub fn validate(&self, assertions: &BTreeMap<String, Assertion>) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         ensure!((1..=VISITS).contains(&self.steps.len()), "expected 1–{VISITS} steps");
         ensure!(self.steps.contains_key(&self.start), "missing entry step {}", self.start);
         let slots = self.slots(self.examples()?)?;
         let mut links = Links::new();
         for (id, step) in &self.steps {
             ensure!(!id.trim().is_empty(), "empty step name");
-            let targets = step
-                .validate(assertions, &slots, &self.initial)
-                .with_context(|| format!("step {id}"))?;
+            let targets =
+                step.validate(&slots, &self.initial).with_context(|| format!("step {id}"))?;
             links.insert(id, targets);
         }
         routes(&links, &self.start)
     }
 
-    /// Traverse a flow after [validation](Self::validate) against the current graph.
+    /// Traverse a flow after [validation](Self::validate).
     ///
     /// # Errors
     /// Rejects invalid inputs, transitions, out-of-range values and runs over 256 visits.
     pub fn run(&self, inputs: &State) -> Result<Trace> {
         ensure!(inputs.keys().eq(self.examples()?.keys()), "input keys must match the scenario");
         let mut state = self.slots(inputs)?;
-        let mut id = &self.start;
+        let mut id = self.start.as_str();
         let mut frames = Vec::new();
         for _ in 0..VISITS {
             let step = self.steps.get(id).with_context(|| format!("missing step {id}"))?;
-            for (key, value) in step.updates(&state, &self.initial)? {
-                let narrowed = i64::try_from(value).context("arithmetic overflow")?;
-                state.insert(key.to_owned(), checked(narrowed)?);
-            }
-            let mut frame = Frame {
-                assertion: step.assertion.clone(),
-                step: id.clone(),
-                state: state.clone(),
-                decision: None,
-                next: None,
-            };
-            id = match &step.exit {
-                Exit::End(outcome) => {
-                    frames.push(frame);
-                    return Ok(Trace { outcome: outcome.clone(), frames });
-                }
-                Exit::Next(to) => to,
-                Exit::Branch { test, yes, no } => {
-                    let pass = comparison(test, &state)?;
-                    frame.decision = Some(pass);
-                    if pass { yes } else { no }
-                }
-            };
-            frame.next = Some(id.clone());
+            let mut frame = step.enter(id, &mut state, &self.initial)?;
+            let exit = step.exit.follow(&mut frame)?;
             frames.push(frame);
+            match exit {
+                Continue(next) => id = next,
+                Break(outcome) => return Ok(Trace { outcome: outcome.to_owned(), frames }),
+            }
         }
         bail!("flow exceeded {VISITS} visits at {id}")
     }

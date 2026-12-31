@@ -37,11 +37,11 @@ example: |-
 outputs:
   ownership:
     type: data
-    description: Evidence for actual owners and dependency directions, with the smallest correction and caller replays for each mismatch.
+    description: Map owners and edges by level. Give each mismatch a decision and caller replays.
     schema:
       type: object
       additionalProperties: false
-      required: [levels, discrepancies]
+      required: [levels]
       properties:
         levels:
           type: array

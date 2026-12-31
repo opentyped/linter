@@ -173,7 +173,7 @@ async function mount(t, ...responses) {
 test('direct previews distinguish groups with the same name across stages while editing', async (t) => {
   const requests = await mount(t);
   assert.equal(inspector(), null);
-  assert.ok(button('Start run', diagram()));
+  assert.equal(button('Start run', diagram()), undefined);
   for (const stage of stages) await click(control('Outputs of ' + stage.name));
   assert.match(diagram().textContent, /Run result/);
   for (const label of [
@@ -212,7 +212,6 @@ test('direct previews distinguish groups with the same name across stages while 
   await change(field('Objective'), objective);
   await inEditor('Close stage editor');
   assert.equal(inspector(), null);
-  assert.ok(!button('Start run'));
 
   await click(control('Edit group moves in scope'));
   assert.equal(field('Objective').value, stages[0].groups[0].objective);
@@ -291,7 +290,6 @@ test('stage opens the first assignment with rendered lessons and copies its exac
   assert.ok((await navigator.clipboard.readText()).includes('Moves · Task 2'));
   await inDialog('Close instructions');
   assert.equal(find('dialog'), null);
-  assert.ok(button('Start run'));
   assert.equal(button('Save workflow'), undefined);
   assert.deepEqual(requests, [post(workflow)]);
 });
@@ -341,7 +339,6 @@ test('preview follows repeated tasks across groups, moves and alias changes with
   await change(alias, 'final');
   await act(async () => alias.blur());
   assert.equal(button('Save workflow').disabled, false);
-  assert.ok(!button('Start run'));
   await click(rows()[0]);
   await until(() => find('dialog h1'));
   assert.equal(selected(), 1);
@@ -460,7 +457,6 @@ test('a custom approval is labeled for the owner and cannot share its stage with
   await renderComponent(t, Studio)({ views: ['workflow'] });
   await until(() => button('Edit stage decision'));
   await click(control('Edit stage decision'));
-  assert.ok(button('Start run'));
   const objective = 'Check the exact proposal before accepting it.';
   await change(field('Objective'), objective);
   const input = field('Add task');
@@ -473,11 +469,10 @@ test('a custom approval is labeled for the owner and cannot share its stage with
   assert.ok(button('Save workflow').disabled);
   assert.deepEqual(writes, []);
   assert.equal(field('Objective').value, objective);
-  assert.ok(!button('Start run'));
   await inEditor('Remove ' + review.id);
   assert.equal(button('Save workflow').disabled, false);
   await click('Save workflow');
-  await until(() => button('Start run'));
+  await until(() => diagram() && !button('Save workflow'));
   assert.deepEqual(writes, [
     {
       ...workflow,

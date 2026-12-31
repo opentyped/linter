@@ -1,12 +1,12 @@
 //! Discussion belongs to a concrete graph item. Only document citations establish evidence.
-use crate::Target;
+use crate::{Target, link::Owner};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
-use ontology::{Concept, Graph};
+use ontology::flow::Node;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use store::resources::random_id;
 use utoipa::ToSchema;
 
@@ -30,9 +30,9 @@ pub struct Note {
     pub id: String,
     /// Always a concrete ID, independent of the displayed depth.
     pub target: Target,
-    /// For a flow step, the assertion it used when this note was written.
+    /// For a flow step, the node it referenced when this note was written.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub operation: Option<String>,
+    pub node: Option<Node>,
     /// Origin assigned by the transport.
     pub author: Author,
     /// Discussion text, kept separate from requirement evidence.
@@ -44,9 +44,11 @@ pub struct Note {
 #[serde(deny_unknown_fields)]
 #[schema(as = DesignNoteEdit)]
 pub struct NoteEdit {
-    /// Working graph name. Defaults to main.
+    /// Working graph for a concept or assertion. Omit for a step.
     pub graph: Option<String>,
-    /// Latest working graph revision.
+    /// Flow for a step. Omit for a graph.
+    pub flow: Option<String>,
+    /// Latest graph or flow revision.
     pub revision: String,
     /// Existing note ID. Omit for a new comment.
     pub id: Option<String>,
@@ -60,37 +62,43 @@ pub struct NoteEdit {
 }
 
 impl Note {
-    pub(super) fn context(&self, graph: &Graph, terms: &BTreeMap<String, Concept>) -> Value {
-        let assertion = match &self.target {
-            Target::Concept(id) => {
+    pub(super) fn context(&self, owner: Owner<'_>) -> Value {
+        match (&self.target, owner) {
+            (Target::Concept(id), Owner::Graph(_, terms)) => {
                 let term = &terms[id];
-                return json!({"name":term.name, "pos":term.pos});
+                json!({"name":term.name, "pos":term.pos})
             }
-            Target::Assertion(id) => id,
-            Target::Step { flow, step } => &graph.flows[flow].definition.steps[step].assertion,
-        };
-        json!({"assertion":assertion, "triple":graph.assertions[assertion].triple})
+            (Target::Assertion(id), Owner::Graph(graph, _)) => {
+                json!({"assertion":id, "triple":graph.assertions[id].triple})
+            }
+            _ => json!({"node":self.node}),
+        }
     }
 
-    fn new(author: Author, target: Target, text: String, graph: &Graph) -> Result<Self> {
+    fn new(author: Author, target: Target, text: String, owner: Owner<'_>) -> Result<Self> {
         let id = random_id()?.to_string();
-        let operation = target.operation(graph).map(str::to_owned);
-        Ok(Self { id, target, operation, author, text })
+        let node = target.node(owner).cloned();
+        Ok(Self { id, target, node, author, text })
     }
 
-    fn validate(&self, graph: &Graph, terms: &BTreeMap<String, Concept>) -> Result<()> {
+    fn validate(&self, owner: Owner<'_>) -> Result<()> {
         ensure!(
             !self.text.trim().is_empty() && self.text.len() <= 8192,
             Error::invalid_argument("Write a note between 1 and 8192 bytes")
         );
         ensure!(
-            self.target.exists(graph, terms)
-                && self.target.operation(graph) == self.operation.as_deref(),
+            self.target.exists(owner) && self.target.node(owner) == self.node.as_ref(),
             Error::invalid_argument(format!(
-                "Note {} needs its original concept, assertion or flow step. Review the note before removing the item or changing the step's operation.",
+                "Note {} needs its original concept, assertion or flow step. Review the note before removing the item or changing the step's node.",
                 self.id
             ))
         );
+        Ok(())
+    }
+
+    fn edit(&mut self, author: Author, text: String) -> Result<()> {
+        self.require_author(author)?;
+        self.text = text;
         Ok(())
     }
 
@@ -110,36 +118,36 @@ impl NoteEdit {
         self,
         author: Author,
         notes: &mut Vec<Note>,
-        graph: &Graph,
+        owner: Owner<'_>,
     ) -> Result<String> {
         let text = self.text.map(|text| text.trim().to_owned());
         match (self.id, self.target, text, self.delete) {
             (None, Some(target), Some(text), false) => {
-                let note = Note::new(author, target, text, graph)?;
+                let note = Note::new(author, target, text, owner)?;
                 let id = note.id.clone();
                 notes.push(note);
                 Ok(id)
             }
             (Some(id), None, Some(text), false) => {
                 let index = position(notes, &id)?;
-                let note = &mut notes[index];
-                note.require_author(author)?;
-                note.text = text;
+                notes[index].edit(author, text)?;
                 Ok(id)
             }
-            (Some(id), None, None, true) => {
-                let index = position(notes, &id)?;
-                if author == Author::Agent {
-                    notes[index].require_author(author)?;
-                }
-                notes.remove(index);
-                Ok(id)
-            }
+            (Some(id), None, None, true) => remove(notes, author, id),
             _ => Err(Error::invalid_argument(
                 "Provide target and text to add, id and text to edit, or id and delete to remove a note"
             ).into()),
         }
     }
+}
+
+fn remove(notes: &mut Vec<Note>, author: Author, id: String) -> Result<String> {
+    let index = position(notes, &id)?;
+    if author == Author::Agent {
+        notes[index].require_author(author)?;
+    }
+    notes.remove(index);
+    Ok(id)
 }
 
 fn position(notes: &[Note], id: &str) -> Result<usize> {
@@ -149,18 +157,14 @@ fn position(notes: &[Note], id: &str) -> Result<usize> {
         .with_context(|| Error::not_found(format!("Unknown note {id}")))
 }
 
-pub(super) fn validate(
-    notes: &[Note],
-    graph: &Graph,
-    terms: &BTreeMap<String, Concept>,
-) -> Result<()> {
+pub(super) fn validate(notes: &[Note], owner: Owner<'_>) -> Result<()> {
     let mut ids = BTreeSet::new();
     for note in notes {
         ensure!(
             !note.id.trim().is_empty() && ids.insert(&note.id),
             Error::invalid_argument("Each note must have a unique ID")
         );
-        note.validate(graph, terms)?;
+        note.validate(owner)?;
     }
     Ok(())
 }

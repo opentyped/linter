@@ -4,12 +4,12 @@ import Tune from '@mui/icons-material/TuneRounded';
 import { Alert, Button, IconButton, MenuItem, TextField } from '@mui/material';
 import { useState } from 'react';
 
-import { type KnowledgeView, runFlow, type Schema } from '@/api/http';
+import { runFlow, type Schema } from '@/api/http';
 import { loadError } from '@/store/app';
 
 type Props = {
   name: string;
-  view: KnowledgeView;
+  revision: string;
   scenarios: Schema['Flow']['scenarios'];
   show: (trace?: Schema['FlowTrace']) => void;
 };
@@ -51,7 +51,7 @@ function Inputs({
   );
 }
 
-function useScenario({ name, view, scenarios, show }: Props) {
+function useScenario({ name, revision, scenarios, show }: Props) {
   const [scenario, choose] = useState(Object.keys(scenarios)[0] ?? '');
   const [edits, update] = useState<Record<string, string>>({});
   const [pending, busy] = useState(false);
@@ -77,9 +77,7 @@ function useScenario({ name, view, scenarios, show }: Props) {
     try {
       show(
         await runFlow(name, {
-          graph: view.graph_name,
-          version: view.version ?? undefined,
-          revision: view.revision,
+          revision,
           ...(changed ? { inputs } : { scenario }),
         }),
       );
@@ -159,14 +157,16 @@ export function Simulation(props: Props) {
 
 const Controls = styled.div`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   min-width: 0;
   .controls {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: 6px;
-    > :first-child {
-      flex: 1;
+    .MuiFormControl-root {
+      flex: 1 1 0;
       min-width: 0;
     }
     .MuiButton-root {

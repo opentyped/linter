@@ -9,55 +9,39 @@ import { Link } from 'react-router';
 
 import { Notes } from '@/_components/design/notes';
 import { SourceReference } from '@/_components/source/reference';
-import type { CodeReference, KnowledgeView, Schema } from '@/api/http';
-import { documentLink, flowPath, graphPath } from '@/api/routes';
+import type { Schema } from '@/api/http';
+import { flowPath, graphPath } from '@/api/routes';
 
-import type { FlowNode } from './layout';
+import type { FlowNode, FlowView } from './layout';
 import { Panel } from './styles';
 
 type Props = {
-  view: KnowledgeView;
+  view: FlowView;
   reload: () => void;
-  flow: Schema['Flow'];
-  name: string;
   selected: FlowNode;
   visit: number;
   trace?: Schema['FlowTrace'];
 };
 
-type Scope = Pick<Props, 'view' | 'name' | 'selected'>;
-
-function referenceGroup({ target }: CodeReference, { view, name, selected }: Scope) {
-  const { assertion } = selected.step;
-  if ('step' in target)
-    return target.step.flow === name && target.step.step === selected.id ? 'This step' : undefined;
-  if ('assertion' in target) return target.assertion === assertion ? 'Relationship' : undefined;
-  if (view.terms[assertion]?.includes(target.concept))
-    return 'Concept · ' + (view.concepts[target.concept]?.name ?? target.concept);
-}
-
-function References(props: Scope) {
-  const groups = Map.groupBy(props.view.references, (item) => referenceGroup(item, props));
-  groups.delete(undefined);
-  if (!groups.size) return null;
+function References({ view, selected }: Props) {
+  const links = view.references.filter(
+    ({ target }) =>
+      'step' in target && target.step.flow === view.name && target.step.step === selected.id,
+  );
+  if (!links.length) return null;
   return (
     <section>
       <h3>
         <Code /> Code references
       </h3>
-      {Array.from(groups, ([label, entries]) => (
-        <div key={label}>
-          <small>{label}</small>
-          {entries.map((link) => (
-            <SourceReference key={link.id} link={link} />
-          ))}
-        </div>
+      {links.map((link) => (
+        <SourceReference key={link.id} link={link} />
       ))}
     </section>
   );
 }
 
-function Transitions({ selected, name, trace, visit, view }: Props) {
+function Transitions({ selected, trace, visit, view }: Props) {
   const { exit, set } = selected.step;
   const assignments = Object.entries(set ?? {});
   const frame = trace?.frames[visit];
@@ -90,7 +74,7 @@ function Transitions({ selected, name, trace, visit, view }: Props) {
               <Link
                 className="exit"
                 key={to.id}
-                to={flowPath(view, name, to.id)}
+                to={flowPath(view.name, to.id)}
                 replace={false}
                 state={taken ? visit + 1 : undefined}
                 data-taken={taken}
@@ -107,7 +91,7 @@ function Transitions({ selected, name, trace, visit, view }: Props) {
   );
 }
 
-function Snapshot({ flow, trace, visit, selected, name, view }: Props) {
+function Snapshot({ trace, visit, selected, view }: Props) {
   if (!trace) return null;
   const frame = trace.frames[visit];
   if (!frame)
@@ -116,7 +100,7 @@ function Snapshot({ flow, trace, visit, selected, name, view }: Props) {
         <p>This simulation did not visit this step.</p>
       </section>
     );
-  const before = trace.frames[visit - 1]?.state ?? flow.initial;
+  const before = trace.frames[visit - 1]?.state ?? view.definition.initial;
   const visits = trace.frames.flatMap((item, i) => (item.step === selected.id ? [i] : []));
   const entries = Object.entries(frame.state);
   const updates = entries.filter(
@@ -134,7 +118,7 @@ function Snapshot({ flow, trace, visit, selected, name, view }: Props) {
           {visits.map((index) => (
             <Link
               key={index}
-              to={flowPath(view, name, selected.id)}
+              to={flowPath(view.name, selected.id)}
               replace={false}
               state={index}
               aria-current={index === visit ? 'step' : undefined}
@@ -180,12 +164,14 @@ function Values({ entries }: { entries: [string, number][] }) {
 }
 
 export function Inspector(props: Props) {
-  const { name, view, flow, selected, trace, reload } = props;
-  const id = selected.step.assertion;
-  const claim = view.graph.assertions[id];
+  const { view, selected, trace, reload } = props;
+  const { name, definition: flow } = view;
+  const { graph, entity } = selected.step.node;
+  const node = view.nodes[selected.id];
   const initial = Object.entries(flow.initial);
   const reused = Object.entries(flow.steps).filter(
-    ([key, step]) => key !== selected.id && step.assertion === id,
+    ([key, step]) =>
+      key !== selected.id && step.node.graph === graph && step.node.entity === entity,
   );
   return (
     <Panel aria-label="Step details">
@@ -198,28 +184,31 @@ export function Inspector(props: Props) {
             aria-label="Close step details"
             size="small"
             component={Link}
-            to={flowPath(view, name)}
+            to={flowPath(name)}
           >
             <Close />
           </IconButton>
         </header>
         <h2>{selected.id}</h2>
-        {claim && (
-          <Link className="definition" to={graphPath(view, id)}>
+        {node ? (
+          <Link className="definition" to={graphPath({ graph_name: graph }, node.id)}>
             <span>
-              {claim.triple.subject} → <b>{claim.triple.predicate}</b> → {claim.triple.object}
+              <b>{entity}</b> · {node.kind}
             </span>
             <span>
-              View definition <Open />
+              Open in {graph} <Open />
             </span>
           </Link>
+        ) : (
+          <p className="stale">
+            The node “{entity}” is unavailable in “{graph}”.
+          </p>
         )}
-        {view.stale.includes(id) && <p className="stale">Source document changed or is missing.</p>}
         {reused.length > 0 && (
           <div className="repeats">
-            <small>Also used by</small>
+            <small>Other steps using this node</small>
             {reused.map(([key]) => (
-              <Link to={flowPath(view, name, key)} key={key}>
+              <Link to={flowPath(name, key)} key={key}>
                 {key}
               </Link>
             ))}
@@ -230,19 +219,6 @@ export function Inspector(props: Props) {
       <Snapshot {...props} />
       <Transitions {...props} />
       <References {...props} />
-      {!!claim?.evidence?.length && (
-        <section>
-          <h3>Evidence</h3>
-          {claim.evidence.map(({ document, quote, start }) => (
-            <blockquote key={JSON.stringify([document, start])}>
-              {quote}
-              <a href={documentLink(document)}>
-                {document} <Open />
-              </a>
-            </blockquote>
-          ))}
-        </section>
-      )}
       {!trace && initial.length > 0 && (
         <section>
           <details>

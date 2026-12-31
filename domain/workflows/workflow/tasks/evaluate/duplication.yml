@@ -19,11 +19,11 @@ example: |-
 outputs:
   duplicates:
     type: data
-    description: Search coverage and ranked pairs of repeated rules, with differences, owner, callers and preservation checks.
+    description: Give each duplicate pair’s locations, rule and relevant differences. Name the owner and a preservation check per caller.
     schema:
       type: object
       additionalProperties: false
-      required: [examined, gaps, pairs]
+      required: [examined, pairs]
       properties:
         examined: {type: array, items: {type: string, minLength: 1}}
         gaps: {type: array, items: {type: string, minLength: 1}}
@@ -32,11 +32,9 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [locations, rule, differences, owner, callers, checks]
+            required: [locations, rule, owner, checks]
             properties:
               locations: {type: array, items: {type: string, minLength: 1}}
               rule: {type: string, minLength: 1}
-              differences: {type: array, items: {type: string, minLength: 1}}
               owner: {type: string, minLength: 1}
-              callers: {type: array, items: {type: string, minLength: 1}}
               checks: {type: array, items: {type: string, minLength: 1}}

@@ -47,21 +47,25 @@ impl<'a> Integration<'a> {
 
     pub(crate) fn recheck(&self) -> Result<BTreeSet<Check>> {
         let stage = self.attempt.stage;
-        let mut allowed = BTreeSet::new();
-        let mut checks = BTreeSet::new();
         // A baseline-only stage has no checkout for resource checks or merges.
         if self.attempt.item.worktree.is_none() {
             for group in stage.contributions() {
                 self.check_patches(group)?;
             }
-            return Ok(checks);
+            return Ok(BTreeSet::new());
         }
         ensure!(
             stage.consolidation == Consolidation::Compare
                 || self.attempt.item.checkpoint.integrated + 1 == stage.assignments.len(),
             Error::failed_precondition("resume the coordinator to integrate remaining groups")
         );
-        for group in stage.contributions() {
+        self.recheck_checkout()
+    }
+
+    fn recheck_checkout(&self) -> Result<BTreeSet<Check>> {
+        let mut allowed = BTreeSet::new();
+        let mut checks = BTreeSet::new();
+        for group in self.attempt.stage.contributions() {
             allowed.extend(self.group(group, &mut checks)?);
         }
         if let Some(path) = self.changed.difference(&allowed).next() {

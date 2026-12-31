@@ -1,5 +1,6 @@
-import { select } from 'd3-selection';
-import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom';
+import { zoomIdentity, type ZoomTransform } from 'd3-zoom';
+
+import { panZoom } from '@/_components/pan';
 
 import type { Picked } from './draw';
 import type { Layout, Rect } from './layout';
@@ -43,12 +44,8 @@ export function target(layout: Layout, { file, box }: Picked) {
 }
 
 export function navigate(canvas: HTMLCanvasElement, repaint: () => void) {
-  const surface = select(canvas);
-  const pan = zoom<HTMLCanvasElement, unknown>()
-    .scaleExtent([0.25, 32])
-    .clickDistance(3)
-    .on('zoom', repaint);
-  surface.call(pan).on('dblclick.zoom', null);
+  const { surface, pan, detach } = panZoom(canvas, repaint);
+  pan.scaleExtent([0.25, 32]);
 
   function show(root: Rect, selected?: Rect, detail = false) {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -80,10 +77,7 @@ export function navigate(canvas: HTMLCanvasElement, repaint: () => void) {
     move: (x: number, y: number) => {
       pan.translateBy(surface, x, y);
     },
-    detach() {
-      surface.on('.zoom', null);
-      pan.on('zoom', null);
-    },
+    detach,
   };
 }
 

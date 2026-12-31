@@ -1,7 +1,9 @@
 //! Fork a design or save a named, lossless revision. Only a restore replaces a working file.
 use crate::{
-    files::{self, MAIN},
-    project::{Design, check_revision, revision},
+    catalog,
+    files::{self, check_revision, revision, yaml},
+    flows,
+    project::Design,
 };
 use anyhow::{Result, ensure};
 use error::Error;
@@ -17,7 +19,7 @@ use utoipa::ToSchema;
 pub enum GraphAction {
     /// Start an independent empty working graph.
     Create,
-    /// Fork the selected working graph or named revision, including flows, notes and links.
+    /// Fork the selected working graph or named revision, including its notes and links. Flows stay independent.
     Copy,
     /// Store the current YAML under a new immutable compressed revision name.
     SaveRevision,
@@ -31,10 +33,14 @@ pub enum GraphAction {
 pub struct GraphRequest {
     /// Select one operation.
     pub action: GraphAction,
-    /// Source graph, defaults to main. Omit for create.
+    /// Required source graph, except for create.
     pub graph: Option<String>,
     /// New name for create, copy or `save_revision`.
     pub name: Option<String>,
+    /// Existing vocabulary to use for a new graph. Only for create.
+    pub ontology: Option<String>,
+    /// Question the new graph should answer. Only for create.
+    pub purpose: Option<String>,
     /// Saved revision to copy or restore. Omit when copying the working graph.
     pub version: Option<String>,
     /// Digest of the source being copied or saved. For restore, use the saved version's digest.
@@ -56,16 +62,6 @@ pub struct GraphResult {
     pub bytes: usize,
     /// On `save_revision`, actual size of the compressed snapshot.
     pub compressed_bytes: Option<u64>,
-}
-
-fn reviewed(root: &Path, graph: &str, version: Option<&str>, expected: &str) -> Result<String> {
-    let source = files::open(root, graph, version)?;
-    check_revision(expected, &revision(source.current()))?;
-    let body = source.current().ok_or_else(|| {
-        Error::failed_precondition("Save the graph before creating a revision or a copy")
-    })?;
-    Design::parse(Some(body))?.validate()?;
-    Ok(body.into())
 }
 
 impl GraphResult {
@@ -98,17 +94,30 @@ impl GraphRequest {
             )
         );
         let _lock = resources::lock(root, docs::LOCK)?;
-        let graph = self.graph.as_deref().unwrap_or(MAIN);
+        if matches!(self.action, GraphAction::Create) {
+            return self.create(root);
+        }
+        self.revise(root)
+    }
+
+    fn revise(self, root: &Path) -> Result<GraphResult> {
+        ensure!(
+            self.ontology.is_none() && self.purpose.is_none(),
+            Error::invalid_argument("only create accepts ontology and purpose")
+        );
+        let graph =
+            self.graph.as_deref().ok_or_else(|| Error::invalid_argument("select a graph"))?;
         match (self.action, self.name, self.version, self.revision, self.head_revision) {
-            (GraphAction::Create, Some(name), None, None, None) if self.graph.is_none() => {
-                GraphResult::create(root, name, &Design::default().yaml()?)
-            }
             (GraphAction::Copy, Some(name), version, Some(expected), None) => {
-                let body = reviewed(root, graph, version.as_deref(), &expected)?;
-                GraphResult::create(root, name, &body)
+                let mut design = Design::reviewed(root, graph, version.as_deref(), &expected)?;
+                design.frozen = None;
+                design.validate(root)?;
+                GraphResult::create(root, name, &yaml(&design)?)
             }
             (GraphAction::SaveRevision, Some(name), None, Some(expected), None) => {
-                let body = reviewed(root, graph, None, &expected)?;
+                let mut design = Design::reviewed(root, graph, None, &expected)?;
+                design.frozen = Some(catalog::get(root, &design.graph.ontology)?);
+                let body = yaml(&design)?;
                 let bytes = files::archive(root, graph, &name, &body)?;
                 Ok(GraphResult {
                     version: Some(name),
@@ -119,13 +128,39 @@ impl GraphRequest {
             (GraphAction::Restore, None, Some(version), Some(expected), Some(head)) => {
                 let file = files::working(root, graph)?;
                 check_revision(&head, &revision(file.current()))?;
-                let body = reviewed(root, graph, Some(&version), &expected)?;
+                let mut design = Design::reviewed(root, graph, Some(&version), &expected)?;
+                design.frozen = None;
+                design.validate(root)?;
+                flows::check_references(root, graph, &design.graph)?;
+                let body = yaml(&design)?;
                 file.save(&body)?;
                 Ok(GraphResult::working(graph.into(), &body))
             }
             _ => Err(Error::invalid_argument(
-                "Provide name for create, name and revision for copy or save_revision, or version, revision and head_revision for restore"
-            ).into()),
+                "Check the name, version and revision required by this graph action",
+            )
+            .into()),
         }
+    }
+
+    fn create(self, root: &Path) -> Result<GraphResult> {
+        ensure!(
+            self.graph.is_none()
+                && self.version.is_none()
+                && self.revision.is_none()
+                && self.head_revision.is_none(),
+            Error::invalid_argument("creation takes only a new name, ontology and purpose")
+        );
+        let (Some(name), Some(ontology), Some(purpose)) = (self.name, self.ontology, self.purpose)
+        else {
+            return Err(Error::invalid_argument(
+                "supply the name, ontology and purpose for this graph",
+            )
+            .into());
+        };
+        let graph = ontology::Graph { ontology, purpose, ..Default::default() };
+        let design = Design { graph, ..Default::default() };
+        design.validate(root)?;
+        GraphResult::create(root, name, &yaml(&design)?)
     }
 }

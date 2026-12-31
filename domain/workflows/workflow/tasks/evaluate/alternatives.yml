@@ -36,7 +36,7 @@ example: |-
 outputs:
   comparison:
     type: data
-    description: Frozen designs tested against the same hidden sibling and removal, with file changes and evidence for each verdict.
+    description: Compare designs on the same sibling. Show existing file edits explicitly. Omit empty addition and removal lists.
     verify: [review]
     schema:
       type: object
@@ -51,11 +51,11 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [design, added, changed, removed, replay, verdict]
+            required: [design, changed, replay, verdict]
             properties:
               design: {type: string, pattern: '\S'}
-              added: {type: array, items: {type: string, pattern: '\S'}}
+              added: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
               changed: {type: array, items: {type: string, pattern: '\S'}}
-              removed: {type: array, items: {type: string, pattern: '\S'}}
+              removed: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
               replay: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
               verdict: {type: string, pattern: '\S'}

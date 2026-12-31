@@ -143,9 +143,9 @@ function QueryForm({ mode, go, selected, pending, opening, previous }: FormProps
     >
       <S.Fields>
         <Fields {...{ mode, selected, previous }} />
-        <S.Primary type="submit" disabled={!!pending && !opening}>
+        <Button variant="contained" type="submit" disabled={!!pending && !opening}>
           {actions[mode]}
-        </S.Primary>
+        </Button>
       </S.Fields>
       <S.Row>
         {loading ? (

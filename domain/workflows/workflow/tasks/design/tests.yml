@@ -28,24 +28,21 @@ example: |-
 outputs:
   scenarios:
     type: data
-    description: Public scenarios for uncovered outcomes, with isolated setup, observable effects and cleanup. List temporary probes separately.
+    description: Use a public call, expected effects and the distinct failure it catches. Describe setup and cleanup together when needed.
     schema:
       type: object
       additionalProperties: false
-      required: [scenarios, probes]
+      required: [scenarios]
       properties:
         scenarios:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [guarantee, entrypoint, fixture, effects, failure, cleanup, retain]
+            required: [entrypoint, effects, failure]
             properties:
-              guarantee: {type: string, minLength: 1}
-              entrypoint: {type: string, minLength: 1}
-              fixture: {type: array, items: {type: string, minLength: 1}}
-              effects: {type: array, items: {type: string, minLength: 1}}
-              failure: {type: string, minLength: 1}
-              cleanup: {type: array, items: {type: string, minLength: 1}}
-              retain: {type: string, minLength: 1}
+              entrypoint: {type: string, pattern: '\S'}
+              effects: {type: array, items: {type: string, pattern: '\S'}}
+              failure: {type: string, pattern: '\S'}
+              isolation: {type: string, pattern: '\S'}
         probes: {type: array, items: {type: string, minLength: 1}}

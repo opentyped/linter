@@ -1,90 +1,47 @@
 //! Reconcile new interpretations with active claims. Validate cross-references after a batch.
-use crate::{Assertion, Concept, Effect, flow::Procedure, norm, vocabulary};
+use crate::{
+    Assertion, Concept, Decision, Effect, Entity, Ontology, Pending, check_name, norm, review,
+    schema::connected, vocabulary,
+};
 use anyhow::{Context as _, Result, ensure};
-use hash::Sha256;
 use pathfinding::directed::topological_sort::topological_sort;
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A competing interpretation stays out of the active graph until reviewed.
-#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Pending {
-    /// The proposed replacement, including its citations.
-    pub assertion: Assertion,
-    /// Active claims the reviewer must compare.
-    pub conflicts: BTreeSet<String>,
-    /// Explicit links to removed claims. Restore these if the same reading returns.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub withdrawn: BTreeSet<String>,
-}
-
-impl Pending {
-    // Either reading may have been active when the explicit link was recorded.
-    fn competes(&self, id: &str, key: &str, other: &Self) -> bool {
-        self.withdrawn.contains(key)
-            || other.withdrawn.contains(id)
-            || self.assertion.conflicts(&other.assertion)
-    }
-
-    fn check_conflicts(&self, id: &str, active: &BTreeMap<String, Assertion>) -> Result<()> {
-        ensure!(
-            self.assertion.id()? == id && self.assertion.proposal.is_none(),
-            "invalid candidate {id}"
-        );
-        ensure!(!active.contains_key(id), "candidate {id} is already active");
-        for other in &self.conflicts {
-            ensure!(
-                active.get(other).is_some_and(|claim| claim.proposal.is_none()),
-                "candidate {id} refers to an unknown or proposed conflict {other}"
-            );
-        }
-        for other in &self.withdrawn {
-            ensure!(
-                other != id && !active.contains_key(other) && other.parse::<Sha256>().is_ok(),
-                "invalid withdrawn conflict {other} for candidate {id}"
-            );
-        }
-        for (other, claim) in active {
-            ensure!(
-                self.conflicts.contains(other) || !claim.conflicts(&self.assertion),
-                "candidate {id} is missing conflict {other}"
-            );
-        }
-        Ok(())
-    }
-}
-
-/// Explicit decision on a competing interpretation.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Decision {
-    /// Discard this candidate.
-    Reject,
-    /// Keep both because their scopes are independent.
-    KeepBoth,
-    /// Remove the listed conflicts and accept this candidate.
-    Replace,
-}
-
-/// The durable definition. Concepts, ancestry, views and traces are derived on demand.
+/// One connected set of typed entities and their relationships.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Graph {
     /// Fingerprint of the vocabulary that gives the sense IDs their meaning.
     pub vocabulary: String,
+    /// Name of the vocabulary that defines entity types and allowed relationships.
+    pub ontology: String,
+    /// What a reader will learn from this graph.
+    pub purpose: String,
+    /// Noun labels with their types, senses and properties.
+    pub entities: BTreeMap<String, Entity>,
     /// Concrete claims, including explicitly marked design proposals.
     pub assertions: BTreeMap<String, Assertion>,
+    /// How the author organizes this graph for readers.
+    #[serde(flatten)]
+    pub guide: ReadingGuide,
     /// Claims awaiting resolution, indexed by candidate ID.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pending: BTreeMap<String, Pending>,
     /// Permission ID to required checks for that action.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub prerequisites: BTreeMap<String, BTreeSet<String>>,
-    /// Named procedures and the citations establishing their order.
+}
+
+/// Entity groups, reading order and open questions for a graph.
+#[derive(Debug, Default, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct ReadingGuide {
+    /// Display names of groups, each listing the exact names of its entities.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub flows: BTreeMap<String, Procedure>,
+    pub containers: BTreeMap<String, Vec<String>>,
+    /// Sourced relationships a new reader should see first, in reading order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overview: Vec<String>,
     /// Unsettled product questions for the next design conversation.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub questions: BTreeSet<String>,
@@ -94,16 +51,24 @@ impl Default for Graph {
     fn default() -> Self {
         Self {
             vocabulary: vocabulary::VERSION.to_owned(),
+            ontology: String::new(),
+            purpose: String::new(),
+            entities: BTreeMap::new(),
             assertions: BTreeMap::new(),
+            guide: ReadingGuide::default(),
             pending: BTreeMap::new(),
             prerequisites: BTreeMap::new(),
-            flows: BTreeMap::new(),
-            questions: BTreeSet::new(),
         }
     }
 }
 
 impl Graph {
+    /// Resolve entity names to the same noun IDs as the concrete assertions.
+    #[must_use]
+    pub fn terms(&self) -> BTreeMap<String, String> {
+        self.entities.iter().map(|(name, entity)| (name.clone(), entity.concept(name))).collect()
+    }
+
     /// An unresolved competing reading prevents relying on the referenced claim.
     #[must_use]
     pub fn disputed(&self, id: &str) -> bool {
@@ -114,21 +79,11 @@ impl Graph {
     ///
     /// # Errors
     /// Malformed assertions or unknown conflict IDs.
-    pub fn record(
-        &mut self,
-        mut claim: Assertion,
-        mut conflicts: BTreeSet<String>,
-    ) -> Result<String> {
-        claim.triple.participants.sort();
+    pub fn record(&mut self, claim: Assertion, conflicts: BTreeSet<String>) -> Result<String> {
         claim.validate()?;
         let id = claim.id()?;
         if claim.proposal.is_some() {
-            ensure!(conflicts.is_empty(), "a proposal cannot replace a sourced assertion");
-            ensure!(
-                self.assertions.get(&id).is_none_or(|old| old.proposal == claim.proposal),
-                "proposal {id} already has a different rationale. Combine the explanations or remove the old proposal explicitly"
-            );
-            self.assertions.insert(id.clone(), claim);
+            review::propose(&mut self.assertions, id.clone(), claim, &conflicts)?;
             return Ok(id);
         }
         let existing = self
@@ -140,18 +95,7 @@ impl Graph {
             original.cite(claim.evidence);
             return Ok(id);
         }
-        for other in &conflicts {
-            ensure!(
-                self.assertions.get(other).is_some_and(|a| a.proposal.is_none()),
-                "expected an active sourced assertion for conflict {other}"
-            );
-        }
-        for (other, active) in &self.assertions {
-            if active.conflicts(&claim) {
-                conflicts.insert(other.clone());
-            }
-        }
-        let candidate = Pending { assertion: claim, conflicts, withdrawn: BTreeSet::new() };
+        let candidate = Pending::prepare(claim, conflicts, &self.assertions)?;
         if candidate.conflicts.is_empty() {
             self.activate(id.clone(), candidate);
         } else {
@@ -170,44 +114,6 @@ impl Graph {
         self.assertions.insert(id, accepted.assertion);
     }
 
-    // Validate the entire edit before changing any candidate's conflict list.
-    fn check_revision(
-        &self,
-        decisions: &BTreeMap<String, Decision>,
-        remove: &[String],
-    ) -> Result<()> {
-        let mut removed = BTreeSet::new();
-        let mut kept = BTreeSet::new();
-        let mut accepted: Vec<(&str, &Pending)> = Vec::new();
-        for id in remove {
-            ensure!(self.assertions.contains_key(id), "cannot remove inactive assertion {id}");
-            ensure!(removed.insert(id), "duplicate removal of {id}");
-        }
-        for (id, choice) in decisions {
-            let candidate =
-                self.pending.get(id).with_context(|| format!("unknown candidate {id}"))?;
-            match choice {
-                Decision::Reject => continue,
-                Decision::KeepBoth => kept.extend(&candidate.conflicts),
-                Decision::Replace => {
-                    for other in &candidate.conflicts {
-                        ensure!(removed.insert(other), "overlapping removals of {other}");
-                    }
-                }
-            }
-            candidate.check_conflicts(id, &self.assertions)?;
-            for (key, previous) in &accepted {
-                ensure!(
-                    !candidate.competes(id, key, previous),
-                    "review competing candidates {key} and {id} in separate edits"
-                );
-            }
-            accepted.push((id, candidate));
-        }
-        ensure!(kept.is_disjoint(&removed), "cannot remove a claim selected for keep_both");
-        Ok(())
-    }
-
     /// Apply decisions and removals against the same set of reviewed conflicts.
     /// Independent decisions can share a batch. Review competing acceptances separately.
     ///
@@ -218,16 +124,15 @@ impl Graph {
         decisions: &BTreeMap<String, Decision>,
         remove: &[String],
     ) -> Result<()> {
-        self.check_revision(decisions, remove)?;
+        review::check_revision(&self.assertions, &self.pending, decisions, remove)?;
         for (id, choice) in decisions {
             let (key, pending) = self.pending.remove_entry(id).context("missing candidate")?;
-            match choice {
-                Decision::Reject => continue,
-                Decision::KeepBoth => {}
-                Decision::Replace => {
-                    for other in &pending.conflicts {
-                        self.remove(other)?;
-                    }
+            if matches!(choice, Decision::Reject) {
+                continue;
+            }
+            if matches!(choice, Decision::Replace) {
+                for other in &pending.conflicts {
+                    self.remove(other)?;
                 }
             }
             self.activate(key, pending);
@@ -247,6 +152,7 @@ impl Graph {
             .assertions
             .remove(id)
             .with_context(|| format!("cannot remove inactive assertion {id}"))?;
+        self.guide.overview.retain(|entry| entry != id);
         for candidate in self.pending.values_mut() {
             // Only explicit links need storage. The predicate recovers inferred conflicts.
             if candidate.conflicts.remove(id) && !claim.conflicts(&candidate.assertion) {
@@ -256,39 +162,75 @@ impl Graph {
         Ok(())
     }
 
-    /// Check every stored identity and return the concept inventory.
+    /// Validate the graph against its named ontology and return the active concept inventory.
     ///
     /// # Errors
-    /// Broken citations, conflicting origins, invalid senses, dangling references or invalid paths.
-    pub fn validate(&self) -> Result<BTreeMap<String, Concept>> {
+    /// Invalid metadata, ontology, entities, claims, references or disconnected groups.
+    pub fn validate(&self, ontology: &Ontology) -> Result<BTreeMap<String, Concept>> {
         ensure!(self.vocabulary == vocabulary::VERSION, "different WordNet version");
-        ensure!(self.questions.iter().all(|q| !q.trim().is_empty()), "empty design question");
+        check_name(&self.ontology).context("invalid graph ontology name")?;
+        ensure!(!self.purpose.trim().is_empty(), "describe this graph's purpose");
+        ontology.validate().with_context(|| format!("ontology {}", self.ontology))?;
         let mut concepts = BTreeMap::new();
         for (id, claim) in &self.assertions {
             ensure!(claim.id()? == *id, "assertion identity mismatch at {id}");
             claim.validate()?;
             claim.concepts(&mut concepts)?;
         }
-        self.validate_pending()?;
+        self.guide.validate(self)?;
+        self.validate_entities(ontology, &mut concepts)?;
+        review::validate_pending(&self.assertions, &self.pending)?;
         self.validate_parts()?;
         self.validate_permissions()?;
-        for (name, flow) in &self.flows {
-            ensure!(!name.trim().is_empty(), "empty flow name");
-            flow.source.validate().with_context(|| format!("source for flow {name}"))?;
-            flow.definition.validate(&self.assertions).with_context(|| format!("flow {name}"))?;
-        }
         Ok(concepts)
     }
 
-    fn validate_pending(&self) -> Result<()> {
-        let mut concepts = BTreeMap::new();
-        for (id, candidate) in &self.pending {
-            let claim = &candidate.assertion;
-            claim.validate()?;
-            claim.concepts(&mut concepts)?;
-            candidate.check_conflicts(id, &self.assertions)?;
+    fn entity_types<'a>(
+        &'a self,
+        ontology: &Ontology,
+        concepts: &mut BTreeMap<String, Concept>,
+    ) -> Result<BTreeMap<String, (&'a str, &'a Entity)>> {
+        let mut names = BTreeSet::new();
+        let mut types = BTreeMap::new();
+        for (name, entity) in &self.entities {
+            check_name(name)?;
+            ensure!(names.insert(norm(name)), "duplicate entity {name}");
+            let key = entity.concept(name);
+            let kind = &entity.kind;
+            let spec = ontology
+                .types
+                .get(kind)
+                .with_context(|| format!("unknown type {kind} for {name}"))?;
+            spec.check(&entity.properties).with_context(|| format!("{name} ({kind})"))?;
+            if !concepts.contains_key(&key) {
+                let noun = Concept::resolve(name, "n", entity.sense.as_deref())?;
+                concepts.insert(key.clone(), noun);
+            }
+            types.insert(key, (name.as_str(), entity));
         }
-        Ok(())
+        Ok(types)
+    }
+
+    fn validate_entities(
+        &self,
+        ontology: &Ontology,
+        concepts: &mut BTreeMap<String, Concept>,
+    ) -> Result<()> {
+        let types = self.entity_types(ontology, concepts)?;
+        let mut links = Vec::with_capacity(self.assertions.len() + types.len());
+        for claim in self.assertions.values() {
+            links.push(check_signature(claim, &types, ontology)?.to_vec());
+        }
+        // A competing interpretation must be well typed even before it can connect entities.
+        for candidate in self.pending.values() {
+            check_signature(&candidate.assertion, &types, ontology)?;
+        }
+        ensure!(
+            types.is_empty() || !links.is_empty(),
+            "save entities together with their relationships"
+        );
+        links.extend(types.values().map(|(name, _)| vec![*name]));
+        connected(&links)
     }
 
     fn validate_parts(&self) -> Result<()> {
@@ -328,4 +270,64 @@ impl Graph {
         }
         Ok(())
     }
+}
+
+impl ReadingGuide {
+    fn validate(&self, graph: &Graph) -> Result<()> {
+        ensure!(self.questions.iter().all(|q| !q.trim().is_empty()), "empty design question");
+        let mut seen = BTreeSet::new();
+        for id in &self.overview {
+            ensure!(seen.insert(id), "duplicate overview relationship {id}");
+            ensure!(
+                graph.assertions.get(id).is_some_and(|a| a.proposal.is_none()),
+                "overview needs an active sourced relationship at {id}"
+            );
+        }
+        self.validate_containers(&graph.entities)
+    }
+
+    fn validate_containers(&self, entities: &BTreeMap<String, Entity>) -> Result<()> {
+        let mut names = BTreeSet::new();
+        let mut assigned = BTreeSet::new();
+        for (name, members) in &self.containers {
+            check_name(name).context("invalid container name")?;
+            ensure!(names.insert(norm(name)), "duplicate container {name}");
+            ensure!(!members.is_empty(), "empty container {name}");
+            for member in members {
+                ensure!(
+                    entities.contains_key(member),
+                    "unknown entity {member} in container {name}"
+                );
+                ensure!(assigned.insert(member), "duplicate container member {member}");
+            }
+        }
+        Ok(())
+    }
+}
+
+fn check_signature<'a>(
+    claim: &Assertion,
+    types: &BTreeMap<String, (&'a str, &Entity)>,
+    ontology: &Ontology,
+) -> Result<[&'a str; 2]> {
+    let [subject, _, object] = claim.terms();
+    let t = &claim.triple;
+    let lookup = |id: &str, name: &str| {
+        types
+            .get(id)
+            .with_context(|| format!("declare {name:?} in this graph with the same noun sense, type and required properties"))
+    };
+    let &(source, from) = lookup(&subject, &t.subject)?;
+    let &(target, to) = lookup(&object, &t.object)?;
+    let verb = norm(&t.predicate);
+    let relation = ontology.relation(&from.kind, &verb, &to.kind).with_context(|| {
+        format!(
+            "the ontology does not allow {} → {verb} → {} ({} → {})",
+            from.kind, to.kind, t.subject, t.object
+        )
+    })?;
+    relation
+        .check(from, to, &t.roles)
+        .with_context(|| format!("{} → {verb} → {}", t.subject, t.object))?;
+    Ok([source, target])
 }

@@ -3,10 +3,16 @@ template: use-case
 directory: domain/knowledge
 dependencies:
   files:
+  - domain/knowledge/crates/knowledge/src/link.rs
   - domain/knowledge/crates/knowledge/src/references.rs
+  - domain/knowledge/crates/knowledge/src/references/anchor.rs
+  - domain/knowledge/crates/knowledge/src/references/range.rs
   - domain/knowledge/crates/knowledge/src/syntax.rs
 reviewed:
-  domain/knowledge/crates/knowledge/src/references.rs: 6f314930f22dfe79
+  domain/knowledge/crates/knowledge/src/link.rs: 891b72965d653004
+  domain/knowledge/crates/knowledge/src/references.rs: 61afa6861604bfa9
+  domain/knowledge/crates/knowledge/src/references/anchor.rs: 69c181f4be9c536c
+  domain/knowledge/crates/knowledge/src/references/range.rs: ede8930eaa9d333a
   domain/knowledge/crates/knowledge/src/syntax.rs: 3daa179a0205a700
 ---
 # Trace a decision to a declaration
@@ -17,9 +23,9 @@ A developer needs to see which code still implements a design decision.
 
 ## How
 
-The agent reads the Goal. The agent selects a relationship. Stopslop finds its code references. For a uniquely identified declaration, Stopslop compares the current code with the reviewed code. If they match, Stopslop reports the current line. Otherwise Stopslop flags the change for review.
+Select a model, relationship or flow step and open a code link. For a uniquely identified declaration, Stopslop compares the current code with the reviewed code. If they match, Stopslop reports the current line. Otherwise Stopslop flags the change for review.
 
-An ambiguous name needs a qualified declaration or its starting line. A missing declaration stays visible for review.
+Use the qualified name or starting line for an overload. Select SQL by an inclusive range starting on a unique line. An edit to an earlier table can move the link without making it stale. An edit within the range changes its fingerprint. Repeating the opening line makes the link ambiguous.
 
 ## Why
 

@@ -3,10 +3,10 @@ template: use-case
 directory: domain/indexing
 dependencies:
   files:
-  - domain/indexing/crates/index/src/navigation.rs
+  - domain/indexing/crates/index/src/index.rs
   - schema.sql
 reviewed:
-  domain/indexing/crates/index/src/navigation.rs: 21cde46e07bd53a0
+  domain/indexing/crates/index/src/index.rs: 327e2ae025332bf2
   schema.sql: 9d746c021438fdce
 ---
 # Trust a search after an edit
@@ -21,4 +21,4 @@ Stopslop checks the index fingerprint. If the inputs match, the search uses that
 
 ## Why
 
-A caller from a different revision could make a removal look safe. The next request can retry after the checkout settles.
+A caller from a different revision could make a removal look safe. The next request can retry once the checkout settles.

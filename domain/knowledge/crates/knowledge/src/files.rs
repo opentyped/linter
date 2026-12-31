@@ -1,28 +1,49 @@
 //! Graph names select sibling working files. Revisions live under the graph's own name.
 use anyhow::{Result, ensure};
 use error::Error;
+use hash::Sha256;
 use serde::Serialize;
 use std::path::Path;
 use store::resources::{self, Resource};
-use utoipa::ToSchema;
 
 /// Project-relative directory shared by all graphs.
 pub const FOLDER: &str = ".stopslop/kg";
-/// The initial graph is available before its first edit.
-pub const MAIN: &str = "main";
 const SUFFIX: &str = ".yaml";
 const SNAPSHOT: &str = ".yaml.gz";
 
-/// A working graph and its immutable, compressed revisions.
-#[derive(Serialize, ToSchema)]
-pub struct GraphEntry {
-    /// Name used for graph reads and edits.
-    pub name: String,
-    /// Names accepted as the version for read-only access.
-    pub versions: Vec<String>,
+/// One YAML file per local definition or override.
+pub const ONTOLOGIES: &str = ".stopslop/ontologies";
+
+/// Project-relative directory of independent processes.
+pub const FLOWS: &str = ".stopslop/flows";
+
+pub(super) fn revision(content: Option<&str>) -> String {
+    content.map_or_else(|| "new".to_owned(), |body| Sha256::of(body.as_bytes()).to_string())
 }
 
-fn validate(name: &str) -> Result<()> {
+/// Digest of a working file for a guarded restore from a saved revision.
+///
+/// # Errors
+/// Unknown or unreadable graph.
+pub fn head_revision(root: &Path, graph: &str) -> Result<String> {
+    Ok(revision(working(root, graph)?.current()))
+}
+
+pub(super) fn check_revision(expected: &str, current: &str) -> Result<()> {
+    ensure!(
+        expected == current,
+        Error::aborted("The design changed. Read the current revision and try again.")
+            .with_reason(resources::STALE_REVISION)
+    );
+    Ok(())
+}
+
+pub(super) fn yaml(value: &impl Serialize) -> Result<String> {
+    // Encode enum values as plain mappings for standard YAML readers.
+    Ok(serde_saphyr::to_string(&serde_json::to_value(value)?)?)
+}
+
+pub(super) fn validate(name: &str) -> Result<()> {
     ensure!(
         name.len() <= 64
             && name.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
@@ -35,6 +56,20 @@ fn validate(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Exact names keep node references portable across case-sensitive and insensitive filesystems.
+pub(super) fn resource<'a>(root: &'a Path, folder: &str, name: &str) -> Result<Resource<'a>> {
+    validate(name)?;
+    let names = resources::names(root, folder, SUFFIX, false)?;
+    if let Some(other) =
+        names.iter().find(|other| other.eq_ignore_ascii_case(name) && other.as_str() != name)
+    {
+        return Err(
+            Error::already_exists(format!("Use the existing name {other} in {folder}")).into()
+        );
+    }
+    Resource::open(root, format!("{folder}/{name}{SUFFIX}"))
+}
+
 /// Resolve a working graph to its tracked project path.
 ///
 /// # Errors
@@ -44,30 +79,12 @@ pub fn path(name: &str) -> Result<String> {
     Ok(format!("{FOLDER}/{name}{SUFFIX}"))
 }
 
-fn names(root: &Path) -> Result<Vec<String>> {
-    let mut names = resources::names(root, FOLDER, SUFFIX, false)?;
-    names.retain(|name| name != MAIN);
-    names.insert(0, MAIN.into());
-    Ok(names)
+pub(super) fn names(root: &Path) -> Result<Vec<String>> {
+    resources::names(root, FOLDER, SUFFIX, false)
 }
 
-fn versions(root: &Path, graph: &str) -> Result<Vec<String>> {
+pub(super) fn versions(root: &Path, graph: &str) -> Result<Vec<String>> {
     resources::names(root, &format!("{FOLDER}/{graph}"), SNAPSHOT, false)
-}
-
-/// List graph tabs and the saved revisions for each, without decoding their contents.
-///
-/// # Errors
-/// Unsafe or unreadable project resources.
-pub fn list(root: &Path) -> Result<Vec<GraphEntry>> {
-    names(root)?
-        .into_iter()
-        .map(|name| {
-            validate(&name)?;
-            let versions = versions(root, &name)?;
-            Ok(GraphEntry { name, versions })
-        })
-        .collect()
 }
 
 fn snapshot(graph: &str, version: &str) -> Result<String> {
@@ -79,8 +96,7 @@ fn snapshot(graph: &str, version: &str) -> Result<String> {
 pub(super) fn working<'a>(root: &'a Path, graph: &str) -> Result<Resource<'a>> {
     let file = Resource::open(root, path(graph)?)?;
     ensure!(
-        graph == MAIN
-            || (file.current().is_some() && names(root)?.iter().any(|name| name == graph)),
+        file.current().is_some() && names(root)?.iter().any(|name| name == graph),
         Error::not_found(format!("Unknown graph {graph}"))
     );
     Ok(file)

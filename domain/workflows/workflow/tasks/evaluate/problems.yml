@@ -17,32 +17,29 @@ example: |-
 outputs:
   review:
     type: data
-    description: One verdict per inventoried folder and package, grounded in ownership checks and observable failure cases.
+    description: For each path, cite the responsible concept, owner and check results in the evidence. Attach suspicions to that area.
     schema:
-      type: object
-      additionalProperties: false
-      required: [areas, suspicions]
-      properties:
-        areas:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, concept, owner, checks, evidence, verdict]
-            properties:
-              path: {type: string, minLength: 1}
-              concept: {type: string, minLength: 1}
-              owner: {type: string, minLength: 1}
-              checks: {type: array, items: {type: string, minLength: 1}}
-              evidence: {type: array, items: {type: string, minLength: 1}}
-              verdict: {type: string, enum: [supported, suspected problem, unresolved]}
-        suspicions:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [target, trigger, consequence]
-            properties:
-              target: {type: string, minLength: 1}
-              trigger: {type: string, minLength: 1}
-              consequence: {type: string, minLength: 1}
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, evidence, verdict]
+        if:
+          properties: {verdict: {const: suspected problem}}
+        then:
+          required: [suspicions]
+        properties:
+          path: {type: string, pattern: '\S'}
+          evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+          verdict: {type: string, enum: [supported, suspected problem, unresolved]}
+          suspicions:
+            type: array
+            minItems: 1
+            items:
+              type: object
+              additionalProperties: false
+              required: [target, trigger, consequence]
+              properties:
+                target: {type: string, pattern: '\S'}
+                trigger: {type: string, pattern: '\S'}
+                consequence: {type: string, pattern: '\S'}

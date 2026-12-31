@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const DONE_HINT: &str = "write - **Deliverable** and - **Check** on separate Markdown lines";
 const EXAMPLE_HINT: &str = "write - **Input**, - **Action**, - **Result** on separate Markdown lines. \
-    Begin Input with a relative file in backticks and describe the case";
+    Begin Input with a relative file in backticks and describe the case. A table may follow Result";
 
 /// A reusable assignment with a checkable result.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
@@ -29,7 +29,8 @@ pub struct Task {
     pub done: String,
     /// Three Markdown bullets in order, one per line. Start each with `- **Input** `,
     /// `- **Action** ` or `- **Result** `. Begin Input with one relative file path in
-    /// backticks, a space and the concrete situation.
+    /// backticks, a space and the concrete situation. An optional Markdown table with
+    /// leading and trailing pipes may follow Result.
     pub example: String,
     /// Ordered skill IDs.
     pub skills: Vec<String>,
@@ -37,7 +38,11 @@ pub struct Task {
     pub outputs: BTreeMap<String, Output>,
 }
 
-fn bullets<'a, const N: usize>(text: &'a str, labels: [&str; N]) -> Option<[&'a str; N]> {
+fn bullets<'a, const N: usize>(
+    text: &'a str,
+    labels: [&str; N],
+    allow_table: bool,
+) -> Option<[&'a str; N]> {
     let mut lines = text.lines().map(str::trim_end).filter(|line| !line.is_empty());
     let mut values = [""; N];
     for (value, label) in values.iter_mut().zip(labels) {
@@ -48,7 +53,14 @@ fn bullets<'a, const N: usize>(text: &'a str, labels: [&str; N]) -> Option<[&'a 
         }
         *value = bullet.strip_prefix(label)?;
     }
-    lines.next().is_none().then_some(values)
+    lines
+        .all(|line| {
+            allow_table
+                && !line.starts_with("    ")
+                && line.trim_start_matches(' ').starts_with('|')
+                && line.ends_with('|')
+        })
+        .then_some(values)
 }
 
 fn example_file(input: &str) -> bool {
@@ -65,13 +77,14 @@ fn example_file(input: &str) -> bool {
 
 impl Task {
     fn require_evidence(&self) -> Result<()> {
-        let done = bullets(&self.done, ["- **Deliverable** ", "- **Check** "]);
+        let done = bullets(&self.done, ["- **Deliverable** ", "- **Check** "], false);
         ensure!(
             done.is_some(),
             Error::invalid_argument(format!("{} needs a deliverable and a check", self.id))
                 .field("done", DONE_HINT)
         );
-        let example = bullets(&self.example, ["- **Input** ", "- **Action** ", "- **Result** "]);
+        let example =
+            bullets(&self.example, ["- **Input** ", "- **Action** ", "- **Result** "], true);
         ensure!(
             example.is_some_and(|[input, _, _]| example_file(input)),
             Error::invalid_argument(format!("{} needs a worked example", self.id))

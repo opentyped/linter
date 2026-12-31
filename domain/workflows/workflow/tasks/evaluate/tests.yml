@@ -25,24 +25,22 @@ example: |-
 outputs:
   coverage:
     type: data
-    description: Outcomes protected by real application paths, missing effects, isolation failures and justified test changes.
+    description: Compare actual and missing effects by outcome. Cite isolation failures in the relevant test recommendation.
     schema:
       type: object
       additionalProperties: false
-      required: [outcomes, isolation, recommendations]
+      required: [outcomes]
       properties:
         outcomes:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [outcome, tests, effects, missing]
+            required: [outcome, tests, effects]
             properties:
               outcome: {type: string, minLength: 1}
               tests: {type: array, items: {type: string, minLength: 1}}
               effects: {type: array, items: {type: string, minLength: 1}}
-              missing: {type: array, items: {type: string, minLength: 1}}
-        isolation: {type: array, items: {type: string, minLength: 1}}
         recommendations:
           type: array
           items:

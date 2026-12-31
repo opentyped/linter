@@ -39,7 +39,7 @@ example: |-
 outputs:
   contracts:
     type: data
-    description: Body-free outline by path and public operation, including executable calls, failure semantics and consumers.
+    description: Index signatures by path. Show a call, result and consumers per operation, including effects and failures where applicable.
     schema:
       type: object
       additionalProperties: false
@@ -53,7 +53,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [path, concept, imports, signatures]
+            required: [path, concept, signatures]
             properties:
               path: {type: string, pattern: '\S'}
               concept: {type: string, pattern: '\S'}
@@ -65,7 +65,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [signature, examples, result, effects, failures, consumers]
+            required: [signature, examples, result, consumers]
             properties:
               signature: {type: string, pattern: '\S'}
               examples: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

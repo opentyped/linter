@@ -32,11 +32,11 @@ example: |-
 outputs:
   proposal:
     type: data
-    description: Sealed requirements-only design with concept ownership, composition, dependency order, terminating flows and variant rules.
+    description: Seal the concept table, composition, dependency order, terminating flows, variants and proposed paths.
     schema:
       type: object
       additionalProperties: false
-      required: [concepts, order, flows, variants, paths, imports]
+      required: [concepts, order, flows, paths]
       properties:
         concepts:
           type: array
@@ -44,7 +44,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [name, definition, decision, state, questions, parts, dependencies]
+            required: [name, definition, decision, questions]
             properties:
               name: {type: string, pattern: '\S'}
               definition: {type: string, pattern: '\S'}

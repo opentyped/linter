@@ -23,7 +23,7 @@ const vite = await studio();
 
 const tools = [
   'workflow_submit',
-  'workflow_start',
+  'workflow_status',
   'catalog_save',
   'arch_check',
   'catalog_search',
@@ -222,7 +222,7 @@ test('catalog search validates the query and sends only the selected definition 
   assert.match(document.body.textContent, /No matches/);
 });
 
-test('workflow edits block switching until discarded or saved and a failed start keeps the request', async (t) => {
+test('workflow edits block switching until discarded or saved and browsing a saved definition never starts a run', async (t) => {
   const state = await mount(t, 'studio');
   await change(field('Workflow description'), 'unsaved');
   assert.equal(button('Start run'), undefined);
@@ -237,7 +237,9 @@ test('workflow edits block switching until discarded or saved and a failed start
   state.reads['/api/catalog'] = { ...catalog, workflows: [saved, catalog.workflows[1]] };
   state.write = (_, body) => body;
   await click('Save workflow');
-  await until(() => button('Start run'));
+  await until(
+    () => find('[aria-label="Workflow diagram"]') && !button('Save workflow') && !unload(),
+  );
   assert.deepEqual(
     state.calls.filter(([method]) => method === 'PUT'),
     [['PUT', '/api/catalog/workflow/alpha', saved]],
@@ -248,40 +250,15 @@ test('workflow edits block switching until discarded or saved and a failed start
   assert.equal(field('Workflow description').value, 'beta');
   await changeView('run');
   await until(() => button('Agent instructions'));
+  assert.equal(button('Revise requirements'), undefined);
   await changeView('workflow');
-  await until(() => button('Start run'));
+  await until(() => find('[aria-label="Workflow diagram"]'));
   assert.equal(field('Workflow description').value, 'edited');
-  await click('Start run');
-  await until(() => button('Resume #7'));
-  const start = () => click(button('Start run', find('[role=dialog]')));
-  await change(field('Run request'), 'run alpha');
-  await select('Mode', 'plan');
-  state.write = () => {
-    throw new Error('start failed');
-  };
-  await start();
-  assert.match(find('[role=dialog]').textContent, /start failed/);
-  assert.equal(unload(), true, 'A failed start must keep the request protected from unloading');
-  await state.leave();
-  assert.equal(state.prompts, 2);
-  assert.equal(field('Run request').value, 'run alpha');
-  const next = reviewRun(8);
-  const started = { ...next.run, name: 'alpha', mode: 'plan', request: 'run alpha' };
-  state.reads['/api/assignments/dialog-8/brief'] = { ...next.brief, request: started.request };
-  state.reads['/api/runs/8'] = started;
-  state.reads['/api/runs'] = [summary(started), summary(run)];
-  state.write = () => started;
-  await start();
-  await until(() => find('h2')?.textContent === 'alpha · #8');
+  assert.equal(button('Start run'), undefined);
   assert.deepEqual(
     state.calls.filter(([method]) => method === 'POST'),
-    Array(2).fill(['POST', '/api/runs', { name: 'alpha', request: 'run alpha', mode: 'plan' }]),
+    [],
   );
-  assert.equal(unload(), false);
-  await changeView('workflow');
-  await until(() => button('Start run'));
-  await click('Start run');
-  assert.equal(field('Run request').value, '');
 });
 
 test('a failed blocker submission keeps its assignment and guards a pending departure', async (t) => {
@@ -323,74 +300,26 @@ test('a failed blocker submission keeps its assignment and guards a pending depa
   assert.equal(unload(), false);
 });
 
-test('workflow_start retains requests across refresh and clears only the submitted workflow', async (t) => {
-  const state = await mount(t, 'workflow_start');
-  const old = reviewRun(9);
-  old.group.status = 'blocked';
-  const previous = { ...old.run, name: 'alpha', mode: 'plan' };
-  state.reads['/api/runs'] = [summary(previous), summary(run)];
-  state.reads['/api/runs/9'] = previous;
-  const request = () => field('Request and constraints');
-  await until(() => document.querySelectorAll('input[aria-hidden=true]').length === 2);
-  await change(request(), 'request one');
-  await select('Workflow', 'alpha');
-  const loaded = () => document.body.textContent.includes('Previous run');
-  await until(loaded);
-  await select('Mode', 'plan');
-  await state.leave();
-  assert.equal(state.prompts, 1);
+test('run status directs users to their agent until a run is available', async (t) => {
+  const state = await mount(t, 'workflow_status', { '/api/runs': [] });
+  await until(() => button('View status'));
+  assert.ok(button('View status').disabled);
+  assert.match(document.body.textContent, /Ask your agent to run a workflow\./);
+  assert.equal(find('a[href*="workflow_start"]'), null);
+
+  state.reads['/api/runs'] = [summary(run)];
+  state.write = () => ({ result: JSON.stringify(run) });
   await click('Refresh');
-  await until(loaded);
-  assert.equal(request().value, 'request one');
-  await select('Previous run', '9');
-  await until(() => find('a[href="#/workflows/runs/9"]'));
-  assert.equal(field('New requirements').value, '');
-  await change(field('New requirements'), 'replace requirements');
-  assert.equal(button('Start revision').disabled, false);
-  await select('Workflow', 'beta');
-  state.reads['/api/runs/9'] = { ...previous, stages: reviewRun(9).run.stages };
-  assert.equal(request().value, '');
-  await change(request(), 'request two');
-  const started = { ...run, id: 10, name: 'beta', request: 'request two' };
-  state.write = () => ({ result: JSON.stringify(started) });
-  await click('Start run');
-  assert.equal(request().value, '');
-  assert.equal(unload(), true);
-  await click('alpha · Run #9');
-  await until(() => document.body.textContent.includes('must finish'));
-  assert.equal(field('New requirements').value, 'replace requirements');
-  assert.equal(button('Start revision').disabled, true);
-  state.reads['/api/runs/9'] = previous;
-  await click('Refresh');
-  await until(() => button('Start revision')?.disabled === false);
-  state.write = () => ({
-    result: JSON.stringify({
-      ...previous,
-      id: 11,
-      previous_run: 9,
-      request: 'replace requirements',
-    }),
-  });
-  await click('Start revision');
-  await until(loaded);
-  assert.equal(request().value, 'request one');
-  assert.equal(unload(), true);
-  state.write = () => ({
-    result: JSON.stringify({ ...run, id: 12, mode: 'plan', request: 'request one' }),
-  });
-  await click('Start run');
-  assert.deepEqual(
-    state.calls.filter(([method]) => method === 'POST').map(([, path, body]) => [path, body]),
-    [
-      ['/api/tools/workflow_start', { name: 'beta', mode: 'full', request: 'request two' }],
-      [
-        '/api/tools/workflow_start',
-        { name: 'alpha', mode: 'plan', previous_run: 9, request: 'replace requirements' },
-      ],
-      ['/api/tools/workflow_start', { name: 'alpha', mode: 'plan', request: 'request one' }],
-    ],
-  );
-  assert.equal(unload(), false);
+  await until(() => button('View status')?.disabled === false);
+  assert.doesNotMatch(document.body.textContent, /Ask your agent/);
+  await select('Run', run.id);
+  await click('View status');
+  assert.match(document.body.textContent, /Open run #7 · alpha/);
+  assert.deepEqual(state.calls, [
+    ['GET', '/api/runs', null],
+    ['GET', '/api/runs', null],
+    ['POST', '/api/tools/workflow_status', { run: run.id }],
+  ]);
 });
 
 test('an incomplete task guards navigation until reverted or explicitly discarded', async (t) => {

@@ -83,7 +83,8 @@ test('an empty run history leads back to workflow selection without loading a de
   await renderComponent(t, Studio)({ views: ['run'] });
   await until(() => document.body.textContent.includes('No runs yet'));
   const link = document.querySelector('a[href="#/workflows"]');
-  assert.equal(link.textContent, 'Choose a workflow');
+  assert.equal(link.textContent, 'Browse workflows');
+  assert.match(document.body.textContent, /Ask your agent to run a workflow/);
   assert.deepEqual(calls, [list]);
 });
 

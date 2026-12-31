@@ -3,7 +3,10 @@ use crate::references::{self, Anchor, Location, Status};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use hash::Sha256;
-use ontology::{Concept, Graph};
+use ontology::{
+    Concept, Graph,
+    flow::{Flow, Node},
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
@@ -18,7 +21,7 @@ pub enum Target {
     Concept(String),
     /// A specific relationship ID, never a projected edge.
     Assertion(String),
-    /// One use of a relationship in a flow.
+    /// One visit to a named entity in a flow.
     Step {
         /// Flow name.
         flow: String,
@@ -27,18 +30,31 @@ pub enum Target {
     },
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Owner<'a> {
+    Graph(&'a Graph, &'a BTreeMap<String, Concept>),
+    Flow(&'a str, &'a Flow),
+}
+
 impl Target {
-    // A named step can be reused for a different operation in a later design.
-    pub(super) fn operation<'a>(&self, graph: &'a Graph) -> Option<&'a str> {
-        let Self::Step { flow, step } = self else { return None };
-        Some(&graph.flows.get(flow)?.definition.steps.get(step)?.assertion)
+    pub(super) fn node<'a>(&self, owner: Owner<'a>) -> Option<&'a Node> {
+        let (Self::Step { flow, step }, Owner::Flow(name, definition)) = (self, owner) else {
+            return None;
+        };
+        if flow != name {
+            return None;
+        }
+        Some(&definition.steps.get(step)?.node)
     }
 
-    pub(super) fn exists(&self, graph: &Graph, terms: &BTreeMap<String, Concept>) -> bool {
-        match self {
-            Self::Concept(term) => terms.contains_key(term),
-            Self::Assertion(claim) => graph.assertions.contains_key(claim),
-            Self::Step { .. } => self.operation(graph).is_some(),
+    pub(super) fn exists(&self, owner: Owner<'_>) -> bool {
+        match (self, owner) {
+            (Self::Concept(term), Owner::Graph(_, terms)) => terms.contains_key(term),
+            (Self::Assertion(claim), Owner::Graph(graph, _)) => {
+                graph.assertions.contains_key(claim)
+            }
+            (Self::Step { .. }, _) => self.node(owner).is_some(),
+            _ => false,
         }
     }
 }
@@ -49,7 +65,7 @@ impl Target {
 pub struct Attachment {
     /// Select exactly one concept, assertion or step.
     pub target: Target,
-    /// File with an optional named declaration.
+    /// File, named declaration or inclusive range, such as a SQL statement.
     pub location: Location,
 }
 
@@ -61,36 +77,31 @@ pub(super) struct Link {
 }
 
 impl Link {
-    fn id(&self, graph: &Graph) -> Result<String> {
-        let a = &self.anchor;
-        let position = a.line.filter(|_| a.repeated);
+    fn id(&self, owner: Owner<'_>) -> Result<String> {
+        let a = &self.anchor.location;
+        let position = a.line.filter(|_| self.anchor.repeated);
         let key = serde_json::to_vec(&(
             &self.target,
-            self.target.operation(graph),
+            self.target.node(owner),
             &a.path,
             &a.declaration,
-            &a.signature,
+            &self.anchor.signature,
             position,
         ))?;
         Ok(Sha256::of(&key).to_string())
     }
 
-    pub(super) fn validate(
-        &self,
-        id: &str,
-        graph: &Graph,
-        terms: &BTreeMap<String, Concept>,
-    ) -> Result<()> {
+    pub(super) fn validate(&self, id: &str, owner: Owner<'_>) -> Result<()> {
         ensure!(
-            self.target.exists(graph, terms),
+            self.target.exists(owner),
             Error::invalid_argument(format!(
                 "reference {id} needs an existing concept, assertion or step. Detach it before removing its target"
             ))
         );
         ensure!(
-            self.id(graph)? == id,
+            self.id(owner)? == id,
             Error::invalid_argument(format!(
-                "reference {id} no longer matches its target. Detach it before changing the step's assertion, then review the code and link it again"
+                "reference {id} no longer matches its target. Detach it before changing the step's node, then review the code and link it again"
             ))
         );
         Ok(())
@@ -111,8 +122,22 @@ pub struct CodeReference {
 }
 
 impl CodeReference {
+    pub(super) fn verify(root: &Path, links: BTreeMap<String, Link>) -> Result<()> {
+        for link in Self::inspect(root, links)? {
+            ensure!(
+                link.status.state == references::State::Current,
+                Error::failed_precondition(format!(
+                    "review reference {} to {}",
+                    link.id, link.anchor.location.path
+                ))
+            );
+        }
+        Ok(())
+    }
+
     pub(super) fn matches(&self, name: &str) -> bool {
         self.anchor
+            .location
             .declaration
             .as_ref()
             .is_some_and(|d| d == name || d.strip_suffix(name).is_some_and(|s| s.ends_with('.')))
@@ -138,9 +163,11 @@ impl CodeReference {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LinkEdit {
-    /// Working graph name. Defaults to main.
+    /// Name of the graph for a concept or assertion. Omit for a step.
     pub graph: Option<String>,
-    /// Exact revision returned by the last graph read.
+    /// Name of the flow for a step. Omit for a graph.
+    pub flow: Option<String>,
+    /// Exact revision returned by the last graph or flow read.
     pub revision: String,
     /// Attach files or declarations. Repeat a reviewed location to refresh its fingerprint.
     #[serde(default)]
@@ -154,7 +181,7 @@ impl LinkEdit {
     pub(super) fn apply(
         self,
         root: &Path,
-        graph: &Graph,
+        owner: Owner<'_>,
         links: &mut BTreeMap<String, Link>,
     ) -> Result<Vec<String>> {
         ensure!(
@@ -166,12 +193,13 @@ impl LinkEdit {
                 .remove(&id)
                 .with_context(|| Error::not_found(format!("unknown reference {id}")))?;
         }
+        let anchors = references::resolve_all(root, self.add.iter().map(|item| &item.location))?;
         self.add
             .into_iter()
-            .map(|addition| {
-                let anchor = references::resolve(root, &addition.location)?;
+            .zip(anchors)
+            .map(|(addition, anchor)| {
                 let link = Link { anchor, target: addition.target };
-                let id = link.id(graph)?;
+                let id = link.id(owner)?;
                 links.insert(id.clone(), link);
                 Ok(id)
             })

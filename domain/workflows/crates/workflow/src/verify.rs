@@ -10,6 +10,7 @@ pub(crate) use resources::apply;
 
 use crate::{
     Artifact, Assignment, Check, Group, Kind, Output, Project, Run, StageState, Task,
+    brief::Inputs,
     cleanup::CheckoutLease,
     run::{Evidence, Frozen},
 };
@@ -117,11 +118,13 @@ impl<'a> Attempt<'a> {
                         resources::documents(self.dir()?, self.frozen, &self.git, baseline, value)?;
                     declared.extend(reviewed);
                 }
-                let edits_graph = output.verify.contains(&Check::Knowledge);
-                if edits_graph || output.verify.contains(&Check::KnowledgeReview) {
-                    let path = resources::graph(self.dir()?, value)?;
-                    if edits_graph {
-                        declared.insert(path);
+                let edits_design = output.verify.contains(&Check::Knowledge);
+                if edits_design || output.verify.contains(&Check::KnowledgeReview) {
+                    let mut proof = value.clone();
+                    graph_input(self, name, &mut proof)?;
+                    let paths = resources::graph(self.dir()?, &proof)?;
+                    if edits_design {
+                        declared.extend(paths);
                     }
                 }
                 Ok("data")
@@ -200,6 +203,9 @@ impl<'a> Attempt<'a> {
             Error::failed_precondition("private runtime data cannot be published")
         );
         let dir = self.dir()?;
+        for path in changed {
+            resources::verify_definition(dir, path)?;
+        }
         if changed.iter().any(|p| p == ".stopslop/.gitignore") {
             let path = dir.join(".stopslop/.gitignore");
             ensure!(
@@ -227,6 +233,38 @@ impl<'a> Attempt<'a> {
         }
         Ok(passed)
     }
+}
+
+// Each handoff carries forward the evidence the next stage must preserve.
+fn graph_input(attempt: &Attempt<'_>, output: &str, proof: &mut Value) -> Result<()> {
+    if attempt.run.header.name != "knowledge" {
+        return Ok(());
+    }
+    let previous = match (attempt.stage.name.as_str(), output) {
+        ("claims", "graph") => None,
+        ("flows", "behavior") => Some(("claims.graph.change/claims.graph", "overview")),
+        ("review", "review") => Some(("flows.behavior.change/flows.behavior", "outcomes")),
+        _ => return Ok(()),
+    };
+    resources::model(&attempt.project.root, attempt.run, attempt.dir()?, proof)?;
+    if let Some(from) = previous {
+        inherit(attempt, from, proof)?;
+    }
+    Ok(())
+}
+
+fn inherit(attempt: &Attempt<'_>, (key, field): (&str, &str), proof: &mut Value) -> Result<()> {
+    let inputs = Inputs::collect(attempt.run, attempt.frozen, attempt.stage, attempt.item)?;
+    let Some(input) = inputs.artifacts.get(key) else {
+        // A project override may omit this handoff.
+        return Ok(());
+    };
+    let mut report = input.read_json(&attempt.project.root)?;
+    resources::graph_baseline(&attempt.git, &attempt.stage.baseline, proof, &report)?;
+    if let Some(evidence) = report.get_mut(field) {
+        proof[field] = evidence.take();
+    }
+    Ok(())
 }
 
 /// Evidence for one task, bounded by the previous accepted snapshot in this group.
@@ -320,9 +358,11 @@ impl<'a> Delivery<'a> {
                     group.name
                 ))
             );
+            let design = [knowledge::FOLDER, knowledge::ONTOLOGIES, knowledge::FLOWS]
+                .iter()
+                .any(|folder| Path::new(path).starts_with(folder));
             ensure!(
-                self.declared.contains(path)
-                    || (patch && !Path::new(path).starts_with(knowledge::FOLDER)),
+                self.declared.contains(path) || (patch && !design),
                 Error::failed_precondition(format!(
                     "undeclared change to {path}. Submit the corresponding output or revert it"
                 ))

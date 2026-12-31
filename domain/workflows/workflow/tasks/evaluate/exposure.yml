@@ -20,11 +20,11 @@ example: |-
 outputs:
   capabilities:
     type: data
-    description: Module counts ranked by private share, helper classifications and independent calls that justify exposing a capability.
+    description: Classify each qualified helper. For each proposed capability, show a call and its failure in one example.
     schema:
       type: object
       additionalProperties: false
-      required: [modules, helpers, capabilities]
+      required: [modules, helpers]
       properties:
         modules:
           type: array
@@ -51,9 +51,8 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [operation, helpers, call, failure]
+            required: [operation, helpers, example]
             properties:
               operation: {type: string, minLength: 1}
               helpers: {type: array, items: {type: string, minLength: 1}}
-              call: {type: string, minLength: 1}
-              failure: {type: string, minLength: 1}
+              example: {type: string, pattern: '\S'}

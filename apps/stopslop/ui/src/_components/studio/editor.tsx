@@ -18,7 +18,6 @@ import {
   type Stage,
   validId,
 } from './model';
-import { RunRequest } from './revise';
 import { Sequence } from './sequence';
 import * as S from './styles';
 import { taskIssue } from './task';
@@ -31,7 +30,6 @@ type Props = {
   group: string;
   save: (value: Document) => void;
   remove: () => void;
-  start: (id: number) => void;
   dirty: (changed: boolean) => void;
 };
 
@@ -89,9 +87,10 @@ function heading(original: Document) {
   return 'stages' in original ? readableName(original.id) : original.id;
 }
 
-function Header({ props, draft, issue }: { props: Props; draft: Draft; issue: string }) {
-  const { original, catalog, kind, remove } = props;
-  const { changed, reset, document } = draft;
+type HeaderProps = { props: Props; draft: Draft; issue: string };
+
+function Header({ props, draft, issue }: HeaderProps) {
+  const { original, catalog, kind } = props;
   const hint = useId();
   const origin = original && originOf(catalog, kind, original.id);
   return (
@@ -100,18 +99,14 @@ function Header({ props, draft, issue }: { props: Props; draft: Draft; issue: st
         <S.Actions>
           <h2 title={original?.id}>{original ? heading(original) : 'New ' + kind}</h2>
           {original && isTask(original) && <S.Counts>{original.id}</S.Counts>}
-          {'stages' in document && (
+          {'stages' in draft.value && (
             <>
               {origin && <S.Origin title={explanation[origin]}>{originLabel[origin]}</S.Origin>}
-              <WorkflowSize stages={document.stages} />
+              <WorkflowSize stages={draft.value.stages} />
             </>
           )}
         </S.Actions>
-        <S.Actions>
-          <OriginActions {...{ origin, draft, remove, kind }} />
-          {changed && <Button onClick={reset}>Discard edits</Button>}
-          <PrimaryAction {...{ props, draft, issue, hint, origin }} />
-        </S.Actions>
+        <DraftActions {...{ props, draft, issue, origin, hint }} />
       </S.Bar>
       {origin && kind !== 'workflow' && (
         <S.Hint>
@@ -125,34 +120,33 @@ function Header({ props, draft, issue }: { props: Props; draft: Draft; issue: st
   );
 }
 
-function PrimaryAction({
+function DraftActions({
   props,
   draft,
   issue,
-  hint,
   origin,
-}: {
-  props: Props;
-  draft: Draft;
-  issue: string;
-  hint: string;
-  origin?: keyof typeof originLabel;
-}) {
-  const { kind, save, original, start } = props;
-  const { changed, document } = draft;
-  if (original && kind === 'workflow' && !changed && !issue)
-    return <RunRequest name={original.id} select={start} />;
+  hint,
+}: HeaderProps & { origin?: keyof typeof originLabel; hint: string }) {
+  const { kind, original, remove, save } = props;
+  const { changed, reset, document } = draft;
+  const showSave = kind !== 'workflow' || !original || changed || !!issue;
   return (
-    <Button
-      variant="contained"
-      aria-describedby={issue ? hint : undefined}
-      disabled={!changed || !!issue}
-      onClick={() => {
-        save(document);
-      }}
-    >
-      {origin === 'builtin' ? 'Save override' : 'Save ' + kind}
-    </Button>
+    <S.Actions>
+      <OriginActions {...{ origin, draft, remove, kind }} />
+      {changed && <Button onClick={reset}>Discard edits</Button>}
+      {showSave && (
+        <Button
+          variant="contained"
+          aria-describedby={issue ? hint : undefined}
+          disabled={!changed || !!issue}
+          onClick={() => {
+            save(document);
+          }}
+        >
+          {origin === 'builtin' ? 'Save override' : 'Save ' + kind}
+        </Button>
+      )}
+    </S.Actions>
   );
 }
 

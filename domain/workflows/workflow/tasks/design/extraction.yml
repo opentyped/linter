@@ -7,9 +7,9 @@ instructions: |-
      For package reviews copy the ledger group into `concept`, for example `std/io`. Cite each candidate once in `evidence`, including deferrals. In a full review use decimal note IDs as strings. In a plan use exact ledger spans including any labels. Return no groups only when the ledger has no candidates.
   2. Count distinct callers and independent needs. Compare success, failures, limits and side effects on the same examples. Try the standard library, existing packages and mature libraries first.
   3. Choose reuse, extend, extract or defer. A new package needs independent demand or a cohesive family with a stable contract. Weigh imports, maintenance and migration against duplication removed. Defer a lone speculative helper.
-  4. Sketch the smallest public call, destination path, exclusions and allowed dependency direction. Order caller moves, duplicate removal and behavior checks for a separate refactor. Change no code.
+  4. For each active proposal, sketch the smallest public call, destination path, exclusions and allowed dependency direction. Order caller moves, duplicate removal and behavior checks for a separate refactor. Change no code.
 done: |-
-  - **Deliverable** A ranked decision per group with evidence IDs or plan ranges, distinct consumers, destination, example call, exclusions, costs and next step.
+  - **Deliverable** Rank one row per group with evidence, consumers, decision, cost and next step. Include the destination and example for each move or reuse, and any exclusions.
   - **Check** Every candidate has one disposition. The proposed owner imports no product policy. Each deferred group names the evidence that would reopen it.
 example: |-
   - **Input** `domain/orders/quote.rs` and `domain/invoices/load.rs` independently read bounded files. Only Orders computes carrier weight.
@@ -18,7 +18,7 @@ example: |-
 outputs:
   proposals:
     type: data
-    description: Ranked reuse or deferral decisions for related operations, citing note IDs or ranges and the next safe step.
+    description: One row per group with evidence. Give a destination and call unless deferred.
     schema:
       type: object
       additionalProperties: false
@@ -29,10 +29,11 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [concept, evidence, consumers, decision, destinations, examples, exclusions, cost, next]
+            required: [concept, evidence, consumers, decision, cost, next]
             if:
               properties: {decision: {enum: [reuse, extend, extract]}}
             then:
+              required: [destinations, examples]
               properties:
                 consumers: {minItems: 1}
                 destinations: {minItems: 1}

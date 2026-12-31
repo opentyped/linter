@@ -1,63 +1,71 @@
-title: Record claims and design questions
-description: Reconcile the blind model with exact source evidence and the existing graph in the assigned worktree.
-when: The Goal supports a relationship and the independent sketches are sealed.
-skills: [representation/knowledge, process/asking]
+title: Apply the ontology and add claims
+description: Use the chosen ontology to connect named entities in one graph. Cite the evidence for each relationship.
+when: Coverage has chosen the model and identified gaps. The Goal supports a relationship.
+skills: [representation/overview, representation/knowledge, representation/ontology, process/asking]
 instructions: |-
-  1. Read the current Goal and named Stopslop documents. Open the working graph named
-     in the request, or `main` if unspecified. Inspect nearby concepts.
-     Compare the sketches with existing assertions, open questions, proposals and conflicts.
-     Reuse equivalent terms. Recheck stale quotes and links against their current sources.
+  1. Check the Goal, supporting documents and the graph chosen in coverage.
+     Block if the Goal is missing, supports no claim or leaves a material choice
+     open. Use the exact `graph` and `ontology` names. Reuse the tested ontology
+     or define it independently using `choices`. Save a new definition at
+     revision `new`. Before revising a vocabulary, check every graph using it
+     and any flows visiting affected nodes. Use the ontology's own current
+     revision. Read back the definition.
+     Check the graph's purpose and ontology. If the agreed graph is new, create
+     it with its name, purpose and ontology. Keep its returned name and revision.
+     Stop if the agreed model no longer fits.
+  2. Follow the gaps in priority order. Compare both models with existing assertions,
+     open questions, proposals and conflicts. Start from a real existing entity or,
+     in an empty graph, one sourced claim. Reuse entity names and relationship IDs.
+     Never copy a node for another role, label or layout. Recheck stale quotes and links.
      For a changed passage, replace its exact evidence index at the revision you read.
-     Recheck existing procedures affected by the document edit and cite the current order.
+     Check existing flows that reference affected nodes. Block on a missing
+     node or stale procedure source before handing off to the flow author.
      A second citation adds evidence and leaves the original intact. Block if a repair
      needs an owner decision.
-  2. For each sourced claim copy a contiguous quote from the document body with its conditions.
+  3. Explain how the Markdown document supports each claim. Copy a contiguous
+     passage from its body with the relevant conditions.
      Use the document ID (`goal` by default) and supply a zero-based UTF-8 start byte for a
-     repeated quote. Verify the match in the saved document. Block and ask the owner if the
-     Goal is missing, supports no claim or a material requirement is unsettled. Never cite
-     the brief or chat.
-  3. Check direction, participants, polarity and mode. Choose only returned WordNet IDs for
-     each subject and object (n) and predicate (v), or abstain. Keep rules with the claim.
+     repeated quote. Verify the match in the saved document. Never cite the brief or chat.
+  4. Check direction, roles, polarity and mode. Use only matching WordNet IDs
+     for nouns and verbs, or abstain. Match both endpoints by name and sense.
+     Check the exact source type → verb → target type. Record entity values in
+     `properties` and relationship values in `triple.roles`. Check both against
+     the declared types, required fields and choices. Keep rules with the claim.
      Map required, permitted and prohibited to require, allow and forbid. Preserve units,
      exceptions and timing. Test actual completion of a prerequisite before the named action.
-  4. Show competing interpretations with a case where they differ. Ask the owner whether to
+  5. Show competing interpretations with a case where they differ. Ask the owner whether to
      reject, replace or keep both for distinct scopes. Leave undecided alternatives pending.
      For co-design, offer a small related refinement and explain its consequence. Save a draft
      only as a positive descriptive proposal with a rationale in the same graph, without
      evidence or a rule. Merge nonblocking questions with those still open.
-  5. Apply only supported differences in the worktree. Check affected flows and references
-     before changing an identity. Read back the revision, active IDs and exact evidence.
-     Include the working graph's name in `graph` (optional for `main`).
+  6. Save each connected addition atomically. Put `graph`, `entities` and `claims`
+     together at the top level with the latest graph `revision`.
+     Connect through a shared endpoint. If evidence is missing, ask for it.
+     Never invent a link or save an isolated entity.
+     Read back the whole graph. Reach every entity from one starting point.
+     Retest every case affected by a change. Record open questions.
+  7. Select a short `overview` of existing, sourced relationship IDs in reading order.
+     Start with user capabilities. Include the responsibilities and limits that
+     explain them. Include at least one relationship citing the Goal.
+     Preserve unaffected entries. Keep details in the graph. Reread the
+     overview and follow each link before submitting. If unchanged, avoid a write.
 done: |-
-  - **Deliverable** The resulting or unchanged revision, active assertion IDs including one current Goal claim, sense rationale, owner decisions and outstanding questions.
-  - **Check** Every sourced claim matches its quote. Proposals remain distinct, disputed claims stay out of procedures and unrelated knowledge survives.
+  - **Deliverable** The graph name, resulting graph revision and ordered overview IDs.
+  - **Check** The whole graph is connected. Each claim fits its ontology and keeps its evidence. The overview stands alone and unrelated work survives.
 example: |-
-  - **Input** `.stopslop/documents/goal.md` says “A librarian must approve loans over 14 days before checkout.” The owner wants this rule in the `library` graph.
-  - **Action** Copy the sentence into `source.quote`. Set `triple.mode` to `required` and `senses.predicate` to `00808164-v` for formal authorization. Use `[[{"field":"loan.duration","op":"gt","value":"14","unit":"days"}]]` for `rule.any`.
-  - **Result** The rule requires `loan.approved` to be true before checkout. Return `"graph":"library"`, the saved `revision`, the ID in `assertions` and the sense and reason in `meanings`. Keep the review queue question open.
+  - **Input** `.stopslop/documents/goal.md` says “Checkout software records loans. A librarian must approve loans over 14 days before checkout.”
+  - **Action** Define `lending`. Create `loans` with that ontology and the purpose “Who records and approves a loan?” At its revision save two Actors (`software` and `human`) and one Loan with both sourced claims. Use `checkout software → record → loan` and `librarian → approve → loan`. For approval set `triple.mode` to `required` and `rule.effect` to `require`. Check `loan.approved` before checkout above 14 days.
+  - **Result** Return `graph` set to `loans`, the saved graph `revision` and the recording and approval IDs in `overview`.
 outputs:
   graph:
     type: data
     verify: [knowledge]
-    description: Current revision and active IDs. Explain a sense choice or abstention, omitting sense when unresolved. Include owner decisions and open questions.
+    description: Graph name, saved graph revision and overview IDs in reading order.
     schema:
       type: object
       additionalProperties: false
-      required: [revision, assertions, meanings, decisions, questions]
+      required: [graph, revision, overview]
       properties:
-        graph: {type: string, pattern: '\S', default: main}
+        graph: {type: string, pattern: '\S'}
         revision: {type: string, pattern: '\S'}
-        assertions: {type: array, minItems: 1, uniqueItems: true, items: {type: string, pattern: '\S'}}
-        meanings:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [term, reason]
-            properties:
-              term: {type: string, pattern: '\S'}
-              sense: {type: string, pattern: '^[0-9]{8}-[nv]$'}
-              reason: {type: string, pattern: '\S'}
-        decisions: {type: array, items: {type: string, pattern: '\S'}}
-        questions: {type: array, items: {type: string, pattern: '\S'}}
+        overview: {type: array, minItems: 1, uniqueItems: true, items: {type: string, pattern: '\S'}}

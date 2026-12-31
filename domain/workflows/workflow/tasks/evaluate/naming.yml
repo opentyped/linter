@@ -19,7 +19,7 @@ example: |-
 outputs:
   vocabulary:
     type: data
-    description: Domain definitions and predicted versus observed meanings, with caller evidence for naming decisions.
+    description: Compare each prediction with the observed meaning. Cite a caller in the decision on a mismatch.
     schema:
       type: object
       additionalProperties: false
@@ -31,10 +31,9 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [name, prediction, meaning, callers, decision]
+            required: [name, prediction, meaning, decision]
             properties:
               name: {type: string, minLength: 1}
               prediction: {type: string, minLength: 1}
               meaning: {type: string, minLength: 1}
-              callers: {type: array, items: {type: string, minLength: 1}}
               decision: {type: string, minLength: 1}

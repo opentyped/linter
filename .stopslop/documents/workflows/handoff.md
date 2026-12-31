@@ -7,7 +7,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/integration.rs
 reviewed:
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/integration.rs: f2dfc281247475fe
+  domain/workflows/crates/workflow/src/integration.rs: df94007bbf5375ca
 ---
 # Carry work between stages
 
@@ -17,7 +17,7 @@ The next agent can start from one reviewed result even when several agents worke
 
 ## How
 
-Each group starts from the same snapshot. The coordinator reviews the contributions. With Compare the coordinator selects one alternative. With Combine the coordinator integrates the contributions. An unresolved conflict pauses integration. After a successful choice or integration, the coordinator prepares the handoff. The next stage receives the resulting snapshot and shared outputs.
+Each group starts from the same snapshot. The coordinator reviews the contributions. With Compare the coordinator selects one alternative. With Combine the coordinator integrates the contributions. An unresolved conflict pauses integration. Stopslop checks that the coordinator changed only files from the participating groups. The coordinator summarizes the decision and the next step. The next stage receives the resulting snapshot and shared outputs.
 
 ## Why
 

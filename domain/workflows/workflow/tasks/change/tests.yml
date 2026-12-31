@@ -28,23 +28,21 @@ outputs:
     verify: [scope]
   observations:
     type: data
-    description: Baseline and expected outcomes for each public request, with isolated setup, cleanup and temporary findings.
+    description: One row per request. Describe setup and cleanup together. Mark blocked observations and keep probes separate.
     schema:
       type: object
       additionalProperties: false
-      required: [cases, probes, blocked]
+      required: [cases]
       properties:
         cases:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [request, setup, expected, observed, cleanup]
+            required: [request, isolation, expected, observed]
             properties:
-              request: {type: string, minLength: 1}
-              setup: {type: array, items: {type: string, minLength: 1}}
-              expected: {type: string, minLength: 1}
-              observed: {type: array, items: {type: string, minLength: 1}}
-              cleanup: {type: array, items: {type: string, minLength: 1}}
+              request: {type: string, pattern: '\S'}
+              isolation: {type: string, pattern: '\S'}
+              expected: {type: string, pattern: '\S'}
+              observed: {type: array, items: {type: string, pattern: '\S'}}
         probes: {type: array, items: {type: string, minLength: 1}}
-        blocked: {type: array, items: {type: string, minLength: 1}}

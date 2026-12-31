@@ -6,7 +6,7 @@ instructions: |-
   1. Give a fresh reviewer the obligation and concrete case without the first reviewer's verdict. Check alternate paths, guards, generated origins, documented exceptions and actual runtime behavior.
   2. Reproduce in isolation or prove the effect from resolved source, constraints or a binding rule. Compare expected and actual results. When a design is disputed, name a realistic change that crosses an unrelated boundary. Reject preference alone.
   3. Check across packages for conflicting decisions and absent responsibilities. Merge symptoms only when the cause and remedy match. Distinguish a missing feature from an excluded one. Escalate conflicting requirements.
-  4. Rank confirmed findings by harm and exposure. Give each the narrowest source target, the smallest safe change and a check that distinguishes the fix. Keep unanswered questions separate.
+  4. Rank confirmed findings by harm and exposure. Give each the narrowest source target, the smallest safe change and a check that distinguishes the fix. Give unresolved gaps their own rows. Mark which evidence is missing.
 done: |-
   - **Deliverable** Ranked confirmed problems, disproved suspicions and unresolved gaps. Include the obligation, evidence for and against, trigger, consequence and verification for each.
   - **Check** Account for every suspicion and required outcome. An independent reader can repeat the decisive check. Only confirmed findings qualify for source annotations.
@@ -17,26 +17,21 @@ example: |-
 outputs:
   findings:
     type: data
-    description: Challenges to each suspected cause, ranked by confirmed harm and separated from disproved or unresolved claims.
+    description: Test one claim per row. State the obligation, trigger and consequence together. Cite both sides and the repeatable check. Give repairs for confirmed findings.
     verify: [review]
     schema:
-      type: object
-      additionalProperties: false
-      required: [claims, gaps]
-      properties:
-        claims:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [obligation, trigger, consequence, support, counterevidence, verdict, repairs, verification]
-            properties:
-              obligation: {type: string, minLength: 1}
-              trigger: {type: string, minLength: 1}
-              consequence: {type: string, minLength: 1}
-              support: {type: array, items: {type: string, minLength: 1}}
-              counterevidence: {type: array, items: {type: string, minLength: 1}}
-              verdict: {type: string, enum: [confirmed, disproved, unresolved]}
-              repairs: {type: array, items: {type: string, minLength: 1}}
-              verification: {type: string, minLength: 1}
-        gaps: {type: array, items: {type: string, minLength: 1}}
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [claim, evidence, verdict]
+        if:
+          properties: {verdict: {const: confirmed}}
+        then:
+          required: [repairs]
+          properties: {repairs: {minItems: 1}}
+        properties:
+          claim: {type: string, pattern: '\S'}
+          evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+          verdict: {type: string, enum: [confirmed, disproved, unresolved]}
+          repairs: {type: array, items: {type: string, minLength: 1}}

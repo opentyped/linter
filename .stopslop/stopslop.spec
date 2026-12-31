@@ -199,7 +199,8 @@ deny "*Option::unwrap" "*Result::unwrap" "*Option::expect" "*Result::expect" "st
 layer "stopslop" ".stopslop" {
     describe std "versioned project knowledge, rules and module pins"
     files {
-        only "*.spec" "*.lock" ".gitignore" "kg" "documents" "annotations" "skills" "tasks" "workflows" "templates"
+        only "*.spec" "*.lock" ".gitignore" "ontologies" "kg" "flows" "documents" "annotations" "skills" "tasks" \
+            "workflows" "templates"
     }
 }
 layer "schema" "schema.sql" {
@@ -493,8 +494,8 @@ layer "apps" "apps/*" {
             describe entrypoint "routed screens and their private components"
             uses "api" "navigation" "theme" "components" "store"
             tree {
-                directory "overview" "logs" "design" "flows" "issues" "rules" "layers" "skills" "workflows" "docs" \
-                    "annotations" "tools" {
+                directory "overview" "logs" "ontology" "design" "flows" "issues" "rules" "layers" "skills" "workflows" \
+                    "docs" "annotations" "tools" {
                     file "page.tsx" required=#true
                     any
                 }
@@ -503,12 +504,16 @@ layer "apps" "apps/*" {
                 describe "recent activity and issues needing attention"
                 uses
             }
+            layer "ontology" "ontology" {
+                describe "define the entity types, properties and relationships that graphs can use"
+                uses
+            }
             layer "design" "design" {
-                describe "explore relationships, proposed refinements, source evidence and code links"
+                describe "explore the entities, relationships and evidence in each named graph"
                 uses
             }
             layer "flows" "flows" {
-                describe "trace application procedures and inspect each simulated visit"
+                describe "follow processes through graph nodes and inspect each simulated visit"
                 uses
             }
             layer "logs" "logs" {

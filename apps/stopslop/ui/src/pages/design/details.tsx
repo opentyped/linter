@@ -1,4 +1,3 @@
-import Tree from '@mui/icons-material/AccountTreeOutlined';
 import Arrow from '@mui/icons-material/ArrowForward';
 import Close from '@mui/icons-material/Close';
 import File from '@mui/icons-material/DescriptionOutlined';
@@ -8,10 +7,12 @@ import { Fragment } from 'react';
 import { Link } from 'react-router';
 
 import { Notes } from '@/_components/design/notes';
+import { relationships } from '@/_components/design/relationships';
 import { Section } from '@/_components/design/section';
-import type { Schema } from '@/api/http';
-import { documentLink, flowPath, graphPath } from '@/api/routes';
+import type { KnowledgeEntity, Schema } from '@/api/http';
+import { documentLink, graphPath } from '@/api/routes';
 
+import { Attributes, entityFor, FlowLinks } from './entities';
 import {
   type Claim,
   type DialogChoice,
@@ -21,11 +22,11 @@ import {
   type Row,
   tally,
   tone,
-  uses,
   type View,
   wording,
 } from './model';
 import { ConceptCode, RelatedStatements } from './related';
+import { Table } from './schema/table';
 import { CodeLinks } from './source';
 import { Tag } from './styles';
 
@@ -88,13 +89,13 @@ export function Policy({ rule }: { rule: Schema['Rule'] }) {
   );
 }
 
-export function Evidence({ claim, stale }: { claim: Claim; stale: boolean }) {
+export function Evidence({ claim, stale, view }: { claim: Claim; stale: boolean; view?: View }) {
   if (claim.proposal) {
     return (
       <Section>
         <h3>Proposal rationale</h3>
         <p>{claim.proposal}</p>
-        <small>This suggestion has no source citation and cannot run in a flow.</small>
+        <small>This suggestion has no source citation.</small>
       </Section>
     );
   }
@@ -108,13 +109,10 @@ export function Evidence({ claim, stale }: { claim: Claim; stale: boolean }) {
         <blockquote key={i}>
           <p>{quote}</p>
           <footer>
-            <a href={documentLink(document)}>
+            <a href={documentLink(document)} title={`Byte ${start} · ${revision}`}>
               <File />
-              {document}
+              {view?.document_titles[document] ?? document}
             </a>
-            <small title={revision}>
-              Byte {start} · {revision.slice(0, 7)}
-            </small>
           </footer>
         </blockquote>
       ))}
@@ -158,57 +156,60 @@ function Members({ view, id, row }: Selection & { row: Row }) {
 }
 
 function Terms({ view, id, claim }: Selection & { claim: Claim }) {
-  const { subject, predicate, object, participants, negative } = claim.triple;
+  const { subject, predicate, object, roles, negative } = claim.triple;
+  const [relation] = relationships(view, [[id, claim]]);
+  const verb = relation?.text ?? (negative ? 'not ' + predicate : predicate);
   return (
     <Section>
       <h2 className="sentence">
-        {[subject, predicate, object].map((word, i) => {
+        {[subject, verb, object].map((word, i) => {
           const term = view.terms[id]?.[i];
-          const text = i === 1 && negative ? 'not ' + word : word;
           return (
             <Fragment key={i}>
               {i > 0 && <Arrow />}
               {term && (
                 <Link title={`Explore ${word}`} to={graphPath(view, term)}>
-                  {text}
+                  {word}
                 </Link>
               )}
             </Fragment>
           );
         })}
       </h2>
-      {!!participants?.length && (
-        <dl>
-          {participants.map(({ role, entity }, index) => (
-            <Fragment key={index}>
-              <dt>{role}</dt>
-              <dd>{entity}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      )}
+      {relation?.pairs.map((pair, i) => (
+        <code key={i}>{pair}</code>
+      ))}
+      <Attributes properties={relation?.attributes ?? roles} />
     </Section>
   );
 }
 
 function Concept({
   concept,
+  entity,
   view,
   id,
   reload,
-}: Selection & { concept: Schema['Concept']; reload: () => void }) {
+}: Selection & { concept: Schema['Concept']; entity?: KnowledgeEntity; reload: () => void }) {
   const license = view.projection.vocabulary_license;
-  const { name, gloss, paths, broader } = concept;
+  const { gloss, paths, broader } = concept;
+  const name =
+    Object.keys(view.entity_ids).find((key) => view.entity_ids[key] === id) ?? concept.name;
+  if (view.graph.ontology === 'database' && entity?.type === 'Table') {
+    return <Table {...{ view, entity, id, name, reload }} />;
+  }
   return (
     <>
       <Section>
         <h2>{name}</h2>
+        <Attributes properties={entity?.properties} />
         {broader && <small>Broader meaning of “{broader}”</small>}
         {gloss && <p>{gloss}</p>}
       </Section>
+      {entity && <FlowLinks {...{ view, id }} />}
       <Notes view={view} target={{ concept: id }} reload={reload} />
       <RelatedStatements key={id} view={view} id={id} />
-      <CodeLinks view={view} links={references(view, id)} />
+      <CodeLinks links={references(view, id)} />
       <Section>
         <h3>Ancestry</h3>
         {!paths.length && <small>No word sense selected for this term.</small>}
@@ -238,7 +239,6 @@ function Concept({
 }
 
 function Connections({ view, id }: Selection) {
-  const steps = uses(view, id);
   const gates = view.graph.prerequisites ?? {};
   const actions = Object.keys(gates).filter((key) => gates[key]?.includes(id));
   const links = [
@@ -265,16 +265,6 @@ function Connections({ view, id }: Selection) {
             </Section>
           ),
       )}
-      {!!steps.length && (
-        <Section>
-          <h3>Used in flows</h3>
-          {steps.map(({ flow, step }) => (
-            <Link key={JSON.stringify([flow, step])} to={flowPath(view, flow, step)}>
-              <Tree /> {flow} / {step}
-            </Link>
-          ))}
-        </Section>
-      )}
     </>
   );
 }
@@ -297,23 +287,24 @@ function Statement({ view, id, row, open, claim, reload }: Props & { claim: Clai
           Review competing claim
         </Button>
       )}
-      <Evidence claim={claim} stale={view.stale.includes(id)} />
+      <Evidence claim={claim} stale={view.stale.includes(id)} view={view} />
       {claim.rule && <Policy rule={claim.rule} />}
       <Connections {...{ view, id }} />
-      <CodeLinks view={view} links={references(view, id)} />
+      <CodeLinks links={references(view, id)} />
       <ConceptCode view={view} id={id} />
     </>
   );
 }
 
+function conceptLabel(concept?: Schema['Concept'], entity?: KnowledgeEntity) {
+  return entity?.type ?? (concept?.pos === 'v' ? 'Verb' : 'Noun');
+}
+
 export function Details({ view, id, row, open, reload }: Props) {
   const claim = view.graph.assertions[id];
   const concept = view.concepts[id];
-  const label = claim
-    ? kind(claim, view.graph.prerequisites?.[id])
-    : concept?.pos === 'v'
-      ? 'Verb'
-      : 'Noun';
+  const entity = entityFor(view, id);
+  const label = claim ? kind(claim, view.graph.prerequisites?.[id]) : conceptLabel(concept, entity);
   return (
     <>
       <header>
@@ -332,7 +323,7 @@ export function Details({ view, id, row, open, reload }: Props) {
           <Close fontSize="small" />
         </IconButton>
       </header>
-      {concept && <Concept {...{ concept, view, id, reload }} />}
+      {concept && <Concept {...{ concept, entity, view, id, reload }} />}
       {claim && <Statement {...{ view, id, row, open, claim, reload }} />}
       {!view.version && claim?.proposal && (
         <Section>
@@ -342,7 +333,7 @@ export function Details({ view, id, row, open, reload }: Props) {
               open({ remove: id });
             }}
           >
-            Delete proposal
+            Remove proposal
           </Button>
         </Section>
       )}

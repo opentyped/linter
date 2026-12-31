@@ -15,7 +15,7 @@ import { listRuns } from '@/api/http';
 import { checkTool, rulesTool, showDependencies, toolLabel } from '@/api/tools';
 
 import type { Controls, FormProps } from './model';
-import { RunSelect } from './start';
+import { RunSelect } from './run-select';
 
 const scopes = {
   arch_overview: [

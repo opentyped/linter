@@ -1,6 +1,7 @@
-import type { KnowledgeView as View, Schema } from '@/api/http';
+import { descriptive, roleLabels } from '@/_components/design/relationships';
+import type { KnowledgeView, Schema } from '@/api/http';
 
-export type { View };
+export type View = KnowledgeView;
 
 export type Claim = Schema['Assertion'];
 
@@ -14,11 +15,14 @@ export function graphFile(name: string, version?: string | null) {
   return '.stopslop/kg/' + name + (version ? '/' + version + '.yaml.gz' : '.yaml');
 }
 
-export const descriptive = 'descriptive';
+export const reviewSource = ' · Review source';
 
-export function wording({ triple }: Claim) {
-  const { subject, negative, predicate, object } = triple;
-  return [subject, (negative ? 'not ' : '') + predicate, object].join(' → ');
+export const evidenceWarning = 'Evidence needs review';
+
+export function wording(claim: Claim) {
+  const { subject, negative, predicate, object } = claim.triple;
+  const sentence = [subject, (negative ? 'not ' : '') + predicate, object].join(' → ');
+  return [sentence, ...roleLabels(claim)].join(' · ');
 }
 
 export function kind({ proposal, triple, rule }: Claim, gates?: string[]) {
@@ -46,10 +50,9 @@ export function tally(count: number, noun: string) {
 }
 
 export function uses(view: View, id: string) {
-  return Object.entries(view.graph.flows ?? {}).flatMap(([flow, { definition }]) =>
-    Object.entries(definition.steps)
-      .filter(([, step]) => step.assertion === id)
-      .map(([step]) => ({ flow, step })),
+  if (view.version) return [];
+  return view.flow_links.filter(
+    ({ graph, entity }) => graph === view.graph_name && view.entity_ids[entity] === id,
   );
 }
 
@@ -57,8 +60,7 @@ export function references(view: View, id: string) {
   return view.references.filter(({ target }) => {
     if ('concept' in target) return target.concept === id;
     if ('assertion' in target) return target.assertion === id;
-    const { flow, step } = target.step;
-    return view.graph.flows?.[flow]?.definition.steps[step]?.assertion === id;
+    return false;
   });
 }
 

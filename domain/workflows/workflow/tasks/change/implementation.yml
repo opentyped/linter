@@ -40,7 +40,7 @@ instructions: |-
   5. Remove temporary diagnostics. Retain only deep public scenarios and unit tests explicitly approved by the user. Preserve existing tests.
   6. Replay real inputs against the baseline. Build affected targets and rerun relevant tests, including cases from `change/tests`. Record unexpected differences. Stop on a changed requirement and restart from the revised brief before making further changes. Capture a reproducer for each new defect and keep fixes separate.
 done: |-
-  - **Deliverable** A mapping from the recorded decision to changed files, operations, examples and test results, with separate evidence and scope for new defects.
+  - **Deliverable** Link the decision to file rows, operations, examples and replay results. Scope each new defect separately.
   - **Check** Permission and the independent decision preceded edits. Each extracted part's example passes, the composition covers every original exit and baseline differences are accounted for.
 example: |-
   - **Input** `src/parcel.rs` rejects 20 kg although the tariff includes it. The recorded independent decision separates weight validation from pricing. Permission covers only that split.
@@ -53,11 +53,11 @@ outputs:
     verify: [scope, build, tests]
   replay:
     type: data
-    description: Trace the independent decision to changed operations and files, baseline replays and separately scoped defects.
+    description: Put public examples with their operations and replay differences with test results. Scope new defects separately.
     schema:
       type: object
       additionalProperties: false
-      required: [decision, changes, tests, differences, defects]
+      required: [decision, changes, tests]
       properties:
         decision: {type: string, minLength: 1}
         changes:
@@ -65,11 +65,9 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [path, operations, examples]
+            required: [path, operations]
             properties:
               path: {type: string, minLength: 1}
               operations: {type: array, items: {type: string, minLength: 1}}
-              examples: {type: array, items: {type: string, minLength: 1}}
         tests: {type: array, items: {type: string, minLength: 1}}
-        differences: {type: array, items: {type: string, minLength: 1}}
         defects: {type: array, items: {type: string, minLength: 1}}

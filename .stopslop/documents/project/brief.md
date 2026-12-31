@@ -8,8 +8,8 @@ dependencies:
   - domain/workflows/workflow/tasks/design/interview.yml
 reviewed:
   domain/workflows/workflow/skills/purpose/goal.yml: d751c4010fbf086f
-  domain/workflows/workflow/tasks/describe/requirements.yml: 931da101c221e28e
-  domain/workflows/workflow/tasks/design/interview.yml: 81e5531e9e878622
+  domain/workflows/workflow/tasks/describe/requirements.yml: af143ad016b984c6
+  domain/workflows/workflow/tasks/design/interview.yml: 26cf4a2b03d8d51c
 ---
 # Decide what a request means
 
@@ -23,4 +23,4 @@ The agent reads the Goal. The owner describes a recent problem. The agent states
 
 ## Why
 
-An instruction to remove a wrapper can preserve a feature. An instruction to retire that feature changes the product. The owner needs to spot that difference before design starts.
+An instruction to remove a wrapper can preserve a feature. An instruction to retire that feature changes the product. Give the owner an example of each before design starts.

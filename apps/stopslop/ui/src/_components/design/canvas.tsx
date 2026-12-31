@@ -3,9 +3,18 @@ import Add from '@mui/icons-material/Add';
 import Fit from '@mui/icons-material/FitScreenRounded';
 import Remove from '@mui/icons-material/Remove';
 import { IconButton } from '@mui/material';
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-type Drawing = { width: number; height: number; content: ReactNode };
+import { maxScale, viewport } from './viewport';
+
+type Drawing = { width: number; height: number; content: ReactNode; padding?: number };
 type Props = {
   label: string;
   controls?: ReactNode;
@@ -13,47 +22,92 @@ type Props = {
   children: (width: number, height: number) => Drawing;
 };
 
-export function Canvas({ label, controls, selected, children }: Props) {
+type Viewport = ReturnType<typeof viewport>;
+
+function useDiagram(children: Props['children'], selected?: string) {
   const pane = useRef<HTMLDivElement>(null);
   const [{ width, height }, measure] = useState({ width: 0, height: 0 });
-  const [zoom, setZoom] = useState<number>();
-  const drawing = children(width, height);
-  const fit = Math.min(1.15, width / drawing.width, height / drawing.height);
-  const scale = zoom ?? fit;
+  const layer = useRef<HTMLDivElement>(null);
+  const view = useRef<Viewport | null>(null);
+  const [scale, setScale] = useState(1);
+  const drawing = useMemo(() => children(width, height), [children, width, height]);
+  const fit = Math.min(
+    1.15,
+    width / Math.max(1, drawing.width),
+    Math.max(0, height - 2 * (drawing.padding ?? 0)) / Math.max(1, drawing.height),
+  );
+  const minimum = Math.min(0.1, fit / 2);
 
   useLayoutEffect(() => {
     const node = pane.current;
-    if (!node) return;
+    if (!node || !layer.current) return;
+    const controls = viewport(node, layer.current, setScale);
+    view.current = controls;
     const observer = new ResizeObserver(() => {
       measure({ width: node.clientWidth, height: node.clientHeight });
     });
     observer.observe(node);
     return () => {
       observer.disconnect();
+      controls.detach();
+      view.current = null;
     };
   }, []);
 
   useLayoutEffect(() => {
-    const node = pane.current;
-    if (!node || !zoom) return;
-    const target = node.querySelector('.drawing [aria-current]') ?? node.firstElementChild;
-    if (!target) return;
-    const box = target.getBoundingClientRect();
-    const area = node.getBoundingClientRect();
-    node.scrollLeft += box.left - area.left + (box.width - width) / 2;
-    node.scrollTop += box.top - area.top + (box.height - height) / 2;
-  }, [selected, zoom, width, height]);
+    if (fit) view.current?.resize({ width: drawing.width, height: drawing.height }, minimum, fit);
+  }, [fit, minimum, width, height, drawing.width, drawing.height]);
 
+  useLayoutEffect(() => {
+    view.current?.reveal(pane.current?.querySelector('.drawing [aria-current]') ?? null);
+  }, [selected, width, height]);
+
+  return { pane, layer, view, drawing, scale, minimum };
+}
+
+const panKeys: Record<string, [number, number]> = {
+  ArrowLeft: [80, 0],
+  ArrowRight: [-80, 0],
+  ArrowUp: [0, 80],
+  ArrowDown: [0, -80],
+};
+
+function keyboard(event: KeyboardEvent, view: Viewport | null) {
+  if (!view || event.ctrlKey || event.altKey || event.metaKey) return;
+  const direction = panKeys[event.key];
+  if (direction) view.move(...direction);
+  else if (event.key === '+' || event.key === '=') view.scale(1.25);
+  else if (event.key === '-') view.scale(0.8);
+  else if (event.key === '0') view.fit();
+  else return;
+  event.preventDefault();
+}
+
+export function Canvas({ label, controls, selected, children }: Props) {
+  const { pane, layer, view, drawing, scale, minimum } = useDiagram(children, selected);
   return (
     <Surface aria-label={label}>
-      <div className="pan" ref={pane}>
-        <div style={{ width: drawing.width * scale, height: drawing.height * scale }}>
-          <div
-            className="drawing"
-            style={{ width: drawing.width, height: drawing.height, transform: `scale(${scale})` }}
-          >
-            {drawing.content}
-          </div>
+      <div
+        className="pan"
+        ref={pane}
+        tabIndex={0}
+        role="group"
+        aria-label="Diagram"
+        aria-description="Drag or use arrow keys to pan. Scroll, pinch or press plus and minus to zoom. Press 0 to fit."
+        onFocus={(event) => {
+          if (event.target !== event.currentTarget && event.target.matches(':focus-visible'))
+            view.current?.reveal(event.target);
+        }}
+        onKeyDown={(event) => {
+          keyboard(event, view.current);
+        }}
+      >
+        <div
+          ref={layer}
+          className="drawing"
+          style={{ width: drawing.width, height: drawing.height }}
+        >
+          {drawing.content}
         </div>
       </div>
       <footer>
@@ -61,9 +115,9 @@ export function Canvas({ label, controls, selected, children }: Props) {
         <div role="group" aria-label="Diagram controls">
           <IconButton
             title="Zoom out"
-            disabled={scale <= fit}
+            disabled={scale <= minimum}
             onClick={() => {
-              setZoom(Math.max(fit, scale / 1.25));
+              view.current?.scale(0.8);
             }}
           >
             <Remove />
@@ -71,9 +125,9 @@ export function Canvas({ label, controls, selected, children }: Props) {
           <span>{Math.round(scale * 100)}%</span>
           <IconButton
             title="Zoom in"
-            disabled={scale >= 2}
+            disabled={scale >= maxScale}
             onClick={() => {
-              setZoom(Math.min(2, scale * 1.25));
+              view.current?.scale(1.25);
             }}
           >
             <Add />
@@ -81,7 +135,7 @@ export function Canvas({ label, controls, selected, children }: Props) {
           <IconButton
             title="Fit to view"
             onClick={() => {
-              setZoom(undefined);
+              view.current?.fit();
             }}
           >
             <Fit />
@@ -106,33 +160,37 @@ const Surface = styled.section`
     )
     center / 18px 18px;
   .pan {
-    display: flex;
-    overflow: auto;
-    scrollbar-width: thin;
-    overscroll-behavior: contain;
-  }
-  .pan > div {
     position: relative;
-    margin: auto;
-    flex: none;
     overflow: clip;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+    &:active,
+    &:active * {
+      cursor: grabbing;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: -2px;
+    }
   }
   .drawing {
     position: absolute;
     transform-origin: top left;
   }
   footer,
-  footer > * {
+  footer > :not(select) {
     display: flex;
     align-items: center;
     gap: 5px;
   }
   footer {
+    flex-wrap: wrap;
     padding: 3px 10px 9px;
     color: var(--soft);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    > * {
+    > :not(select) {
       min-width: 0;
       background: var(--surface);
       border: 1px solid var(--line);
@@ -164,7 +222,12 @@ const Surface = styled.section`
       min-width: 0;
     }
     select {
-      max-width: min(45%, 220px);
+      max-width: min(60%, 320px);
+      text-overflow: ellipsis;
+    }
+    a {
+      color: var(--accent);
+      white-space: nowrap;
     }
     input,
     select {

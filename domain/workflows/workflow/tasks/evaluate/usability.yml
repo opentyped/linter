@@ -12,7 +12,7 @@ instructions: |-
   Follow deep links. Check Back, focus, selection, drafts and cancel. Repeat changed journeys
   with a fresh reviewer. Separate observed results from guesses and missing checks.
 done: |-
-  - **Deliverable** Browser evidence by job and viewport with the observed path, first wrong turn, consequence, owner and retest result.
+  - **Deliverable** Give a row per job and viewport. Include the observed steps, evidence and result. Add a failure only for a wrong turn or broken promise.
   - **Check** Each priority job has a verified outcome or a reproducible failure. A passing result requires every primary action to remain reachable without clipping or losing work.
 example: |-
   - **Input** `ui/orders/detail.tsx` shows order 42. A reviewer needs to cancel a refund and return to overdue orders.
@@ -21,34 +21,23 @@ example: |-
 outputs:
   journeys:
     type: data
-    description: Browser evidence for each job and viewport, including first wrong turns, user consequences, owners and retest outcomes.
+    description: Trace each job by viewport with evidence and result. For failures include the wrong turn, consequence, owner and retest.
     schema:
-      type: object
-      additionalProperties: false
-      required: [journeys, failures]
-      properties:
-        journeys:
-          type: array
-          items:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [job, viewport, observed]
+        properties:
+          job: {type: string, pattern: '\S'}
+          viewport: {type: string, pattern: '\S'}
+          observed: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+          failure:
             type: object
             additionalProperties: false
-            required: [job, viewport, steps, evidence, outcome]
+            required: [turn, consequence, owner, retest]
             properties:
-              job: {type: string, minLength: 1}
-              viewport: {type: string, minLength: 1}
-              steps: {type: array, items: {type: string, minLength: 1}}
-              evidence: {type: array, items: {type: string, minLength: 1}}
-              outcome: {type: string, minLength: 1}
-        failures:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [job, viewport, turn, consequence, owner, retest]
-            properties:
-              job: {type: string, minLength: 1}
-              viewport: {type: string, minLength: 1}
-              turn: {type: string, minLength: 1}
-              consequence: {type: string, minLength: 1}
-              owner: {type: string, minLength: 1}
-              retest: {type: string, minLength: 1}
+              turn: {type: string, pattern: '\S'}
+              consequence: {type: string, pattern: '\S'}
+              owner: {type: string, pattern: '\S'}
+              retest: {type: string, pattern: '\S'}

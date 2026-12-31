@@ -43,7 +43,9 @@ function bullets(text: string, labels: readonly string[]) {
     .map((line) => trimWhitespaceEnd(line).replace(/^ {1,3}/u, ''))
     .filter(Boolean);
   if (
-    lines.length === labels.length &&
+    lines
+      .slice(labels.length)
+      .every((line) => labels === exampleLabels && line.startsWith('|') && line.endsWith('|')) &&
     labels.every((label, i) => lines[i]?.startsWith(label + ' '))
   )
     return lines;

@@ -164,25 +164,7 @@ fn published_openapi_matches_the_cli_and_server() -> Result<()> {
     ensure!(export.status.success(), "{}", String::from_utf8_lossy(&export.stderr));
     let document = api.send("GET", "/openapi.json", &Value::Null, 200)?;
     assert_eq!(document, serde_json::from_slice::<Value>(&export.stdout)?);
-    let statuses = document["x-error-statuses"].as_object().context("missing error status map")?;
-    let kinds: Vec<error::Kind> =
-        serde_json::from_value(document["components"]["schemas"]["Kind"]["enum"].clone())?;
-    assert_eq!(statuses.len(), kinds.len());
-    for kind in kinds {
-        assert_eq!(statuses[kind.as_str()], kind.http_status());
-    }
-    for (request, field) in [("Apply", "snapshot"), ("Approve", "digest"), ("Submit", "position")] {
-        assert!(
-            document["components"]["schemas"][request]["required"]
-                .as_array()
-                .context("missing required fields")?
-                .iter()
-                .any(|name| name == field)
-        );
-    }
-    let schema = &document["components"]["schemas"]["Error"];
-    assert!(schema["properties"]["reason"].is_object());
-    assert!(schema["properties"].get("source").is_none());
+    check_schemas(&document)?;
     let routes = [
         ("get", "/openapi.json", "getOpenApi"),
         ("get", "/map.json", "getMap"),
@@ -197,7 +179,10 @@ fn published_openapi_matches_the_cli_and_server() -> Result<()> {
         ("get", "/api/knowledge", "getKnowledge"),
         ("post", "/api/knowledge", "manageGraph"),
         ("post", "/api/knowledge/notes", "saveDesignNote"),
+        ("post", "/api/knowledge/ontologies", "saveOntology"),
         ("patch", "/api/knowledge", "updateKnowledge"),
+        ("get", "/api/flows", "getFlows"),
+        ("post", "/api/flows", "saveFlow"),
         ("post", "/api/flows/{name}/runs", "runFlow"),
         ("get", "/api/docs", "listDocs"),
         ("get", "/api/docs/{id}", "getDoc"),
@@ -259,6 +244,29 @@ fn published_openapi_matches_the_cli_and_server() -> Result<()> {
     Ok(())
 }
 
+fn check_schemas(document: &Value) -> Result<()> {
+    let statuses = document["x-error-statuses"].as_object().context("missing error status map")?;
+    let kinds: Vec<error::Kind> =
+        serde_json::from_value(document["components"]["schemas"]["Kind"]["enum"].clone())?;
+    assert_eq!(statuses.len(), kinds.len());
+    for kind in kinds {
+        assert_eq!(statuses[kind.as_str()], kind.http_status());
+    }
+    for (request, field) in [("Apply", "snapshot"), ("Approve", "digest"), ("Submit", "position")] {
+        assert!(
+            document["components"]["schemas"][request]["required"]
+                .as_array()
+                .context("missing required fields")?
+                .iter()
+                .any(|name| name == field)
+        );
+    }
+    let schema = &document["components"]["schemas"]["Error"];
+    assert!(schema["properties"]["reason"].is_object());
+    assert!(schema["properties"].get("source").is_none());
+    Ok(())
+}
+
 fn invalid_field(error: &Value, name: &str) {
     assert_eq!(error["kind"], "invalid_argument");
     let field = &error["details"]["fields"][0];
@@ -307,8 +315,85 @@ fn ui_and_cli_share_the_workflow() -> Result<()> {
     put_catalog(&api)?;
     catalog(&api, root)?;
     docs(&api, root)?;
+    checkout(&api)?;
     contracts(&api)?;
     selections(&api, root)
+}
+
+fn checkout(api: &Api<'_>) -> Result<()> {
+    let mut vocabulary = json!({"ontology":"circulation","revision":"new","definition":{
+        "description":"Who borrows each book?",
+        "construction":"Connect readers to books they borrow.",
+        "types":{"Person":{"description":"A library member"},"Book":{"description":"A copy"}},
+        "relations":[{"from":"Person","verb":"borrow","to":"Book"}]
+    }});
+    let saved = api.ask("POST", "knowledge/ontologies", &vocabulary, 200)?;
+    let schema = tool(api, "ontology_read", &json!({"ontology":"circulation"}))?;
+    assert_eq!(schema["revision"], saved["revision"]);
+    assert_eq!(schema["graphs"], json!([]));
+    let create = json!({"action":"create","name":"loans","ontology":"circulation",
+        "purpose":"Track borrowed copies"});
+    let graph = api.ask("POST", "knowledge", &create, 200)?;
+    let quote = "The reader borrows the book at checkout.";
+    let doc = json!({"id":"checkout","template":"process","files":[],
+        "body":format!("# Checkout\n\n## Steps\n{quote}\n\n## Checks\nConfirm the loan.")});
+    api.ask("PUT", "docs/checkout", &doc, 200)?;
+    let source = json!({"document":"checkout","quote":quote});
+    let edit = json!({"graph":"loans","revision":graph["revision"],
+        "entities":{"Reader":{"type":"Person"},"Copy":{"type":"Book"}},
+        "claims":[{"triple":{"subject":"Reader","predicate":"borrow","object":"Copy"},
+            "source":source}]});
+    let receipt = api.ask("PATCH", "knowledge", &edit, 200)?;
+    vocabulary["revision"].clone_from(&schema["revision"]);
+    vocabulary["definition"]["relations"][0]["verb"] = json!("return");
+    let incompatible = api.ask("POST", "knowledge/ontologies", &vocabulary, 400)?;
+    assert_eq!(incompatible["reason"], "invalid_design");
+    vocabulary["definition"]["relations"][0]["verb"] = json!("borrow");
+    vocabulary["definition"]["types"]["Book"]["description"] = json!("One physical copy");
+    let revised = tool(api, "ontology_save", &vocabulary)?;
+    assert_ne!(revised["revision"], schema["revision"]);
+    checkout_flow(api, &source)?;
+    let view = api.ask("GET", "knowledge?graph=loans", &Value::Null, 200)?;
+    assert_eq!(view["ontology_revisions"]["circulation"], revised["revision"]);
+    assert_eq!(view["revision"], receipt["revision"]);
+    assert_eq!(view["graphs"], tool(api, "knowledge_graphs", &json!({}))?["graphs"]);
+    assert_eq!(view["graph"]["ontology"], create["ontology"]);
+    assert_eq!(view["graph"]["purpose"], create["purpose"]);
+    assert_eq!(view["graph"]["entities"], edit["entities"]);
+    assert!(view["graph"].get("flows").is_none());
+    assert_eq!(view["notes"], json!([]));
+    Ok(())
+}
+
+fn checkout_flow(api: &Api<'_>, source: &Value) -> Result<()> {
+    let reader = json!({"graph":"loans","entity":"Reader"});
+    let save = json!({"name":"checkout","revision":"new","source":source,"definition":{
+        "description":"Borrow a book.","start":"borrow",
+        "scenarios":{"normal":{}},"initial":{},
+        "steps":{"borrow":{"node":reader,"exit":{"end":"Checked out"}}}
+    }});
+    let flow = api.ask("POST", "flows", &save, 200)?;
+    let note = json!({"flow":"checkout","revision":flow["revision"],"text":"Confirm membership.",
+        "target":{"step":{"flow":"checkout","step":"borrow"}}});
+    let posted = api.ask("POST", "knowledge/notes", &note, 200)?;
+    let library = api.ask("GET", "flows?name=checkout", &Value::Null, 200)?;
+    assert_eq!(library, tool(api, "flows_read", &json!({"name":"checkout"}))?);
+    let current = &library["current"];
+    assert_eq!(current["revision"], posted["revision"]);
+    assert_eq!(current["notes"][0]["id"], posted["note_id"]);
+    assert_eq!(current["notes"][0]["author"], "user");
+    assert_eq!(current["notes"][0]["node"], reader);
+    let feedback = tool(api, "knowledge_notes", &json!({"flow":"checkout","author":"user"}))?;
+    assert_eq!(feedback["notes"][0]["target"], note["target"]);
+    assert_eq!(feedback["notes"][0]["text"], note["text"]);
+    let path = "flows/checkout/runs";
+    let stale = json!({"scenario":"normal","revision":flow["revision"]});
+    assert_eq!(api.ask("POST", path, &stale, 409)?["reason"], "stale_revision");
+    let run = json!({"inputs":{},"revision":current["revision"]});
+    let trace = api.ask("POST", path, &run, 200)?;
+    assert_eq!(trace["frames"][0]["node"], reader);
+    assert_eq!(trace["outcome"], "Checked out");
+    Ok(())
 }
 
 fn selection(api: &Api<'_>, name: &str, args: &Value) -> Result<Value> {

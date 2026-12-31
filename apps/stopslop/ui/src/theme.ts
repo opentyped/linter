@@ -31,6 +31,37 @@ const fonts = typography(navigator.platform);
 
 export const fontFamily = fonts.ui;
 
+export const nativeField = css`
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  box-shadow: var(--control-shadow);
+  background-color: var(--surface);
+  color: var(--ink);
+  font: 400 13px/1.45 ${fontFamily};
+  transition: border-color 120ms;
+  &::placeholder {
+    color: var(--soft);
+    opacity: 1;
+  }
+  &:enabled:hover {
+    border-color: var(--control-hover-border);
+  }
+  &:focus {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  &:disabled {
+    background-color: var(--control-hover);
+    border-color: var(--line);
+    color: var(--soft);
+    box-shadow: none;
+    cursor: default;
+  }
+`;
+
 // The canvas samples the same CSS variables as the rest of the page.
 export const globals = css`
   :root {
@@ -39,11 +70,19 @@ export const globals = css`
     --editor-size: ${fonts.size}px;
     color-scheme: light dark;
     --library-width: clamp(235px, 21vw, 285px);
-    --plane: light-dark(#f6f8fb, #101319);
-    --ink: light-dark(#1b283f, #e3eaf6);
-    --surface: light-dark(white, #191e26);
-    --soft: light-dark(#57667e, #a2afc2);
-    --line: light-dark(#dfe5ee, #323946);
+    --plane: light-dark(#fafafa, #101011);
+    --ink: light-dark(#18181b, #f4f4f5);
+    --surface: light-dark(white, #18181a);
+    --soft: light-dark(#626266, #a8a8ad);
+    --line: light-dark(#e6e6e8, #333336);
+    --control-border: light-dark(#d6d6d9, #434347);
+    --control-hover-border: light-dark(#a1a1a6, #717178);
+    --control-hover: light-dark(#f4f4f5, #27272a);
+    --control-shadow: 0 1px 2px light-dark(#0000000a, #00000029);
+    --button-bg: light-dark(#171717, #fafafa);
+    --button-hover: light-dark(#363636, #dedede);
+    --button-ink: light-dark(white, #101010);
+    --menu-shadow: 0 4px 16px light-dark(#00000012, #00000040), var(--control-shadow);
     --accent: light-dark(#245ec7, #91baff);
     --selected: light-dark(#eaf1ff, #203456);
     --edge: light-dark(#c2c2c2, #474747);
@@ -72,6 +111,66 @@ export const globals = css`
   select,
   textarea {
     font-family: ${fontFamily};
+  }
+  :where(input:not([type]), input:is([type='search'], [type='number']):not(.MuiInputBase-input)) {
+    ${nativeField}
+  }
+  select:not([multiple], [size]):not(.MuiNativeSelect-select) {
+    ${nativeField}
+    appearance: none;
+    padding-right: 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%237d7d82' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 7px center;
+    background-size: 16px;
+    cursor: pointer;
+    @media (forced-colors: active) {
+      appearance: auto;
+      background-image: none;
+      padding-right: 6px;
+    }
+  }
+  select:not([multiple]):not([size]) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (pointer: fine) and (forced-colors: none) {
+    @supports (appearance: base-select) {
+      select:not([multiple]):not([size]),
+      select::picker(select) {
+        appearance: base-select;
+      }
+      select::picker-icon {
+        display: none;
+      }
+      select::picker(select) {
+        margin-block: 4px;
+        padding: 4px;
+        border: 1px solid var(--control-border);
+        border-radius: 8px;
+        box-shadow: var(--menu-shadow);
+        background: var(--surface);
+        color: var(--ink);
+        max-width: min(90vw, 36rem);
+        max-height: 45vh;
+        overflow: auto;
+      }
+      select option {
+        padding: 6px 9px;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+        white-space: normal;
+      }
+      select option:enabled:hover,
+      select option:checked {
+        background: var(--control-hover);
+      }
+      select option:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: -2px;
+      }
+    }
   }
   code,
   kbd,

@@ -103,7 +103,7 @@ impl Apply {
             crate::database::history::load(&project.db, &project.root, Some(self.run))?;
         self.check_snapshot(&run)?;
         let git = project.git()?;
-        crate::verify::apply(&git, &frozen, &run.baseline, &self.snapshot).map_err(|why| {
+        crate::verify::apply(&git, &frozen, &run, &self.snapshot).map_err(|why| {
             if why.is::<snapshots::Conflict>() {
                 why.context(Error::aborted(
                     "accepted changes conflict with local edits. Review the diff before applying",

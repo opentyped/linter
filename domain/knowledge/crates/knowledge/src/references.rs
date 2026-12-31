@@ -1,100 +1,14 @@
-//! Link graph evidence to a file or a declaration in the current working tree.
+//! Link graph and flow evidence to working files, declarations or line ranges.
 
+mod anchor;
+mod range;
+pub use anchor::{Anchor, Location, State, Status};
 use std::{collections::BTreeMap, path::Path};
 
 use crate::syntax::{self, Symbol};
 use anyhow::{Context as _, Result, ensure};
-use error::{Error, Kind};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use error::Error;
 use source::{Builtins, Entry, Repository, Revision, Root};
-
-/// A file or a declaration to attach to a graph item.
-#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Location {
-    /// Project-relative file path, with slash separators.
-    pub path: String,
-    /// Declaration name, e.g. `Shelf.reserve`. Omit to anchor the whole file.
-    pub declaration: Option<String>,
-    /// One-based declaration start line to select among overloads.
-    #[schemars(range(min = 1))]
-    pub line: Option<usize>,
-}
-
-/// The reviewed source. Inspection never updates this record.
-#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, utoipa::ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Anchor {
-    /// Project-relative file path.
-    pub path: String,
-    /// Full name including enclosing declarations, absent for a file.
-    pub declaration: Option<String>,
-    /// Original one-based declaration start line, absent for a file.
-    pub line: Option<usize>,
-    /// SHA-256 of the file or the selected declaration and its attributes.
-    pub fingerprint: String,
-    /// Digest of the enclosing scopes, declaration kind and overload signature.
-    pub signature: Option<String>,
-    /// Whether another declaration had the same signature when reviewed.
-    pub repeated: bool,
-}
-
-/// How the working tree compares with the reviewed source.
-#[derive(
-    Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, utoipa::ToSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum State {
-    /// The reviewed bytes are still present, possibly at a different line.
-    Current,
-    /// The file or declaration has been edited.
-    Changed,
-    /// The file or the selected declaration no longer exists.
-    Missing,
-    /// Several declarations could be the one reviewed.
-    Ambiguous,
-    /// The source is excluded, unreadable or cannot be parsed.
-    Unavailable,
-}
-
-/// A live observation of an anchor.
-#[derive(
-    Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, utoipa::ToSchema,
-)]
-pub struct Status {
-    /// Result of comparing the current source with the anchor.
-    pub state: State,
-    /// Current one-based start line, only for an identified declaration.
-    pub line: Option<usize>,
-}
-
-impl Location {
-    fn select<'a>(&self, name: &str, symbols: &'a [Symbol]) -> Result<&'a Symbol> {
-        let name = name.replace("::", ".");
-        let mut candidates = symbols
-            .iter()
-            .filter(|item| {
-                item.matches(&name) && self.line.is_none_or(|number| number == item.line)
-            })
-            .peekable();
-        let item = candidates.next().with_context(|| {
-            Error::not_found(format!("no matching declaration for {name} in {}", self.path))
-        })?;
-        if candidates.peek().is_some() {
-            let options = std::iter::once(item)
-                .chain(candidates)
-                .take(6)
-                .map(|symbol| format!("{} at line {}", symbol.name, symbol.line))
-                .collect::<Vec<_>>()
-                .join(", ");
-            return Err(Error::invalid_argument(format!(
-                "ambiguous declaration in {}. Supply a qualified name and start line from {options}", self.path
-            )).into());
-        }
-        Ok(item)
-    }
-}
 
 /// Record the selected source without building or refreshing the code index.
 ///
@@ -102,18 +16,104 @@ impl Location {
 /// The path is unavailable, the declaration cannot be parsed, or the selector
 /// does not identify exactly one declaration.
 pub fn resolve(root: &Path, location: &Location) -> Result<Anchor> {
-    let Location { path, declaration, line } = location;
-    ensure!(
-        line.is_none() || (declaration.is_some() && *line != Some(0)),
-        Error::invalid_argument("line requires a declaration and must start at 1")
-    );
+    location.validate_line()?;
     let root = Root::resolve(root)?;
-    let bytes = read(&root, &Repository::open(&root)?, path)?;
-    let Some(name) = declaration else { return Ok(Anchor::file(path, &bytes)) };
-    ensure!(!name.trim().is_empty(), Error::invalid_argument("expected a declaration name"));
-    let symbols = syntax::declarations()(path, &bytes)?;
-    let selected = location.select(name, &symbols)?;
-    Anchor::declaration(path, selected, &symbols)
+    let bytes = read(&root, &Repository::open(&root)?, &location.path)?;
+    SourceFile::new(bytes).resolve(location, syntax::declarations())
+}
+
+// Resolve in request order so the first failure wins. Release each file
+// after its last use, even when requests for different paths interleave.
+pub(super) fn resolve_all<'a>(
+    root: &Path,
+    locations: impl ExactSizeIterator<Item = &'a Location> + Clone,
+) -> Result<Vec<Anchor>> {
+    if locations.len() == 0 {
+        return Ok(Vec::new());
+    }
+    let root = Root::resolve(root)?;
+    let repository = Repository::open(&root)?;
+    let mut parse = syntax::declarations();
+    let mut files: BTreeMap<_, _> = locations
+        .clone()
+        .enumerate()
+        .map(|(i, location)| (location.path.as_str(), (i, None)))
+        .collect();
+    let mut anchors = Vec::with_capacity(locations.len());
+    for (index, location) in locations.enumerate() {
+        location.validate_line()?;
+        let path = location.path.as_str();
+        let (last, cached) = files.entry(path).or_default();
+        let source = SourceFile::load(cached, &root, &repository, path)?;
+        anchors.push(source.resolve(location, &mut parse)?);
+        if index == *last {
+            files.remove(path);
+        }
+    }
+    Ok(anchors)
+}
+
+struct SourceFile {
+    bytes: Vec<u8>,
+    file: Option<Anchor>,
+    symbols: Option<Vec<Symbol>>,
+    lines: Option<range::Lines>,
+}
+
+impl SourceFile {
+    const fn new(bytes: Vec<u8>) -> Self {
+        Self { bytes, file: None, symbols: None, lines: None }
+    }
+
+    fn load<'a>(
+        cached: &'a mut Option<Self>,
+        root: &Path,
+        repository: &Repository,
+        path: &str,
+    ) -> Result<&'a mut Self> {
+        match cached {
+            Some(source) => Ok(source),
+            None => Ok(cached.insert(Self::new(read(root, repository, path)?))),
+        }
+    }
+
+    fn ranges(&mut self) -> Result<&range::Lines> {
+        match &mut self.lines {
+            Some(lines) => Ok(lines),
+            empty @ None => Ok(empty.insert(range::Lines::read(&self.bytes)?)),
+        }
+    }
+
+    fn resolve(
+        &mut self,
+        location: &Location,
+        parse: impl FnOnce(&str, &[u8]) -> Result<Vec<Symbol>>,
+    ) -> Result<Anchor> {
+        match (&location.declaration, location.line, location.end_line) {
+            (_, Some(first), Some(last)) => self.ranges()?.anchor(location, first, last),
+            (Some(name), _, _) => self.resolve_declaration(location, name, parse),
+            _ => Ok(self
+                .file
+                .get_or_insert_with(|| Anchor::file(&location.path, &self.bytes))
+                .clone()),
+        }
+    }
+
+    fn resolve_declaration(
+        &mut self,
+        location: &Location,
+        name: &str,
+        parse: impl FnOnce(&str, &[u8]) -> Result<Vec<Symbol>>,
+    ) -> Result<Anchor> {
+        let path = &location.path;
+        ensure!(!name.trim().is_empty(), Error::invalid_argument("expected a declaration name"));
+        let symbols = match &self.symbols {
+            Some(symbols) => symbols,
+            None => self.symbols.insert(parse(path, &self.bytes)?),
+        };
+        let selected = location.select(name, symbols)?;
+        Anchor::declaration(path, selected, symbols)
+    }
 }
 
 /// Check each anchor in input order, reading and parsing each path at most once.
@@ -141,7 +141,7 @@ type Group<'a> = Vec<(&'a Anchor, &'a mut Status)>;
 fn by_path<'a>(anchors: &'a [Anchor], result: &'a mut [Status]) -> BTreeMap<&'a str, Group<'a>> {
     let mut groups = BTreeMap::<_, Vec<_>>::new();
     for (anchor, slot) in anchors.iter().zip(result) {
-        groups.entry(anchor.path.as_str()).or_default().push((anchor, slot));
+        groups.entry(anchor.location.path.as_str()).or_default().push((anchor, slot));
     }
     groups
 }
@@ -152,81 +152,18 @@ fn observe(
     parse: impl FnOnce(&[u8]) -> Result<Vec<Symbol>>,
 ) {
     let bytes = contents.map_err(Error::from);
-    let needed = group.iter().any(|(anchor, _)| anchor.declaration.is_some());
+    let needed = group.iter().any(|(anchor, _)| anchor.location.declaration.is_some());
     // Parser failures affect declaration anchors alone. The file is still readable.
     let symbols = bytes.as_deref().ok().filter(|_| needed).and_then(|text| parse(text).ok());
-    let digest = bytes.map(|source| Revision::of(&source).to_string());
+    let ranges = group.iter().any(|(a, _)| a.location.end_line.is_some());
+    let lines =
+        bytes.as_deref().ok().filter(|_| ranges).and_then(|text| range::Lines::read(text).ok());
+    let digest = bytes.as_ref().map(|source| Revision::of(source).to_string());
     for (anchor, slot) in group {
-        *slot = anchor.status(digest.as_deref(), symbols.as_deref());
-    }
-}
-
-impl Status {
-    fn identify<'a>(mut matches: impl Iterator<Item = &'a Symbol>, state: State) -> Option<Self> {
-        let item = matches.next()?;
-        if matches.next().is_some() {
-            return Some(Self { state: State::Ambiguous, line: None });
-        }
-        Some(Self { state, line: Some(item.line) })
-    }
-}
-
-impl Anchor {
-    fn file(path: &str, bytes: &[u8]) -> Self {
-        Self {
-            path: path.to_owned(),
-            declaration: None,
-            line: None,
-            fingerprint: Revision::of(bytes).to_string(),
-            signature: None,
-            repeated: false,
-        }
-    }
-
-    fn declaration(path: &str, item: &Symbol, symbols: &[Symbol]) -> Result<Self> {
-        let peers = symbols.iter().filter(|other| other.signature == item.signature);
-        let exact = peers.clone().filter(|other| other.fingerprint == item.fingerprint);
-        ensure!(exact.count() == 1, Error::invalid_argument("ambiguous identical declarations"));
-        Ok(Self {
-            path: path.to_owned(),
-            declaration: Some(item.name.clone()),
-            line: Some(item.line),
-            fingerprint: item.fingerprint.clone(),
-            signature: Some(item.signature.clone()),
-            repeated: peers.count() > 1,
-        })
-    }
-
-    fn status(&self, digest: Result<&str, &Error>, symbols: Option<&[Symbol]>) -> Status {
-        let state = match (digest, symbols) {
-            (Err(error), _) if error.kind == Kind::NotFound => State::Missing,
-            (Ok(hash), _) if self.declaration.is_none() => {
-                if self.fingerprint == hash {
-                    State::Current
-                } else {
-                    State::Changed
-                }
-            }
-            (_, Some(items)) => return self.compare(items),
-            _ => State::Unavailable,
+        *slot = match (&lines, anchor.location.end_line) {
+            (Some(source), Some(_)) => source.inspect(anchor),
+            _ => anchor.status(digest.as_deref().map_err(|e| *e), symbols.as_deref()),
         };
-        Status { state, line: None }
-    }
-
-    // A former line can now belong to any overload. Match the original bytes
-    // first, then accept an edit only under a unique, stable signature.
-    fn compare(&self, symbols: &[Symbol]) -> Status {
-        let candidates = symbols.iter().filter(|symbol| {
-            self.declaration.as_ref() == Some(&symbol.name)
-                && self.signature.as_ref() == Some(&symbol.signature)
-        });
-        let exact = candidates.clone().filter(|item| item.fingerprint == self.fingerprint);
-        if let Some(current) = Status::identify(exact, State::Current) {
-            return current;
-        }
-        Status::identify(candidates, State::Changed)
-            .filter(|status| !self.repeated || status.state == State::Ambiguous)
-            .unwrap_or(Status { state: State::Missing, line: None })
     }
 }
 

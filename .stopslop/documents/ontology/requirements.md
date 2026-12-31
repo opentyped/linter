@@ -5,13 +5,13 @@ dependencies:
   directories:
   - domain/knowledge/crates/ontology
 reviewed:
-  domain/knowledge/crates/ontology: 911ccf406e678b94
+  domain/knowledge/crates/ontology: 7e405bcd9be8cee7
 ---
 # Model a software decision
 
 ## What it is given
 
-A directed relationship, its wording or proposed rationale, optional word senses and any policy. A procedure supplies its own evidence, step references, named integer inputs and initial state.
+A domain question, an ontology and typed entities. Each claim supplies wording or a proposed rationale, optional word senses and any policy. A procedure supplies its own evidence, step references, named integer inputs and initial state.
 
 ## What it gives back
 
@@ -19,12 +19,16 @@ Stable claim IDs and views grouped by noun and verb ancestry. A policy check rep
 
 ## Rules
 
-Keep meanings local to each occurrence. A price and an email can both follow “has” without sharing a parent. Leave an uncertain meaning open. A broader view can put two approvals on one edge. Each threshold still applies only to its own claim.
+An ontology defines its purpose, construction guidance, types, properties and directed relationships. A graph names one ontology. Check required values, allowed choices and references to existing values. A foreign key must name columns on the correct tables and pair each child column with a parent column in order. Reject wrong directions, unknown fields and disconnected groups. An alternative awaiting review cannot join two isolated groups.
 
-Keep a missing observation distinct from a negative answer. Preserve units and decimal thresholds. An operation can exist alongside a requirement to perform it. Hold conflicting interpretations for review, even if an earlier claim is withdrawn and later restored. A proposal cannot grant permission or become an execution step. Refining its word senses preserves its identity. Reject a conflicting rationale until the author resolves it.
+A container groups entities for display. Give each container a distinct name and at least one member. Reject missing entities and duplicate membership, including repeats within one group. An entity may stand alone. Membership supplies no evidence and cannot connect disconnected parts of the graph.
 
-A step uses a positive, unconditional, sourced description. Apply assignments together, then choose the successor. Revisiting a step produces a new frame. Reject broken paths, unknown inputs, unsafe arithmetic and traversals beyond 256 visits.
+Keep meanings local to each occurrence. A broader view can put two approvals on one edge. Each threshold still applies only to its own claim. An overview lists distinct, sourced claim IDs in reading order. Removing a claim also removes it from the overview.
+
+Distinguish a missing observation from a negative answer. Preserve units and decimal thresholds. Hold conflicting interpretations for review. A proposal cannot grant permission. Refining word senses preserves claim identity.
+
+A flow owns its logic. Each step names an entity in a graph. Apply assignments together, then choose a successor. Revisiting a step produces a new frame. Reject broken paths, unknown inputs, unsafe arithmetic and traversals beyond 256 visits.
 
 ## No requirements
 
-The caller checks the text against the source. People decide whether the interpretation is faithful. A simulation has no external effects.
+The caller checks the referenced graphs and source text. People judge the interpretation. A simulation has no external effects.

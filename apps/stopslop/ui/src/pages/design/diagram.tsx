@@ -1,13 +1,13 @@
 import Note from '@mui/icons-material/StickyNote2Outlined';
 import Warning from '@mui/icons-material/WarningAmberOutlined';
 import { Menu, MenuItem } from '@mui/material';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Canvas } from '@/_components/design/canvas';
 import { graphPath } from '@/api/routes';
 
-import { endpoints, kind, type Row, tally, tone, type View } from './model';
+import { endpoints, evidenceWarning, kind, type Row, tally, tone, type View } from './model';
 import { Column } from './plot';
 
 type Endpoint = ReturnType<typeof endpoints>[number];
@@ -164,7 +164,7 @@ function Verb({ row, index, active, view, notes }: VerbProps) {
         <span>{row.labels[1]}</span>
         {caption && (
           <small>
-            {stale && <Warning titleAccess="Evidence needs review" />}
+            {stale && <Warning titleAccess={evidenceWarning} />}
             {caption}
           </small>
         )}
@@ -232,42 +232,49 @@ function partition(items: Row[], columns: number, capacity: number) {
 
 function layout(items: Row[], width: number, height: number) {
   const count = items.length;
+  const narrow = width <= 490;
+  const column = narrow ? 365 : 470;
+  const row = narrow ? 37 : 58;
+  const padding = narrow ? 8 : 24;
   let columns = 1;
   let fit = 0;
   for (let n = 1; n <= count; n++) {
-    const scale = Math.min(width / (n * 470), height / (Math.ceil(count / n) * 58 + 24));
+    const scale = Math.min(width / (n * column), height / (Math.ceil(count / n) * row + padding));
     if (scale > fit) {
       columns = n;
       fit = scale;
     }
   }
   const minimum = Math.ceil(count / columns);
-  const available = fit ? Math.floor((height / fit - 24) / 58) : minimum;
+  const available = fit ? Math.floor((height / fit - padding) / row) : minimum;
   const sections = partition(items, columns, Math.max(minimum, available));
   const rows = Math.max(...sections.map((section) => section.length));
   return {
     sections,
-    width: Math.max(470 * columns, Math.min(780 * columns, width)),
-    height: Math.max(58 * rows + 24, Math.min(90 * rows + 24, height)),
+    width: Math.max(column * columns, Math.min(780 * columns, width)),
+    height: Math.max(row * rows + padding, Math.min(90 * rows + padding, height)),
   };
 }
 
 export function Diagram({
   view,
+  controls,
   focus,
   depth,
   refresh,
 }: {
   view: View;
+  controls: ReactNode;
   focus: string;
   depth?: number;
   refresh: (level: number) => void;
 }) {
   const { edges, max_depth: max } = view.projection;
   const level = Math.min(depth ?? view.projection.depth, max);
+  const overview = !!view.graph.overview?.length;
   const items = useMemo(
-    () => [...Map.groupBy(edges, (row) => row.ids[0]).values()].flat(),
-    [edges],
+    () => (overview ? edges : [...Map.groupBy(edges, (row) => row.ids[0]).values()].flat()),
+    [edges, overview],
   );
   const notes = new Set<string>();
   for (const { target } of view.notes) {
@@ -280,20 +287,23 @@ export function Diagram({
       label="Relationships from subject through verb to object"
       selected={focus}
       controls={
-        <label title="Relationship depth">
-          Depth <strong>{level}</strong>
-          <input
-            type="range"
-            min={0}
-            max={max}
-            value={level}
-            disabled={!max}
-            aria-label="Relationship depth"
-            onChange={(event) => {
-              refresh(event.target.valueAsNumber);
-            }}
-          />
-        </label>
+        <>
+          {controls}
+          <label title="Relationship depth">
+            Depth <strong>{level}</strong>
+            <input
+              type="range"
+              min={0}
+              max={max}
+              value={level}
+              disabled={!max}
+              aria-label="Relationship depth"
+              onChange={(event) => {
+                refresh(event.target.valueAsNumber);
+              }}
+            />
+          </label>
+        </>
       }
     >
       {(width, height) => {

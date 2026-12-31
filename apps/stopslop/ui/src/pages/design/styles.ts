@@ -1,6 +1,7 @@
 import styled from '@emotion/styled';
 
 export const Page = styled.main`
+  --dashed-link: light-dark(#08786c, #6bd8c5);
   --verb: light-dark(#6742b8, #c3adff);
   --warn: light-dark(#975100, #ffc579);
   --negative: light-dark(#ad3137, #ff9a97);
@@ -14,8 +15,14 @@ export const Page = styled.main`
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+  .pan {
+    container-type: inline-size;
+  }
   .drawing {
     display: flex;
+    marker {
+      fill: currentColor;
+    }
   }
   .MuiLinearProgress-root {
     height: 2px;
@@ -25,63 +32,122 @@ export const Page = styled.main`
 
 export const Header = styled.header`
   background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  padding: 5px 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  .graphs,
-  nav {
+  > div,
+  .purpose,
+  .metadata nav {
     display: flex;
     align-items: center;
-    gap: 3px;
-  }
-  .graphs {
+    gap: 4px;
     min-width: 0;
-    > button {
-      flex: none;
-      min-width: 0;
+  }
+  > div {
+    border-bottom: 1px solid var(--line);
+    padding-inline: 8px;
+    justify-content: space-between;
+    min-height: 38px;
+  }
+  h2 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+  .metadata {
+    padding: 5px 12px;
+    gap: 8px;
+  }
+  .purpose {
+    flex: 1;
+    h2 {
+      max-height: 4.5em;
+      overflow: auto;
+      scrollbar-width: thin;
     }
   }
-  nav {
-    margin-left: auto;
+  .metadata > a {
+    max-width: 34%;
+    white-space: normal;
+    line-height: 1.25;
   }
-  @container (max-width: 850px) {
-    padding-inline: 6px;
-    .graphs > button,
-    nav button {
+  .metadata nav {
+    flex: none;
+    gap: 2px;
+    white-space: nowrap;
+    border-left: 1px solid var(--line);
+    padding-left: 6px;
+  }
+  .revisions {
+    gap: 4px;
+    .MuiButton-icon {
+      margin: 0;
+    }
+  }
+  .revision-name {
+    max-width: min(22vw, 130px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @container (max-width: 1100px) {
+    .metadata nav :is(a, button) {
       padding: 6px;
       min-width: 0;
       .MuiButton-startIcon {
         margin: 0;
       }
-      > span:not(.MuiButton-startIcon) {
+      > span:not(.MuiButton-startIcon, .revision-name) {
         display: none;
       }
     }
   }
-  @container (max-width: 490px) {
-    flex-wrap: wrap;
-    gap: 0;
-    .graphs {
-      max-width: 100%;
+  @container (max-width: 720px) {
+    .metadata {
+      flex-wrap: wrap;
+      gap: 2px 6px;
+      padding: 4px 8px;
+    }
+    h2 {
+      font-size: 14px;
+    }
+    .metadata nav {
+      width: 100%;
+      flex-wrap: wrap;
+      padding: 0;
+      border: none;
+      justify-content: flex-end;
+    }
+    .metadata nav .revisions {
+      margin-right: auto;
+      .revision-label,
+      .MuiButton-endIcon {
+        display: inline-flex;
+      }
     }
   }
 `;
 
 export const Start = styled.section`
   display: grid;
-  place-content: center;
+  place-content: safe center;
   justify-items: center;
-  gap: 10px;
-  padding: 18px;
+  gap: 12px;
+  padding: 20px;
   text-align: center;
-  a {
+  color: var(--soft);
+  overflow: auto;
+  > svg {
+    font-size: 32px;
     color: var(--accent);
   }
-  color: var(--soft);
-  > svg {
-    font-size: 28px;
+  h2 {
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  p {
+    max-width: 42ch;
+    line-height: 1.6;
+  }
+  a:not(.MuiButton-root) {
     color: var(--accent);
   }
   code {

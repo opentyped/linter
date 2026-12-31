@@ -1,0 +1,61 @@
+title: Choose the graph and its ontology
+description: Test a reusable vocabulary and choose one named graph for the question.
+when: Both independent models are sealed. The project may have no graphs yet.
+skills: [representation/knowledge, representation/ontology, process/asking]
+instructions: |-
+  1. Stay read-only. Choose the question and its limits. Find similar cases
+     with different effects in the two readings. Say what the Goal or another
+     Markdown document establishes for each.
+  2. Design the ontology independently of any graph. State its purpose and how
+     to use it. Compare the available definitions. Reuse one that fits, even
+     if other graphs already use it. Keep only the types, properties, directed
+     verbs and typed relationship roles needed to explain the cases.
+  3. Try a documented relationship, a near miss and a new valid case. Predict the effects
+     and check them against the evidence. Compare ambiguous WordNet senses and
+     parent paths. Would a broader type change a result?
+  4. Fix the draft rules. Remove redundant types and verbs. After each change,
+     retest the affected graphs and any flows that visit the changed nodes.
+     Repeat until the results agree with the evidence. Resolve open decisions
+     with the owner.
+  5. Compare graph names, purposes, ontologies and notes. Honor the requested
+     name. Reuse an existing graph when the purpose and ontology fit. Otherwise
+     choose a new name. Resolve conflicts with the owner before proceeding.
+     Publish the exact `graph` and `ontology` names. Include the graph's purpose
+     and the tested design in `choices`. Leave creation to the claims stage.
+done: |-
+  - **Deliverable** The graph name, ontology name and a short table explaining the choice.
+  - **Check** Both models' supported cases fit. Another reader can apply the choice without inventing types, verbs, properties or roles.
+example: |-
+  - **Input** `.stopslop/documents/goal.md` says checkout software records book loans and a librarian must approve loans over 14 days before checkout. The catalog covers titles and copies.
+  - **Action** Try `record` alone. A recorded 15-day loan still needs approval. Add `approve` and retest a 14-day loan, a refused 15-day loan and an approved 21-day loan. Check that Actor includes software.
+  - **Result** In the `ontology` output, set `graph` to `loans` and `ontology` to `lending`. Return these rows in `choices`.
+
+  | item | choice | why |
+  | --- | --- | --- |
+  | Purpose | Who records and approves a loan? | Catalog storage is a separate question. |
+  | Types | Actor performs work. Loan is temporary use of a copy. | A human-only sense excludes software. A money loan has the wrong meaning. |
+  | Edges | Actor → record → Loan and Actor → approve → Loan | The Goal assigns recording to software and approval to a librarian. |
+  | Property | Actor.kind, required text, human or software | The actors have different responsibilities. |
+  | Usage | Link the librarian's approval rule to the same loan the software records. | The rule is inactive at 14 days. Checkout after refusal violates it at 15. Prior approval satisfies it at 21. |
+outputs:
+  ontology:
+    type: data
+    description: Selected graph and ontology names with the purpose and reasons for the design.
+    schema:
+      type: object
+      additionalProperties: false
+      required: [graph, ontology, choices]
+      properties:
+        graph: {type: string, pattern: '\S'}
+        ontology: {type: string, pattern: '\S'}
+        choices:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [item, choice, why]
+            properties:
+              item: {type: string, pattern: '\S'}
+              choice: {type: string, pattern: '\S'}
+              why: {type: string, pattern: '\S'}

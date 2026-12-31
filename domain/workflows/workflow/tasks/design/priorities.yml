@@ -17,11 +17,11 @@ example: |-
 outputs:
   decisions:
     type: data
-    description: Ranked scope decisions with owner answers, retained guarantees, recovery checks and proposed guidance text by revision.
+    description: Name the outcome in each proposal. Keep the owner’s answer separate. Include what survives and how to recover in the consequence.
     schema:
       type: object
       additionalProperties: false
-      required: [cases, guidance]
+      required: [cases]
       properties:
         cases:
           type: array
@@ -29,14 +29,11 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [outcome, proposal, answer, consequence, preserve, recovery, checks]
+            required: [proposal, answer, consequence, checks]
             properties:
-              outcome: {type: string, pattern: '\S'}
               proposal: {type: string, pattern: '\S'}
               answer: {type: string, pattern: '\S'}
               consequence: {type: string, pattern: '\S'}
-              preserve: {type: array, items: {type: string, pattern: '\S'}}
-              recovery: {type: array, items: {type: string, pattern: '\S'}}
               checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
         guidance:
           type: array

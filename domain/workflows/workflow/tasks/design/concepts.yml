@@ -29,7 +29,7 @@ example: |-
 outputs:
   model:
     type: data
-    description: Primary concept definitions, composition and dependency order with the two independent name readings.
+    description: One row per concept, dependency order, flows and two independent name readings.
     schema:
       type: object
       additionalProperties: false
@@ -41,7 +41,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [name, definition, decision, state, parts, operations, failures]
+            required: [name, definition, decision, operations]
             properties:
               name: {type: string, pattern: '\S'}
               definition: {type: string, pattern: '\S'}

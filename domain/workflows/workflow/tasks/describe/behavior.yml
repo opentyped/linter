@@ -4,7 +4,7 @@ when: Blind design and concept work are complete and existing behavior needs ver
 skills: [process/refactoring, purpose/requirements, process/independence, representation/knowledge]
 instructions: |-
   1. Compare the brief with actual callers, dependency inputs, outside systems, tests, explanatory comments and reachable branches. Preserve public promises even without local callers.
-     If the selected working graph exists, trace affected files and declarations to linked claims, neighboring concepts and flow uses. Check quotes against current documents and links against current code. Cite the graph name and revision with these observations. Leave all graphs unchanged.
+     If a relevant graph exists, trace affected files and declarations to linked claims and neighboring concepts. Find independent flows that visit those nodes. Check quotes against current documents and links against current code. Cite each graph or flow by its own name and revision. Leave both unchanged.
   2. Compare typical, boundary and failing cases at each affected entrypoint. For a narrow fix, use the failure and nearby cases. In a review, use available evidence only. Leave the project unchanged.
   3. Record repeatable steps, conditions, inputs, outputs, side effects, existing failures and variable values. Classify each case as required, observed only, a requested change or unreachable. Cite evidence and flag conflicts or limits on comparison.
   4. If the brief missed a material case, stop and resolve it. Give fresh readers the revised sanitized brief and repeat blind design and concept work separately. Keep evidence with the coordinator.
@@ -14,32 +14,29 @@ done: |-
 example: |-
   - **Input** `src/delivery.rs` prices domestic delivery. The tariff promises $8 through 20 kg, but the brief omits the exact limit.
   - **Action** Quote 19, 20 and 21 kg under one tariff. Compare receipts with the checkout tests. A linked claim cites an older tariff, so recheck the current wording.
-  - **Result** Record $8 at 19 kg and `overweight` at 20 and 21 kg in `cases`. Note the stale citation and preexisting 20 kg defect in `discrepancies`. The revised blind brief requires $8 at 20 kg.
+  - **Result** Record $8 at 19 kg and `overweight` at 20 and 21 kg in `cases`. Flag the 20 kg result as a preexisting defect and cite the stale source alongside it. The revised blind brief requires $8 at 20 kg.
 outputs:
   baseline:
     type: data
-    description: Repeatable entrypoint observations classified against the brief, with known failures and comparison limits.
+    description: Start each trace with the entrypoint. Include observed effects, classification and discrepancies in the result. Cite evidence.
     schema:
       type: object
       additionalProperties: false
-      required: [cases, discrepancies, gaps]
+      required: [cases]
       anyOf:
         - properties: {cases: {minItems: 1}}
-        - properties: {gaps: {minItems: 1}}
+        - required: [gaps]
+          properties: {gaps: {minItems: 1}}
       properties:
         cases:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [entrypoint, input, steps, result, effects, classification, evidence]
+            required: [input, steps, result, evidence]
             properties:
-              entrypoint: {type: string, pattern: '\S'}
               input: {type: string, pattern: '\S'}
               steps: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
               result: {type: string, pattern: '\S'}
-              effects: {type: array, items: {type: string, pattern: '\S'}}
-              classification: {type: string, pattern: '\S'}
               evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        discrepancies: {type: array, items: {type: string, pattern: '\S'}}
         gaps: {type: array, items: {type: string, pattern: '\S'}}

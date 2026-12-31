@@ -1,78 +1,67 @@
 import styled from '@emotion/styled';
-import Expand from '@mui/icons-material/ExpandMoreRounded';
-import Info from '@mui/icons-material/InfoOutlined';
 import Refresh from '@mui/icons-material/Refresh';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  MenuItem,
-  Select,
-} from '@mui/material';
-import { type ReactNode, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Alert, Button, IconButton } from '@mui/material';
+import { type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 
-import { useKnowledge } from '@/_components/design/knowledge';
-import { GraphStatus, GraphTabs } from '@/_components/design/tabs';
 import { Status } from '@/_components/status';
-import { type KnowledgeView, type Schema } from '@/api/http';
-import { documentLink, flowPath, graphPath } from '@/api/routes';
+import { type FlowLibrary, getFlows, type Schema } from '@/api/http';
+import { documentLink, flowPath } from '@/api/routes';
+import { ProjectVersion, useResource } from '@/store/app';
 
-import { arrange } from './layout';
+import { type FlowView, ordered } from './layout';
 import { FlowMap } from './map';
+import { Browse, FlowIndex, FlowPicker, type FlowSelection } from './navigation';
 import { Simulation } from './simulation';
 import { Inspector } from './step';
 import { Timeline } from './trace';
 
-type Props = {
-  view: KnowledgeView;
-  name: string;
-  flow: Schema['Flow'];
-  reload: () => void;
-};
+type RefreshProps = { reload: () => void; error?: string };
 
 export function Flows({ detail }: { detail: string }) {
-  const { view, error, reload, pending } = useKnowledge();
-  if (!view) return <GraphStatus path="/flows" {...{ error, reload }} />;
-  const flows = view.graph.flows ?? {};
-  const name = detail || (Object.keys(flows)[0] ?? '');
-  const flow = Object.hasOwn(flows, name) ? flows[name]?.definition : undefined;
+  return <Library key={detail} name={detail} />;
+}
+
+function Library({ name }: { name: string }) {
+  const project = useContext(ProjectVersion);
+  const read = useCallback((signal: AbortSignal) => getFlows(signal, name || undefined), [name]);
+  const [request, refresh] = useState<{ attempt: number; previous?: FlowLibrary }>({ attempt: 0 });
+  const { data, error } = useResource(read, project + request.attempt);
+  const library = data ?? request.previous;
+
+  function reload() {
+    // Keep the diagram and any open note editor mounted during a refresh.
+    refresh({ attempt: request.attempt + 1, previous: library });
+  }
+
+  if (!library)
+    return (
+      <>
+        <Status error={error} label="Loading flows…" retry={reload} />
+        {error && name && <Browse />}
+      </>
+    );
+  const { current, flows } = library;
   return (
-    <Page aria-busy={pending}>
-      {flow ? (
-        <Explorer key={flowPath(view, name)} {...{ name, flow, view, reload, error }} />
+    <Page aria-busy={!data && !error}>
+      {name && current?.name === name ? (
+        <Explorer view={current} {...{ flows, reload, error }} />
       ) : (
         <>
-          <Header {...{ view, reload, error }} />
-          <Empty>
-            <strong>{name ? `The flow “${name}” is unavailable.` : 'No flows yet'}</strong>
-            <Button component={Link} to={name ? flowPath(view) : graphPath(view)}>
-              {name ? 'View flows' : 'Open graph'}
-            </Button>
-          </Empty>
+          <Header {...{ reload, error }}>
+            <strong>Flows</strong>
+          </Header>
+          <FlowIndex {...{ name, flows }} />
         </>
       )}
     </Page>
   );
 }
 
-function Header({
-  view,
-  reload,
-  error,
-  children,
-}: Pick<Props, 'view' | 'reload'> & {
-  error?: string;
-  children?: ReactNode;
-}) {
+function Header({ reload, error, children }: RefreshProps & { children: ReactNode }) {
   return (
     <div>
       <Bar>
-        <GraphTabs view={view} path="/flows" />
         <IconButton title="Refresh flows" size="small" onClick={reload}>
           <Refresh fontSize="small" />
         </IconButton>
@@ -83,90 +72,30 @@ function Header({
   );
 }
 
-function Picker({ name, flow, view }: Omit<Props, 'reload'>) {
-  const navigate = useNavigate();
-  const [info, show] = useState(false);
-  const close = () => {
-    show(false);
-  };
-  const source = view.graph.flows?.[name]?.source;
-  return (
-    <div className="picker">
-      <span id="flow-picker" hidden>
-        Flow
-      </span>
-      <Select
-        variant="standard"
-        disableUnderline
-        value={name}
-        IconComponent={Expand}
-        labelId="flow-picker"
-        onChange={(event) => {
-          void navigate(flowPath(view, event.target.value));
-        }}
-      >
-        {Object.keys(view.graph.flows ?? {}).map((item) => (
-          <MenuItem value={item} key={item}>
-            {item}
-          </MenuItem>
-        ))}
-      </Select>
-      <IconButton
-        title="Flow details"
-        size="small"
-        onClick={() => {
-          show(true);
-        }}
-      >
-        <Info fontSize="small" />
-      </IconButton>
-      <Dialog open={info} onClose={close} aria-labelledby="flow-title">
-        <DialogTitle id="flow-title">{name}</DialogTitle>
-        <DialogContent>
-          <p>{flow.description}</p>
-          {source && (
-            <p>
-              “{source.quote}” <a href={documentLink(source.document)}>{source.document}</a>
-            </p>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={close}>Close</Button>
-        </DialogActions>
-      </Dialog>
-    </div>
-  );
-}
-
 function RunControls({
-  name,
   view,
-  flow,
   show,
-}: Omit<Props, 'reload'> & {
+}: {
+  view: FlowView;
   show: (trace?: Schema['FlowTrace']) => void;
 }) {
-  if (view.stale_flows.includes(name)) {
+  if (view.source_stale) {
     return (
       <Alert severity="warning">
-        The procedure document changed. Review the steps before simulating.
+        The <a href={documentLink(view.source.document)}>procedure source</a> changed or is missing.
+        Review the steps before simulating.
       </Alert>
     );
   }
-  const pending = Object.values(view.graph.pending ?? {});
-  const disputed = new Set(pending.flatMap((candidate) => candidate.conflicts));
-  for (const [step, { assertion }] of Object.entries(flow.steps)) {
-    const changed = view.stale.includes(assertion);
-    if (changed || disputed.has(assertion)) {
-      return (
-        <Alert severity="warning">
-          {changed ? 'The source changed.' : 'Two interpretations disagree.'} Review{' '}
-          <Link to={graphPath(view, assertion)}>{step}</Link> before simulating.
-        </Alert>
-      );
-    }
-  }
-  return <Simulation name={name} view={view} scenarios={flow.scenarios} show={show} />;
+  return (
+    <Simulation
+      key={view.revision}
+      name={view.name}
+      revision={view.revision}
+      scenarios={view.definition.scenarios}
+      show={show}
+    />
+  );
 }
 
 function visitIndex(step: string | null, state: unknown, trace?: Schema['FlowTrace']) {
@@ -174,14 +103,15 @@ function visitIndex(step: string | null, state: unknown, trace?: Schema['FlowTra
   return trace?.frames.findIndex((frame) => frame.step === step) ?? -1;
 }
 
-function Explorer({ name, view, flow, reload, error }: Props & { error?: string }) {
+function Explorer({ view, flows, reload, error }: FlowSelection & RefreshProps) {
+  const { name, definition: flow } = view;
   const location = useLocation();
   const state: unknown = location.state;
   const [run, setRun] = useState<{ revision: string; trace?: Schema['FlowTrace'] }>();
-  const trace = run?.revision === view.revision ? run.trace : undefined;
-  const chart = useMemo(() => arrange(flow), [flow]);
+  const trace = !view.source_stale && run?.revision === view.revision ? run.trace : undefined;
+  const nodes = useMemo(() => ordered(flow), [flow]);
   const step = new URLSearchParams(location.search).get('step');
-  const selected = chart.nodes.find((node) => node.id === step);
+  const selected = nodes.find((node) => node.id === step);
   const visit = visitIndex(step, state, trace);
 
   function show(trace?: Schema['FlowTrace']) {
@@ -190,15 +120,15 @@ function Explorer({ name, view, flow, reload, error }: Props & { error?: string 
 
   return (
     <>
-      <Header {...{ view, reload, error }}>
-        <Picker {...{ name, view, flow }} />
+      <Header {...{ reload, error }}>
+        <FlowPicker {...{ view, flows }} />
         <div className="simulation">
-          <RunControls {...{ name, view, flow, show }} />
+          <RunControls {...{ view, show }} />
           {step && !selected && (
             <Alert
               severity="warning"
               action={
-                <Button component={Link} to={flowPath(view, name)}>
+                <Button component={Link} to={flowPath(name)}>
                   Dismiss
                 </Button>
               }
@@ -209,18 +139,16 @@ function Explorer({ name, view, flow, reload, error }: Props & { error?: string 
         </div>
       </Header>
       <Workspace>
-        <FlowMap {...{ chart, name, view, selected, trace, visit }} />
+        <FlowMap {...{ nodes, view, selected, trace, visit }} />
         {trace && (
           <Timeline
-            {...{ name, view, trace, visit }}
+            {...{ name, trace, visit }}
             clear={() => {
               show();
             }}
           />
         )}
-        {selected && (
-          <Inspector key={selected.id} {...{ name, view, flow, selected, trace, visit, reload }} />
-        )}
+        {selected && <Inspector key={selected.id} {...{ view, selected, trace, visit, reload }} />}
       </Workspace>
     </>
   );
@@ -239,60 +167,30 @@ const Page = styled.main`
 `;
 
 const Bar = styled.header`
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   padding: 5px 12px;
   gap: 5px;
-  .picker {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-  }
-  .picker .MuiInputBase-root {
-    font-size: 14px;
-    color: var(--ink);
-    font-weight: 650;
-    min-width: 0;
-  }
   .simulation {
-    flex: none;
-    width: min(320px, 36%);
+    width: min(46cqi, 415px);
     padding: 3px 0;
+    overflow-wrap: anywhere;
+    a:not(.MuiButton-root) {
+      color: inherit;
+    }
   }
-  @container (max-width: 900px) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+  @container (max-width: 720px) {
+    grid-template-columns: auto minmax(0, 1fr);
     padding: 4px 8px;
     gap: 2px;
-    .picker {
-      grid-column: 1;
-      margin-left: 0;
-    }
-    .simulation {
-      grid-column: 2;
-      width: 290px;
-    }
-    > button {
-      justify-self: end;
-    }
-  }
-  @container (max-width: 640px) {
-    .picker,
     .simulation {
       grid-column: 1 / -1;
       width: 100%;
     }
   }
-`;
-
-const Empty = styled.div`
-  display: grid;
-  place-content: center;
-  gap: 10px;
-  color: var(--soft);
 `;
 
 const Workspace = styled.div`

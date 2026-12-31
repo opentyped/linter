@@ -27,16 +27,15 @@ example: |-
 outputs:
   graph:
     type: data
-    description: Target import order and service calls, with a safe transition or justified exception for each disputed edge.
+    description: Order imports and service calls separately. Show how to resolve each disputed edge.
     schema:
       type: object
       additionalProperties: false
-      required: [order, imports, forbidden, services, transitions]
+      required: [order, imports, forbidden]
       properties:
         order: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
         imports: {type: array, items: {type: string, pattern: '\S'}}
         forbidden: {type: array, items: {type: string, pattern: '\S'}}
-        services: {type: array, items: {type: string, pattern: '\S'}}
         transitions:
           type: array
           items:

@@ -251,12 +251,10 @@ test('existing workflows keep their ID and require nonempty stages with valid un
   ];
   for (const [key, [stages, issue]] of cases.entries()) {
     const original = { ...workflow, stages };
-    await render({ key, original, kind: 'workflow', dirty: t.mock.fn(), start: t.mock.fn() });
+    await render({ key, original, kind: 'workflow', dirty: t.mock.fn() });
     if (issue) assert.ok(button('Save workflow').disabled);
     else assert.equal(button('Save workflow'), undefined);
-    assert.equal(!!button('Start run'), !issue);
     await type('Edited', document.querySelector('textarea'));
-    assert.ok(!button('Start run'));
     assert.doesNotMatch(document.body.textContent, /Name already in use/);
     if (issue) assert.ok(document.body.textContent.includes(issue), issue);
     assert.equal(button('Save workflow').disabled, !!issue);

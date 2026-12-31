@@ -37,8 +37,6 @@ export const contextDescriptions = {
   report: 'Request and shared results, without a checkout.',
 };
 
-export const requestLabel = 'Run request';
-
 export function readableName(name: string) {
   const words = name.replace(/[-_/]+/gu, ' ').trim();
   return words.slice(0, 1).toUpperCase() + words.slice(1);

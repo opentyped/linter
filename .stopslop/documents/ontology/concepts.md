@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/knowledge/crates/ontology
 reviewed:
-  domain/knowledge/crates/ontology: 911ccf406e678b94
+  domain/knowledge/crates/ontology: 7e405bcd9be8cee7
 ---
 # Relationships and behavior
 
@@ -15,15 +15,22 @@ reviewed:
 | --- | --- | --- |
 | `Sense` | One meaning in the noun or verb vocabulary. | — |
 | `Concept` | A noun or verb with its chosen ancestry, or an unresolved term. | `Sense` |
-| `Triple` | A directed statement with a subject, verb, object and any other participants. | — |
+| `Triple` | A subject, verb and object with named values for the roles of the relationship. | — |
 | `Rule` | The conditions, timing and effect of a policy. | — |
 | `Evidence` | One quotation tied to a position and a reviewed document revision. | — |
 | `Assertion` | A relationship with either supporting quotations or one proposed design rationale. | `Triple`, `Rule`, `Evidence` |
 | `Pending` | An alternative interpretation and the current or withdrawn claims it challenges. | `Assertion` |
-| `Step` | One use of an assertion with local state changes and a next step, branch or outcome. | — |
-| `Flow` | A procedure’s entry point, named steps, initial state and scenarios. | `Step` |
+| `Node` | A graph name paired with an entity name in that graph. | — |
+| `Step` | One visit to a node, local changes and a next step, branch or outcome. | `Node` |
+| `Flow` | The entry point, named steps, initial state and scenarios of a procedure. | `Step` |
 | `Procedure` | A flow with evidence for its ordering and decisions. | `Flow`, `Evidence` |
-| `Graph` | A project’s assertions, proposed changes, prerequisite links, procedures and open questions. | `Assertion`, `Pending`, `Procedure` |
+| `Property` | A field with a type, whether it is required, allowed choices and constraints on related values. | — |
+| `EntityType` | A class of nouns with a common meaning and permitted properties. | `Property` |
+| `Relation` | A directed link with allowed endpoints and typed relationship fields. | `Property` |
+| `Ontology` | The types, permitted links and instructions for modeling a domain. | `EntityType`, `Relation` |
+| `Entity` | One typed noun with its property values and optional word sense. | — |
+| `ReadingGuide` | The graph’s named containers, ordered overview and questions for the owner. Each container lists the entities a reader should see together. | — |
+| `Graph` | A connected answer to one question under one named ontology. | `Entity`, `Assertion`, `Pending`, `ReadingGuide` |
 | `Edge` | One displayed relationship with the identities of its concrete claims. | — |
 | `Projection` | The graph’s relationships grouped at a chosen depth. | `Edge` |
 | `Frame` | The state and decision at one visit to a step. | — |

@@ -7,7 +7,7 @@ import { Section } from '@/_components/design/section';
 import { SourceReference } from '@/_components/source/reference';
 import { graphPath } from '@/api/routes';
 
-import { type Claim, kind, references, type View, wording } from './model';
+import { type Claim, kind, references, reviewSource, type View, wording } from './model';
 
 type Selection = { view: View; id: string };
 type Item = { key: string; claim: Claim; text: string };
@@ -35,7 +35,7 @@ function Statements({ view, label, items }: { view: View; label: string; items: 
             <small>
               {kind(claim, view.graph.prerequisites?.[key])}
               {source && ' · ' + source}
-              {view.stale.includes(key) && ' · Review source'}
+              {view.stale.includes(key) && reviewSource}
             </small>
           </Link>
         );

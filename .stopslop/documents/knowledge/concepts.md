@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/knowledge/crates/knowledge
 reviewed:
-  domain/knowledge/crates/knowledge: 30cfdaec14ad69e8
+  domain/knowledge/crates/knowledge: b2b1773e58d163a4
 ---
 # A project design and its sources
 
@@ -14,12 +14,17 @@ reviewed:
 | Entity | Definition | Parts |
 | --- | --- | --- |
 | `Citation` | A requested quotation from one document, with a byte position when the text repeats. | — |
-| `Location` | A project file, optionally narrowed to a qualified declaration and an overload’s starting line. | — |
-| `Anchor` | The position and content fingerprint of a reviewed file or declaration. | — |
+| `Location` | A project file, optionally narrowed to a qualified declaration or a range of lines. | — |
+| `Anchor` | A reviewed source location with its identity and content fingerprint. | `Location` |
 | `Target` | A concept, assertion or local flow step that a note or code link identifies. | — |
 | `Status` | How the current source compares with its reviewed anchor. | — |
 | `CodeReference` | An implementation link and its current status. | `Target`, `Anchor`, `Status` |
 | `Receipt` | A saved design revision and the IDs of affected claims, flows, links or the individual note. | — |
-| `Note` | A user or agent comment on one item, retaining the original operation when it targets a flow step. | `Target` |
-| `GraphEntry` | A working graph name and its saved revision names. | — |
-| `KnowledgeView` | One revision’s graph, projected relationships, concepts, source freshness, notes and implementation links. | `Note`, `CodeReference` |
+| `Note` | A user or agent comment on one item, retaining the original graph node when it targets a flow step. | `Target` |
+| `GraphEntry` | A working graph name, its ontology, purpose and saved revision names. | — |
+| `DocumentReview` | Document titles and the relationships that need another reading. | — |
+| `EntityIndex` | The ontology definitions, entity IDs and word meanings for this view. A saved revision uses the vocabulary frozen with it. | — |
+| `KnowledgeView` | A graph with named containers, entities, evidence, related flow steps, notes and code links. | `EntityIndex`, `DocumentReview`, `Note`, `CodeReference` |
+| `Browse` | A request for part of a graph by entity name, ID, text, document or linked source. | — |
+| `FlowLink` | A visit to one entity in a named graph. | — |
+| `FlowView` | A process with its own source, revision, resolved nodes, notes and code links. | `Note`, `CodeReference` |

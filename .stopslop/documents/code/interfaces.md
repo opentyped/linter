@@ -1,0 +1,162 @@
+---
+template: process
+directory: '.'
+dependencies:
+  files:
+  - action.yml
+  - apps/mcp/Cargo.toml
+  - apps/mcp/src/main.rs
+  - apps/mcp/src/server.rs
+  - apps/mcp/src/ui.rs
+  - apps/stopslop/Cargo.toml
+  - apps/stopslop/build.rs
+  - apps/stopslop/src/api/assets.rs
+  - apps/stopslop/src/api/routes.rs
+  - apps/stopslop/src/api/routes/architecture.rs
+  - apps/stopslop/src/api/routes/map.rs
+  - apps/stopslop/src/api/routes/tools.rs
+  - apps/stopslop/src/api/server.rs
+  - apps/stopslop/src/cli.rs
+  - apps/stopslop/src/cli/search.rs
+  - apps/stopslop/src/main.rs
+  - apps/stopslop/ui/openapi.json
+  - apps/stopslop/ui/package.json
+  - apps/stopslop/ui/src/api/http.ts
+  - apps/stopslop/ui/src/api/routes.ts
+  - apps/stopslop/ui/src/layout.tsx
+  - apps/stopslop/ui/src/main.tsx
+  - apps/stopslop/vscode/package.json
+  - apps/stopslop/vscode/src/cli.ts
+  - apps/stopslop/vscode/src/extension.ts
+  - domain/linting/crates/command/src/command.rs
+  - domain/linting/crates/host/src/module.rs
+  - domain/parsing/crates/packaging/src/pack.rs
+  - domain/workflows/crates/toolbox/src/registry.rs
+  - domain/workflows/crates/workflow/src/lib.rs
+  - domain/workflows/crates/workflow/src/start.rs
+  directories:
+  - apps/stopslop/ui/src/pages/design/architecture
+reviewed:
+  action.yml: 226b23725f2064c5
+  apps/mcp/Cargo.toml: 7754bbb1a68cbec3
+  apps/mcp/src/main.rs: 7f60e908cdf868e5
+  apps/mcp/src/server.rs: 4fc6a67be95290bb
+  apps/mcp/src/ui.rs: 63d14fb3ca8aa773
+  apps/stopslop/Cargo.toml: 137e2865031ca406
+  apps/stopslop/build.rs: 1bbb16bd55b3c8b0
+  apps/stopslop/src/api/assets.rs: ef75080fb78c8cc0
+  apps/stopslop/src/api/routes.rs: 0991ee2a933f385b
+  apps/stopslop/src/api/routes/architecture.rs: 1c647c0c3f1a4fa5
+  apps/stopslop/src/api/routes/map.rs: 6057e5d4d84ee4a6
+  apps/stopslop/src/api/routes/tools.rs: 07a7ecf65839087d
+  apps/stopslop/src/api/server.rs: 99a91e83f401edab
+  apps/stopslop/src/cli.rs: ad9718f069dd831c
+  apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
+  apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
+  apps/stopslop/ui/openapi.json: 54d922411bb2be1d
+  apps/stopslop/ui/package.json: b2fdb0969e30612c
+  apps/stopslop/ui/src/api/http.ts: 77526d7a44208a79
+  apps/stopslop/ui/src/api/routes.ts: 32aaedf4252d95b3
+  apps/stopslop/ui/src/layout.tsx: 714b9462ab597195
+  apps/stopslop/ui/src/main.tsx: bcffbc20913230cf
+  apps/stopslop/ui/src/pages/design/architecture: d9082d613b94a565
+  apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
+  apps/stopslop/vscode/src/cli.ts: 8ffd6bea3d92d446
+  apps/stopslop/vscode/src/extension.ts: 03bd052d4ead1795
+  domain/linting/crates/command/src/command.rs: bd1ba96ef7e4cbd1
+  domain/linting/crates/host/src/module.rs: 827d2c3e9d4f7f5d
+  domain/parsing/crates/packaging/src/pack.rs: 8ae8f4a72f10061b
+  domain/workflows/crates/toolbox/src/registry.rs: ffaadd34e3eac9e2
+  domain/workflows/crates/workflow/src/lib.rs: 043cb3eacdd94bd6
+  domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
+---
+# Which callers would a change affect?
+
+## Steps
+
+Identify the program first, then its public surface and the operation behind the selected entry. A browser page, a terminal command and an agent tool can reach the same operation.
+
+### Packages
+
+| Package | Responsibility |
+| --- | --- |
+| `mcp` | Serve project tools to agents over the Model Context Protocol. |
+| `stopslop (Cargo)` | Serve terminal commands, a local HTTP API and the management UI. |
+| `stopslop-ui` | Show project evidence and edit definitions in a browser. |
+| `stopslop (VS Code)` | Attach review feedback and show findings in the editor. |
+
+### Behavior
+
+A program decides behavior specific to its host. The extension schedules checks. The domain still defines what counts as a violation. Workflow execution controls which tools an assignment can use.
+
+| Decision owner | Operation | Implementation | Result and limits |
+| --- | --- | --- | --- |
+| Stopslop executable | Serve the web UI | `stopslop (Cargo)` | Make the web application and project API available on a local address. |
+| MCP server | Open the project UI | `mcp` | Start or reuse a management UI for this project. |
+| Stopslop executable | Describe the HTTP API | `stopslop (Cargo)` | Return the machine-readable contract for the local web server. |
+| Stopslop executable | List project tools | `stopslop (Cargo)` | Return the tools and input schemas available to the web application. |
+| Workflow execution | Dispatch a tool | `toolbox` | Resolve the requested tool and scope it to the correct project or assignment. |
+| VS Code extension | Refresh editor feedback | `stopslop (VS Code)` | Refresh project notes and diagnostics in the editor. |
+| Stopslop executable | Build the layer map | `stopslop (Cargo)` | Show project files and their dependency structure in the browser. |
+| Stopslop executable | Inspect project setup | `stopslop (Cargo)` | Show policy text, lock status and the setup step for an unconfigured project. |
+| VS Code extension | Open an editor note | `stopslop (VS Code)` | Navigate to the reviewed source in the editor. |
+| VS Code extension | Copy project feedback | `stopslop (VS Code)` | Copy review notes for the selected project to the clipboard. |
+| Stopslop executable | Prepare project search | `stopslop (Cargo)` | Initialize indexed code, refresh knowledge vectors and report the count of new knowledge vectors. |
+| VS Code extension | Schedule an editor check | `stopslop (VS Code)` | Recheck the current project after a burst of saves. |
+
+### Running programs
+
+| Program | Built from | Entry | Responsibility |
+| --- | --- | --- | --- |
+| Stopslop executable | `stopslop (Cargo)` | `stopslop` | Run local commands or serve one project to the browser. |
+| MCP server | `mcp` | `mcp` | Give a connected agent access to the project selected for this session. |
+| Browser application | `stopslop-ui` | `index.html` | Browse the project, edit its definitions and review proposed changes. |
+| VS Code extension | `stopslop (VS Code)` | `activate` | Collect feedback and check the current editor project. |
+| GitHub Action | Composite action | `action.yml` | Check a project during a GitHub Actions job. |
+
+### Published interfaces
+
+| Provider | Interface | Channel | Caller | Availability |
+| --- | --- | --- | --- | --- |
+| Stopslop executable | Command line | CLI | Developers, editors and CI jobs | Default |
+| Stopslop executable | Local HTTP API | HTTP | Local clients | The executable is serving the project in UI mode. |
+| MCP server | Agent tools | MCP over stdio | External agents | The selected project and assignment control access. |
+| VS Code extension | Editor commands | VS Code | Reviewers working in an editor | Default |
+| Browser application | Web pages | Browser navigation | People reviewing a project | The UI bundle must be built before compiling the server. |
+| workflow | Workflow library | Rust | Rust callers that manage runs | Default |
+
+### Confirmed clients
+
+| Caller | Interface | Use |
+| --- | --- | --- |
+| VS Code extension | Command line | Initialize the project, read and change annotations, and check with `--no-run`. |
+| GitHub Action | Command line | Run `stopslop check` in CI. |
+| MCP server | Command line | Launch the adjacent executable in UI mode on request. |
+| Browser application | Local HTTP API | Read the map and diagnostics, edit project knowledge, preview workflows and review runs. The client omits `POST /api/runs`. |
+| Read a manifest | Reader interface | Decode a manifest with inherited metadata. |
+| Read a workspace | Reader interface | Read package membership and inherited settings. |
+| Resolve import aliases | Reader interface | Resolve aliases from a language-specific settings file. |
+| Check a version | Reader interface | Ask whether a version satisfies a package constraint. |
+| Read rule documentation | Rule interface | Read the documentation embedded by the rule author. |
+| Evaluate a rule | Rule interface | Run the selected rule over the configured repository facts. |
+| Evaluate a rule | Rule interface | Collect reference positions so the host can filter incoming violations. |
+
+### Browser availability
+
+The Stopslop executable bundles the Browser application from `ui/dist` at compile time. Building Cargo targets alone can leave a working API with no start page. Build the UI first.
+
+See the [entry points for each operation](#/docs/documents/code/entry-points) and [direct dependencies for each package](#/docs/documents/code/dependencies).
+
+### Read the Code graph
+
+Open [Code](#/graph?graph=Code) for a map of domains and groups. Select a package on the map or in **Browse areas**. Its panel lists its callers, dependencies and operations. Select a dependency for the reason and the manifest. Solid arrows show direct runtime dependencies between groups. Test and build dependencies appear in package details. Dashed arrows show access to data. Select an arrow to see the individual connections and their sources.
+
+Choose **Workflow execution** and **Start a run** to trace one operation. Read its promise and owner in the middle. Follow callers on the left and effects on the right, or above and below on a phone. An arrow shows a relationship. A flow explains the order of steps.
+
+Choose a neighboring card to follow its connections. Select a relationship label to read the evidence. Open the source link on the operation for code and notes. **All domains** returns to the map.
+
+For an agent, `knowledge_read(graph="Code", focus="Start a run")` reaches the same evidence. Add `summary=true` for immediate connections. To check a specific caller, search for the exact route or command and compare it with the entries the caller uses. An unlisted caller means we have no evidence of that use.
+
+## Checks
+
+Removing a button only changes access through the browser. Check direct API, CLI and agent access before retiring an operation. Consult [workflow execution](#/docs/documents/code/workflows) before retrying a failed start.

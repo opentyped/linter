@@ -44,26 +44,10 @@ export const Form = styled.form`
   @media (max-width: 810px) {
     padding: 9px;
   }
-  details input {
-    font: inherit;
-    min-width: 0;
-    color: inherit;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 8px 11px;
-    background: var(--plane);
-    height: 37px;
-    &:focus {
-      outline: 2px solid var(--accent);
-      outline-offset: -1px;
-      background: var(--surface);
-    }
-  }
   details label {
     ${muted}
     input {
       width: 66px;
-      height: 26px;
       padding: 3px 6px;
       margin-left: 4px;
     }
@@ -73,6 +57,10 @@ export const Form = styled.form`
 export const Fields = styled.div`
   ${row}
   align-items: flex-start;
+  > button[type='submit'] {
+    min-height: 34px;
+    padding-inline: 16px;
+  }
   > :first-child {
     flex: 1;
     min-width: 0;
@@ -87,25 +75,6 @@ export const Fields = styled.div`
     }
     > :nth-child(2):not(button) {
       flex: 1;
-    }
-  }
-`;
-
-export const Primary = styled.button`
-  && {
-    padding: 0 21px;
-    background: var(--accent);
-    color: var(--surface);
-    font-weight: 600;
-    text-transform: capitalize;
-    border-radius: 6px;
-    height: 37px;
-    &:hover {
-      filter: brightness(0.92);
-      color: var(--surface);
-    }
-    &:disabled {
-      opacity: 0.55;
     }
   }
 `;

@@ -16,11 +16,11 @@ example: |-
 outputs:
   maps:
     type: data
-    description: Outgoing dependencies for each unit at each level, including isolated units and uncertain matches.
+    description: Qualify each unit name by level. Compare declared and observed links, citing each. Include isolated units.
     schema:
       type: object
       additionalProperties: false
-      required: [units, unresolved]
+      required: [units]
       properties:
         units:
           type: array
@@ -28,15 +28,15 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [level, name, declared, observed, evidence]
+            required: [name, declared, observed]
             if:
               anyOf:
                 - properties: {declared: {minItems: 1}}
                 - properties: {observed: {minItems: 1}}
             then:
+              required: [evidence]
               properties: {evidence: {minItems: 1}}
             properties:
-              level: {type: string, pattern: '\S'}
               name: {type: string, pattern: '\S'}
               declared: {type: array, items: {type: string, pattern: '\S'}}
               observed: {type: array, items: {type: string, pattern: '\S'}}

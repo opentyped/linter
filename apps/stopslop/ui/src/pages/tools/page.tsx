@@ -21,12 +21,15 @@ const Docs = lazy(async () => ({ default: (await import('@/pages/docs/page')).Do
 const Explorer = lazy(async () => ({ default: (await import('./_components/explorer')).Explorer }));
 const Actions = lazy(async () => ({ default: (await import('./_components/actions')).Actions }));
 
-export function selectedTool(tools: Tool[] | undefined, active: string) {
-  return tools?.find((tool) => tool.name === active) ?? ordered(tools ?? [])[0];
+function webTools(tools: Tool[] = []) {
+  return tools
+    .filter(({ name }) => name !== 'workflow_start')
+    .sort((a, b) => toolOrder(a.name) - toolOrder(b.name));
 }
 
-function ordered(tools: Tool[]) {
-  return tools.toSorted((a, b) => toolOrder(a.name) - toolOrder(b.name));
+export function selectedTool(tools: Tool[] | undefined, active: string) {
+  const available = webTools(tools);
+  return available.find((tool) => tool.name === active) ?? available[0];
 }
 
 export type ToolList = Resource<Tool[]> & { request: () => void };
@@ -58,7 +61,7 @@ export function ToolNavigation({ tools, active }: MenuProps) {
   useEffect(() => {
     panel.current?.scrollIntoView({ block: 'nearest' });
   }, [expanded, tools.data]);
-  const sections = Map.groupBy(ordered(tools.data ?? []), ({ name }) => toolGroup(name));
+  const sections = Map.groupBy(webTools(tools.data), ({ name }) => toolGroup(name));
   const order: readonly string[] = workflowOrder;
   sections.get(toolGroups.workflow)?.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   const names = tools.data ? Array.from(sections.keys()) : Object.values(toolGroups);

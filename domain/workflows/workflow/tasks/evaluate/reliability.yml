@@ -23,7 +23,7 @@ example: |-
 outputs:
   risks:
     type: data
-    description: Reachable failures ranked by damage and detection gaps, with supporting traces, confidence and repairs.
+    description: Begin the trace with the triggering conditions. Give the damage, detection gap with confidence and smallest repair.
     schema:
       type: object
       additionalProperties: false
@@ -34,12 +34,10 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [conditions, trace, damage, detection, confidence, repair]
+            required: [trace, damage, detection, repair]
             properties:
-              conditions: {type: array, items: {type: string, minLength: 1}}
               trace: {type: string, minLength: 1}
               damage: {type: string, minLength: 1}
               detection: {type: string, minLength: 1}
-              confidence: {type: string, minLength: 1}
               repair: {type: string, minLength: 1}
         gaps: {type: array, items: {type: string, minLength: 1}}

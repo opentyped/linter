@@ -27,6 +27,7 @@ pub use catalog::{
 };
 pub use create::CreateTemplate;
 use evidence::Sources;
+pub use evidence::title;
 pub use input::{FOLDER, Input, path};
 use reviewed::{Candidate, DocumentMatch, ReviewedDoc};
 pub use reviewed::{STALE_DOCUMENT, Summary};

@@ -22,7 +22,7 @@ instructions: |-
   resource lifetime, access restrictions and the test strategy. Trace a driver substitution
   and the removal of one wrapper. Keep product rules with their owner.
 done: |-
-  - **Deliverable** A map of capabilities, callers, contracts, startup choices, failures and substitution checks.
+  - **Deliverable** One row per external capability with owner, callers, contract and substitution check. Include startup choices and failures where applicable.
   - **Check** Each external dependency has one owner. Bad configuration stops before opening resources. Replacing a driver preserves domain calls and results.
 example: |-
   - **Input** `src/config.rs` selects a chart store. Both the environment and an explicit flag supply the port.
@@ -31,23 +31,15 @@ example: |-
 outputs:
   resources:
     type: data
-    description: External capabilities and contracts by owner, with startup choices, failures and driver replacement checks.
+    description: Name the owner with each operation. Cover startup and failures in its contract. Show callers and a substitution check.
     schema:
-      type: object
-      additionalProperties: false
-      required: [capabilities]
-      properties:
-        capabilities:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [operation, owner, callers, contract, startup, failures, substitution]
-            properties:
-              operation: {type: string, pattern: '\S'}
-              owner: {type: string, pattern: '\S'}
-              callers: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              contract: {type: string, pattern: '\S'}
-              startup: {type: array, items: {type: string, pattern: '\S'}}
-              failures: {type: array, items: {type: string, pattern: '\S'}}
-              substitution: {type: string, pattern: '\S'}
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [operation, callers, contract, substitution]
+        properties:
+          operation: {type: string, pattern: '\S'}
+          callers: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+          contract: {type: string, pattern: '\S'}
+          substitution: {type: string, pattern: '\S'}

@@ -27,6 +27,7 @@ const READS: &[&str] = &[
     "arch_check",
     "knowledge_read",
     "knowledge_graphs",
+    "ontology_read",
     "knowledge_notes",
     "knowledge_senses",
     "knowledge_evaluate",
@@ -41,6 +42,7 @@ const READS: &[&str] = &[
     "catalog_read",
 ];
 const WRITES: &[&str] = &[
+    "ontology_save",
     "knowledge_save",
     "knowledge_manage",
     "knowledge_note",

@@ -17,7 +17,6 @@ import * as S from './styles';
 import { Workflow } from './workflow';
 
 const updates = new Set<string>([
-  workflow.start,
   workflow.claim,
   workflow.submit,
   workflow.consolidate,
@@ -76,7 +75,7 @@ export function Actions({ tool, onProjectChange, assignment }: Props) {
     try {
       setResult({ text: await rawTool(name, args), args });
       onSuccess?.();
-      if (!assignment && (name === catalogSave || name === workflow.start)) onProjectChange();
+      if (!assignment && name === catalogSave) onProjectChange();
       if (updates.has(name)) refresh((n) => n + 1);
     } catch (reason) {
       setError(String(reason));

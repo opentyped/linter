@@ -21,7 +21,7 @@ instructions: |-
   ambiguity, uncertainty and external resolution when the caller must act differently.
   For each move identify what would disappear and what independent behavior must survive.
 done: |-
-  - **Deliverable** An owner, guarantee, real call, counterexample and preservation check for each disputed operation.
+  - **Deliverable** One row per disputed operation with owner, guarantee, a caller example showing the result, a counterexample and a preservation check.
   - **Check** Each call answers a caller's question. Removing a transport or storage adapter leaves the model's in-memory rules usable.
 example: |-
   - **Input** `src/models/user.rs` is proposed to handle empty names, duplicate batch IDs and failed inserts in one constructor.
@@ -30,7 +30,7 @@ example: |-
 outputs:
   guarantees:
     type: data
-    description: Decision owner and first consumer for each guarantee, with a call, counterexample and preservation check.
+    description: Give one real call with its consumer and result. Show the counterexample in the preservation check.
     schema:
       type: object
       additionalProperties: false
@@ -42,7 +42,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [owner, guarantee, consumer, call, result, counterexample, check]
+            required: [owner, guarantee, call, check]
             properties:
               owner: {type: string, pattern: '\S'}
               guarantee: {type: string, pattern: '\S'}

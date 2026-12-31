@@ -1,4 +1,4 @@
-description: Turn an existing Goal into cited relationships, supported flows and code links in one working graph.
+description: Choose a reusable ontology, connect one named graph and trace decisions through independent flows. Cite the Goal and other Markdown documents as evidence.
 stages:
   - name: requirements
     title: Agree on the outcomes
@@ -6,54 +6,65 @@ stages:
     groups:
       - name: brief
         objective: >-
-          Find the document reader by description. Start from the saved Goal and relevant named
-          Stopslop documents. Keep all graphs, code and history closed. Block and ask the owner
-          if the Goal is missing, supports no concrete relationship or leaves a material choice open.
+          Start from the saved Goal and relevant named Stopslop documents.
+          For a whole project, cover its key features, actors and limits.
+          For one area, clarify the intended outcome. Keep graphs, ontologies, flows,
+          code and history closed. Ask the owner if the Goal is missing, supports
+          no concrete relationship or leaves a material choice open.
           Keep document IDs and quotes in the evidence only. Give both designers the same
-          concrete cases without graph names or revisions. Leave the Goal unchanged.
+          concrete cases without graph names, schemas or revisions. Leave the project unchanged.
         tasks: [describe/requirements]
         context: project
         publish: [describe/requirements.brief, describe/requirements.evidence]
   - name: blind
-    title: Model the relationships
-    description: Compare independent readings of the same brief before opening any graph or code.
+    title: Model the domain independently
+    description: Each reader drafts an ontology from the brief, tests contrasting cases and revises the design independently.
     groups:
       - name: outcomes
-        objective: Start from each user's goal and explain who acts on what and which outcomes follow.
+        objective: Derive the model from user goals. Show who acts on what and which outcomes follow.
         tasks: [design/relationships]
         context: blind
         publish: [design/relationships.model]
       - name: boundaries
-        objective: Start from exceptions and refusals. Identify exactly when each claim applies and what remains undecided.
+        objective: Derive the model from exceptions and refusals. Show when each claim applies and what remains undecided.
         tasks: [design/relationships]
         context: blind
         publish: [design/relationships.model]
+  - name: coverage
+    title: Choose the graph and ontology
+    description: Test both designs against examples, existing vocabularies and WordNet. Choose one named graph and the ontology it uses.
+    groups:
+      - name: coverage
+        objective: Agree on the graph's name and purpose. Choose a reusable ontology and identify which relationships explain each case. Keep both tasks read-only.
+        tasks: [design/ontology, evaluate/overview]
+        context: project
+        publish: [design/ontology.ontology, evaluate/overview.gaps]
   - name: claims
-    title: Check claims against the source
-    description: Reconcile the sketches with exact quotes and existing relationships. Discuss conflicts and missing decisions.
+    title: Connect the graph and choose its overview
+    description: Define any new ontology independently. Follow each promise to the responsible party and outcome.
     groups:
       - name: graph
-        objective: Record claims in the requested working graph (default main). Check each meaning and source. Preserve unrelated claims and all other graphs.
+        objective: Create the selected graph if needed. Reuse named entities and cite the passage supporting each relationship. Select key claims for a new reader.
         tasks: [change/claims]
         context: project
-        scope: ['.stopslop/kg/*.yaml']
+        scope: ['.stopslop/ontologies/*.yaml', '.stopslop/kg/*.yaml']
         publish: [change/claims.graph]
   - name: flows
     title: Trace behavior and link code
     description: Simulate the procedures the requirements support. Connect the design to its current implementation.
     groups:
       - name: behavior
-        objective: Use the graph and revision from the claims report. Reuse its assertions for supported flows and attach current code references.
+        objective: Model one process per independent flow. Identify each node by graph and entity name. Steps can cross graphs with different ontologies. Replay every scenario of each flow that visits the selected graph. Link concepts, claims and steps to current code.
         tasks: [change/flows]
         context: project
-        scope: ['.stopslop/kg/*.yaml']
+        scope: ['.stopslop/flows/*.yaml', '.stopslop/kg/*.yaml']
         publish: [change/flows.behavior]
   - name: review
-    title: Check the result
-    description: Challenge the model against the Goal, replay the examples and show the owner what remains open.
+    title: Read it as a newcomer
+    description: Explain what the project does from the overview alone. Check it against the Goal, replay the examples and identify any gaps.
     groups:
       - name: audit
-        objective: Independently verify the working graph from the behavior report, its current evidence and code links without edits.
+        objective: Check that the graph is connected and fits its ontology. Verify the nodes and source of each related flow, replay its scenarios and check code links without edits.
         tasks: [evaluate/knowledge]
         context: project
         publish: [evaluate/knowledge.review]

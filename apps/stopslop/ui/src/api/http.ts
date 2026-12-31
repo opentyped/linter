@@ -12,6 +12,16 @@ export type Schema = components['schemas'];
 
 export type KnowledgeView = Schema['KnowledgeReadResponse'];
 
+export type KnowledgeReceipt = Schema['KnowledgeReceipt'];
+
+export type FlowLibrary = Schema['FlowReadResponse'];
+
+export type KnowledgeEntity = Schema['KnowledgeEntity'];
+
+export type EntityType = Schema['EntityType'];
+
+export type OntologyRelation = Schema['OntologyRelation'];
+
 export type KnowledgeTarget = Schema['KnowledgeTarget'];
 
 export type KnowledgeEdit = Schema['KnowledgeEdit'];
@@ -52,20 +62,20 @@ async function responseBody<T>(
 
 export const getKnowledge = (
   signal: AbortSignal,
-  depth?: number,
-  graph?: string,
-  version?: string,
+  query: operations['getKnowledge']['parameters']['query'],
 ): Promise<KnowledgeView> =>
-  responseBody(
-    client.GET('/api/knowledge', { signal, params: { query: { depth, graph, version } } }),
-  );
+  responseBody(client.GET('/api/knowledge', { signal, params: { query } }));
 
 export const manageGraph = (body: Schema['GraphRequest']): Promise<Schema['GraphResult']> =>
   responseBody(client.POST('/api/knowledge', { body }));
 
-export const saveDesignNote = (
-  body: Schema['DesignNoteEdit'],
-): Promise<Schema['KnowledgeReceipt']> =>
+export const getFlows = (signal: AbortSignal, name?: string): Promise<FlowLibrary> =>
+  responseBody(client.GET('/api/flows', { signal, params: { query: { name } } }));
+
+export const saveOntology = (body: Schema['OntologyEdit']): Promise<KnowledgeReceipt> =>
+  responseBody(client.POST('/api/knowledge/ontologies', { body }));
+
+export const saveDesignNote = (body: Schema['DesignNoteEdit']): Promise<KnowledgeReceipt> =>
   responseBody(client.POST('/api/knowledge/notes', { body }));
 
 export const updateKnowledge = (body: KnowledgeEdit) =>
@@ -129,9 +139,6 @@ export const listRuns = (): Promise<Schema['RunSummary'][]> =>
 
 export const getRun = (id: number): Promise<Schema['Run']> =>
   responseBody(client.GET('/api/runs/{id}', { params: { path: { id } } }));
-
-export const startRun = (body: Schema['Start']): Promise<Schema['Run']> =>
-  responseBody(client.POST('/api/runs', { body }));
 
 export const cancelRun = (id: number): Promise<Schema['Run']> =>
   responseBody(client.DELETE('/api/runs/{id}', { params: { path: { id } } }));

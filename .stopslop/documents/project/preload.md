@@ -7,7 +7,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/catalog.rs
   - domain/workflows/crates/workflow/src/run.rs
 reviewed:
-  apps/mcp/src/preload.rs: d5f6b95b7c8e2d58
+  apps/mcp/src/preload.rs: b3ec26fb3906971e
   domain/workflows/crates/workflow/src/catalog.rs: e35c8611cccc82cc
   domain/workflows/crates/workflow/src/run.rs: d5cb25406061e8b8
 ---
@@ -23,4 +23,4 @@ The owner marks a skill for preload. A fixed project sends the selected skills w
 
 ## Why
 
-An agent changing an endpoint should know to look for API conventions. Preloading the search instruction keeps a large catalog usable. An independent designer must be free to question the existing implementation.
+An agent changing an endpoint should know to look for API conventions. A short reminder to search lets the agent find the right convention on demand. An independent designer must be free to question the existing implementation.

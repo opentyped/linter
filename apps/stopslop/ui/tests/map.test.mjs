@@ -4,7 +4,9 @@ import { runnerImport } from 'vite';
 
 const {
   module: { fit, pick },
-} = await runnerImport('./src/pages/layers/_components/map/view.ts');
+} = await runnerImport('./src/pages/layers/_components/map/view.ts', {
+  resolve: { alias: { '@': process.cwd() + '/src' } },
+});
 const file = { path: 'a.rs' };
 const cell = { x: 30, y: 40, w: 30, h: 10, file };
 const child = { x: 20, y: 20, w: 50, h: 50, boxes: [], own: [file] };

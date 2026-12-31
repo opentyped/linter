@@ -21,7 +21,7 @@ example: |-
 outputs:
   replay:
     type: data
-    description: Record observed return values and effects for each expected outcome. If a case cannot run, use the verdict `blocked` and explain why.
+    description: State the request and expected result as one case. Compare observations and explain the verdict or blocker.
     schema:
       type: object
       additionalProperties: false
@@ -33,13 +33,12 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [input, expected, observed, verdict, reason]
+            required: [case, observed, verdict, reason]
             anyOf:
               - properties: {observed: {minItems: 1}}
               - properties: {verdict: {const: blocked}}
             properties:
-              input: {type: string, pattern: '\S'}
-              expected: {type: string, pattern: '\S'}
+              case: {type: string, pattern: '\S'}
               observed: {type: array, items: {type: string, pattern: '\S'}}
               verdict: {type: string, pattern: '\S'}
               reason: {type: string, pattern: '\S'}

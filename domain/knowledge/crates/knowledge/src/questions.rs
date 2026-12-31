@@ -1,11 +1,11 @@
 //! Explore meanings and behavior without granting a procedure access to project code.
 use crate::view::with_revision;
-use crate::{CodeReference, Target, discussion::Discussion, invalid, project::Design};
+use crate::{invalid, project::Design, sources::Sources};
 use anyhow::{Result, ensure};
 use error::Error;
-use ontology::{Evidence, Triple, flow::Flow, logic, vocabulary};
+use ontology::{logic, vocabulary};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
@@ -43,18 +43,38 @@ impl Term {
     }
 }
 
-/// Return explicit meanings. An empty set invites abstention.
+// A comparison can yield an empty array when verbs have disjoint roots.
+fn ancestors(terms: &[Term]) -> Result<Option<Vec<vocabulary::Ancestor>>> {
+    let mut selected: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for term in terms {
+        if let Some(id) = term.sense.as_deref() {
+            selected.entry(&term.pos).or_default().push(id);
+        }
+    }
+    let mut parents = None;
+    for ids in selected.values().filter(|ids| ids.len() >= 2) {
+        let group = vocabulary::ancestors(ids).map_err(invalid)?;
+        parents.get_or_insert_with(Vec::new).extend(group);
+    }
+    Ok(parents)
+}
+
+/// Return explicit meanings and compare only validated selections of the same part of speech.
 ///
 /// # Errors
 /// Invalid input or an unavailable vocabulary.
 pub fn meanings(terms: &[Term]) -> Result<Value> {
     ensure!((1..=24).contains(&terms.len()), Error::invalid_argument("ask for 1 to 24 terms"));
     let answers = terms.iter().map(Term::lookup).collect::<Result<Vec<_>>>()?;
-    Ok(json!({
+    let mut answer = json!({
         "terms": answers,
         "vocabulary": "Adapted from Open English WordNet 2026, CC BY 4.0",
         "license": "https://github.com/opentyped/stopslop/blob/main/domain/knowledge/vocabulary/license.txt"
-    }))
+    });
+    if let Some(parents) = ancestors(terms)? {
+        answer["shared_parents"] = json!(parents);
+    }
+    Ok(answer)
 }
 
 /// Evaluate the current policies. A stale obligation must never authorize an action.
@@ -69,8 +89,8 @@ pub fn evaluate(
 ) -> Result<Value> {
     ensure!(scenario.is_object(), Error::invalid_argument("expected an object of observed values"));
     let (design, revision) = Design::read(root, graph, version)?;
-    design.validate()?;
-    for id in design.stale(root)? {
+    design.validate(root)?;
+    for id in design.stale(&mut Sources::new(root))? {
         ensure!(
             design.graph.assertions.get(&id).is_none_or(|claim| claim.rule.is_none()),
             Error::failed_precondition(format!(
@@ -79,107 +99,5 @@ pub fn evaluate(
         );
     }
     let result = json!({"results":logic::simulate(&design.graph,scenario)});
-    Ok(with_revision(graph, version, revision, result))
-}
-
-#[derive(Serialize)]
-struct FlowSummary<'a> {
-    name: &'a str,
-    description: &'a str,
-    start: &'a str,
-    steps: Vec<&'a str>,
-    scenarios: Vec<&'a str>,
-}
-
-impl<'a> FlowSummary<'a> {
-    fn select(name: &'a str, flow: &'a Flow, assertion: Option<&str>) -> Option<Self> {
-        let steps: Vec<_> = flow
-            .steps
-            .iter()
-            .filter(|(_, s)| assertion.is_none_or(|id| id == s.assertion))
-            .map(|(key, _)| key.as_str())
-            .collect();
-        (!steps.is_empty()).then(|| Self {
-            name,
-            description: &flow.description,
-            start: &flow.start,
-            steps,
-            scenarios: flow.scenarios.keys().map(String::as_str).collect(),
-        })
-    }
-}
-
-#[derive(Serialize)]
-struct FlowDetails<'a> {
-    name: &'a str,
-    source: &'a Evidence,
-    source_stale: bool,
-    definition: &'a Flow,
-    assertions: BTreeMap<&'a str, &'a Triple>,
-    stale: Vec<String>,
-    disputed: Vec<&'a str>,
-    references: Vec<CodeReference>,
-    #[serde(flatten)]
-    notes: Discussion<'a>,
-}
-
-fn details(root: &Path, name: &str, mut design: Design) -> Result<Value> {
-    let stale = design.stale(root)?;
-    let references = std::mem::take(&mut design.references);
-    let procedure = design.flow(name)?;
-    let definition = &procedure.definition;
-    let assertions: BTreeMap<_, _> = definition
-        .steps
-        .values()
-        .map(|s| (s.assertion.as_str(), &design.graph.assertions[&s.assertion].triple))
-        .collect();
-    let stale = stale.into_iter().filter(|id| assertions.contains_key(id.as_str())).collect();
-    let disputed = assertions.keys().copied().filter(|id| design.graph.disputed(id)).collect();
-    let relevant = |target: &Target| match target {
-        Target::Step { flow, .. } => flow == name,
-        Target::Assertion(id) => assertions.contains_key(id.as_str()),
-        Target::Concept(_) => false,
-    };
-    let links = references.into_iter().filter(|(_, l)| relevant(&l.target)).collect();
-    let notes = design.notes.iter().filter(|note| relevant(&note.target)).collect();
-    let references = CodeReference::inspect(root, links)?;
-    Ok(serde_json::to_value(FlowDetails {
-        notes,
-        name,
-        source: &procedure.source,
-        source_stale: !crate::sources::Sources::new(root).current(&procedure.source)?,
-        definition,
-        assertions,
-        stale,
-        disputed,
-        references,
-    })?)
-}
-
-/// List applications of a definition or inspect one named procedure with its steps.
-///
-/// # Errors
-/// Unknown flow, invalid saved graph or unreadable project files.
-pub fn procedures(
-    root: &Path,
-    graph: &str,
-    version: Option<&str>,
-    name: Option<&str>,
-    assertion: Option<&str>,
-) -> Result<Value> {
-    let (design, revision) = Design::read(root, graph, version)?;
-    design.validate()?;
-    let result = if let Some(name) = name {
-        ensure!(assertion.is_none(), Error::invalid_argument("use name or assertion separately"));
-        details(root, name, design)?
-    } else {
-        let flows: Vec<_> = design
-            .graph
-            .flows
-            .iter()
-            .filter_map(|(name, flow)| FlowSummary::select(name, &flow.definition, assertion))
-            .collect();
-        json!({"flows":flows, "stale_flows": design.stale_flows(root)?})
-    };
     Ok(with_revision(graph, version, revision, result))
 }

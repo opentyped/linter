@@ -2,31 +2,46 @@
 template: requirements
 directory: domain/knowledge/crates/knowledge
 dependencies:
+  files:
+  - domain/knowledge/ontologies/code.yaml
+  - domain/knowledge/ontologies/database.yaml
   directories:
   - domain/knowledge/crates/knowledge
 reviewed:
-  domain/knowledge/crates/knowledge: 30cfdaec14ad69e8
+  domain/knowledge/crates/knowledge: b2b1773e58d163a4
+  domain/knowledge/ontologies/code.yaml: f62a67dcf18a1608
+  domain/knowledge/ontologies/database.yaml: ad36fb3c262f3b06
 ---
 # Trace design decisions to source
 
 ## What it is given
 
-A project checkout, a design question or a change against the last read revision. Supply exact document quotations for requirements and procedures. Identify code by its project path and optionally a qualified declaration.
+A project checkout, a question and the revision of the item being edited. Supply exact document quotations for requirements and procedures. Locate code by file, named declaration or inclusive line range.
 
 ## What it gives back
 
-The knowledge graph, its open questions, projected relationships, related procedures and live code references. A compact inventory links each statement to its source documents. Follow an ID for conditions and implementation, or start with a file or declaration. An edit returns the new revision and affected IDs. A note keeps its ID through edits, and deletion returns that ID.
+A graph with typed entities, relationships, open questions, supporting quotations and implementation links. The overview orders key relationships for a new reader. A process lists the graph nodes its steps visit. An edit returns its own revision and the affected IDs.
 
 ## Rules
 
-Keep each graph and its flows, notes and implementation links in `.stopslop/kg/<graph>.yaml`. A copy starts independent of the original. Each named revision preserves the exact YAML in a read-only gzip file. Before restoring, verify both the reviewed snapshot and the working copy. A changed file on either side cancels the restore.
+Choose one ontology for each graph. Store project definitions in `.stopslop/ontologies/`, working graphs in `.stopslop/kg/` and independent flows in `.stopslop/flows/`. Use one YAML file per item. A project may override a built-in definition. Check dependent graphs before changing it or restoring the built-in.
 
-Attach a note to one concept, assertion or flow step. Preserve that identity when grouping claims. Reject a different operation under a step that still has notes or implementation links. An agent may reply and edit its own notes. Only the user may change or remove their feedback. A note supplies no evidence for a claim.
+Organize related entities in named containers within the graph. Each entity may belong to one container or stand alone. On save, an omitted container map preserves the groups. A supplied map replaces them. Removing an entity clears its membership and drops any group left empty. Removing a container preserves its entities, links, notes and flow references.
 
-Publish a complete valid edit or leave the previous version intact. Reject an outdated revision, an ambiguous quote or a dangling reference. A simulation must match the revision shown to its caller. Replacing one occurrence leaves identical wording elsewhere intact.
+For a database, distinguish declared columns from implicit columns used in joins. Identify the primary key and pair the columns of a foreign key in order. Separate application joins from database constraints. Record the update and delete actions of each foreign key. Connect a model field to its stored column and a statement to the tables it reads or changes.
 
-Check document text and implementation independently. A change to procedure wording blocks simulation even when each action still has support. When a declaration moves within a file, find it by identity and content. Expose changed, missing, ambiguous or unavailable source without moving the link to another operation.
+For code, identify who decides the behavior and which package implements it. A domain owns decisions shared across callers. A program can own host-specific actions, such as when to show feedback or start an editor check. Record the programs a package builds separately from its declared dependencies. Link each public entry to its operation. Link a caller to an entry the chosen interface exposes. A package dependency alone does not establish a call. Show what the operation reads, changes or releases and which events it handles.
+
+Identify a step’s node by graph and entity name. Check all referenced nodes before saving a flow. Reject a graph change or restore that would remove a required node. A copy leaves the original flows alone. A compressed graph revision includes its vocabulary for later reading. Check the revisions of both the snapshot and the working graph before restoring.
+
+A reader can focus on a named entity or an ID. A summary gives the matching relationships. A full read includes the complete container map so an editor can preserve unrelated groups when replacing it.
+
+Attach notes and implementation links to the item they describe. Reject a different node under a step that still has notes or links. Agents may reply and edit their own words. Only the owner may change their feedback.
+
+Publish a valid edit atomically. Reject stale revisions, ambiguous quotes and dangling references. A workflow must verify the selected graph and ontology, the submitted overview order and a Goal citation. Check the source and code links for each flow that visits the graph. Replay all its saved scenarios. Reject missing, repeated or unrelated outcomes. Block simulation on stale procedure evidence.
+
+Track a declaration by identity and a line range by its unique opening line. Compare the selected content after a move. Report missing, changed, ambiguous or unavailable source.
 
 ## No requirements
 
-The agent and the owner choose the interpretation. The caller chooses whether to apply a workflow result. Source links alone establish no business requirement.
+The owner decides whether an interpretation is faithful. A source link alone cannot establish a requirement. The caller chooses whether to apply a workflow result.

@@ -142,6 +142,16 @@ impl<'a> Sources<'a> {
         Ok(Evidence { document, revision: source.revision.clone(), start, quote: citation.quote })
     }
 
+    pub(super) fn titles(&self) -> BTreeMap<String, String> {
+        self.documents
+            .iter()
+            .filter_map(|(id, source)| {
+                let title = store::docs::title(&source.as_ref()?.body);
+                Some((id.clone(), title.to_owned()))
+            })
+            .collect()
+    }
+
     pub(super) fn current(&mut self, evidence: &Evidence) -> Result<bool> {
         Ok(self.document(&evidence.document)?.is_some_and(|source| {
             source.revision == evidence.revision

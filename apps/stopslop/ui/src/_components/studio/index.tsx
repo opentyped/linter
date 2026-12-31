@@ -87,10 +87,6 @@ export function Studio({ entry, views, guard, onSelection, switchView, onProject
         key={view}
         {...{ catalog, view, id, group, saving, edit, busy }}
         pick={(id, group = '') => navigate({ view, id, group })}
-        start={(id) => {
-          onProjectChange?.();
-          selectRun(id);
-        }}
         saved={(id, message) => {
           edit(false);
           select({ view, id });
@@ -118,7 +114,6 @@ type PanelProps = Selection & {
   edit: (dirty: boolean) => void;
   busy: (saving: boolean) => void;
   pick: (id?: string | number, group?: string) => boolean;
-  start: (id: number) => void;
   saved: (id: string | undefined, message: string) => void;
 };
 
@@ -131,7 +126,6 @@ function CatalogPanel({
   edit,
   busy,
   pick,
-  start,
   saved,
 }: PanelProps) {
   const item = records(catalog, view).find((record) => record.id === id);
@@ -177,7 +171,7 @@ function CatalogPanel({
             key={revision}
             kind={view}
             original={item}
-            {...{ group, catalog, start }}
+            {...{ group, catalog }}
             dirty={edit}
             save={(value) => {
               void write(value);

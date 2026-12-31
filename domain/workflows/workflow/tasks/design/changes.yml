@@ -25,22 +25,15 @@ example: |-
 outputs:
   plan:
     type: data
-    description: Ordered edits that each leave callers working, with an observable check and retirement conditions.
+    description: List edits in order. Include prerequisites and retirement conditions in the edit. Keep paths and checks explicit.
     schema:
-      type: object
-      additionalProperties: false
-      required: [steps]
-      properties:
-        steps:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [paths, requires, edit, checks, retire]
-            properties:
-              paths: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              requires: {type: array, items: {type: string, pattern: '\S'}}
-              edit: {type: string, pattern: '\S'}
-              checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              retire: {type: array, items: {type: string, pattern: '\S'}}
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [paths, edit, checks]
+        properties:
+          paths: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+          edit: {type: string, pattern: '\S'}
+          checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

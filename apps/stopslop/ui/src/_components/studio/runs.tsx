@@ -15,7 +15,6 @@ import { annotationsLink, workflowsLink } from '@/api/routes';
 
 import { useRead, useRunAction } from './history';
 import type { Run, RunSummary } from './model';
-import { RunRequest } from './revise';
 import { Reference } from './runs/evidence';
 import { Apply, Diff } from './runs/output';
 import { Stage, State } from './runs/stage';
@@ -28,6 +27,7 @@ type Props = { id?: number; select: Select; onProjectChange: () => void };
 
 function History({ rows, id, select }: { rows: RunSummary[]; id?: number; select: Select }) {
   const [query, search] = useState('');
+  if (!rows.length) return null;
   const term = query.trim().toLowerCase();
   const matches = rows.filter((row) =>
     [row.name, `#${row.id}`, row.status, row.mode, row.stage, row.request]
@@ -69,7 +69,7 @@ function History({ rows, id, select }: { rows: RunSummary[]; id?: number; select
             </Entry>
           </S.Entry>
         ))}
-        {!matches.length && (term ? 'No matching runs' : 'No runs yet')}
+        {!matches.length && 'No matching runs'}
       </S.List>
     </>
   );
@@ -123,16 +123,9 @@ function Cancel({ run, accept }: DetailProps) {
   );
 }
 
-function Detail({
-  run,
-  select,
-  accept,
-  revised,
-}: DetailProps & { select: Select; revised: Select }) {
+function Detail({ run, select, accept }: DetailProps & { select: Select }) {
   const previous = run.previous_run;
   const active = run.stages.find((stage) => stage.status === 'active');
-  const revisable =
-    run.status !== 'active' || active?.assignments.some((item) => item.status === 'blocked');
   const focus = active ?? run.stages.at(-1);
   return (
     <>
@@ -175,13 +168,11 @@ function Detail({
                 Previous run #{previous}
               </Button>
             )}
-            {revisable && <RunRequest name={run.name} previous={run} select={revised} />}
             {['active', 'review'].includes(run.status) && <Cancel {...{ run, accept }} />}
           </S.Actions>
           {run.status === 'active' && (
             <div>
-              Give each available group to a separate agent. Refresh status after submissions. The
-              coordinator reviews all groups before the next stage.
+              Your agent coordinates the groups in each stage. Refresh status to see new results.
             </div>
           )}
           {run.status === 'applied' && (
@@ -241,7 +232,6 @@ export function Runs({ id, select, onProjectChange }: Props) {
             key={detail.data.id}
             run={detail.data}
             select={select}
-            revised={changed}
             accept={(run) => {
               changed(run.id);
             }}
@@ -253,10 +243,11 @@ export function Runs({ id, select, onProjectChange }: Props) {
         ) : (
           list.data && (
             <Body>
-              <strong>Start a workflow to see its stages and results here.</strong>
+              <strong>No runs yet</strong>
+              <p>Ask your agent to run a workflow. Its stages and results will appear here.</p>
               <S.Actions>
                 <Button href={workflowsLink} variant="contained">
-                  Choose a workflow
+                  Browse workflows
                 </Button>
               </S.Actions>
             </Body>

@@ -1,0 +1,187 @@
+description: Who owns a behavior, which packages and interfaces make it available, and what would change if one went away?
+construction: |-
+  Pick a question a contributor needs to answer. Start with one operation and link the declaration that implements it. Two entry points with the same promise share one operation.
+  Who decides what the caller can rely on? Use the domain for a decision shared across callers. Use the program for local behavior such as scheduling an editor check. Hosting a route alone does not give a program ownership of the operation behind it.
+  Identify each package by its manifest or distribution. Qualify names when ecosystems or paths collide. Include it in a domain only if it belongs there. A shared package can serve many domains. Use containers to arrange the view.
+  Separate a package from the programs it builds. A program can ship another program without running it. Follow each caller to a surface and a real entry on that surface. For extensions, distinguish defining the contract, providing an implementation and invoking it. A dependency alone establishes none of these.
+  State universal preconditions on the operation. Record a caller restriction on its exposure, a conditional call on its use and the observable effects on resources. Distinguish an emitted event from any reaction. Record order, retries and decisions in a separate flow.
+  Cite a project document for each claim. Link manifests, handlers, contracts and storage to source. Keep file lists and call trees in the code index. Choose a few sourced claims for the overview.
+  Remove a surface in thought. Which callers lose access and which still reach the operation? Then remove a provider. Check the selection rule before claiming that a replacement will take over. Mark missing evidence as a question.
+
+types:
+  Domain:
+    description: A responsibility that can change independently. Name the decision its maintainers own.
+    sense: 06008444-n
+    properties:
+      decision: {kind: text, required: true, description: What can this area decide for all callers?}
+  Package:
+    description: A separately addressable unit of code, identified by its manifest or distribution name.
+    sense: 06578068-n
+    properties:
+      purpose: {kind: text, required: true, description: What a consumer relies on.}
+      ecosystem: {kind: text, required: true, description: The package system or distribution channel.}
+      layer: {kind: text, description: Use the project’s own name for the package’s architectural layer.}
+  Program:
+    description: An executable, script or hosted application. One package can build several programs. Instances share one identity.
+    sense: 06581154-n
+    properties:
+      purpose: {kind: text, required: true, description: What running the program makes possible.}
+      entry: {kind: text, required: true, description: How the operator or host starts it.}
+  Surface:
+    description: A contract visible to a caller. Use a distinct surface for an independently removable or versioned interface.
+    properties:
+      audience: {kind: text, required: true, description: Who or what uses the contract.}
+      channel: {kind: text, required: true, description: How calls cross this boundary.}
+      entries: {kind: list, required: true, description: "Exact commands, routes, exports or interactions covered by this graph."}
+  Operation:
+    description: An identifiable behavior with one observable outcome. Private steps need a node only when their effect or reuse matters.
+    properties:
+      result: {kind: text, required: true, description: What the caller can observe on success.}
+      requires: {kind: text, description: What must hold for every caller.}
+      failure: {kind: text, description: What callers must know after an unsuccessful attempt.}
+  Resource:
+    description: Information or an artifact whose identity, ownership or lifetime affects behavior.
+    properties:
+      purpose: {kind: text, required: true, description: What this resource represents.}
+      storage: {kind: text, required: true, description: Where the authoritative copy lives.}
+      lifetime: {kind: text, required: true, description: When it expires or how it survives a restart.}
+  Event:
+    description: An observable occurrence that can trigger work. Separate it from the stored record describing it.
+    sense: 00029677-n
+    properties:
+      trigger: {kind: text, required: true, description: What happened and what distinguishes it from a request.}
+      delivery: {kind: text, description: How observers learn of it and any delivery limitations.}
+
+relations:
+  - from: Domain
+    verb: include
+    label: includes
+    to: Package
+    description: A package dedicated to this responsibility. Using a shared library does not confer ownership.
+  - from: Domain
+    verb: own
+    label: owns
+    to: Operation
+    description: This area decides what the operation promises, regardless of which caller requested it.
+  - from: Package
+    verb: depend on
+    label: depends on
+    to: Package
+    description: A direct dependency supported by the manifest. Record the reason when it affects a change decision.
+    roles:
+      scope: {kind: text, required: true, choices: [runtime, build, test], description: Which use of the package needs this dependency.}
+      reason: {kind: text, required: true, description: The specific contract the consumer needs.}
+      when: {kind: text, description: Feature or platform that activates this dependency.}
+  - from: Package
+    verb: build
+    label: builds
+    to: Program
+    description: The package produces this runnable target. A worker and a server can share a package.
+  - from: Package
+    verb: implement
+    label: implements
+    to: Operation
+    description: Link the declaration responsible for the behavior. A forwarding route belongs on the surface.
+  - from: Package
+    verb: define
+    label: defines
+    to: Surface
+    description: This library defines a contract that independent providers can implement.
+  - from: Package
+    verb: provide
+    label: provides
+    to: Surface
+    description: A directly imported API or a runtime extension. Identify how the caller selects it.
+    roles:
+      entries: {kind: list, required: true, values_from: to.entries, description: Entries implemented by this provider. Exclude default handlers that return no result.}
+      when: {kind: text, description: Selection rule or condition for this implementation.}
+  - from: Program
+    verb: own
+    label: owns
+    to: Operation
+    description: This program decides behavior specific to its host, such as when to refresh diagnostics or reuse a window.
+  - from: Program
+    verb: provide
+    label: provides
+    to: Surface
+    description: Starting this program makes the interface available under the stated condition.
+    roles:
+      when: {kind: text, description: Mode or configuration needed to serve this surface.}
+  - from: Program
+    verb: bundle
+    label: bundles
+    to: Program
+    description: One program includes the other for distribution. The bundled program can run under a different host.
+    roles:
+      when: {kind: text, description: Build condition that includes this program.}
+  - from: Program
+    verb: call
+    label: calls
+    to: Surface
+    description: A client uses these public entries. Record only the subset used by this client.
+    roles:
+      entries: {kind: list, required: true, values_from: to.entries, description: Actual entries used by the client.}
+      when: {kind: text, description: Condition that triggers these calls.}
+  - from: Surface
+    verb: expose
+    label: exposes
+    to: Operation
+    description: This entry reaches the operation. A route can remain available after its button is removed.
+    roles:
+      entry: {kind: text, required: true, values_from: from.entries, description: The exact entry point on this surface.}
+      when: {kind: text, description: Condition specific to this caller or transport.}
+  - from: Operation
+    verb: use
+    label: uses
+    to: Operation
+    description: A verified delegation within the implementation. This does not impose an execution order.
+    roles:
+      when: {kind: text, description: When the caller needs this behavior.}
+  - from: Operation
+    verb: invoke
+    label: invokes
+    to: Surface
+    description: The operation calls a boundary whose implementation can be selected independently.
+    roles:
+      entries: {kind: list, required: true, values_from: to.entries, description: Entries called on the selected provider.}
+      when: {kind: text, description: Which provider or configuration activates the call.}
+  - from: Operation
+    verb: read
+    label: reads
+    to: Resource
+    description: This information contributes to the result.
+    roles:
+      when: {kind: text, description: Condition under which this effect occurs.}
+  - from: Operation
+    verb: create
+    label: creates
+    to: Resource
+    description: Success establishes a new instance.
+    roles:
+      when: {kind: text, description: Condition under which this effect occurs.}
+  - from: Operation
+    verb: write
+    label: writes
+    to: Resource
+    description: This operation updates or replaces state.
+    roles:
+      when: {kind: text, description: Condition under which this effect occurs.}
+  - from: Operation
+    verb: release
+    label: releases
+    to: Resource
+    description: The operation removes the resource or relinquishes its retention.
+    roles:
+      when: {kind: text, description: Condition for releasing the resource.}
+  - from: Operation
+    verb: emit
+    label: emits
+    to: Event
+    description: The operation produces this notification. Delivery and handling are separate claims.
+  - from: Operation
+    verb: handle
+    label: handles
+    to: Event
+    description: The operation reacts to this occurrence.
+    roles:
+      when: {kind: text, description: Which occurrences the observer accepts.}

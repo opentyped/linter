@@ -31,6 +31,7 @@ impl Preload {
         }
         let skills = lessons(Some(&root));
         *current = Some(root);
+        drop(current);
         Some(format!(
             "Use this project's preloaded skills in place of previous defaults.\n{skills}"
         ))

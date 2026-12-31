@@ -4,13 +4,13 @@ export const checkTool = 'arch_check';
 
 export const showDependencies = 'Show dependencies';
 
-export const templateOrigins = {
+export const resourceOrigins = {
   builtin: 'Built-in',
   override: 'Project override',
   project: 'Project',
 };
 
-const builtin = templateOrigins.builtin.toLowerCase();
+const builtin = resourceOrigins.builtin.toLowerCase();
 
 export const resetToBuiltin = `Reset to ${builtin}`;
 
@@ -22,7 +22,6 @@ export const templateActions = {
 };
 
 export const workflowTools = {
-  start: 'workflow_start',
   status: 'workflow_status',
   brief: 'workflow_brief',
   claim: 'workflow_claim',
@@ -40,7 +39,8 @@ export const toolGroups = {
   code: 'Code',
   arch: 'Architecture',
   knowledge: 'Knowledge graph',
-  flows: 'Flows',
+  ontology: 'Ontology',
+  flows: 'Flow',
   docs: 'Documents',
   annotations: 'Annotations',
   workflow: 'Workflows',
@@ -54,6 +54,8 @@ const labels = new Map(
     code_expand: 'Read source',
     code_impact: 'Find usages',
     knowledge_graphs: 'List graphs',
+    ontology_read: 'Inspect ontologies',
+    ontology_save: 'Define an ontology',
     knowledge_notes: 'Read design notes',
     knowledge_manage: 'Manage graphs',
     knowledge_note: 'Comment on a node',
@@ -85,7 +87,6 @@ const labels = new Map(
     annotations_update: 'Update annotation',
     catalog_delete: 'Delete definition',
     ui_start: 'Open project UI',
-    [workflowTools.start]: 'Start run',
     [workflowTools.status]: 'Run status',
     [workflowTools.brief]: 'View assignment',
     [workflowTools.claim]: 'Claim assignment',

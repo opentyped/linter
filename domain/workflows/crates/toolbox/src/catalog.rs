@@ -17,7 +17,7 @@ pub(super) enum Operation {
         /// Exact ID. Supply kind too.
         id: Option<String>,
     },
-    /// Save a complete project definition or override a built-in. Use group/name for skills and tasks, name for workflows. Give tasks tool-independent instructions and named outputs with verification criteria. Give two Done lines (`- **Deliverable**`, `- **Check**`) and three example lines (`- **Input**`, `- **Action**`, `- **Result**`). Begin Input with a relative file in backticks followed by the case. Edits apply to future runs.
+    /// Save a complete project definition or override a built-in. Use group/name for skills and tasks, name for workflows. Give tasks tool-independent instructions and named outputs with verification criteria. Give two Done lines (`- **Deliverable**`, `- **Check**`) and three example lines (`- **Input**`, `- **Action**`, `- **Result**`). Begin Input with a relative file in backticks followed by the case. A Markdown table may follow Result. Edits apply to future runs.
     #[serde(rename = "catalog_save")]
     Save {
         /// The complete skill, task or workflow object returned by `catalog_read`, without a kind wrapper.

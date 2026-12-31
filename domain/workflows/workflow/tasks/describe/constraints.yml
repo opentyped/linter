@@ -7,8 +7,8 @@ instructions: |-
   2. Trace data needs, external services, compatibility promises and cost limits to their sources. State who or what each limit covers. Leave solution choices open.
   3. Keep evidence and internal restrictions with the coordinator. Only unavoidable external constraints belong in the sanitized blind brief.
 done: |-
-  - **Deliverable** A list of binding limits with their sources and scope, plus unresolved decisions.
-  - **Check** Each limit names the affected case and what would violate it. Assumptions remain distinct from obligations.
+  - **Deliverable** One row per case and limit. Distinguish binding limits from assumptions and open decisions.
+  - **Check** Each binding limit names the affected case, its source and what would violate it. Leave undecided limits open.
 example: |-
   - **Input** `docs/depot.md` promises eight hours of offline counting. A handheld queues 9 MiB of counts per hour.
   - **Action** Compare eight hours of queued counts with the 64 MiB limit in the handheld storage policy. Check what happens after sync.
@@ -16,22 +16,19 @@ example: |-
 outputs:
   limits:
     type: data
-    description: Obligations by affected case, their authority and what would break them.
+    description: State which case each limit covers. For binding limits include the source and a violating example.
     schema:
-      type: object
-      additionalProperties: false
-      required: [obligations, assumptions, undecided]
-      properties:
-        obligations:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [case, limit, source, violation]
-            properties:
-              case: {type: string, minLength: 1}
-              limit: {type: string, minLength: 1}
-              source: {type: string, minLength: 1}
-              violation: {type: string, minLength: 1}
-        assumptions: {type: array, items: {type: string, minLength: 1}}
-        undecided: {type: array, items: {type: string, minLength: 1}}
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [limit, status]
+        if:
+          properties: {status: {const: binding}}
+        then:
+          required: [source, violation]
+        properties:
+          limit: {type: string, pattern: '\S'}
+          status: {type: string, enum: [binding, assumed, undecided]}
+          source: {type: string, pattern: '\S'}
+          violation: {type: string, pattern: '\S'}

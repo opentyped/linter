@@ -11,7 +11,7 @@ instructions: |-
   Define cancel, success, failure and Back. Reuse an established interaction and explain
   one comparable case. Sketch the same job on wide and phone layouts.
 done: |-
-  - **Deliverable** A labeled navigation tree and a page plan with information priority, action destinations, return behavior and responsive order.
+  - **Deliverable** Give a labeled tree and one row per page with responsive order, destinations, return paths and recovery.
   - **Check** Walk each user job through the plan. Every action has a predictable destination and recovery path. Explain exceptions to a repeated pattern.
 example: |-
   - **Input** `ui/orders/list.tsx` and `ui/payments/list.tsx` both offer refunds. Staff search by order number.
@@ -20,7 +20,7 @@ example: |-
 outputs:
   navigation:
     type: data
-    description: Labeled routes and page priorities with action destinations, return behavior and layout order for wide and narrow screens.
+    description: Give the reading order once and note phone differences inline. Include destinations, return and recovery in each action.
     schema:
       type: object
       additionalProperties: false
@@ -32,20 +32,9 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [route, question, wide, phone, actions]
+            required: [route, question, order, actions]
             properties:
               route: {type: string, minLength: 1}
               question: {type: string, minLength: 1}
-              wide: {type: array, items: {type: string, minLength: 1}}
-              phone: {type: array, items: {type: string, minLength: 1}}
-              actions:
-                type: array
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [label, destination, return, recovery]
-                  properties:
-                    label: {type: string, minLength: 1}
-                    destination: {type: string, minLength: 1}
-                    return: {type: string, minLength: 1}
-                    recovery: {type: string, minLength: 1}
+              order: {type: array, items: {type: string, minLength: 1}}
+              actions: {type: array, items: {type: string, pattern: '\S'}}

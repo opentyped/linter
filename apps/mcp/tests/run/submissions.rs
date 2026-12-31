@@ -15,9 +15,7 @@ fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Res
     });
     let mut original = task("review/bank", &outputs);
     original["skills"] = json!(["bank/calls"]);
-    for item in [&skill, &guidance, &original] {
-        agent.reply("catalog_save", &json!({"item":item}))?;
-    }
+    save_catalog(&mut agent, &[&skill, &guidance, &original])?;
     let run = agent.start_flow(&json!([{"name":"review","groups":[
         {"name":"calls","objective":"Check twice.","tasks":[
             "review/bank",{"task":"review/bank","as":"recheck"}
@@ -70,6 +68,13 @@ fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Res
     Ok(())
 }
 
+fn save_catalog(agent: &mut Agent, items: &[&Value]) -> Result<()> {
+    for item in items {
+        agent.reply("catalog_save", &json!({"item":item}))?;
+    }
+    Ok(())
+}
+
 fn change_catalog(agent: &mut Agent, run: &Value, original: &Value) -> Result<()> {
     let key = json!({"kind":"workflow","id":"audit"});
     let mut flow = agent.reply("catalog_read", &key)?;
@@ -79,9 +84,7 @@ fn change_catalog(agent: &mut Agent, run: &Value, original: &Value) -> Result<()
     revised["outputs"]["count"]["schema"]["minimum"] = json!(2);
     let lesson = json!({"id":"bank/calls","body":"Check return values."});
     agent.reply("catalog_delete", &json!({"kind":"skill","id":"bank/ledger"}))?;
-    for item in [&lesson, &revised, &flow] {
-        agent.reply("catalog_save", &json!({"item":item}))?;
-    }
+    save_catalog(agent, &[&lesson, &revised, &flow])?;
     let later =
         agent.reply("workflow_start", &json!({"name":"audit","request":"Review again."}))?;
     assert_ne!(later["id"], run["id"]);

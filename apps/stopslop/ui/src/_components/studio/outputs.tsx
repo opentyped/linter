@@ -84,7 +84,7 @@ export function Details({ stage, next, outputs, preview }: DetailProps) {
         <div key={i}>
           <div title={group + ' · ' + key}>
             <b>{readableName(name)}</b>
-            <small>{label}</small>
+            <small>{single ? label : group + ' · ' + label}</small>
           </div>
           <span>{output.description}</span>
           <small>

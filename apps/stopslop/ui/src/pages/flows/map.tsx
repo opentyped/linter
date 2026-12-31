@@ -6,35 +6,39 @@ import Step from '@mui/icons-material/SubdirectoryArrowRightRounded';
 import { Link, useNavigate } from 'react-router';
 
 import { Canvas } from '@/_components/design/canvas';
-import type { KnowledgeView, Schema } from '@/api/http';
+import type { Schema } from '@/api/http';
 import { flowPath } from '@/api/routes';
 
-import { connector, type Diagram, type FlowNode, nodeWidth, type Transition } from './layout';
+import {
+  arrange,
+  connector,
+  type Diagram,
+  type FlowNode,
+  type FlowView,
+  nodeWidth,
+  type Transition,
+} from './layout';
 import { MapArea } from './styles';
 
 type Props = {
-  chart: Diagram;
-  name: string;
   selected?: FlowNode;
-  view: KnowledgeView;
+  view: FlowView;
   trace?: Schema['FlowTrace'];
   visit: number;
 };
 
 function Wire({
-  chart,
   from,
   edge,
   active,
   taken,
 }: {
-  chart: Diagram;
   from: FlowNode;
   edge: Transition;
   active: boolean;
   taken: boolean;
 }) {
-  const { x, y, target, bottom, path } = connector(chart, from, edge);
+  const { x, y, target, bottom, path } = connector(from, edge);
   const label = edge.loop ? [edge.label, 'Loop'].filter(Boolean).join(' · ') : edge.label;
   const width = (label?.length ?? 0) * 6 + 16;
   return (
@@ -59,20 +63,14 @@ function Wire({
 }
 
 function Tile({
-  name,
   view,
   node,
   selected,
-  title,
-  first,
   count,
 }: {
-  name: string;
-  view: KnowledgeView;
+  view: FlowView;
   node: FlowNode;
   selected: boolean;
-  title: string;
-  first: boolean;
   count?: number;
 }) {
   const {
@@ -80,22 +78,28 @@ function Tile({
     x,
     y,
     height,
-    step: { exit },
+    step: {
+      exit,
+      node: { graph, entity },
+    },
   } = node;
+  const first = id === view.definition.start;
+  const graphNode = view.nodes[id];
+  const caption = graphNode ? `${graph} · ${graphNode.kind}` : graph;
   const noted = view.notes.some(
-    ({ target }) => 'step' in target && target.step.flow === name && target.step.step === id,
+    ({ target }) => 'step' in target && target.step.flow === view.name && target.step.step === id,
   );
   const kind = 'branch' in exit ? 'branch' : 'end' in exit ? 'end' : 'next';
   const Icon = first ? Start : { branch: Branch, end: End, next: Step }[kind];
   return (
     <Link
-      to={flowPath(view, name, id)}
+      to={flowPath(view.name, id)}
       aria-current={selected ? 'step' : undefined}
       className="node"
       data-kind={kind}
       data-visited={!!count}
       style={{ left: x - nodeWidth / 2, top: y, width: nodeWidth, height }}
-      title={`${id} · ${title}`}
+      title={`${id} · ${entity} · ${caption}`}
     >
       <div>
         <Icon />
@@ -104,14 +108,17 @@ function Tile({
         {first && <small>Entry</small>}
         {!!count && <span className="count">{count}×</span>}
       </div>
-      <span>{title}</span>
+      <span>
+        <span>{entity}</span>
+        <span>{caption}</span>
+      </span>
       {'branch' in exit && <code>{exit.branch.test}</code>}
       {'end' in exit && <b>End · {exit.end}</b>}
     </Link>
   );
 }
 
-function Drawing({ chart, name, selected, view, trace, visit }: Props) {
+function Drawing({ chart, selected, view, trace, visit }: Props & { chart: Diagram }) {
   const visits = Map.groupBy(trace?.frames ?? [], (frame) => frame.step);
   const frame = trace?.frames[visit];
   return (
@@ -120,40 +127,30 @@ function Drawing({ chart, name, selected, view, trace, visit }: Props) {
         {chart.nodes.map((node) =>
           node.exits.map((edge) => (
             <Wire
-              key={JSON.stringify([node.id, edge.to.id])}
-              chart={chart}
+              key={JSON.stringify([node.id, edge.label])}
               from={node}
               edge={edge}
               taken={visits.get(node.id)?.some((item) => item.next === edge.to.id) ?? false}
-              active={node === selected && (!frame || frame.next === edge.to.id)}
+              active={node.id === selected?.id && (!frame || frame.next === edge.to.id)}
             />
           )),
         )}
       </svg>
-      {chart.nodes.map((node) => {
-        const words = view.graph.assertions[node.step.assertion]?.triple;
-        const title = words
-          ? `${words.subject} · ${words.predicate} · ${words.object}`
-          : 'Missing definition';
-        return (
-          <Tile
-            key={node.id}
-            name={name}
-            view={view}
-            node={node}
-            title={title}
-            selected={node === selected}
-            first={node.rank === 0}
-            count={visits.get(node.id)?.length}
-          />
-        );
-      })}
+      {chart.nodes.map((node) => (
+        <Tile
+          key={node.id}
+          view={view}
+          node={node}
+          selected={node.id === selected?.id}
+          count={visits.get(node.id)?.length}
+        />
+      ))}
     </>
   );
 }
 
-export function FlowMap(props: Props) {
-  const { chart, name, view, selected } = props;
+export function FlowMap({ nodes, ...props }: Props & { nodes: FlowNode[] }) {
+  const { view, selected } = props;
   const navigate = useNavigate();
   return (
     <MapArea>
@@ -165,19 +162,26 @@ export function FlowMap(props: Props) {
             aria-label="Jump to step"
             value={selected?.id ?? ''}
             onChange={(event) => {
-              void navigate(flowPath(view, name, event.target.value));
+              void navigate(flowPath(view.name, event.target.value));
             }}
           >
             <option value="" disabled>
               Jump to step
             </option>
-            {chart.nodes.map(({ id }) => (
+            {nodes.map(({ id }) => (
               <option key={id}>{id}</option>
             ))}
           </select>
         }
       >
-        {() => ({ width: chart.width, height: chart.height, content: <Drawing {...props} /> })}
+        {(width, height) => {
+          const chart = arrange(view.definition, { width, height });
+          return {
+            width: chart.width,
+            height: chart.height,
+            content: <Drawing {...props} chart={chart} />,
+          };
+        }}
       </Canvas>
     </MapArea>
   );

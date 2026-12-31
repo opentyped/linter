@@ -34,7 +34,7 @@ instructions: |-
      and persistent state. Flag every unexplained effect. Check who owns setup and
      which later calls repeat it without a requirement.
 done: |-
-  - **Deliverable** An actual-versus-agreed map, a verdict on each changed boundary, added and removed file lists, and the tests supporting each surviving guarantee.
+  - **Deliverable** Compare agreed and actual boundaries with a verdict and supporting tests for each. Record every addition, modification and removal in the per-path simplicity review.
   - **Check** Every requirement has one owner and a passing check. No unapproved edge, unexplained helper, stranded artifact or unresolved requirement remains. The review covers all changed paths and signatures. A surprising write or external call needs a revised contract and fresh reading.
 example: |-
   - **Input** `src/receipts/pdf.rs` was removed. Customers still need email receipts. An old format option remains in `src/cli.rs`.
@@ -43,12 +43,12 @@ example: |-
 outputs:
   boundaries:
     type: data
-    description: Delivered ownership and import changes against the agreed map, including the final simplicity review and evidence for surviving guarantees.
+    description: Compare predictions against each changed signature. Explain the shorter alternative in the decision. Flag additions and removals.
     verify: [review]
     schema:
       type: object
       additionalProperties: false
-      required: [boundaries, added, removed, simplicity]
+      required: [boundaries, simplicity]
       properties:
         boundaries:
           type: array
@@ -62,17 +62,15 @@ outputs:
               actual: {type: string, pattern: '\S'}
               verdict: {type: string, pattern: '\S'}
               checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        added: {type: array, items: {type: string, pattern: '\S'}}
-        removed: {type: array, items: {type: string, pattern: '\S'}}
         simplicity:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [path, signatures, predictions, alternative, decision]
+            required: [path, signatures, predictions, decision]
             properties:
               path: {type: string, pattern: '\S'}
+              change: {type: string, enum: [added, modified, removed], default: modified}
               signatures: {type: array, items: {type: string, pattern: '\S'}}
               predictions: {type: array, items: {type: string, pattern: '\S'}}
-              alternative: {type: string, pattern: '\S'}
               decision: {type: string, pattern: '\S'}

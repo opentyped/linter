@@ -54,7 +54,7 @@ export const MapArea = styled.section`
       color: var(--soft);
       font-size: 17px;
     }
-    strong,
+    > span > span,
     code,
     b {
       white-space: nowrap;
@@ -64,16 +64,23 @@ export const MapArea = styled.section`
     strong {
       font-size: 14px;
       font-weight: 650;
-    }
-    > span {
+      line-height: 1.15;
+      overflow-wrap: anywhere;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
-      line-height: 1.25;
-      overflow-wrap: anywhere;
       overflow: hidden;
+    }
+    > span {
+      line-height: 1.25;
       font-size: 12px;
       color: var(--soft);
+      span {
+        display: block;
+      }
+      span:first-child {
+        color: var(--ink);
+      }
     }
     small,
     .count {
@@ -296,20 +303,6 @@ export const Panel = styled.aside`
   }
   .stale {
     color: var(--warn);
-  }
-  blockquote {
-    padding-left: 12px;
-    border-left: 2px solid var(--line);
-    line-height: 1.55;
-    a {
-      display: block;
-      font-size: 12px;
-      margin-top: 6px;
-    }
-    svg {
-      vertical-align: middle;
-      font-size: 14px;
-    }
   }
   @media (max-width: 800px) {
     border-left: 0;

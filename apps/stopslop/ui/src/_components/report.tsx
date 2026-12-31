@@ -344,28 +344,23 @@ function SetupAction({ setup, refresh, refreshing, error }: SetupProps) {
   switch (setup.action) {
     case 'start':
       return (
-        <>
-          <p>
-            Choose a workflow to define your layers and rules. Review the proposed specification
-            before applying it.
-          </p>
-          <Choices>
-            <Button variant="contained" href="#/workflows/start_existing">
-              Existing project
-            </Button>
-            <Button variant="outlined" href="#/workflows/start_new">
-              New project
-            </Button>
-          </Choices>
-        </>
+        <p>
+          Ask your agent to run the setup workflow for{' '}
+          <a href="#/workflows/start_existing">existing code</a> or{' '}
+          <a href="#/workflows/start_new">a new project</a>. Review the proposed layers and rules
+          before applying them.
+        </p>
       );
     case 'resume':
       return (
         <>
-          <p>Continue the saved workflow to finish setting up your architecture rules.</p>
+          <p>
+            Ask your agent to continue setup run #{setup.run} to finish defining your architecture
+            rules.
+          </p>
           <Choices>
             <Button variant="contained" href={runLink(setup.run)}>
-              Resume setup #{setup.run}
+              View setup #{setup.run}
             </Button>
           </Choices>
         </>

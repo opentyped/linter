@@ -27,23 +27,21 @@ example: |-
 outputs:
   contracts:
     type: data
-    description: Shared contracts ranked by caller work saved, with boundary cases and reasons to keep near matches separate.
+    description: Pair each signature with what it means. Give each member’s boundary case, a caller and the work saved.
     schema:
       type: object
       additionalProperties: false
-      required: [groups, distinctions]
+      required: [groups]
       properties:
         groups:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [meaning, members, signature, caller, boundaries, savings]
+            required: [members, signature, caller, savings]
             properties:
-              meaning: {type: string, minLength: 1}
               members: {type: array, items: {type: string, minLength: 1}}
               signature: {type: string, minLength: 1}
               caller: {type: string, minLength: 1}
-              boundaries: {type: array, items: {type: string, minLength: 1}}
               savings: {type: string, minLength: 1}
         distinctions: {type: array, items: {type: string, minLength: 1}}

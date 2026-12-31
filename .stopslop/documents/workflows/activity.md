@@ -21,6 +21,8 @@ A maintainer can tell why a task stopped and what to do next.
 
 The maintainer checks the run status and reads the submission verdict. A rejected submission needs corrected evidence. A blocked submission needs the missing input. The maintainer can inspect related log entries by run or assignment when available.
 
+An unanswered question is one possible cause of a block. A blocked submission records a reason. The reason can identify an unavailable check. If a required test command could not start, restore it before retrying. A test command that ran and failed leads to rejection.
+
 ## Why
 
 The owner can distinguish a failed check from an unanswered question. A gap in the activity feed cannot prove a step succeeded.

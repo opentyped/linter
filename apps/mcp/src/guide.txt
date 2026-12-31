@@ -8,10 +8,10 @@ Choose the job with the user
 Tools
 - With --anywhere, pass the absolute project root as `directory`. Use workflow_claim or call workflow_brief for an already claimed assignment. Then pass only `assignment` on project tools to use its checkout.
 - Read the project Goal with docs_read(id="goal"). Use purpose/goal to create or revisit it. Confirm the big picture with the owner before drafting individual requirements.
-- After the brief and blind design, check knowledge_graphs, then knowledge_read(graph=…, summary=true, document="goal"). Follow a claim with focus for sources, rules, notes and code. Offer the knowledge workflow for a full design pass. Blind designers use only their brief.
+- For a project tour, list knowledge_graphs and use knowledge_read(graph=…, summary=true, overview=true). Follow a claim with focus for its evidence, flows and code. If the overview is empty, read the Goal. Offer the knowledge workflow to build or expand the graph. During blind design keep graphs and code closed until both independent readings are complete.
 - Find feedback with knowledge_notes(graph=…, author="user"). Reply on the same concept, relationship or flow step with knowledge_note. Keep discussion separate from evidence. Use knowledge_manage to create, copy or save a revision. Ask before restoring over a working graph. Saved versions are read-only.
-- Inspect meanings with knowledge_senses. Use knowledge_save for quoted relationships and proposals, knowledge_link for their implementation and knowledge_evaluate for policy examples.
-- Find every use of a relationship with flows_read(assertion=…). Read a flow by name, model steps with flows_save and try a scenario with flows_run. A simulation checks the design. Verify the implementation separately.
+- Start Design with ontology_read. Reuse or define a vocabulary with ontology_save. Check parent terms with knowledge_senses. Create a named graph with its purpose and one ontology via knowledge_manage. Declare its entities and cite relationships with knowledge_save. Attach code with knowledge_link.
+- Use knowledge_evaluate to check which rules apply. Use flows_read to see what happens next. Flows are independent. In flows_save, point each step to node {graph, entity}. Put decisions in branches. Try a scenario with flows_run and check the implementation separately.
 - Find code with code_search or browse signatures with code_outline. Pass targets to code_expand for source or code_impact for consumers.
 - Inspect layers with arch_overview, edges with arch_dependencies and rule definitions with arch_rules. Run arch_check for findings.
 - Search guidance by meaning with docs_search and source notes with annotations_search. Search uses local embeddings when available and text otherwise.

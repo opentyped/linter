@@ -5,19 +5,35 @@ import { useCallback, useState } from 'react';
 
 import { progress } from '@/_components/loading';
 import { Status } from '@/_components/status';
+import { sourceWindow } from '@/api/code';
 import { type CodeReference as Reference, createSelection } from '@/api/http';
 import { layerLink } from '@/api/routes';
 import { useResource } from '@/store/app';
 
 import Source from './index';
 
+function locationOf({ anchor, status }: Reference) {
+  const start = status.line;
+  if (!start) return { title: anchor.path, target: anchor.path };
+  const path = `${anchor.path}:${start}`;
+  if (!anchor.line || !anchor.end_line) return { title: path, target: path, context: 10 };
+  const end = start + (anchor.end_line - anchor.line);
+  const center = Math.min(start + 30, Math.floor((start + end) / 2));
+  return {
+    title: end > start ? `${path}–${end}` : path,
+    target: `${anchor.path}:${center}`,
+    context: Math.min(30, end - center + 2),
+    range: { start, end },
+  };
+}
+
 function Preview({ link, close }: { link: Reference; close: () => void }) {
-  const { anchor, status } = link;
-  const target = status.line ? `${anchor.path}:${status.line}` : anchor.path;
+  const { title, target, context, range } = locationOf(link);
+  const { anchor } = link;
   const [version, retry] = useState(0);
   const read = useCallback(
     async (signal: AbortSignal) => {
-      const query = { targets: [target], context: status.line ? 10 : undefined };
+      const query = { targets: [target], context };
       const result = await createSelection({ code_expand: query }, signal);
       const item = result.files
         .flatMap((file) => file.items)
@@ -25,16 +41,22 @@ function Preview({ link, close }: { link: Reference; close: () => void }) {
       if (!item) throw new Error(result.notice ?? 'No source at this location.');
       return item;
     },
-    [target, status.line],
+    [target, context],
   );
   const { data, error } = useResource(read, version);
+  const excerpt = data && sourceWindow(data);
+  const last = excerpt && excerpt.line + excerpt.count - 1;
+  const clipped = range && last && range.end > last ? { start: range.start, end: last } : undefined;
   return (
     <Dialog open fullWidth maxWidth="md" aria-label="Linked source" onClose={close}>
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{anchor.declaration ?? target}</DialogTitle>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{anchor.declaration ?? title}</DialogTitle>
       <DialogContent dividers>
-        {anchor.declaration && <p>{target}</p>}
+        {anchor.declaration && <p>{title}</p>}
         {data ? (
-          <Source item={data} />
+          <>
+            {clipped && <p>Preview ends at line {clipped.end}.</p>}
+            <Source item={data} range={clipped ?? range} />
+          </>
         ) : (
           <Status
             error={error}
@@ -57,7 +79,7 @@ export function SourceReference({ link }: { link: Reference }) {
   const { anchor, status } = link;
   const [open, show] = useState(false);
   const available = status.state === 'current' || status.state === 'changed';
-  const location = status.line ? `${anchor.path}:${status.line}` : anchor.path;
+  const { title: location } = locationOf(link);
   return (
     <Location>
       <button

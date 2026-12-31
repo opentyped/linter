@@ -11,7 +11,12 @@ import { Section } from './section';
 
 const maxBytes = 8192;
 
-type Props = { view: KnowledgeView; target: KnowledgeTarget; reload: () => void };
+type Owner = Pick<KnowledgeView, 'notes' | 'revision'> & {
+  graph_name?: string;
+  version?: string | null;
+  name?: string;
+};
+type Props = { view: Owner; target: KnowledgeTarget; reload: () => void };
 type Note = KnowledgeView['notes'][number];
 type Failure = { revision: string; stale: boolean; message: string };
 type Change =
@@ -31,7 +36,11 @@ export function Notes(props: Props) {
   const notes = view.notes.filter((note) => address(note.target) === key);
   if (view.version && !notes.length) return null;
   return (
-    <Thread key={JSON.stringify([view.graph_name, view.version, key])} {...props} notes={notes} />
+    <Thread
+      key={JSON.stringify([view.graph_name ?? view.name, view.version, key])}
+      {...props}
+      notes={notes}
+    />
   );
 }
 
@@ -39,7 +48,7 @@ function Thread({ view, target, reload, notes }: Props & { notes: Note[] }) {
   const [draft, edit] = useState<Note | 'new'>();
   const [failure, report] = useState<Failure>();
   const [busy, saving] = useState(false);
-  const { graph_name: graph, revision } = view;
+  const { graph_name: graph, name: flow, revision } = view;
   const error = failure?.revision === revision ? failure : undefined;
   const blocked = busy || error?.stale === true;
   const actions = !view.version && !draft;
@@ -49,12 +58,12 @@ function Thread({ view, target, reload, notes }: Props & { notes: Note[] }) {
     saving(true);
     report(undefined);
     try {
-      await saveDesignNote({ graph, revision, ...change });
+      await saveDesignNote({ graph, flow, revision, ...change });
       edit(undefined);
       reload();
     } catch (reason) {
       const stale = reason instanceof ApiError && reason.kind === 'aborted';
-      report({ revision, stale, message: stale ? 'The graph changed.' : loadError(reason) });
+      report({ revision, stale, message: stale ? 'This revision changed.' : loadError(reason) });
     } finally {
       saving(false);
     }

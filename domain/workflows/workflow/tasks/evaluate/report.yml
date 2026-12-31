@@ -33,15 +33,18 @@ example: |-
 outputs:
   report:
     type: data
-    description: Outcome and ranked findings with causes, first repairs, reviewed and unseen areas, policy coverage and requested plans or blockers.
+    description: State the outcome and coverage or blockers. Rank findings by effect with cause and first repair.
     schema:
       type: object
       additionalProperties: false
-      required: [outcome, findings, examined, unseen, enforcement, risks, plans, blockers]
+      required: [outcome, findings]
       anyOf:
-        - properties: {examined: {minItems: 1}}
-        - properties: {unseen: {minItems: 1}}
-        - properties: {blockers: {minItems: 1}}
+        - required: [examined]
+          properties: {examined: {minItems: 1}}
+        - required: [unseen]
+          properties: {unseen: {minItems: 1}}
+        - required: [blockers]
+          properties: {blockers: {minItems: 1}}
       properties:
         outcome: {type: string, pattern: '\S'}
         findings:

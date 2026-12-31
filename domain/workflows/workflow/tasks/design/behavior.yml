@@ -14,9 +14,9 @@ instructions: |-
   refusal, any effects that already happened and the result a caller receives.
   Where retries or concurrent calls are allowed, trace one overlap and one lost response.
   When the baseline cites a working graph, check its name and revision before following
-  the links to affected rules and flows.
+  the links to affected rules. Check each flow's own revision and the nodes it visits.
   Compare predicted decisions with rule outcomes and simulated visits. Flag stale evidence
-  and explain any differences in the trace. Leave the graph untouched.
+  and explain any differences in the trace. Leave graphs and flows untouched.
   Separate promised changes from outcomes that must stay the same.
 done: |-
   - **Deliverable** A trace per case showing input, initial state, decisions, visible result, final state and recovery.
@@ -28,23 +28,16 @@ example: |-
 outputs:
   traces:
     type: data
-    description: State transitions and caller-visible exits for success, refusal, retry and recovery cases.
+    description: Describe the input and starting state together. Give decisions, visible result and final state, plus any recovery.
     schema:
-      type: object
-      additionalProperties: false
-      required: [cases]
-      properties:
-        cases:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [input, initial, decisions, result, final, recovery]
-            properties:
-              input: {type: string, pattern: '\S'}
-              initial: {type: string, pattern: '\S'}
-              decisions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              result: {type: string, pattern: '\S'}
-              final: {type: string, pattern: '\S'}
-              recovery: {type: array, items: {type: string, pattern: '\S'}}
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [input, decisions, result, recovery]
+        properties:
+          input: {type: string, pattern: '\S'}
+          decisions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+          result: {type: string, pattern: '\S'}
+          recovery: {type: array, items: {type: string, pattern: '\S'}}

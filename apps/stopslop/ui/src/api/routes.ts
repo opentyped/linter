@@ -67,21 +67,25 @@ type GraphSelection = { graph_name: string; version?: string | null };
 
 export function graphAt(search: string) {
   const params = new URLSearchParams(search);
-  return { graph_name: params.get('graph') ?? 'main', version: params.get('version') ?? undefined };
+  return {
+    graph_name: params.get('graph') ?? '',
+    version: params.get('version') ?? undefined,
+  };
 }
 
-export function designPath(path: string, { graph_name, version }: GraphSelection, step?: string) {
+export function graphPath({ graph_name, version }: GraphSelection, id?: string) {
+  const path = id ? '/graph/' + encodeURIComponent(id) : '/graph';
   const params = new URLSearchParams();
-  if (graph_name !== 'main' || version) params.set('graph', graph_name);
+  if (graph_name) params.set('graph', graph_name);
   if (version) params.set('version', version);
-  if (step) params.set('step', step);
   return params.size ? path + '?' + params.toString() : path;
 }
 
-export function graphPath(graph: GraphSelection, id?: string) {
-  return designPath(id ? '/graph/' + encodeURIComponent(id) : '/graph', graph);
+export function ontologyPath(name?: string) {
+  return name ? '/ontology/' + encodeURIComponent(name) : '/ontology';
 }
 
-export function flowPath(graph: GraphSelection, name?: string, step?: string) {
-  return designPath(name ? '/flows/' + encodeURIComponent(name) : '/flows', graph, step);
+export function flowPath(name?: string, step?: string) {
+  const path = name ? '/flows/' + encodeURIComponent(name) : '/flows';
+  return step ? path + '?' + new URLSearchParams({ step }).toString() : path;
 }

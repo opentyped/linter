@@ -1,6 +1,8 @@
 //! A relation retains its participants and meaning at every display depth.
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// The force of a statement, independent of grammatical polarity.
 #[derive(
@@ -19,27 +21,6 @@ pub enum Mode {
     Prohibited,
 }
 
-/// Additional event role beyond the subject and object.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-    JsonSchema,
-    utoipa::ToSchema,
-)]
-#[serde(deny_unknown_fields)]
-pub struct Participant {
-    /// Semantic role such as recipient.
-    pub role: String,
-    /// Name from the requirement.
-    pub entity: String,
-}
-
 /// A directed subject, predicate and object with optional named participants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -50,9 +31,9 @@ pub struct Triple {
     pub predicate: String,
     /// Target concept.
     pub object: String,
-    /// Additional named roles in the same event.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub participants: Vec<Participant>,
+    /// Named participants and details defined by the relation, such as a foreign key's columns.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub roles: BTreeMap<String, Value>,
     /// True for negated propositions.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub negative: bool,

@@ -19,6 +19,8 @@ Before editing a function, find its callers and affected tests.
 
 The developer selects a declaration or a line in its file. Stopslop follows confirmed callers to the requested depth and reports affected tests, even beyond that depth. The developer inspects possible name matches separately. When a matching name refers to another method, it supplies no evidence of a caller.
 
+The search for affected tests starts from the selected file. Exclude an unrelated name match from the callers and still review every reported test. If no tests appear, review the confirmed callers.
+
 ## Why
 
 A changed signature can break a distant caller. Two methods with the same name can be unrelated.

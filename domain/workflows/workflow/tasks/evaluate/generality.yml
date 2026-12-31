@@ -19,7 +19,7 @@ example: |-
 outputs:
   ledger:
     type: data
-    description: One ownership verdict per signature, with exact portable spans, second-product examples and policy left with the caller.
+    description: One verdict per signature. Preserve exact portable spans, second-product examples and applicable caller policy.
     schema:
       type: object
       additionalProperties: false
@@ -30,7 +30,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [symbol, range, owner, layer, callers, policy, verdict, operations]
+            required: [symbol, range, owner, layer, verdict, operations]
             properties:
               symbol: {type: string, minLength: 1}
               range: {type: string, minLength: 1}

@@ -16,7 +16,7 @@ example: |-
 outputs:
   programs:
     type: data
-    description: Entrypoints and their users, with one observed request traced through each program.
+    description: Give each program’s purpose in its users’ terms, then trace one real request to its evidence.
     schema:
       type: object
       additionalProperties: false
@@ -28,10 +28,9 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [entrypoint, users, purpose, trace, evidence]
+            required: [entrypoint, purpose, trace, evidence]
             properties:
               entrypoint: {type: string, pattern: '\S'}
-              users: {type: array, items: {type: string, pattern: '\S'}}
               purpose: {type: string, pattern: '\S'}
               trace: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
               evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

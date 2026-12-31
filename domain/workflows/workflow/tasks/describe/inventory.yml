@@ -21,7 +21,7 @@ example: |-
 outputs:
   inventory:
     type: data
-    description: List every baseline file path exactly once in files, including exclusions. Reconcile domains, folders and packages against that list.
+    description: List every baseline file once, including exclusions. Reconcile owner rows and gaps against that list.
     verify: [coverage]
     schema:
       type: object
@@ -34,7 +34,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [domain, path, purpose, callers, dependencies, paths]
+            required: [domain, path, purpose, paths]
             properties:
               domain: {type: string, minLength: 1}
               path: {type: string, minLength: 1}
@@ -46,7 +46,7 @@ outputs:
         gaps: {type: array, items: {type: string, minLength: 1}}
   counts:
     type: data
-    description: Required for package reviews including plans. Account for all files by package. For cost reviews give line totals by feature. Other reviews may omit with a reason.
+    description: Required for package reviews and plans. Account for each file. Include feature line counts for cost reviews.
     optional: true
     schema:
       type: object
@@ -58,7 +58,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [package, signatures, features]
+            required: [package, signatures]
             properties:
               package: {type: string, minLength: 1}
               signatures:

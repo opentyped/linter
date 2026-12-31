@@ -57,12 +57,6 @@ const popup = {
     sx: {
       minWidth: 'min(360px, 96vw)',
       maxWidth: 'min(600px, 96vw)',
-      '& .MuiAutocomplete-paper': { background: 'var(--surface)', color: 'var(--ink)' },
-      '& .MuiAutocomplete-option.Mui-focused': { background: 'var(--selected)' },
-      '& .MuiAutocomplete-option.Mui-focusVisible': {
-        outline: '2px solid var(--focus)',
-        outlineOffset: '-2px',
-      },
     },
   },
 };

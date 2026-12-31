@@ -46,11 +46,11 @@ example: |-
 outputs:
   candidate:
     type: data
-    description: Frozen ownership tree, import rules and service boundaries, with a call trace per user outcome.
+    description: Versioned branches by outcome with owners, traces, import rules and applicable service boundaries.
     schema:
       type: object
       additionalProperties: false
-      required: [version, branches, allowed, forbidden, services, deployments]
+      required: [version, branches, allowed, forbidden]
       properties:
         version: {type: string, pattern: '\S'}
         branches:

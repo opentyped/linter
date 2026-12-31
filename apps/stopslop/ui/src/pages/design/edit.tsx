@@ -114,8 +114,39 @@ function Review(props: ReviewProps) {
           })}
         </Section>
       )}
-      <CodeLinks view={view} links={changed} />
+      <CodeLinks links={changed} />
     </>
+  );
+}
+
+function ProposalRemoval({ view, id, submit }: { view: View; id: string; submit: Submit }) {
+  const claim = view.graph.assertions[id];
+  if (!claim?.proposal) return <p>This proposal is no longer available.</p>;
+  const remaining = new Set(
+    Object.entries(view.terms).flatMap(([key, terms]) => (key === id ? [] : terms)),
+  );
+  const names = Object.entries(view.entity_ids)
+    .filter(([, term]) => view.terms[id]?.includes(term) && !remaining.has(term))
+    .map(([name]) => name);
+
+  return (
+    <Section>
+      <h3>{wording(claim)}</h3>
+      <p>{claim.proposal}</p>
+      {!!names.length && (
+        <p>Removing this proposal also removes {names.join(' and ')} from this graph.</p>
+      )}
+      <Button
+        color="error"
+        variant="contained"
+        onClick={() => {
+          const entities = Object.fromEntries(names.map((name) => [name, null]));
+          submit({ entities, remove: [id] }, '');
+        }}
+      >
+        Confirm deletion
+      </Button>
+    </Section>
   );
 }
 
@@ -130,23 +161,7 @@ function Body({ view, dialog, submit, close }: BodyProps) {
     );
   }
   if (dialog === 'review') return <Review {...{ view, close, submit }} />;
-  const claim = view.graph.assertions[dialog.remove];
-  if (!claim?.proposal) return <p>This proposal is no longer available.</p>;
-  return (
-    <Section>
-      <h3>{wording(claim)}</h3>
-      <p>{claim.proposal}</p>
-      <Button
-        color="error"
-        variant="contained"
-        onClick={() => {
-          submit({ remove: [dialog.remove] }, '');
-        }}
-      >
-        Confirm deletion
-      </Button>
-    </Section>
-  );
+  return <ProposalRemoval view={view} id={dialog.remove} submit={submit} />;
 }
 
 const titles = {
@@ -159,7 +174,7 @@ export function Editor({ saved, reload, ...props }: Props) {
   const [error, report] = useState('');
   const [busy, saving] = useState(false);
   const submit: Submit = (change, select) => {
-    if (view.version || busy) return;
+    if (!view.graph_name || view.version || busy) return;
     saving(true);
     report('');
     void updateKnowledge({ ...change, revision: view.revision, graph: view.graph_name }).then(
@@ -181,7 +196,7 @@ export function Editor({ saved, reload, ...props }: Props) {
       aria-labelledby="graph-dialog"
     >
       <DialogTitle id="graph-dialog">
-        {typeof dialog === 'string' ? titles[dialog] : 'Delete proposal?'}
+        {typeof dialog === 'string' ? titles[dialog] : 'Remove proposal?'}
       </DialogTitle>
       <DialogContent dividers aria-busy={busy}>
         {error && (

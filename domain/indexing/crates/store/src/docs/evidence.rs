@@ -24,13 +24,16 @@ pub(super) struct DocPreview {
     words: usize,
 }
 
+/// Title shown for a Markdown document, including a cited source in a graph.
+#[must_use]
+pub fn title(body: &str) -> &str {
+    let first = body.trim().lines().next().unwrap_or_default();
+    first.strip_prefix("# ").unwrap_or(first).trim()
+}
+
 impl DocPreview {
     pub(super) fn from_body(body: &str) -> Self {
-        let first = body.trim().lines().next().unwrap_or_default();
-        Self {
-            title: first.strip_prefix("# ").unwrap_or(first).trim().to_owned(),
-            words: body.split_whitespace().count(),
-        }
+        Self { title: title(body).to_owned(), words: body.split_whitespace().count() }
     }
 }
 

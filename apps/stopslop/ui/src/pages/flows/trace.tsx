@@ -7,18 +7,17 @@ import IconButton from '@mui/material/IconButton';
 import { useLayoutEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import type { KnowledgeView, Schema } from '@/api/http';
+import type { Schema } from '@/api/http';
 import { flowPath } from '@/api/routes';
 
 type Props = {
   name: string;
-  view: KnowledgeView;
   trace: Schema['FlowTrace'];
   visit: number;
   clear: () => void;
 };
 
-function Visits({ name, trace, visit, view }: Props) {
+function Visits({ name, trace, visit }: Props) {
   const selected = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
     const item = selected.current;
@@ -32,7 +31,7 @@ function Visits({ name, trace, visit, view }: Props) {
         <Link
           key={index}
           ref={index === visit ? selected : undefined}
-          to={flowPath(view, name, step)}
+          to={flowPath(name, step)}
           replace={false}
           state={index}
           aria-current={index === visit ? 'step' : undefined}
@@ -47,13 +46,13 @@ function Visits({ name, trace, visit, view }: Props) {
 }
 
 export function Timeline(props: Props) {
-  const { name, trace, visit, clear, view } = props;
+  const { name, trace, visit, clear } = props;
   const { frames, outcome } = trace;
   const navigate = useNavigate();
 
   function seek(index: number) {
     const frame = frames[index];
-    if (frame) void navigate(flowPath(view, name, frame.step), { state: index });
+    if (frame) void navigate(flowPath(name, frame.step), { state: index });
   }
 
   return (
@@ -141,13 +140,8 @@ const Strip = styled.section`
     }
   }
   select {
-    background: var(--surface);
-    border: 0;
-    color: var(--ink);
-    font-weight: 600;
-    width: 111px;
-    font-size: 12px;
-    cursor: pointer;
+    width: 150px;
+    font-variant-numeric: tabular-nums;
   }
   nav {
     position: relative;

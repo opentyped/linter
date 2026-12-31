@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/indexing/crates/store
 reviewed:
-  domain/indexing/crates/store: 00e2e1a6caeec28f
+  domain/indexing/crates/store: 42278d8952eb0f0f
   schema.sql: 9d746c021438fdce
 ---
 # Project storage and search
@@ -32,7 +32,7 @@ Rank case-insensitive name matches by exactness, usage and declaration order. Co
 
 **Reviews**
 
-Return exact Markdown and a summary. For quotations, read the Markdown body alone without scanning linked directories. Changed paths and template violations independently make documents stale. Full-length revisions cover authored content and live evidence but exclude diagnostics.
+Return exact Markdown and a summary. Use the first heading as the title in lists and citations. For quotations, read the Markdown body alone without scanning linked directories. Changed paths and template violations independently make documents stale. Full-length revisions cover authored content and live evidence but exclude diagnostics.
 
 **Activity**
 
@@ -56,7 +56,7 @@ Store one 16-character review digest per linked file or directory. Hash each dir
 
 **Documents**
 
-A document’s path under `.stopslop/documents/` gives its ID. Front matter records dependencies and review digests. The Goal template asks who benefits, what success looks like and when to invest. A use case covers one promised outcome. Deleting a template override restores the built-in. Replacements require the current revision. A missing revision returns `already_exists`. An outdated one returns `aborted`. Omitted link lists become empty. Changed links or evidence require a correction beyond whitespace. Appends preserve links, validate the combined body and reject stale documents with `stale_document` and the ID.
+A document’s path under `.stopslop/documents/` gives its ID. Show the same title in the document list and graph. Front matter records dependencies and review digests. The Goal template asks who benefits, what success looks like and when to invest. A use case covers one promised outcome. Deleting a template override restores the built-in. Replacements require the current revision. A missing revision returns `already_exists`. An outdated one returns `aborted`. Omitted link lists become empty. Changed links or evidence require a correction beyond whitespace. Appends preserve links, validate the combined body and reject stale documents with `stale_document` and the ID.
 
 **Workflow documents**
 

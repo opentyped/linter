@@ -15,7 +15,7 @@ import { useResource } from '@/store/app';
 import { Consolidate, Delivery } from './delivery';
 import type { Controls, FormProps, WorkflowName } from './model';
 import { Changes, ReadOutput } from './pages';
-import { RunSelect, Start } from './start';
+import { RunSelect } from './run-select';
 import * as S from './styles';
 
 type Props = Controls & { name: WorkflowName; busy: boolean };
@@ -41,9 +41,7 @@ export function Workflow(props: Props) {
 
   return (
     <>
-      {name === workflow.start ? (
-        <Start {...controls} />
-      ) : name === workflow.output ? (
+      {name === workflow.output ? (
         <ReadOutput {...controls} />
       ) : (
         <>
@@ -93,11 +91,7 @@ function Picker(props: Selection) {
           if (reset()) select(next);
         }}
       />
-      {!runs.length && (
-        <p>
-          No {inspect ? '' : 'active '}runs. <a href={'#/tools/' + workflow.start}>Start a run</a>
-        </p>
-      )}
+      {!runs.length && <p>No {inspect ? '' : 'active '}runs. Ask your agent to run a workflow.</p>}
       {selected && <a href={runLink(selected.id)}>Open run #{selected.id} for review</a>}
       {status ? (
         <Button

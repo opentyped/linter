@@ -1,0 +1,44 @@
+title: Choose what to expand
+description: Identify the missing connections that prevent someone new from understanding a feature.
+when: Coverage has chosen the graph and ontology after comparing both readings.
+skills: [representation/overview, representation/knowledge]
+instructions: |-
+  1. Stay read-only. State the question and expected outcome. Use the chosen
+     `graph` and `ontology` names. Compare `choices` and both readings with the
+     entire graph and its notes if it exists. Flag duplicates and disconnected entities.
+  2. Trace a documented relationship, a near miss and a new valid case. Name the
+     document and explain what it supports in plain words. Check public entry
+     points for missed behavior. Code alone cannot establish a requirement.
+  3. Check whether the graph lacks a relationship, a rule or evidence for a claim.
+     If the ontology gives a wrong result, flag the correction and every
+     dependent case to retry before writing.
+  4. Lead with the most important gap. Name the entity to extend, the first
+     missing link and where to check it. For a new graph, start with one
+     documented relationship. Give a concrete example for covered outcomes.
+done: |-
+  - **Deliverable** One row per outcome, with the next connection to investigate or a reason to leave it alone.
+  - **Check** A reader can point to the exact decision each proposed expansion would clarify. Every in-scope promise has a row.
+example: |-
+  - **Input** `.stopslop/kg/loans.yaml` shows software recording loans. The `lending` ontology allows approval, but the graph lacks the approval rule.
+  - **Action** Read the Goal. Compare a 14-day loan, a refused 15-day loan and an approved 21-day loan.
+  - **Result** Return one row per outcome in `gaps`, starting with the missing rule.
+
+  | outcome | next |
+  | --- | --- |
+  | Check out a 15-day loan after refusal | The Goal requires a librarian's approval above 14 days. Link that rule to the recorded loan. Check `Desk.checkout` in `src/desk.rs`. |
+  | Check out an approved 21-day loan | Retest the same rule with approval confirmed before checkout. |
+  | Record a 14-day loan | Covered. The software records it as the Goal says. Recheck that the new approval rule leaves this case alone. |
+outputs:
+  gaps:
+    type: data
+    description: Outcomes and the next useful expansion, in priority order.
+    schema:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [outcome, next]
+        properties:
+          outcome: {type: string, pattern: '\S'}
+          next: {type: string, pattern: '\S'}

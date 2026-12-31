@@ -40,21 +40,12 @@ export const LibraryFrame = styled.div`
     gap: 8px;
   }
   .docs-grow,
-  .docs-row input,
+  .docs-row > input,
   .docs-work,
   .docs-editor,
   .docs-markdown {
     flex: 1;
     min-width: 0;
-  }
-  .docs-row input,
-  .docs-run {
-    padding: 8px 11px;
-    border: 1px solid var(--edge, var(--line));
-    border-radius: 7px;
-    font: inherit;
-    color: inherit;
-    background: var(--surface);
   }
   .docs-search {
     gap: 2px;
@@ -64,7 +55,6 @@ export const LibraryFrame = styled.div`
   }
   .docs-search .docs-btn {
     padding-inline: 5px;
-    min-height: 36px;
   }
   .docs-search,
   .docs-filters {
@@ -105,8 +95,13 @@ export const LibraryFrame = styled.div`
     gap: 6px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--docs-blue);
+    min-height: 30px;
+    padding-block: 4px;
+    color: var(--ink);
     flex: none;
+  }
+  a.docs-btn {
+    color: var(--docs-blue);
   }
   .docs-btn:disabled,
   .docs-item:disabled {
@@ -159,14 +154,19 @@ export const LibraryFrame = styled.div`
     font-weight: 400;
   }
   .docs-group:hover,
-  .docs-btn:hover:enabled,
   .docs-item:hover:enabled {
     background: var(--selected);
+  }
+  .docs-btn:enabled:hover {
+    background: var(--control-hover);
   }
   .docs-btn[aria-pressed='false'] {
     color: var(--soft);
   }
-  .docs-btn[aria-pressed='true'],
+  .docs-btn[aria-pressed='true'] {
+    background: var(--control-hover);
+    border-color: var(--control-border);
+  }
   .docs-item[aria-pressed='true'],
   .docs-item[aria-current='true'] {
     background: var(--docs-tint);
@@ -174,15 +174,17 @@ export const LibraryFrame = styled.div`
     font-weight: 600;
   }
   .docs-new {
-    border-color: color-mix(in srgb, var(--docs-blue) 48%, var(--line));
+    border-color: var(--control-border);
+    box-shadow: var(--control-shadow);
+    &:enabled:hover {
+      border-color: var(--control-hover-border);
+    }
   }
   .docs-group:focus-visible,
   .docs-btn:focus-visible,
   .docs-item:focus-visible,
-  .docs-run:focus-visible,
-  .docs-list summary:focus-visible,
-  .docs-row input:focus-visible {
-    outline: 2px solid var(--docs-blue);
+  .docs-list summary:focus-visible {
+    outline: 2px solid var(--focus);
     outline-offset: 1px;
   }
   .docs-work,
@@ -279,7 +281,6 @@ export function RunFilter({
   if (!ids.size) return null;
   return (
     <select
-      className="docs-run"
       aria-label={linkedRun}
       value={run ?? ''}
       onChange={(event) => {

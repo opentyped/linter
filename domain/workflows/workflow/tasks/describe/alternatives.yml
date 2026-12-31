@@ -16,7 +16,7 @@ example: |-
 outputs:
   comparison:
     type: data
-    description: Results for each option on identical cases, including adoption costs and unmet needs.
+    description: Compare each option on the same case. Include limits with the observed result and name any unmet need.
     schema:
       type: object
       additionalProperties: false
@@ -30,11 +30,10 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [option, scenario, result, limits, cost]
+            required: [option, scenario, result, cost]
             properties:
               option: {type: string, pattern: '\S'}
               scenario: {type: string, pattern: '\S'}
               result: {type: string, pattern: '\S'}
-              limits: {type: array, items: {type: string, pattern: '\S'}}
               cost: {type: string, pattern: '\S'}
         unmet: {type: array, items: {type: string, pattern: '\S'}}

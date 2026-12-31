@@ -1,4 +1,7 @@
-//! Review all relationships and their source links at a selected lexical depth.
+//! View a graph, edit its relationships or revise a reusable ontology.
+mod changes;
+mod ontologies;
+
 use crate::api::{
     error::Error,
     extract::Payload,
@@ -6,25 +9,30 @@ use crate::api::{
     state::{AppState, Resources, Work},
 };
 use axum::extract::{Query, State, rejection::QueryRejection};
-use knowledge::{
-    Author, Edit, GraphEntry, GraphRequest, GraphResult, KnowledgeEdit, KnowledgeView, MAIN,
-    NoteEdit, Receipt,
-};
+use changes::ApplyResponse;
+pub(super) use changes::save;
+use knowledge::{Author, Edit, GraphEntry, GraphRequest, GraphResult, KnowledgeView, NoteEdit};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use utoipa::ToSchema;
 use utoipa_axum::routes;
 
 pub(super) fn routes() -> Resources {
-    Resources::new().routes(routes!(read, patch, create)).routes(routes!(apply))
+    Resources::new()
+        .routes(routes!(read, changes::patch, create))
+        .routes(routes!(apply))
+        .routes(routes!(ontologies::apply))
 }
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[serde(deny_unknown_fields)]
 #[into_params(parameter_in = Query)]
 struct ReadRequest {
-    /// Working graph name. Defaults to main.
+    /// Working graph name. Omit for the first available graph.
     graph: Option<String>,
+    /// Request just the catalog with no active graph.
+    #[serde(default)]
+    catalog: bool,
     /// Saved, read-only version. Omit to open the working graph.
     version: Option<String>,
     /// Word sense depth. Omit for individual meanings.
@@ -52,7 +60,7 @@ async fn read(
     State(state): State<Arc<AppState>>,
     params: Result<Query<ReadRequest>, QueryRejection>,
 ) -> Reply<ReadResponse> {
-    let Query(ReadRequest { graph, version, depth }) = params.map_err(|cause| {
+    let Query(ReadRequest { graph, version, depth, catalog }) = params.map_err(|cause| {
         Error(
             ::error::Error::invalid_argument(
                 "Expected a graph name, optional version and nonnegative depth",
@@ -60,9 +68,20 @@ async fn read(
             .caused_by(cause),
         )
     })?;
-    let graph_name = graph.unwrap_or_else(|| MAIN.into());
     json(state, Work::Read, move |state| {
         let root = workflow::root(&state.directory)?;
+        let graphs = knowledge::list(&root)?;
+        let graph_name = match (catalog, graph) {
+            (true, None) if version.is_none() => String::new(),
+            (false, None) => graphs.first().map(|g| g.name.clone()).unwrap_or_default(),
+            (false, Some(name)) if !name.is_empty() => name,
+            _ => {
+                return Err(::error::Error::invalid_argument(
+                    "select a graph or the ontology catalog",
+                )
+                .into());
+            }
+        };
         let view = KnowledgeView::read(
             &root,
             &graph_name,
@@ -75,13 +94,7 @@ async fn read(
         } else {
             view.revision.clone()
         };
-        Ok(ReadResponse {
-            view,
-            graph_name,
-            version,
-            head_revision,
-            graphs: knowledge::list(&root)?,
-        })
+        Ok(ReadResponse { view, graph_name, version, head_revision, graphs })
     })
     .await
 }
@@ -113,10 +126,6 @@ async fn create(State(state): State<Arc<AppState>>, body: Payload) -> Reply<Crea
 #[schema(as = KnowledgeApplyRequest)]
 struct ApplyRequest(NoteEdit);
 
-#[derive(Serialize, ToSchema)]
-#[schema(as = KnowledgeApplyResponse)]
-struct ApplyResponse(Receipt);
-
 /// Add, edit or remove a note on a graph node, relationship or flow step.
 #[utoipa::path(
     post, path = "/api/knowledge/notes", operation_id = "saveDesignNote",
@@ -124,33 +133,5 @@ struct ApplyResponse(Receipt);
 )]
 async fn apply(State(state): State<Arc<AppState>>, body: Payload) -> Reply<ApplyResponse> {
     let ApplyRequest(edit) = body.decode().map_err(Error)?;
-    json(state, Work::Serial, move |state| {
-        let root = workflow::root(&state.directory)?;
-        workflow::writer_run(&root)?;
-        Edit::Note(Author::User, edit).save(&root).map(ApplyResponse)
-    })
-    .await
-}
-
-#[derive(Deserialize, ToSchema)]
-#[schema(as = KnowledgePatchRequest)]
-struct PatchRequest(KnowledgeEdit);
-
-#[derive(Serialize, ToSchema)]
-#[schema(as = KnowledgePatchResponse)]
-struct PatchResponse(Receipt);
-
-/// Apply reviewed graph edits to a specific revision. Stale changes fail together.
-#[utoipa::path(
-    patch, path = "/api/knowledge", operation_id = "updateKnowledge",
-    request_body = PatchRequest, responses((status = 200, body = PatchResponse), Error)
-)]
-async fn patch(State(state): State<Arc<AppState>>, body: Payload) -> Reply<PatchResponse> {
-    let PatchRequest(edit) = body.decode().map_err(Error)?;
-    json(state, Work::Serial, move |state| {
-        let root = workflow::root(&state.directory)?;
-        workflow::writer_run(&root)?;
-        Edit::Graph(edit).save(&root).map(PatchResponse)
-    })
-    .await
+    save(state, move |root| Edit::Note(Author::User, edit).save(root), ApplyResponse).await
 }

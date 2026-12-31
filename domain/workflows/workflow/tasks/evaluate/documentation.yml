@@ -27,18 +27,18 @@ example: |-
 outputs:
   audit:
     type: data
-    description: Per-revision word counts, proposed cuts or savings, preserved decisions and unresolved risks for every scoped document.
+    description: One row per document revision. Reserve shared changes for effects across documents.
     schema:
       type: object
       additionalProperties: false
-      required: [documents, changes]
+      required: [documents]
       properties:
         documents:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [id, revision, words, disposition, changes, guarantees, risks]
+            required: [id, revision, words, disposition, guarantees]
             properties:
               id: {type: string, minLength: 1}
               revision: {type: string, minLength: 1}

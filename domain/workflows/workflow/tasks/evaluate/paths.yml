@@ -20,7 +20,7 @@ example: |-
 outputs:
   placements:
     type: data
-    description: Predicted and observed file purposes, with declaration and caller evidence for proposed moves or retained locations.
+    description: Compare predicted and actual purpose. Cite declarations and callers in each placement decision.
     schema:
       type: object
       additionalProperties: false
@@ -31,11 +31,10 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [path, prediction, purpose, evidence, decision]
+            required: [path, prediction, purpose, decision]
             properties:
               path: {type: string, minLength: 1}
               prediction: {type: string, minLength: 1}
               purpose: {type: string, minLength: 1}
-              evidence: {type: array, items: {type: string, minLength: 1}}
               decision: {type: string, minLength: 1}
         blocked: {type: array, items: {type: string, minLength: 1}}

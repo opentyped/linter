@@ -10,7 +10,7 @@ instructions: |-
   4. Ask about gaps or conflicts. For undocumented gaps, an isolated reader may extract only observable obligations. Block if material questions remain or isolation is unavailable.
   5. Keep evidence with the coordinator. Give each designer the same sanitized brief separately. Exclude filenames, internal names, code, architecture, algorithms and proposed solutions.
 done: |-
-  - **Deliverable** A self-contained brief covering each person’s decision and observable success case for blind design and a separate record of evidence and open questions for the coordinator.
+  - **Deliverable** One row per user decision in the blind brief. Supply sources and open questions separately for the coordinator.
   - **Check** Each obligation has a concrete case and a source. The brief stands alone and all questions that could change the design are settled.
 example: |-
   - **Input** `docs/cancellation.md` promises full refunds through 6 pm. A customer reports a $45 refund one minute later.
@@ -19,11 +19,11 @@ example: |-
 outputs:
   brief:
     type: data
-    description: Sanitized decisions and observable cases for both designers. Exclude source references and proposed solutions.
+    description: Give each person's decision and reason together. Show inputs in the examples. Keep sources and proposed solutions out.
     schema:
       type: object
       additionalProperties: false
-      required: [outcomes, constraints, exclusions]
+      required: [outcomes]
       properties:
         outcomes:
           type: array
@@ -31,7 +31,7 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [person, decision, why, known, input, result, effects, failures, examples]
+            required: [person, decision, result, examples]
             properties:
               person: {type: string, pattern: '\S'}
               decision: {type: string, pattern: '\S'}

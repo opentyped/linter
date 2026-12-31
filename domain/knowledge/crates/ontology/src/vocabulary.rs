@@ -95,11 +95,40 @@ impl Lookup {
 /// The sense ID is unknown or the bundled vocabulary is invalid.
 pub fn paths(id: &str, label: &str) -> Result<Vec<Vec<Sense>>> {
     let lexicon = Lexicon::bundled()?;
-    let row = lexicon
-        .senses
-        .binary_search_by(|sense| sense.id.as_ref().cmp(id))
-        .map_err(|_insertion| anyhow!("unknown WordNet sense {id}"))?;
-    Ok(lexicon.ancestry(row, label))
+    Ok(lexicon.ancestry(lexicon.row(id)?, label))
+}
+
+/// One possible grouping of selected meanings, independent of the displayed ancestry path.
+#[derive(Debug, Serialize)]
+pub struct Ancestor {
+    /// Synset ID including part of speech.
+    pub id: String,
+    /// The same label used for this ancestor in candidate paths.
+    pub label: String,
+    /// Definition of this meaning.
+    pub gloss: String,
+    /// A vocabulary root or an immediate child of the noun root.
+    pub generic: bool,
+}
+
+/// Find the most specific senses covering every selected ID, in ID order.
+/// A selection can itself cover the others. Fewer than two selections or
+/// disjoint ancestries yield no suggestions.
+///
+/// # Errors
+/// An unknown sense ID or an invalid bundled vocabulary.
+pub fn ancestors(ids: &[&str]) -> Result<Vec<Ancestor>> {
+    let lexicon = Lexicon::bundled()?;
+    let rows = ids.iter().map(|id| lexicon.row(id)).collect::<Result<Vec<_>>>()?;
+    if rows.len() < 2 {
+        return Ok(Vec::new());
+    }
+    let mut common = lexicon.lineage(rows[0]);
+    for &row in &rows[1..] {
+        let lineage = lexicon.lineage(row);
+        common.retain(|i| lineage.contains(i));
+    }
+    Ok(lexicon.nearest(common))
 }
 
 // Rows are sorted by ID. Both parent links and the spelling index refer to row numbers.
@@ -201,6 +230,48 @@ impl Lexicon {
         }
         visits[row] = Visit::Complete;
         Ok(())
+    }
+
+    fn row(&self, id: &str) -> Result<usize> {
+        self.senses
+            .binary_search_by(|sense| sense.id.as_ref().cmp(id))
+            .map_err(|_insertion| anyhow!("unknown WordNet sense {id}"))
+    }
+
+    fn lineage(&self, row: usize) -> BTreeSet<usize> {
+        let mut seen = BTreeSet::new();
+        let mut pending = vec![row];
+        while let Some(i) = pending.pop() {
+            if seen.insert(i) {
+                pending.extend_from_slice(&self.senses[i].parents);
+            }
+        }
+        seen
+    }
+
+    // Every ancestor of a common sense is also common. Removing direct parents
+    // therefore removes every broader match, even on a longer alternative path.
+    fn nearest(&self, common: BTreeSet<usize>) -> Vec<Ancestor> {
+        let mut nearest = common.clone();
+        for row in common {
+            for parent in &self.senses[row].parents {
+                nearest.remove(parent);
+            }
+        }
+        nearest.into_iter().map(|row| self.ancestor(row)).collect()
+    }
+
+    fn ancestor(&self, row: usize) -> Ancestor {
+        let sense = &self.senses[row];
+        let generic = sense.parents.is_empty()
+            || (sense.id.ends_with("-n")
+                && sense.parents.iter().any(|&p| self.senses[p].parents.is_empty()));
+        Ancestor {
+            id: sense.id.to_string(),
+            label: sense.ancestor().to_owned(),
+            gloss: sense.gloss.to_string(),
+            generic,
+        }
     }
 
     fn matches(&self, word: &str, pos: &str) -> BTreeSet<usize> {

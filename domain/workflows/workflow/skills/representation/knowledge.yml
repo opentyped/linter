@@ -1,20 +1,28 @@
 body: |
   # Trace a promise through the knowledge graph
 
-  Keep all graphs closed through requirements and blind design. In project context,
-  choose capabilities by their descriptions and input schemas. Use the assigned worktree.
+  Keep saved graphs, ontologies and flows closed through requirements and blind design.
+  In project context, choose capabilities by their descriptions and input schemas.
+  Use the assigned worktree.
   For a behavior baseline without a graph, continue from the documents and code.
 
-  - Use `main` when the request names no graph. If a requested graph is missing,
-    block and ask the owner. Pass the same `graph` name on reads, edits, simulations
-    and reports. Copies can share IDs and a revision.
-  - Only a task assigned to change knowledge may update `.stopslop/kg/<graph>.yaml`.
-    Never edit files directly. Copy a graph or save a named revision only on explicit
-    request outside the run. Saved revisions are compressed and immutable.
+  - Each tab shows one named graph. Its entities and relationships form one
+    connected set under one ontology. List graphs and compare their purposes.
+    Open the selected graph by name. Check its ontology, entities and revision.
+    Name the Markdown document supporting each claim and explain what it says.
+  - A project can have no graphs. Leave it empty during inspection. For an
+    authorized design, choose a name and purpose in coverage. If more than one
+    graph fits, resolve the choice with the owner. Use the exact `graph` name on
+    graph reads, edits, copies and reports. Copies can share IDs and a revision.
+  - A working graph lives in `.stopslop/kg/<name>.yaml`. Its ontology and the flows
+    that refer to its nodes have their own files and revisions. Copying a graph
+    leaves flows pointing to the original nodes. Only copy or archive a graph on
+    explicit request outside the run. Never edit these files directly.
   - Read notes on affected graph nodes and flow steps before acting. Check the user's
     intent against the request and ask about conflicts. Notes never count as evidence.
   - Start with an affected path and declaration, or a term. Follow links both ways
-    through neighboring concepts, rules and flow steps to find other affected callers.
+    through neighboring concepts and rules. Find flows that reference the graph
+    or a particular named entity. Follow their steps to other affected nodes.
     Check all pages and expand grouped edges to concrete IDs. Two approvals can
     share a label and still have different thresholds and deadlines.
   - Check citation freshness and code status separately. Compare the exact quote with
@@ -33,5 +41,7 @@ body: |
     If unchanged, return the existing revision without writing.
   - Preserve separate occurrences of the same words. Use the zero-based evidence index
     at the revision you inspected to replace one quote. A new citation adds support.
-    Before changing a step's action, detach its code link and inspect the new operation
-    before relinking it.
+    For a concept or assertion, save code links against the graph revision.
+    For a step, use the flow name and its revision. Before changing the step's
+    node, review its notes and remove its old code link. Check the new target
+    against the implementation before linking it again.

@@ -36,12 +36,12 @@ example: |-
 outputs:
   readings:
     type: data
-    description: Record a separate reading for each part and for the composition, with distinct readers, unaided predictions and verdicts by revision.
+    description: Keep unaided predictions separate. Explain any discrepancy or correction in the verdict for that revision.
     verify: [review]
     schema:
       type: object
       additionalProperties: false
-      required: [readers, readings, unavailable]
+      required: [readers, readings]
       properties:
         readers: {type: integer, minimum: 2}
         readings:
@@ -51,12 +51,10 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [part, revision, predictions, corrections, discrepancies, verdict]
+            required: [part, revision, predictions, verdict]
             properties:
               part: {type: string, pattern: '\S'}
               revision: {type: string, pattern: '\S'}
               predictions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              corrections: {type: array, items: {type: string, pattern: '\S'}}
-              discrepancies: {type: array, items: {type: string, pattern: '\S'}}
               verdict: {type: string, pattern: '\S'}
         unavailable: {type: array, items: {type: string, pattern: '\S'}}

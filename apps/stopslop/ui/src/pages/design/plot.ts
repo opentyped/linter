@@ -152,4 +152,21 @@ export const Column = styled.div`
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--tint) 12%, transparent);
     background: color-mix(in srgb, var(--tint) 11%, var(--surface));
   }
+  @container (max-width: 490px) {
+    --gap: 19px;
+    padding: 4px 8px;
+    .noun a,
+    .noun button,
+    .verb {
+      padding: 2px 3px;
+      gap: 1px;
+      min-height: 28px;
+      max-height: 34px;
+      font-size: 12px;
+      line-height: 1.15;
+      small {
+        font-size: 9px;
+      }
+    }
+  }
 `;

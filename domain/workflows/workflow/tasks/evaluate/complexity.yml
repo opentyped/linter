@@ -28,22 +28,15 @@ example: |-
 outputs:
   simplifications:
     type: data
-    description: Independent alternatives ranked by unnecessary work removed, with equivalent traces and the decision behind each repair.
+    description: Show the original operation, a simpler proposal with the first edit, equivalent traces and work saved.
     schema:
-      type: object
-      additionalProperties: false
-      required: [alternatives]
-      properties:
-        alternatives:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [operation, original, proposal, traces, savings, correction]
-            properties:
-              operation: {type: string, minLength: 1}
-              original: {type: string, minLength: 1}
-              proposal: {type: string, minLength: 1}
-              traces: {type: array, items: {type: string, minLength: 1}}
-              savings: {type: string, minLength: 1}
-              correction: {type: string, minLength: 1}
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [operation, proposal, traces, savings]
+        properties:
+          operation: {type: string, minLength: 1}
+          proposal: {type: string, minLength: 1}
+          traces: {type: array, items: {type: string, minLength: 1}}
+          savings: {type: string, minLength: 1}

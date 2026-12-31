@@ -15,19 +15,19 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { graphLabel, GraphTabs } from '@/_components/design/tabs';
+import { nameError } from '@/_components/design/graph-editor';
+import { Revisions } from '@/_components/design/tabs';
 import { manageGraph } from '@/api/http';
 import { graphPath } from '@/api/routes';
 import { loadError } from '@/store/app';
 
 import { graphFile, refreshGraph, type View } from './model';
 
-type Action = Parameters<typeof manageGraph>[0]['action'];
+type Action = Exclude<Parameters<typeof manageGraph>[0]['action'], 'create'>;
 type Receipt = Awaited<ReturnType<typeof manageGraph>>;
 type Props = { view: View; reload: () => void };
 
 const titles = {
-  create: 'New graph',
   copy: 'Copy graph',
   save_revision: 'Save revision',
   restore: 'Restore revision',
@@ -35,9 +35,8 @@ const titles = {
 
 function apply(action: Action, view: View, name: string) {
   const { graph_name: graph, revision, version } = view;
+  if (!graph) throw new Error('Select a graph first.');
   switch (action) {
-    case 'create':
-      return manageGraph({ action, name });
     case 'copy':
       return manageGraph({ action, name, graph, version: version ?? undefined, revision });
     case 'save_revision':
@@ -47,19 +46,6 @@ function apply(action: Action, view: View, name: string) {
       if (!version) throw new Error('Select a revision to restore.');
       return manageGraph({ action, graph, version, revision, head_revision: view.head_revision });
   }
-}
-
-function nameError(view: View, name: string, revision: boolean) {
-  if (!name) return '';
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,63}$/.test(name))
-    return 'Start with a letter or digit. Use letters, digits, spaces, hyphens or underscores.';
-  const names = revision
-    ? view.graphs.find((graph) => graph.name === view.graph_name)?.versions
-    : view.graphs.map((graph) => graph.name);
-  if (names?.some((existing) => existing.toLowerCase() === name.toLowerCase())) {
-    return revision ? 'That revision already exists.' : 'That graph already exists.';
-  }
-  return '';
 }
 
 type DialogProps = Props & {
@@ -82,7 +68,7 @@ function Fields({
   invalid: string;
 }) {
   const name = value.trim();
-  const graph = graphLabel(view.graph_name);
+  const graph = view.graph_name;
   const revision = action === 'save_revision';
   const restore = action === 'restore';
   return (
@@ -100,7 +86,8 @@ function Fields({
       )}
       {action === 'copy' && (
         <DialogContentText>
-          Copy {graph} · {view.version ?? 'Working copy'}
+          Copy {graph} · {view.version ?? 'Working copy'}. Flows will still point to the original
+          graph.
         </DialogContentText>
       )}
       {!restore && (
@@ -124,7 +111,8 @@ function Fields({
   );
 }
 
-function GraphDialog({ action, view, close, done, reload }: DialogProps) {
+function RevisionDialog({ action, view, close, done, reload }: DialogProps) {
+  const [original] = useState(view);
   const [value, edit] = useState('');
   const [error, report] = useState('');
   const [busy, saving] = useState(false);
@@ -138,7 +126,7 @@ function GraphDialog({ action, view, close, done, reload }: DialogProps) {
     saving(true);
     report('');
     try {
-      done(await apply(action, view, name));
+      done(await apply(action, original, name));
     } catch (reason) {
       saving(false);
       report(loadError(reason));
@@ -182,7 +170,7 @@ function GraphDialog({ action, view, close, done, reload }: DialogProps) {
             disabled={!ready}
             color={restore ? 'error' : 'primary'}
           >
-            {action === 'create' ? 'Create graph' : titles[action]}
+            {titles[action]}
           </Button>
         </DialogActions>
       </form>
@@ -213,14 +201,8 @@ export function GraphControls({ view, reload }: Props) {
   }
 
   return (
-    <div className="graphs">
-      <GraphTabs
-        view={view}
-        path="/graph"
-        create={() => {
-          open('create');
-        }}
-      />
+    <>
+      <Revisions view={view} />
       <Button
         title="Copy graph"
         aria-label="Copy graph"
@@ -244,7 +226,7 @@ export function GraphControls({ view, reload }: Props) {
         <span>{view.version ? 'Restore' : 'Save revision'}</span>
       </Button>
       {action && (
-        <GraphDialog
+        <RevisionDialog
           {...{ action, view, close, done }}
           reload={() => {
             close();
@@ -260,6 +242,6 @@ export function GraphControls({ view, reload }: Props) {
           notify('');
         }}
       />
-    </div>
+    </>
   );
 }

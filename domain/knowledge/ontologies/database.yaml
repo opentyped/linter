@@ -1,0 +1,137 @@
+description: Which rows change together, what enforces that behavior, and which models and SQL statements depend on them?
+construction: |-
+  Choose a schema or a question such as “What survives deleting a workflow run?” Start with one table and its key.
+  Follow foreign keys from child to parent. Pair columns in SQL order. Use match for an application join with no foreign key.
+  For a complete schema, include every application table, column, constraint and explicit index. Mark implicit columns separately. For a single question, include only the details that explain the answer.
+  Trace a write and a read. Link the table to its SQL definition, the model to its declaration and the statement to the query.
+  Check one real case and one exception. Keep the sequence of actions and conditional outcomes in a separate flow.
+
+types:
+  Table:
+    description: A stored collection of rows. Use its SQL name, qualified by schema when needed.
+    sense: 08283156-n
+    properties:
+      purpose: {kind: text, required: true, description: What one row represents.}
+      columns: {kind: list, required: true, description: Declared column names in order followed by any implicit columns used in joins.}
+      storage: {kind: text, description: Storage options that affect how the table behaves.}
+      primary_key: {kind: list, values_from: columns, description: Ordered primary key. Omit for a table without one.}
+  Column:
+    description: A specific field whose type, default or nullability matters. Qualify its name with the table.
+    sense: 08450585-n
+    properties:
+      data_type: {kind: text, required: true}
+      nullable: {kind: boolean, required: true, description: Whether the stored value can be null.}
+      implicit: {kind: boolean, description: The database provides this column without an explicit declaration.}
+      generation: {kind: text, description: How the database supplies a value automatically.}
+      default: {kind: text, description: SQL expression used when the insert omits this field.}
+  Constraint:
+    description: A named or inline rule that restricts allowed values or combinations. Put primary keys on tables and foreign keys on references.
+    properties:
+      kind: {kind: text, required: true, choices: [unique, check]}
+      expression: {kind: text, required: true, description: Exact constraint from the schema.}
+  Index:
+    description: A physical access path. A partial unique index enforces uniqueness only among rows matching its predicate.
+    properties:
+      unique: {kind: boolean, required: true}
+      predicate: {kind: text, description: WHERE clause of a partial index.}
+  Model:
+    description: A type in the application that represents a row or a projection of rows. Use its declaration name.
+    properties:
+      fields: {kind: list, description: Stored fields that matter to this question.}
+  Statement:
+    description: A concrete SQL operation. Use a short name that identifies the call site and the operation.
+    sense: 06597067-n
+    properties:
+      purpose: {kind: text, required: true, description: What the caller reads or changes.}
+  Database:
+    description: The database holding the tables. Include it when the storage boundary matters.
+    sense: 06650349-n
+    properties:
+      engine: {kind: text, required: true}
+      lifetime: {kind: text, description: When the data can be discarded or rebuilt.}
+
+relations:
+  - from: Table
+    verb: reference
+    label: references
+    to: Table
+    description: A declared foreign key. If a stage references a run with CASCADE, deleting the run removes its stages.
+    roles:
+      columns: {kind: list, required: true, values_from: from.columns, description: Child columns in key order.}
+      target: {kind: list, required: true, values_from: to.columns, same_length_as: columns, description: Matching parent key columns in the same order.}
+      on_delete: {kind: text, required: true, choices: [CASCADE, RESTRICT, NO ACTION, SET NULL, SET DEFAULT]}
+      on_update: {kind: text, required: true, choices: [CASCADE, RESTRICT, NO ACTION, SET NULL, SET DEFAULT]}
+  - from: Table
+    verb: match
+    label: matches
+    to: Table
+    description: An application join without a foreign key. A log entry can retain a run ID after that run is gone.
+    roles:
+      purpose: {kind: text, description: What a matching value means and when the other row may be absent.}
+      columns: {kind: list, required: true, values_from: from.columns}
+      target: {kind: list, required: true, values_from: to.columns, same_length_as: columns}
+  - from: Table
+    verb: have
+    label: has
+    to: Column
+    description: Explain a column individually, for example why the end time of an active run can be null.
+    roles:
+      column: {kind: text, required: true, values_from: from.columns}
+  - from: Constraint
+    verb: constrain
+    label: constrains
+    to: Table
+    description: Identify the affected columns. For example, each position within a run must be unique.
+    roles:
+      columns: {kind: list, required: true, values_from: to.columns}
+  - from: Index
+    verb: index
+    label: indexes
+    to: Table
+    description: Give the columns in index order. Keep a partial index predicate on the index.
+    roles:
+      columns: {kind: list, required: true, values_from: to.columns}
+  - from: Model
+    verb: represent
+    label: represents
+    to: Table
+    description: A model can span tables. Give the stored columns for each one and pair renamed fields by position.
+    roles:
+      columns: {kind: list, required: true, values_from: to.columns}
+      fields: {kind: list, values_from: from.fields, same_length_as: columns}
+  - from: Statement
+    verb: read
+    label: reads
+    to: Table
+    description: Record each input table of a query, including tables used only to filter rows.
+    roles:
+      columns: {kind: list, values_from: to.columns}
+  - from: Statement
+    verb: insert into
+    label: inserts into
+    to: Table
+    description: Identify the columns supplied by the insert. Leave generated values out.
+    roles:
+      columns: {kind: list, required: true, values_from: to.columns}
+  - from: Statement
+    verb: update
+    label: updates
+    to: Table
+    description: List the columns assigned by the statement.
+    roles:
+      columns: {kind: list, required: true, values_from: to.columns}
+  - from: Statement
+    verb: delete from
+    label: deletes from
+    to: Table
+    description: Record the direct delete. Follow references to find cascading effects.
+  - from: Statement
+    verb: return
+    label: returns
+    to: Model
+    description: The application turns the selected row or rows into this type.
+  - from: Database
+    verb: contain
+    label: contains
+    to: Table
+    description: Record where the table lives when comparing storage lifetimes or separate databases.

@@ -1,20 +1,26 @@
 import styled from '@emotion/styled';
 
 import { LibraryFrame } from '@/_components/library';
+import { nativeField } from '@/theme';
 
 export const DocsPage = styled(LibraryFrame)`
-  .docs-save {
-    background: light-dark(#1957cd, #9ac1ff);
-    color: light-dark(white, #102145);
+  .docs-btn.docs-save {
+    background: var(--button-bg);
+    border-color: var(--button-bg);
+    color: var(--button-ink);
+    box-shadow: var(--control-shadow);
     padding-inline: 14px;
   }
   .docs-save:hover:enabled,
   a.docs-save:hover {
-    background: light-dark(#1344a7, #b9d4ff);
+    background: var(--button-hover);
   }
   .docs-save:disabled {
-    color: var(--accent);
-    background: var(--line);
+    color: var(--soft);
+    background: var(--control-hover);
+    border-color: var(--line);
+    box-shadow: none;
+    opacity: 1;
   }
   .docs-meta {
     min-width: 0;
@@ -249,6 +255,9 @@ export const Fields = styled.fieldset`
   label:has([name='purpose']) {
     flex: 3 1 240px;
   }
+  label:has(select) {
+    flex-basis: 185px;
+  }
   label:has(textarea[name='rules']) {
     flex-basis: 100%;
   }
@@ -256,26 +265,14 @@ export const Fields = styled.fieldset`
     flex-direction: row;
     align-items: center;
     align-self: end;
-    padding-block: 8px;
+    padding-block: 5px;
+  }
+  input:not([type='checkbox']),
+  textarea {
+    ${nativeField}
   }
   textarea {
+    padding-block: 7px;
     resize: vertical;
-  }
-  input,
-  select,
-  textarea {
-    padding: 8px 10px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 400;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
-    min-width: 0;
-  }
-  input:focus,
-  select:focus,
-  textarea:focus {
-    outline: 2px solid var(--docs-blue);
   }
 `;

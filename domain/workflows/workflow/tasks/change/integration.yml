@@ -35,11 +35,11 @@ outputs:
     verify: [scope]
   callers:
     type: data
-    description: Chosen implementations and observed behavior at each supported entrypoint, including incompatible callers.
+    description: Compare each caller’s input and contract with its result, including effects or the reason it is blocked.
     schema:
       type: object
       additionalProperties: false
-      required: [implementations, paths, blocked]
+      required: [implementations, paths]
       properties:
         implementations: {type: array, items: {type: string, minLength: 1}}
         paths:
@@ -47,11 +47,9 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [caller, contract, input, result, effects]
+            required: [caller, contract, input, result]
             properties:
               caller: {type: string, minLength: 1}
               contract: {type: string, minLength: 1}
               input: {type: string, minLength: 1}
               result: {type: string, minLength: 1}
-              effects: {type: array, items: {type: string, minLength: 1}}
-        blocked: {type: array, items: {type: string, minLength: 1}}
