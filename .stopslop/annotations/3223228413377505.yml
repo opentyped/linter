@@ -1,0 +1,13 @@
+id: 3223228413377505
+path: domain/workflows/skills/review/exposure.yml
+scope: lines
+start_line: 19
+end_line: 19
+group: review/skills
+note: >-
+  “It has no sentence of its own a stranger would want” makes the last test for
+  keeping a helper private hard to apply. Ask whether a caller could use the helper
+  independently, for example to validate a postal code without submitting an order.
+workflow_id: null
+digest: f86d8dc765e6448cac81f8975914f1507229146b0c1858359f4c42547dd816ef
+generation: 1

@@ -1,0 +1,13 @@
+id: 4424034128947396
+path: domain/workflows/skills/languages/rust.yml
+scope: lines
+start_line: 6
+end_line: 6
+group: review/skills
+note: >-
+  I can’t tell whether `inherit` and `unused` are commands to run or checks to
+  enable. Name the tool and show how to check a workspace for a dependency that no
+  crate uses.
+workflow_id: null
+digest: 43603f313c2af8171322c4f51625e5aeedf1d1f8d2b69b24e31188c00926dd67
+generation: 1

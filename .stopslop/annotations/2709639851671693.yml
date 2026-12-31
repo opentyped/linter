@@ -1,0 +1,13 @@
+id: 2709639851671693
+path: domain/workflows/skills/review/weak.yml
+scope: lines
+start_line: 6
+end_line: 7
+group: review/skills
+note: >-
+  “Of which nobody asks whether it was” leaves the reader to supply the missing
+  action. Try a background save that fails. Does the caller learn about the failure
+  or report success?
+workflow_id: null
+digest: 445e6078b3334cc67de084022495fb5dbbffbddbc61bc2dd6921f59a6db312c5
+generation: 1

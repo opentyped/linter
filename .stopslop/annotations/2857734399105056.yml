@@ -1,0 +1,13 @@
+id: 2857734399105056
+path: domain/workflows/skills/review/duplicates.yml
+scope: lines
+start_line: 11
+end_line: 12
+group: review/skills
+note: >-
+  “Those stay two” could refer to either pair of types. Show how to decide when
+  their fields match. If a storage row and an API response can change independently,
+  keep separate types even when both contain only `id` and `name`.
+workflow_id: null
+digest: 9c243397de03f3e8d61201ca23f50698321678ca9769020d0fd806575662fb63
+generation: 1

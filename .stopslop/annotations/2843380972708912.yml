@@ -1,0 +1,13 @@
+id: 2843380972708912
+path: domain/workflows/skills/method/blindesign.yml
+scope: lines
+start_line: 17
+end_line: 18
+group: review/skills
+note: >-
+  “A kind of one thing, chosen once” leaves the choice and its timing unclear.
+  Show a case where an agent would make that choice. For example, select a parser
+  from the input format once, then use the same validation steps for every format.
+workflow_id: null
+digest: 4c7313f1335e1fcf256b15cec4db8b3ebfc1b5e1681e10176d7a1a45b70515cb
+generation: 1

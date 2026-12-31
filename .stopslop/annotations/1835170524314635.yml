@@ -1,0 +1,13 @@
+id: 1835170524314635
+path: domain/workflows/skills/review/slop.yml
+scope: lines
+start_line: 37
+end_line: 38
+group: review/skills
+note: >-
+  “The distance between the two” gives me no way to show why a design is
+  unnecessarily complex. Ask for one concrete example, such as two branches that apply the
+  same discount rule, and show how one calculation covers both cases.
+workflow_id: null
+digest: eb21cad0e3c7068fa1c38e419ea43d59269fe7a6ca86fda67dfbecf5a119f068
+generation: 1

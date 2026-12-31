@@ -1,0 +1,14 @@
+id: 1082131827729462
+path: domain/workflows/skills/method/refactor.yml
+scope: lines
+start_line: 5
+end_line: 6
+group: review/skills
+note: >-
+  “Have several design it who do not know of each other” leaves me guessing what
+  to share with each designer. Give each designer the same requirements
+  independently, then compare their proposals and ask which requirement would settle each
+  disagreement.
+workflow_id: null
+digest: 39e9e92cab3bc0601dc61dd0ee965a5579666e4211cdf4975d77e1840e80ed2e
+generation: 1

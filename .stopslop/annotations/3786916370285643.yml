@@ -1,0 +1,13 @@
+id: 3786916370285643
+path: domain/workflows/skills/languages/python.yml
+scope: lines
+start_line: 4
+end_line: 4
+group: review/skills
+note: >-
+  “Its top folders are, held by uses” leaves the package boundary unclear in a
+  src layout. Show which folders count as boundaries in src/shop and how to let
+  orders import catalog.
+workflow_id: null
+digest: e489eb1138acfaf5ea931baf511cb255e3c4586fa25a4db19f29588b2c32d434
+generation: 1

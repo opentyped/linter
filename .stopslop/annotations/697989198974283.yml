@@ -1,0 +1,13 @@
+id: 697989198974283
+path: domain/workflows/workflow/skills/purpose/requirements.yml
+scope: lines
+start_line: 9
+end_line: 11
+group: review/skills
+note: >-
+  “Verify the exact annotation” assumes that every request started as a source
+  note. Say how to check the original request when it came directly from the user and
+  there is no note or revision.
+workflow_id: null
+digest: 3bc88c73405429f84ecdb287482f5f56376651de39d4b29f2da99c074f367775
+generation: 1

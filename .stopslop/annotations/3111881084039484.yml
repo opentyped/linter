@@ -1,0 +1,13 @@
+id: 3111881084039484
+path: domain/workflows/skills/design/entities.yml
+scope: lines
+start_line: 8
+end_line: 9
+group: review/skills
+note: >-
+  I had to reread “what it keeps true that nobody else can break” to work out how
+  to distinguish an entity from plain data. Show how a StockCount keeps its
+  balance private and rejects withdrawals that would make it negative.
+workflow_id: null
+digest: 24481d7219be9905cd65f747abb4d8fea1f3cf030a7cc9ce083b22c17b12a42c
+generation: 1

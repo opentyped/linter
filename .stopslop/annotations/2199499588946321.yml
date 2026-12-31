@@ -1,0 +1,13 @@
+id: 2199499588946321
+path: domain/workflows/skills/review/tests.yml
+scope: lines
+start_line: 29
+end_line: 30
+group: review/skills
+note: >-
+  Should a test that connects to a real database and rolls back its changes
+  trigger the “real service” finding? Say whether the database tests described above are
+  exempt and give one example of a connection to flag.
+workflow_id: null
+digest: 45a6ce443133dff0a255307fe635e3ad8889490006038088122cdd5489d60f09
+generation: 1

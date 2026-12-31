@@ -1,0 +1,14 @@
+id: 3053810233445094
+path: domain/workflows/workflow/skills/structure/flow.yml
+scope: lines
+start_line: 34
+end_line: 35
+group: review/skills
+note: >-
+  The only worker introduced so far fetches market prices, so it’s unclear which
+  submission rules it could reuse. Introduce a second way to submit shop orders,
+  such as a worker that imports orders and calls the same reservation logic as
+  checkout.
+workflow_id: null
+digest: f679f53f822584561410a33de35201db825501281f1e6a154258f47deef3da05
+generation: 1

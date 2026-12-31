@@ -1,0 +1,13 @@
+id: 1136341246758210
+path: domain/workflows/skills/design/isolation.yml
+scope: lines
+start_line: 27
+end_line: 28
+group: review/skills
+note: >-
+  “Each sentence names a part” makes it sound as though every action needs its
+  own library. Show one split. If a function reads a file and parses orders, give the
+  parser the file contents so it can be tested with a string.
+workflow_id: null
+digest: 5dfeda8c142925c3e80d5992d6f07b288da1d6d83af2940934dde51e3521a697
+generation: 1

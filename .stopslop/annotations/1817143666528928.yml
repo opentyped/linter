@@ -1,0 +1,13 @@
+id: 1817143666528928
+path: domain/workflows/skills/design/patterns.yml
+scope: lines
+start_line: 26
+end_line: 27
+group: review/skills
+note: >-
+  “Two lists that are joined” sounds like an instruction to combine collections.
+  Show how Bridge changes the types a developer writes. A `Circle` takes a `Color`
+  so adding blue requires no new `BlueCircle` class.
+workflow_id: null
+digest: 5a741462a7f662bd56f59c203ad8ff1ed655730fe20d63b5a1efc71aa311f446
+generation: 1

@@ -1,0 +1,13 @@
+id: 1533669295144749
+path: domain/workflows/workflow/skills/structure/components.yml
+scope: lines
+start_line: 10
+end_line: 11
+group: review/skills
+note: >-
+  Who checks the amount if the form “owns the refund decision” and the domain
+  decides eligibility? Show a partial refund. The form collects an amount and the
+  domain checks the remaining refundable balance.
+workflow_id: null
+digest: aec090e50f3c0ab2959ef1723cd99c39563018343961b44f874594c84f79f069
+generation: 1

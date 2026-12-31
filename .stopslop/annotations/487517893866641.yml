@@ -1,0 +1,13 @@
+id: 487517893866641
+path: domain/workflows/skills/structure/services.yml
+scope: lines
+start_line: 18
+end_line: 19
+group: review/skills
+note: >-
+  “When more gathers” gives no way to decide when notifications needs its own
+  service. Give a concrete reason to split it off, such as needing to restart delivery
+  workers without interrupting sign-ins.
+workflow_id: null
+digest: ba6949859d2a06c2276ff69e40ec69e3e40179844ce015e768e48a00c567844c
+generation: 1

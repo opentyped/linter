@@ -1,0 +1,13 @@
+id: 3251129906853823
+path: domain/workflows/workflow/skills/structure/patterns.yml
+scope: lines
+start_line: 15
+end_line: 16
+group: review/skills
+note: >-
+  Checking access also adds behavior, so both rows fit the same request. Show the
+  difference with one call. A proxy can refuse the call. A timing decorator
+  measures the call and forwards it.
+workflow_id: null
+digest: a5ab349557e887f672c25b25cac294dd0d289da2a1c3badb8a94967ca0ec0d94
+generation: 1

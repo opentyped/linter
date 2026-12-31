@@ -1,0 +1,13 @@
+id: 2993401990103899
+path: domain/workflows/skills/structure/documentation.yml
+scope: lines
+start_line: 6
+end_line: 7
+group: review/skills
+note: >-
+  “A real loss” leaves the reader guessing when a Markdown file earns its place.
+  Ask what task someone would struggle to complete without it, such as recovering a
+  service after a failed deployment.
+workflow_id: null
+digest: 8039c0ae29c1ea83e8417d5e4cd6df634610b911e96a038adf8a3e616e72ca3f
+generation: 1

@@ -1,0 +1,13 @@
+id: 982492485624610
+path: domain/workflows/skills/objectives/storage.yml
+scope: lines
+start_line: 32
+end_line: 33
+group: review/skills
+note: >-
+  “Two functions that both begin run as one” leaves ownership unclear when the
+  inner call fails. Show the outer call opening the transaction, passing it to the
+  inner call and rolling back if either fails.
+workflow_id: null
+digest: 692c579edb8bcb6d8829099c60f09fc9c2ac4d4455528df5a311452be4a5dae9
+generation: 1

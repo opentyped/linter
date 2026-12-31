@@ -1,0 +1,13 @@
+id: 2690654740659796
+path: domain/workflows/workflow/skills/process/independence.yml
+scope: lines
+start_line: 15
+end_line: 16
+group: review/skills
+note: >-
+  “Until outline review passes” gives the designer no way to tell when opening
+  the code is allowed. Name who approves the outline and which result tells the
+  designer to begin inspecting the repository.
+workflow_id: null
+digest: 304d3eccbd5a527f820f86d10970f359562c3c0ffa6f2be7fc8ca763e5de1b9f
+generation: 1

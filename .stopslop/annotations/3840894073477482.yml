@@ -1,0 +1,13 @@
+id: 3840894073477482
+path: domain/workflows/skills/languages/typescript.yml
+scope: lines
+start_line: 4
+end_line: 4
+group: review/skills
+note: >-
+  Which folders inside a workspace package does the uses rule cover? Show a rule
+  that lets a page import a shared button and explain whether the button may import
+  the page.
+workflow_id: null
+digest: 0b8644ccb4d2ea52bfa09ec989d3560b793889a76eedfdcac7db92783270f32e
+generation: 1

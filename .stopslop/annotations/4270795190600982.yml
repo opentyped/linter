@@ -1,0 +1,13 @@
+id: 4270795190600982
+path: domain/workflows/workflow/skills/structure/architecture.yml
+scope: lines
+start_line: 8
+end_line: 9
+group: review/skills
+note: >-
+  How can a reader tell whether an operation belongs in external or std? Compare
+  a shipping rate calculation that other stores can reuse with a file reader that
+  any program can use.
+workflow_id: null
+digest: 6c945585ff2608879e90dab43f81cf9fff6fd6b3ce258a69d850396249eb5803
+generation: 1

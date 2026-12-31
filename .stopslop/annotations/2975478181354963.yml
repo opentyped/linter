@@ -1,0 +1,13 @@
+id: 2975478181354963
+path: domain/workflows/workflow/skills/process/blind.yml
+scope: lines
+start_line: 11
+end_line: 12
+group: review/skills
+note: >-
+  “Separate primary model” introduces another design without saying who makes it.
+  Explain what the designer should do while the coordinator confirms the domain
+  split, and when the two proposals may be compared.
+workflow_id: null
+digest: 064d218f8c3e46b65b2d013a392708df1135ddb3b0262e4654f81f15b3580eff
+generation: 1

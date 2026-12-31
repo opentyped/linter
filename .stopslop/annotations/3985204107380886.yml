@@ -1,0 +1,12 @@
+id: 3985204107380886
+path: domain/workflows/skills/method/requirements.yml
+scope: lines
+start_line: 5
+end_line: 6
+group: review/skills
+note: >-
+  “Policy and Policy<T> are two” leaves out the request and its expected result.
+  If both declarations exist, which ones should a search for Policy return?
+workflow_id: null
+digest: d07198a647a8d25818b0e36d3be4ab57ed2e0018901b5c32e0a37c83198a8bc7
+generation: 1

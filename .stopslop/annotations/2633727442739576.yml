@@ -1,0 +1,13 @@
+id: 2633727442739576
+path: domain/workflows/skills/design/interfaces.yml
+scope: lines
+start_line: 38
+end_line: 39
+group: review/skills
+note: >-
+  “Kin” and “form is changed to fit” leave me unsure when two methods can safely
+  share an interface. Ask whether a caller could swap implementations and still
+  rely on the same result and failure behavior for the same input.
+workflow_id: null
+digest: ef014cf7c5d8eb817fce9e5fd54e5f3d9b836ca45eac16923fc2f3cdc1d31b99
+generation: 1
