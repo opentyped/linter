@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/knowledge/crates/knowledge
 reviewed:
-  domain/knowledge/crates/knowledge: b2b1773e58d163a4
+  domain/knowledge/crates/knowledge: c23020a6baed134b
 ---
 # A project design and its sources
 
@@ -17,7 +17,8 @@ reviewed:
 | `Location` | A project file, optionally narrowed to a qualified declaration or a range of lines. | — |
 | `Anchor` | A reviewed source location with its identity and content fingerprint. | `Location` |
 | `Target` | A concept, assertion or local flow step that a note or code link identifies. | — |
-| `Status` | How the current source compares with its reviewed anchor. | — |
+| `State` | Whether the source is current, changed, missing, ambiguous or unavailable. | — |
+| `Status` | The state of one anchor and its current line when known. | `State` |
 | `CodeReference` | An implementation link and its current status. | `Target`, `Anchor`, `Status` |
 | `Receipt` | A saved design revision and the IDs of affected claims, flows, links or the individual note. | — |
 | `Note` | A user or agent comment on one item, retaining the original graph node when it targets a flow step. | `Target` |

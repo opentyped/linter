@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/knowledge/crates/ontology
 reviewed:
-  domain/knowledge/crates/ontology: 7e405bcd9be8cee7
+  domain/knowledge/crates/ontology: 5fc8ccc9fb0d2784
 ---
 # Model a software decision
 
@@ -20,6 +20,8 @@ Stable claim IDs and views grouped by noun and verb ancestry. A policy check rep
 ## Rules
 
 An ontology defines its purpose, construction guidance, types, properties and directed relationships. A graph names one ontology. Check required values, allowed choices and references to existing values. A foreign key must name columns on the correct tables and pair each child column with a parent column in order. Reject wrong directions, unknown fields and disconnected groups. An alternative awaiting review cannot join two isolated groups.
+
+An optional card view names one entity type. Check that the parent can point to the card, the card can point to each row and each line links two cards. For example, a table can list its columns and reference another table. Reject an unknown type, direction or field.
 
 A container groups entities for display. Give each container a distinct name and at least one member. Reject missing entities and duplicate membership, including repeats within one group. An entity may stand alone. Membership supplies no evidence and cannot connect disconnected parts of the graph.
 

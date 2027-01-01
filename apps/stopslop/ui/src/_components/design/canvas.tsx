@@ -8,13 +8,15 @@ import {
   type ReactNode,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from 'react';
 
 import { maxScale, viewport } from './viewport';
 
-type Drawing = { width: number; height: number; content: ReactNode; padding?: number };
+type Size = { width: number; height: number };
+type Drawing = Size & { content: ReactNode; padding?: number };
 type Props = {
   label: string;
   controls?: ReactNode;
@@ -24,9 +26,13 @@ type Props = {
 
 type Viewport = ReturnType<typeof viewport>;
 
+function resize(previous: Size, next: Size) {
+  return previous.width === next.width && previous.height === next.height ? previous : next;
+}
+
 function useDiagram(children: Props['children'], selected?: string) {
   const pane = useRef<HTMLDivElement>(null);
-  const [{ width, height }, measure] = useState({ width: 0, height: 0 });
+  const [{ width, height }, measure] = useReducer(resize, { width: 0, height: 0 });
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<Viewport | null>(null);
   const [scale, setScale] = useState(1);
@@ -47,11 +53,7 @@ function useDiagram(children: Props['children'], selected?: string) {
     const controls = viewport(node, layer.current, setScale);
     view.current = controls;
     const observer = new ResizeObserver(() => {
-      const width = node.clientWidth;
-      const height = node.clientHeight;
-      measure((last) =>
-        width === last.width && height === last.height ? last : { width, height },
-      );
+      measure({ width: node.clientWidth, height: node.clientHeight });
     });
     observer.observe(node);
     return () => {

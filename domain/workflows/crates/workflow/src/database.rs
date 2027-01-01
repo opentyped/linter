@@ -29,15 +29,19 @@ const TIMEOUT: Duration = Duration::from_secs(15);
 pub fn root(directory: &Path) -> Result<PathBuf> {
     let dir = source::Root::resolve(directory)?;
     for ancestor in dir.ancestors() {
-        for marker in [local::PROJECT, ".git"] {
-            match ancestor.join(marker).symlink_metadata() {
-                Ok(_) => return Ok(ancestor.to_owned()),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
-                Err(e) => return Err(source::read_error(e, marker)),
-            }
+        if has_marker(ancestor, local::PROJECT)? || has_marker(ancestor, ".git")? {
+            return Ok(ancestor.to_owned());
         }
     }
     Ok(dir)
+}
+
+fn has_marker(directory: &Path, marker: &str) -> Result<bool> {
+    match directory.join(marker).symlink_metadata() {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(source::read_error(e, marker)),
+    }
 }
 
 /// Infer write authority only for a resolved project root in the managed worktree layout.
@@ -66,19 +70,21 @@ pub fn next_setup(directory: &Path) -> Result<Setup> {
     if !root.join(local::PROJECT).try_exists()? {
         return Ok(Setup::Init);
     }
-    let Some(db) = open_existing_project(&root, ProjectAccess::ReadOnly, TIMEOUT)? else {
-        return Ok(Setup::Start);
-    };
-    if !db.table_exists(None, store::RUN_TABLE)? {
-        return Ok(Setup::Start);
-    }
-    let pending=db.query_row(
-        "SELECT id FROM workflow_run WHERE workflow IN (?1,?2) AND status IN ('active','review')
-         ORDER BY started_at DESC, rowid DESC LIMIT 1",NAMES,|row|row.get::<_,String>(0)
-    ).optional().map_err(database_error)?;
-    match pending {
+    match pending_setup(&root)? {
         Some(id) => Ok(Setup::Resume { run: id.parse()? }),
         None => Ok(Setup::Start),
+    }
+}
+
+fn pending_setup(root: &Path) -> Result<Option<String>> {
+    let query = "SELECT id FROM workflow_run
+                 WHERE workflow IN (?1,?2) AND status IN ('active','review')
+                 ORDER BY started_at DESC, rowid DESC LIMIT 1";
+    match open_existing_project(root, ProjectAccess::ReadOnly, TIMEOUT)? {
+        Some(db) if db.table_exists(None, store::RUN_TABLE)? => {
+            db.query_row(query, NAMES, |row| row.get(0)).optional().map_err(database_error)
+        }
+        _ => Ok(None),
     }
 }
 

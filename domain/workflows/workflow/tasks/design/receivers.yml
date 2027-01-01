@@ -1,0 +1,65 @@
+title: Choose an owner for each private function
+description: Decide which functions belong on a type and which are simpler as local steps or independent operations.
+when: The private function inventory and actual callers are available.
+skills: [representation/code, structure/concepts, structure/responsibility, structure/isolation, structure/simplicity]
+instructions: |-
+  1. Start with the private declarations in the inventory. Follow one real call through each group.
+     Which value, collection or resource do the functions operate on? What must stay true between calls?
+  2. Use `move` for a method on an existing type. Use `extract` for a new type that owns a distinct rule,
+     state or lifetime. Name what a caller supplies once, what construction guarantees and which
+     operations become useful on their own. Keep independent reasons to change separate.
+  3. Use `inline` for a one-use step that only forwards arguments. Use `keep` when a function expresses
+     a complete operation with no useful receiver. Reject a type that only gives helpers a namespace.
+  4. Compare the old and proposed calls on a success and a refusal. Preserve visibility, errors,
+     effects and their order. Give a fresh reader the proposed signatures before explaining them.
+     Resolve incorrect predictions. Leave the code unchanged.
+done: |-
+  - **Deliverable** One decision per group with the original declarations, proposed call, failure behavior and reason. For a method, name its owner, construction and guarantee.
+  - **Check** Match the groups to the inventory. Cover every private declaration exactly once. Explain why a simpler option loses something. An empty inventory needs no new type.
+example: |-
+  - **Input** `src/import/fields.ts` defines readField(bytes, position), skipQuote(bytes, position) and formatCount(n).
+  - **Action** Trace two reads of a quoted field followed by a plain one. Try an unclosed quote. Check whether formatting the count needs a cursor.
+  - **Result** Cursor holds the bytes and position. nextField() advances past one field or reports the unclosed quote. Quote handling stays inside the cursor. formatCount(n) stays free.
+    | Functions | Decision | Call | Reason |
+    | --- | --- | --- | --- |
+    | readField, skipQuote | extract | cursor.nextField() | One cursor owns the next unread position. |
+    | formatCount | keep | formatCount(3) | It uses only the supplied count. |
+outputs:
+  decisions:
+    type: data
+    description: Inspected source paths and the decision for each group of functions. Use the same qualified names as the inventory.
+    verify: [source, review]
+    schema:
+      type: object
+      additionalProperties: false
+      required: [paths, groups]
+      properties:
+        paths:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, pattern: '\S'}
+        groups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [functions, action, call, failure, reason]
+            properties:
+              functions:
+                type: array
+                minItems: 1
+                uniqueItems: true
+                items: {type: string, pattern: '\S'}
+              action: {enum: [move, extract, inline, keep]}
+              call: {type: string, pattern: '\S'}
+              failure: {type: string, pattern: '\S'}
+              reason: {type: string, pattern: '\S'}
+              owner: {type: string, pattern: '\S'}
+              construction: {type: string, pattern: '\S'}
+              guarantee: {type: string, pattern: '\S'}
+            if:
+              properties:
+                action: {enum: [move, extract]}
+            then:
+              required: [owner, construction, guarantee]

@@ -20,8 +20,8 @@ reviewed:
   apps/stopslop/ui/src/_components/design/ontology.tsx: 625a55d44ac677d8
   apps/stopslop/ui/src/_components/design/selection.ts: 6d78dab4e656bef4
   apps/stopslop/ui/src/_components/design/tabs.tsx: 8795f55d4365064f
-  apps/stopslop/ui/src/api/routes.ts: 32aaedf4252d95b3
-  apps/stopslop/ui/src/layout.tsx: 714b9462ab597195
+  apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
+  apps/stopslop/ui/src/layout.tsx: 2c906455c7c02594
   apps/stopslop/ui/src/pages/design/scope.tsx: 513c7358136787fb
   apps/stopslop/ui/src/pages/flows/navigation.tsx: 6d31a65e26dcc1a3
   apps/stopslop/ui/src/pages/flows/page.tsx: 2595d79e09410335
@@ -39,7 +39,7 @@ In Design, Ontology defines the vocabulary. Knowledge graph shows what holds in 
 
 Open Database in Ontology. Select Table, then compare the fields of “Table references Table” with “Table matches Table”.
 
-Open Knowledge graph. Each tab is one graph. Choose a table to see its keys and SQL. Select a line for its evidence. Drag to pan, scroll or pinch to zoom, and use Fit to see the whole graph.
+Open Knowledge graph. Each tab is one graph. Choose a table to see its keys and SQL. Select a line for its evidence. Drag to pan, scroll or pinch to zoom, and use Fit to see the whole graph. With the diagram focused, use the arrow keys to pan and 0 to fit.
 
 When a flow uses the graph, open it and try a scenario. Select a step to see its inputs, branch and code. Follow the node back to the exact graph and entity.
 

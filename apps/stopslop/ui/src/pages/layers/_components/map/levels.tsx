@@ -141,7 +141,7 @@ function usePlace(parents: Parent[]) {
     previous.current = parents;
     const root = diagram.current;
     if (!root) return;
-    const current = root.querySelector<HTMLElement>('[aria-current]');
+    const current = root.querySelector<HTMLElement>('nav [aria-current="page"]');
     current?.scrollIntoView({ block: 'nearest', inline: 'end' });
     if (before.length === parents.length) return;
     const opener = before[parents.length];

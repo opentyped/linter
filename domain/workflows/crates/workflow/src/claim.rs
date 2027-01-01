@@ -182,6 +182,10 @@ impl Merge<'_> {
             }
             self.checkpoint()?;
         }
+        self.merge_remaining(stage)
+    }
+
+    fn merge_remaining(&mut self, stage: &StageState) -> Result<()> {
         for sibling in stage.contributions().skip(self.finished) {
             let next = sibling.checkpoint.snapshot.as_deref().context("missing group snapshot")?;
             if !self.integrate(&stage.baseline, next)? {

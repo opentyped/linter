@@ -1,6 +1,6 @@
 //! A second agent can verify the design against the same Goal and live implementation.
 use super::{Agent, docs::GOAL, made};
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::fs::write;
 
@@ -156,16 +156,57 @@ fn run_batch(reader: &mut Agent, selection: &Value) -> Result<Value> {
     Ok(route)
 }
 
-#[test]
-fn trace_a_goal_through_a_repeated_step_to_the_current_declaration() -> Result<()> {
-    let place = made("knowledge")?;
-    let mut writer = Agent::at(&place)?;
+fn transfer_goal() -> Value {
     let body = GOAL.replace(
         "Clerks can trace each transfer by ID.",
         &format!("{SAVE} {POLICY} {REVIEW} {ORDER}"),
     );
-    let goal = json!({"id":"goal","template":"goal","body":body,"files":[]});
-    let original = writer.reply("docs_save", &goal)?;
+    json!({"id":"goal","template":"goal","body":body,"files":[]})
+}
+
+#[test]
+fn each_reference_keeps_its_own_status_across_file_batches() -> Result<()> {
+    let place = made("bank-links")?;
+    let mut agent = Agent::at(&place)?;
+    agent.reply("docs_save", &transfer_goal())?;
+    let receipt = model(&mut agent)?;
+    let source = "def save(amount):\n    return amount\n";
+    let mut links = Vec::new();
+    for i in 0..65 {
+        let path = format!("branch{i}.py");
+        write(place.join(&path), source)?;
+        links.push(json!({"target":{"assertion":receipt["assertions"][0]},
+            "location":{"path":path,"declaration":"save"}}));
+    }
+    let edit = json!({"graph":"settlement","revision":receipt["revision"],"add":links});
+    agent.reply("knowledge_link", &edit)?;
+    let graph = json!({"graph":"settlement"});
+    let saved = agent.reply("knowledge_read", &graph)?;
+    write(place.join("branch0.py"), "def save(amount):\n    return amount + 1\n")?;
+    write(place.join("branch64.py"), "def other():\n    pass\n")?;
+    let view = agent.reply("knowledge_read", &graph)?;
+    let references = view["references"].as_array().context("missing references")?;
+    assert_eq!(references.len(), links.len());
+    for (i, link) in references.iter().enumerate() {
+        assert_eq!(link["id"], saved["references"][i]["id"]);
+        let expected = match link["anchor"]["path"].as_str() {
+            Some("branch0.py") => "changed",
+            Some("branch64.py") => "missing",
+            _ => "current",
+        };
+        assert_eq!(link["status"]["state"], expected);
+    }
+    write(place.join("branch0.py"), source)?;
+    write(place.join("branch64.py"), source)?;
+    assert_eq!(agent.reply("knowledge_read", &graph)?, saved);
+    Ok(())
+}
+
+#[test]
+fn trace_a_goal_through_a_repeated_step_to_the_current_declaration() -> Result<()> {
+    let place = made("knowledge")?;
+    let mut writer = Agent::at(&place)?;
+    let original = writer.reply("docs_save", &transfer_goal())?;
     let receipt = model(&mut writer)?;
     let flow = batch(&mut writer, &receipt)?;
     let linked = link_implementation(&mut writer, &receipt, &flow)?;

@@ -26,15 +26,15 @@ reviewed:
   apps/stopslop/ui/src/_components/studio/picker.tsx: f63c16246916bfcb
   apps/stopslop/ui/src/_components/studio/runs.tsx: db0faf2b6967808c
   apps/stopslop/ui/src/_components/studio/search.tsx: c41c1caee715de65
-  domain/workflows/crates/workflow/src/brief.rs: 8d4f669b6454a886
-  domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
+  domain/workflows/crates/workflow/src/brief.rs: 45e74931f3c3616e
+  domain/workflows/crates/workflow/src/claim.rs: 7f17c4920465ddd0
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
   domain/workflows/crates/workflow/src/integration.rs: df94007bbf5375ca
   domain/workflows/crates/workflow/src/stage.rs: b5cb62a46282b122
   domain/workflows/crates/workflow/src/submission.rs: f35291fe17c1a990
-  domain/workflows/crates/workflow/src/task.rs: 3f01e81f6db64c6a
+  domain/workflows/crates/workflow/src/task.rs: 55ee07b9e4af5799
   domain/workflows/crates/workflow/src/workflow.rs: df444f2865fb3c9a
-  domain/workflows/workflow/workflows: df9d21cd552ad63d
+  domain/workflows/workflow/workflows: 83e676638b3ef4ce
 ---
 # Choosing and running a workflow
 
@@ -53,11 +53,14 @@ A workflow delivers one outcome. Each stage has a short title, a sentence descri
 | Verify a complete browser journey | `ui` |
 | Change behavior or fix a bug | `design` |
 | Improve structure while preserving behavior | `refactor` |
+| Decide which private functions belong on a type | `private_functions` |
 | Decide which capabilities justify their cost | `scope` |
 | Identify reusable operations and their owners | `packages` |
 | Review and shorten documents | `docs` |
 
 Confirm setup first. Use `plan` for proposals or `refactor` in `review` mode for assessment. Authorized edits need a full run.
+
+Run `stopslop workflow start private_functions --mode plan "Inspect private functions in src/import/fields.ts"` to inspect a file or package. Compare the inventory with the source. Every private or restricted function needs one decision. Move it to an existing type, extract a type with a clear guarantee, inline a forwarding step or keep the function. If a reader cannot explain what a new type owns, revisit the decision before starting a full run.
 
 Start `knowledge` with one question and the relevant Goal passages. Name the graph if you know it. Run `plan` to list gaps or `full` to edit and verify the design. Give two readers the same brief before showing them the existing models. Compare their predictions with an ordinary case and an exception. Choose the graph and its ontology before adding relationships.
 
@@ -81,6 +84,8 @@ Search for skills using the task’s decision and failure case. In the task edit
 Preview the task in its workflow. In isolated groups, include every essential lesson by ID. Review project overrides of those lessons for clues that would give away the existing solution.
 
 ### Write a skill
+
+The [skill review notes](#/docs/documents/workflow/skill-notes) explain the examples and decisions behind the catalog.
 
 Finish “I can decide ___.” Split independent decisions. Keep each principle, reason and example together. Use the first match.
 

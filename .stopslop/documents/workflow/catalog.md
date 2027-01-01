@@ -13,7 +13,7 @@ reviewed:
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/workflow/src/builtin.rs: e88355f366dc2fca
   domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
-  domain/workflows/crates/workflow/src/definition.rs: 5eea03e6217642ff
+  domain/workflows/crates/workflow/src/definition.rs: b76250f4c4dc37ad
   domain/workflows/crates/workflow/src/library.rs: 91b5f85a5902e299
   domain/workflows/crates/workflow/src/run.rs: d5cb25406061e8b8
 workflow_id: 121
@@ -29,7 +29,7 @@ workflow_id: 121
 
 ## Checks
 
-- Every built-in skill has a title, description and at least one domain. Older project skills can omit these fields and use the first line as a summary.
+- Every built-in skill has a title, description and at least one domain. Older project skills can omit these fields and use the first line as a summary. Try a title containing only spaces. The error should name `title` and leave the saved skill intact.
 - An exact tag ignores case and lists every match. Adding a query ranks only matching skills. A query alone searches across domains. Check both local embeddings and text search. In a test project, try saving `[database, row-locks]` or `[database, database]`. Both fail and leave the prior definition intact. Removing a tag must leave at least two skills in its domain.
 - Open a copied task naming `process/refactoring` and `process/testing`. Without a project definition of the old skill, expect one `process/testing` link at the first position. Likewise, `structure/removal` resolves to `structure/extension`, and `purpose/business` to `purpose/goal`. Existing project definitions take priority. Reading leaves the file and earlier runs unchanged. Use current IDs on new submissions.
 - The first run keeps the original stage heading and task instructions. Only new runs see edits. Removing the override restores the built-in. A project-only ID disappears when removed.

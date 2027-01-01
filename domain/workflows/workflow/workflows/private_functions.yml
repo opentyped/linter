@@ -1,0 +1,71 @@
+description: Inspect private free-standing functions. Plan which belong on a type, then move only the approved groups in a full run.
+stages:
+  - name: requirements
+    title: Identify the callers
+    description: Describe what the selected code must do for its callers, including failures.
+    groups:
+      - name: brief
+        objective: Keep the file or package selection with the coordinator. Publish only observable behavior and limits.
+        context: project
+        tasks: [describe/requirements]
+        publish: [describe/requirements.brief]
+  - name: blind
+    title: Find the concepts
+    description: Two designers independently identify the values, rules and resources behind the same calls.
+    groups:
+      - name: independent
+        objective: Propose the simplest usable operations. Show what each caller has to supply.
+        context: blind
+        tasks: [design/independent]
+      - name: primary
+        objective: Identify what must stay true between calls and which concept can guarantee it.
+        context: blind
+        tasks: [design/domains, design/concepts, design/responsibilities, design/architecture]
+  - name: contracts
+    title: Compare the calls
+    description: Check whether callers can predict results and side effects before seeing the implementation.
+    groups:
+      - name: selection
+        objective: Compare both proposals on the same calls. Test the chosen names and signatures with fresh readers.
+        context: report
+        tasks: [evaluate/alternatives, design/solution, design/interfaces, evaluate/outline]
+  - name: inventory
+    title: Trace private functions
+    description: Count free-standing declarations in the selected files and follow their actual callers.
+    groups:
+      - name: functions
+        objective: Separate private and restricted functions from public entries, methods and callbacks. Record visibility, shared inputs and effects before proposing a move.
+        context: project
+        tasks: [describe/scope, describe/behavior, evaluate/exposure]
+  - name: ownership
+    title: Choose what belongs together
+    description: Compare each group with existing types, a new type and the simpler choice of keeping a function.
+    groups:
+      - name: owners
+        objective: Account for each selected private function once. Reject types that only collect unrelated helpers. Show construction, guarantees and useful calls.
+        context: project
+        tasks: [evaluate/architecture, evaluate/concepts, design/receivers]
+  - name: assessment
+    title: Challenge the proposed moves
+    description: Check decisions against the original declarations and replay both success and failure.
+    groups:
+      - name: review
+        objective: Independently recount the selected declarations. Reject missing or duplicate decisions, unexplained visibility changes and extra state. Recommend no change when the original calls are clearer.
+        context: project
+        tasks: [design/decomposition, evaluate/report]
+  - name: implementation
+    title: Move the approved operations
+    description: Give each selected operation its owner while preserving results, errors and access.
+    groups:
+      - name: increment
+        objective: Work only on approved groups. Reuse an existing owner when possible. Migrate the callers and remove obsolete helpers. Keep public contracts and project rules unchanged.
+        context: project
+        tasks: [change/tests, change/implementation, change/integration, change/removal, change/documentation]
+  - name: verification
+    title: Verify the new calls
+    description: Compare the original callers and saved state with the results after the move.
+    groups:
+      - name: acceptance
+        objective: Match every declaration to the decision and final diff. Have new readers try the signatures. Report any behavior change or helper that still lacks an owner.
+        context: project
+        tasks: [evaluate/behavior, evaluate/interfaces, evaluate/compliance, evaluate/boundaries, evaluate/report]

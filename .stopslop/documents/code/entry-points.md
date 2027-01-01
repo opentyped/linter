@@ -142,8 +142,8 @@ reviewed:
   domain/workflows/crates/toolbox/src/registry.rs: ffaadd34e3eac9e2
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/toolbox/src/tool.rs: 1070cdc6f3ba4ad7
-  domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
-  domain/workflows/crates/workflow/src/database.rs: 23cb86eef4e1aef9
+  domain/workflows/crates/workflow/src/claim.rs: 7f17c4920465ddd0
+  domain/workflows/crates/workflow/src/database.rs: e6536f73c1622bc7
   domain/workflows/crates/workflow/src/lib.rs: 043cb3eacdd94bd6
   domain/workflows/crates/workflow/src/question.rs: acc9666a7cd221c8
   domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
@@ -408,3 +408,5 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 Compare the CLI help, the MCP tool list, the OpenAPI contract and the VS Code manifest before removing an operation. Check access with each caller. A workflow writer can create or copy a graph. Save and restore named revisions outside workflow checkouts.
 
 To find guidance, try `catalog_search` with `{"tag":"database"}` in an agent session with project access. Choose the domain from the tool schema. Compare the returned IDs with **Skills** filtered by the same tag. Supply a query as well to rank those skills. A brief-only delegate gets its assigned lessons directly.
+
+Open **Runs** and choose a saved run. Its URL ends in `/workflows/runs/<id>`. A workflow definition with a numeric name still opens its own preview.

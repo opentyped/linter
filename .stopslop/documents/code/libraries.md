@@ -18,7 +18,7 @@ dependencies:
   - packages/text/Cargo.toml
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
-  domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
+  domain/workflows/crates/workflow/src/claim.rs: 7f17c4920465ddd0
   domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
   domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
   packages/error/Cargo.toml: facb849fb59c4b2b
@@ -63,3 +63,5 @@ The workflow decides when a run should keep a baseline, receive a checkout or re
 ## Checks
 
 A common helper can have many callers. Dependency counts alone do not assign it to the most frequent caller.
+
+When two groups edit the same line, the workflow pauses the merge. After resolution the snapshot library captures the combined checkout. The workflow resumes at the next contribution.

@@ -41,7 +41,7 @@ type LinkProps = {
   setHover: (id: string) => void;
 };
 
-function linkProps(id: string, { view, current, active, setHover }: LinkProps) {
+function linkProps(id: string, { view, active, setHover }: LinkProps) {
   const enter = () => {
     setHover(id);
   };
@@ -49,7 +49,6 @@ function linkProps(id: string, { view, current, active, setHover }: LinkProps) {
     setHover('');
   };
   return {
-    'aria-current': current || undefined,
     href: graphLink(view, id),
     'data-active': active,
     onMouseEnter: enter,
@@ -62,7 +61,13 @@ function linkProps(id: string, { view, current, active, setHover }: LinkProps) {
 const Wire = memo(function Wire({ edge, ...props }: LinkProps & { edge: Group['links'][number] }) {
   const { id, title, dashed, path, text, width, center } = edge;
   return (
-    <a className="relation" {...linkProps(id, props)} data-dashed={dashed} aria-label={title}>
+    <a
+      className="relation"
+      {...linkProps(id, props)}
+      aria-current={props.current || undefined}
+      data-dashed={dashed}
+      aria-label={title}
+    >
       <title>{title}</title>
       <Arrow path={path} hitWidth={20} />
       {text && center && (
@@ -89,6 +94,7 @@ const CardLink = memo(function CardLink({ card, label, fields, ...props }: CardP
     <a
       className="entity"
       {...linkProps(id, props)}
+      aria-current={props.current || undefined}
       title={[name, description].filter(Boolean).join(' · ')}
       aria-label={label + ' · ' + name}
       aria-description={description}

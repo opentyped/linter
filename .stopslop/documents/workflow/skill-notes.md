@@ -1,8 +1,23 @@
+---
+template: process
+directory: domain/workflows
+dependencies:
+  files:
+  - domain/workflows/crates/workflow/src/definition.rs
+  directories:
+  - domain/workflows/workflow/skills
+reviewed:
+  domain/workflows/crates/workflow/src/definition.rs: b76250f4c4dc37ad
+  domain/workflows/workflow/skills: ae12df8468b2c80f
+workflow_id: 4498595951097633
+---
 # Skill review notes
 
-## Batch 1 — applied for review
+## Steps
 
-Each numbered note links to the current catalog. The [local review](.stopslop/local/reviews/skills/batch-1/review.md) includes one patch per skill and task, search results and workflow coverage.
+### Batch 1 — applied for review
+
+Each numbered note links to the current catalog. The [local review](../../../.stopslop/local/reviews/skills/batch-1/review.md) includes one patch per skill and task, search results and workflow coverage.
 
 For the next batch, collect instructions first. Wait for the owner to request processing before delegating, reviewing or editing. Keep each change separately reviewable.
 
@@ -16,7 +31,7 @@ Every architecture decision should explain how to add or remove a feature withou
 2. Search the full skill catalog using embeddings. Search by the situation, intended action and example so different wording still finds related guidance.
 3. Read the closest matches in full. Compare their instructions and examples with the proposal. Repeat this check for each change, including skills revised earlier in the batch.
 4. Keep brief repetition when it helps a skill stand alone. When skills teach the same decision in the same situation, prefer one broader skill. Keep the clearest instructions and distinct examples, remove repeated material and update references to the merged skills. Keep separate skills when they serve different needs.
-5. Choose one or more domains from the [fixed list](domain/workflows/crates/workflow/src/definition.rs) for each skill. Each domain must cover at least two skills. Keep specific terms in the title, description or example. For instance, use `database` for transactions and `workers` for job delivery. Use both for saving an order and queuing its job together. The [domain index](.stopslop/local/reviews/skills/batch-1/skills.md#domain-index) lists the skills in each.
+5. Choose one or more domains from the [fixed list](../../../domain/workflows/crates/workflow/src/definition.rs) for each skill. Each domain must cover at least two skills. Keep specific terms in the title, description or example. For instance, use `database` for transactions and `workers` for job delivery. Use both for saving an order and queuing its job together. The [domain index](../../../.stopslop/local/reviews/skills/batch-1/skills.md#domain-index) lists the skills in each.
 
 For example, before adding the testing guidance in item 16, check whether an existing skill already explains which tests to keep and which to delete.
 
@@ -30,7 +45,7 @@ Start with a situation the reader can recognize. Say exactly what to do and what
 
 ### 1. Use one error package across the application
 
-[`behavior/errors`](domain/workflows/workflow/skills/behavior/errors.yml)
+[`behavior/errors`](../../../domain/workflows/workflow/skills/behavior/errors.yml)
 
 **Reference example.** Use the same error contract in service, adapter, task and caller guidance.
 
@@ -44,7 +59,7 @@ Start with a situation the reader can recognize. Say exactly what to do and what
 
 ### 2. Decide when to check prerequisites
 
-[`behavior/lifecycle`](domain/workflows/workflow/skills/behavior/lifecycle.yml)
+[`behavior/lifecycle`](../../../domain/workflows/workflow/skills/behavior/lifecycle.yml)
 
 **Working title.** Plan the process from start to finish. Establish prerequisites once, then rely on them.
 
@@ -56,13 +71,13 @@ Start with a situation the reader can recognize. Say exactly what to do and what
 
 ### 3. Separate policy rules from workflow steps
 
-[`behavior/procedures`](domain/workflows/workflow/skills/behavior/procedures.yml)
+[`behavior/procedures`](../../../domain/workflows/workflow/skills/behavior/procedures.yml)
 
 **Deferred. Only tags changed in this batch.** First decide whether Stopslop should include flows at all. Revisit the skill once that question is settled.
 
 ### 4. Test for hidden failures and resource leaks
 
-[`behavior/reliability`](domain/workflows/workflow/skills/behavior/reliability.yml)
+[`behavior/reliability`](../../../domain/workflows/workflow/skills/behavior/reliability.yml)
 
 **Make the rule concrete.** When several database writes must succeed together, put them in one transaction. Commit only after every write succeeds. If any write fails, roll back and return the error to the caller.
 
@@ -76,7 +91,7 @@ Keep atomicity and cleanup distinct. A rollback protects the balances. Returning
 
 ### 5. Resolve ownership decisions with the user
 
-[`process/asking`](domain/workflows/workflow/skills/process/asking.yml)
+[`process/asking`](../../../domain/workflows/workflow/skills/process/asking.yml)
 
 **Recommended split.** The skill teaches the agent how to propose an architecture. The workflow decides when to ask the developer and carries the decision into the next stage.
 
@@ -89,7 +104,7 @@ Keep atomicity and cleanup distinct. A rollback protects the balances. Returning
 
 ### 6. Find unused code and behavior that adds little value
 
-[`purpose/value`](domain/workflows/workflow/skills/purpose/value.yml) · [`structure/extension`](domain/workflows/workflow/skills/structure/extension.yml)
+[`purpose/value`](../../../domain/workflows/workflow/skills/purpose/value.yml) · [`structure/extension`](../../../domain/workflows/workflow/skills/structure/extension.yml)
 
 **Extend the existing review.** The `design`, `refactor` and `scope` workflows already run `evaluate/necessity` (Identify unnecessary features). It uses `purpose/value` to decide what users need and `structure/extension` to identify what a cut would affect.
 
@@ -102,7 +117,7 @@ For each candidate, explain what could go, what must stay and what evidence supp
 
 ### 7. Carry types from the source to every consumer
 
-[`process/compiler`](domain/workflows/workflow/skills/process/compiler.yml)
+[`process/compiler`](../../../domain/workflows/workflow/skills/process/compiler.yml)
 
 **Proposed new title for “Catch contract changes across projects.”** Give developers and agents a way to find which callers break when a contract changes. Extend the compiler's reach across packages, languages and storage wherever the data has a known shape.
 
@@ -119,7 +134,7 @@ For each candidate, explain what could go, what must stay and what evidence supp
 
 ### 8. Build database-backed services from the schema up
 
-[`storage/schema`](domain/workflows/workflow/skills/storage/schema.yml)
+[`storage/schema`](../../../domain/workflows/workflow/skills/storage/schema.yml)
 
 **New skill for server applications that own persistent data.** Use the database schema as the source of truth for stored data and relationships. Skip this pattern for libraries and applications that do not use a database.
 
@@ -134,7 +149,7 @@ For each candidate, explain what could go, what must stay and what evidence supp
 
 ### 9. Parse and validate settings once at startup
 
-[`process/configuration`](domain/workflows/workflow/skills/process/configuration.yml)
+[`process/configuration`](../../../domain/workflows/workflow/skills/process/configuration.yml)
 
 **Update the existing startup settings skill.** Every entry point should discover configuration errors before it starts work.
 
@@ -147,7 +162,7 @@ For each candidate, explain what could go, what must stay and what evidence supp
 
 ### 10. Turn coding conventions into checks
 
-[`process/conventions`](domain/workflows/workflow/skills/process/conventions.yml) · [`process/compliance`](domain/workflows/workflow/skills/process/compliance.yml)
+[`process/conventions`](../../../domain/workflows/workflow/skills/process/conventions.yml) · [`process/compliance`](../../../domain/workflows/workflow/skills/process/compliance.yml)
 
 Start with the project's requirements, existing research and relevant design skills. Propose the architecture to the developer and agree on what each directory, package and layer owns. Then choose Stopslop rules that enforce those decisions.
 
@@ -160,7 +175,7 @@ Verify each check with a valid addition, its removal and a deliberate violation.
 
 ### 11. Find relevant project guidance
 
-[`process/guidance`](domain/workflows/workflow/skills/process/guidance.yml)
+[`process/guidance`](../../../domain/workflows/workflow/skills/process/guidance.yml)
 
 **Always preload this skill.** Keep it in every agent's context, including subagents working on workflow tasks and agents working outside workflows.
 
@@ -170,7 +185,7 @@ Before each task, search the project's skills by meaning using embeddings. Descr
 
 ### 12. Keep independent design separate
 
-[`process/independence`](domain/workflows/workflow/skills/process/independence.yml) · [`process/blind`](domain/workflows/workflow/skills/process/blind.yml)
+[`process/independence`](../../../domain/workflows/workflow/skills/process/independence.yml) · [`process/blind`](../../../domain/workflows/workflow/skills/process/blind.yml)
 
 **Keep this skill separate from blind design for now.** Blind design determines what the designer may see. This skill explains how to produce an independent design that another developer can evaluate before anyone writes code.
 
@@ -184,7 +199,7 @@ Before each task, search the project's skills by meaning using embeddings. Descr
 
 ### 13. Plan database schema changes
 
-[`process/migrations`](domain/workflows/workflow/skills/process/migrations.yml)
+[`process/migrations`](../../../domain/workflows/workflow/skills/process/migrations.yml)
 
 For an MVP or a project with one developer or agent, keep one current `schema.sql` beside the code that owns the database. Treat it as the source of truth for tables, relationships and generated models. Keep the records every fresh database needs in `seed.sql`. Tests can rely on those records.
 
@@ -194,7 +209,7 @@ Introduce migrations when multiple contributors need to coordinate changes or an
 
 ### 14. Start with a simple deployment
 
-[`process/deployment`](domain/workflows/workflow/skills/process/deployment.yml)
+[`process/deployment`](../../../domain/workflows/workflow/skills/process/deployment.yml)
 
 **New skill.** Agree on the deployment target with the user. For a new service, start with Docker Compose on one host, such as an EC2 instance. Keep the build and deployment files small and readable in a top-level `build/` directory.
 
@@ -202,17 +217,17 @@ Build the image locally. Export it with `docker save`, transfer it to the host, 
 
 ### 15. Keep shell scripts short and readable
 
-[`process/shell`](domain/workflows/workflow/skills/process/shell.yml)
+[`process/shell`](../../../domain/workflows/workflow/skills/process/shell.yml)
 
 **New skill and proposed separate lint rule.** Use shell for a few commands whose effects a reviewer can predict by reading them in order. When a script starts implementing a CLI, parsing structured data or coordinating complicated branches, move that logic into the project's programming language and use its existing tools.
 
 For example, a short script can build and export a container image. In a Python project, use Python's argument parser for a deployment CLI with subcommands and options.
 
-A separate linter check would require handling shell syntax. See the [examples and rule assessment](.stopslop/local/reviews/skills/batch-1/lint.md).
+A separate linter check would require handling shell syntax. See the [examples and rule assessment](../../../.stopslop/local/reviews/skills/batch-1/lint.md).
 
 ### 16. Keep tests that cover complete behavior
 
-[`process/testing`](domain/workflows/workflow/skills/process/testing.yml)
+[`process/testing`](../../../domain/workflows/workflow/skills/process/testing.yml)
 
 **Dedicated testing skill.** Every retained test costs time to maintain. While the architecture is changing, use temporary tests to check the work. Once the design settles, keep tests that exercise meaningful behavior through the highest practical entry point, such as an API handler, worker or public library function. A change to an internal helper should rarely require rewriting those tests.
 
@@ -231,19 +246,19 @@ Agents are free to write and run tests while developing. Decide separately which
 
 ### 17. Detect regressions during refactoring
 
-[`process/testing`](domain/workflows/workflow/skills/process/testing.yml)
+[`process/testing`](../../../domain/workflows/workflow/skills/process/testing.yml)
 
 **Merged into item 16.** Record representative outputs and side effects before a refactor. Replay the same cases afterward. A second charge with the same response is still a regression.
 
 ### 18. Verify code review findings
 
-[`process/review`](domain/workflows/workflow/skills/process/review.yml)
+[`process/review`](../../../domain/workflows/workflow/skills/process/review.yml)
 
 **Retained with a narrower job.** Trace one suspected defect to a real caller. Seek evidence that would disprove it. Report the observed effect and identify anything still unverified.
 
 ### 19. Define the project goal with the owner
 
-[`purpose/goal`](domain/workflows/workflow/skills/purpose/goal.yml) · [`representation/overview`](domain/workflows/workflow/skills/representation/overview.yml)
+[`purpose/goal`](../../../domain/workflows/workflow/skills/purpose/goal.yml) · [`representation/overview`](../../../domain/workflows/workflow/skills/representation/overview.yml)
 
 Keep the interview, but give it a consistent structure. Open with what the user wants to achieve in their domain. Reconsider the heading “Business case.” The goal should give every agent enough context to build and use a concise, high-level knowledge graph.
 
@@ -261,7 +276,7 @@ Use the agreed goal to sketch the first knowledge graph. Connect the people, dom
 
 ### 20. Choose when to add a type or function
 
-[`representation/code`](domain/workflows/workflow/skills/representation/code.yml) · [`structure/concepts`](domain/workflows/workflow/skills/structure/concepts.yml)
+[`representation/code`](../../../domain/workflows/workflow/skills/representation/code.yml) · [`structure/concepts`](../../../domain/workflows/workflow/skills/structure/concepts.yml)
 
 Before adding a type or function, explain what it represents or does in the package's domain and why it deserves a name of its own. Use the vocabulary someone familiar with that domain would recognize.
 
@@ -282,7 +297,7 @@ Even if `Path` starts inside the graph implementation, a caller should be able t
 
 ### 21. Write runnable package examples
 
-[`representation/examples`](domain/workflows/workflow/skills/representation/examples.yml)
+[`representation/examples`](../../../domain/workflows/workflow/skills/representation/examples.yml)
 
 Require a runnable example for every Standard and External package. For application-specific Domain code, CLI commands and entry points, decide whether a standalone example would help a caller.
 
@@ -294,7 +309,7 @@ Read the example without opening the implementation. Can a new developer or agen
 
 ### 22. Expose business use cases through a transport-independent service API
 
-[`structure/ports`](domain/workflows/workflow/skills/structure/ports.yml)
+[`structure/ports`](../../../domain/workflows/workflow/skills/structure/ports.yml)
 
 The service's public API is the set of operations other code can call directly. Each operation implements a business use case by combining models, libraries and other services. Give it ordinary inputs, results and project errors so a caller can use it without starting a server or constructing a network request.
 
@@ -306,7 +321,7 @@ Keep HTTP handlers, gRPC methods and GraphQL resolvers thin. Decode the request,
 
 ### 23. Draw domain boundaries around business rules
 
-[`structure/domains`](domain/workflows/workflow/skills/structure/domains.yml)
+[`structure/domains`](../../../domain/workflows/workflow/skills/structure/domains.yml)
 
 Teach the agent how to estimate a domain's scope before choosing a package name. Start with the immediate need, name a few likely related capabilities and work up to a familiar concept that covers them. When the scope is uncertain, prefer a broader, coherent package that can grow. Implement only what is needed today.
 
@@ -316,7 +331,7 @@ Teach the agent how to estimate a domain's scope before choosing a package name.
 
 ### 24. Add or remove a feature without changing existing ones
 
-[`structure/extension`](domain/workflows/workflow/skills/structure/extension.yml)
+[`structure/extension`](../../../domain/workflows/workflow/skills/structure/extension.yml)
 
 **Merged the addition and removal checks.** See item 42 for the replacement test. Treat easy removal as a design goal from the start.
 
@@ -328,7 +343,7 @@ Give each package, file and function a clear responsibility. Keep everything use
 
 ### 25. Decide when implementations can share an interface
 
-[`structure/interfaces`](domain/workflows/workflow/skills/structure/interfaces.yml)
+[`structure/interfaces`](../../../domain/workflows/workflow/skills/structure/interfaces.yml)
 
 Start with the standard library. Look for an existing contract for common operations such as reading bytes or formatting a value for display. If a type has an obvious, useful text representation, implementing the standard formatting interface can make sense from day one, even before a caller requires it.
 
@@ -340,7 +355,7 @@ For domain logic, identify the smallest operation a caller can use the same way 
 
 ### 26. Check whether a shared package could stand alone as a library
 
-[`structure/packages`](domain/workflows/workflow/skills/structure/packages.yml)
+[`structure/packages`](../../../domain/workflows/workflow/skills/structure/packages.yml)
 
 Use the standard library as the benchmark for packages in the Standard layer. A developer from another project should recognize the concept, understand the public API and be able to use it without learning this application's business rules.
 
@@ -352,7 +367,7 @@ If the package only makes sense to its original caller, keep the logic there. In
 
 ### 27. Choose storage for the way the application runs
 
-[`storage/engine`](domain/workflows/workflow/skills/storage/engine.yml)
+[`storage/engine`](../../../domain/workflows/workflow/skills/storage/engine.yml)
 
 Ask where the data lives, which processes share it, which changes must commit together and what queries the application needs. Keep this decision separate from assigning checks to models and collections.
 
@@ -362,7 +377,7 @@ Ask where the data lives, which processes share it, which changes must commit to
 
 ### 28. Save work and enqueue its job atomically
 
-[`storage/jobs`](domain/workflows/workflow/skills/storage/jobs.yml)
+[`storage/jobs`](../../../domain/workflows/workflow/skills/storage/jobs.yml)
 
 When choosing a worker queue, ask what happens if the application stops after saving a record but before publishing its job. If the two must always exist together, a PostgreSQL queue can put both writes in one transaction.
 
@@ -372,7 +387,7 @@ Let workers claim available jobs without competing for the same row, for example
 
 ### 29. Make database ownership visible
 
-[`structure/ownership`](domain/workflows/workflow/skills/structure/ownership.yml)
+[`structure/ownership`](../../../domain/workflows/workflow/skills/structure/ownership.yml)
 
 For a small database owned by one service, use simple table names such as `user` and `scope`. In a shared database with multiple domains, prefer a consistent prefix per domain, such as `identity_user`, `identity_scope` and `orders_item`. Introduce separate schemas only when they serve a purpose beyond naming.
 
@@ -380,7 +395,7 @@ Keep cross-domain foreign keys while the data shares a database. Choose one dire
 
 ### 30. Give database functions and triggers clear names and narrow responsibilities
 
-[`structure/ownership`](domain/workflows/workflow/skills/structure/ownership.yml)
+[`structure/ownership`](../../../domain/workflows/workflow/skills/structure/ownership.yml)
 
 Use a database function when it makes the overall code shorter and easier to follow. Keep it small and name its owning domain, action and resource. For example, `identity_create_user` creates a user. Give triggers a consistent `_trigger` suffix, as in `orders_notify_worker_trigger`. Capture these conventions in checks.
 
@@ -388,7 +403,7 @@ Prefer explicit writes and ordinary column defaults. Consider a trigger for a wo
 
 ### 31. Map each storage model to one table or view
 
-[`structure/models`](domain/workflows/workflow/skills/structure/models.yml)
+[`structure/models`](../../../domain/workflows/workflow/skills/structure/models.yml)
 
 A model represents one row and a collection holds rows of that type. When a reusable result combines several tables, define a view and give it its own model. Consider a materialized view when reading precomputed results is worth the refresh cost and the data can be slightly out of date.
 
@@ -396,7 +411,7 @@ A model represents one row and a collection holds rows of that type. When a reus
 
 ### 32. Keep database access functions small and predictable
 
-[`structure/models`](domain/workflows/workflow/skills/structure/models.yml)
+[`structure/models`](../../../domain/workflows/workflow/skills/structure/models.yml)
 
 Use the model's namespace and the same operation names across packages. Keep each function focused on one database operation.
 
@@ -406,15 +421,15 @@ Use the model's namespace and the same operation names across packages. Keep eac
 
 ### 33. Avoid repeating the package name in its members
 
-[`representation/naming`](domain/workflows/workflow/skills/representation/naming.yml)
+[`representation/naming`](../../../domain/workflows/workflow/skills/representation/naming.yml)
 
 Read each name as a caller would see it. Let the package, file or type supply the context once. Prefer `graph.Params` over `graph.GraphParams`, `graph/params` over `graph/graph_params` and `users.db.find` over `users.db.findUsers`.
 
-If a symbol is re-exported where that context disappears, add a qualifier at the export when it helps callers. See the [current checks and gaps](.stopslop/local/reviews/skills/batch-1/lint.md) for whole-word comparisons and re-exports.
+If a symbol is re-exported where that context disappears, add a qualifier at the export when it helps callers. See the [current checks and gaps](../../../.stopslop/local/reviews/skills/batch-1/lint.md) for whole-word comparisons and re-exports.
 
 ### 34. Keep database operations atomic when used alone or together
 
-[`structure/transactions`](domain/workflows/workflow/skills/structure/transactions.yml)
+[`structure/transactions`](../../../domain/workflows/workflow/skills/structure/transactions.yml)
 
 Pass the database connection through the application. Where the language allows, use a small shared interface so the same function can accept a connection or an active transaction.
 
@@ -443,7 +458,7 @@ Calling `transfer` alone must leave both balances unchanged if the credit fails.
 
 ### 35. Match a design pattern to a problem
 
-[`structure/patterns`](domain/workflows/workflow/skills/structure/patterns.yml)
+[`structure/patterns`](../../../domain/workflows/workflow/skills/structure/patterns.yml)
 
 **Recommendation after reviewing Hashinbox and language guides.** Keep the pattern catalog as a reference. Lead with a real decision. What has to vary? What must stay the same for callers? Sketch the simplest call and a second call with a different requirement. Try the language's built-in features first. Show the behavior a pattern buys and the point at which it becomes unnecessary.
 
@@ -471,7 +486,7 @@ With five successful calls, expect one counted batch, three paced and traced sen
 
 ### 36. Lock the shared resource only when concurrent changes can conflict
 
-[`storage/locking`](domain/workflows/workflow/skills/storage/locking.yml)
+[`storage/locking`](../../../domain/workflows/workflow/skills/storage/locking.yml)
 
 Start by naming what could go wrong if two operations overlap. Choose one resource that covers the whole decision. If several orders draw from the same user's balance, locking each order separately leaves the balance exposed. Use the user ID as the common lock key for all operations that compete for those funds.
 
@@ -481,7 +496,7 @@ When workers and services share PostgreSQL, prefer coordinating through the data
 
 ### 37. Trace a request across the application with structured logs
 
-[`behavior/observability`](domain/workflows/workflow/skills/behavior/observability.yml)
+[`behavior/observability`](../../../domain/workflows/workflow/skills/behavior/observability.yml)
 
 For cloud services, use an established logging and tracing library for the language. At the request entry point, continue the incoming trace or start a new one. Carry the trace context through use cases, database calls and outgoing service requests.
 
@@ -489,7 +504,7 @@ Write structured key-value events to standard output. Use consistent fields such
 
 ### 38. Monitor slow queries at the database pool
 
-[`behavior/observability`](domain/workflows/workflow/skills/behavior/observability.yml)
+[`behavior/observability`](../../../domain/workflows/workflow/skills/behavior/observability.yml)
 
 Configure the connection pool from the database URL at startup. Run a simple query such as `SELECT 1` through the pool so a connection failure surfaces before the service accepts work.
 
@@ -502,7 +517,7 @@ Use the database driver's query completion hook to measure each query. Include t
 
 ### 39. Choose a portable UI and generate its service client
 
-[`structure/client`](domain/workflows/workflow/skills/structure/client.yml)
+[`structure/client`](../../../domain/workflows/workflow/skills/structure/client.yml)
 
 Prefer a web UI for portability. React, Vite and TypeScript are the default starting point. Use a mature, customizable component library such as Material UI for production applications. Reserve hand-built HTML, JavaScript and CSS alone for small prototypes.
 
@@ -512,7 +527,7 @@ Plan API compatibility around how clients ship. A web UI served alongside its AP
 
 ### 40. Keep UI code with the pages that use it
 
-[`structure/components`](domain/workflows/workflow/skills/structure/components.yml)
+[`structure/components`](../../../domain/workflows/workflow/skills/structure/components.yml)
 
 Use the framework's routing conventions to group pages by domain. Put components, reusable code, hooks and state at the narrowest scope shared by their callers. Use `_components`, `_lib`, `_hooks` and `_store` so these folders sort together. Repeat them at the application, domain or page level as needed.
 
@@ -524,7 +539,7 @@ Check the dependency direction by removing the authentication route group in a d
 
 ### 41. Separate server-only code from browser-safe UI code
 
-[`structure/rendering`](domain/workflows/workflow/skills/structure/rendering.yml)
+[`structure/rendering`](../../../domain/workflows/workflow/skills/structure/rendering.yml)
 
 For a client-only application, the source root is the shared UI scope. For a server-rendered application, distinguish the server project root from the UI under `app/`. Use the framework's server and client boundaries to enforce the distinction.
 
@@ -535,11 +550,11 @@ For a client-only application, the source root is the shared UI scope. For a ser
 
 ### Architecture and reliability exercises
 
-The [original research packet](.stopslop/local/reviews/skills/architecture/review.md) proposed six new skills and four revisions. All ten exercises are now in the catalog.
+The [original research packet](../../../.stopslop/local/reviews/skills/architecture/review.md) proposed six new skills and four revisions. All ten exercises are now in the catalog.
 
 ### 42. Design around what is likely to change
 
-[`structure/extension`](domain/workflows/workflow/skills/structure/extension.yml)
+[`structure/extension`](../../../domain/workflows/workflow/skills/structure/extension.yml)
 
 Before drawing a module boundary, name the design decision most likely to change. Give one module responsibility for it. Ask which callers would have to change if tomorrow's decision were different.
 
@@ -549,21 +564,21 @@ Before drawing a module boundary, name the design decision most likely to change
 
 ### 43. Establish ownership of state
 
-[`structure/state`](domain/workflows/workflow/skills/structure/state.yml)
+[`structure/state`](../../../domain/workflows/workflow/skills/structure/state.yml)
 
 For each important stored value, identify who may change it, which copy is authoritative, what can be reconstructed and what to do when two copies disagree.
 
-**Try a stale copy.** In [Stopslop’s storage map](.stopslop/documents/code/state.md), the file in the working tree is the current document, including uncommitted edits. A search index can lag behind it. In a disposable checkout, let an old indexing job finish after a new edit. The document must keep the edit and the refreshed index must find it. Git can restore committed versions. Reindexing cannot reconstruct local run history or activity logs.
+**Try a stale copy.** In [Stopslop’s storage map](../../../.stopslop/documents/code/state.md), the file in the working tree is the current document, including uncommitted edits. A search index can lag behind it. In a disposable checkout, let an old indexing job finish after a new edit. The document must keep the edit and the refreshed index must find it. Git can restore committed versions. Reindexing cannot reconstruct local run history or activity logs.
 
 Use [Kleppmann’s discussion of derived data](https://martin.kleppmann.com/papers/stream-processing.pdf#page=54) to separate records that need their own recovery plan from copies that can be regenerated.
 
 ### 44. Design operations for interruption and repetition
 
-[`behavior/retry`](domain/workflows/workflow/skills/behavior/retry.yml)
+[`behavior/retry`](../../../domain/workflows/workflow/skills/behavior/retry.yml)
 
 Determine what a caller should do if work stops halfway, a response is lost or the same request arrives twice. Give the caller a way to discover the outcome before repeating a change.
 
-**Try a lost reply.** [Starting a Stopslop run](.stopslop/documents/code/workflows.md#checks) can save the run before the caller sees an error. Check history first. If it is unavailable or ambiguous, pause. A second start could create another run.
+**Try a lost reply.** [Starting a Stopslop run](../../../.stopslop/documents/code/workflows.md#checks) can save the run before the caller sees an error. Check history first. If it is unavailable or ambiguous, pause. A second start could create another run.
 
 For a new API that promises safe retries, store a caller’s request ID and result with the change. Two simultaneous attempts at the same import must return the same job. A fresh request ID can intentionally create another job. This is a proposed design for the example API.
 
@@ -571,7 +586,7 @@ For a new API that promises safe retries, store a caller’s request ID and resu
 
 ### 45. Define valid state transitions
 
-[`behavior/transitions`](domain/workflows/workflow/skills/behavior/transitions.yml)
+[`behavior/transitions`](../../../domain/workflows/workflow/skills/behavior/transitions.yml)
 
 Name each state a business operation can enter. Decide who can move it to the next state, what must be true first and which effects cannot be undone. Give one owner responsibility for enforcing those decisions.
 
@@ -581,37 +596,37 @@ Use [Evans’s aggregate guidance](https://www.domainlanguage.com/wp-content/upl
 
 ### 46. Design for capacity and overload
 
-[`behavior/capacity`](domain/workflows/workflow/skills/behavior/capacity.yml)
+[`behavior/capacity`](../../../domain/workflows/workflow/skills/behavior/capacity.yml)
 
 Estimate the normal workload, try ten times that load and identify the first resource that runs out. Decide how much work may wait, what the system can defer and what users must still be able to do.
 
-**Try a larger graph.** The [Code graph](.stopslop/kg/Code.yaml) had 243 nodes and 869 relationships at review time. Compare it with a synthetic graph of 2,430 nodes and 8,690 relationships on the same device. Measure loading, layout and input-to-paint time separately. If redraws fall behind, combine obsolete pointer updates. Keep the whole graph, the current layout rules and every accepted edit.
+**Try a larger graph.** The [Code graph](../../../.stopslop/kg/Code.yaml) had 243 nodes and 869 relationships at review time. Compare it with a synthetic graph of 2,430 nodes and 8,690 relationships on the same device. Measure loading, layout and input-to-paint time separately. If redraws fall behind, combine obsolete pointer updates. Keep the whole graph, the current layout rules and every accepted edit.
 
 [SEI’s scenario analysis](https://www.sei.cmu.edu/library/scenario-based-analysis-of-software-architecture/) and [Google’s capacity exercise](https://sre.google/workbook/non-abstract-design/) turn “large” into a workload. Use [Handling Overload](https://sre.google/sre-book/handling-overload/) to decide which work may wait, be combined or be refused. These are proposed trials, with no benchmark results assumed.
 
 ### 47. Define failure boundaries
 
-[`behavior/availability`](domain/workflows/workflow/skills/behavior/availability.yml)
+[`behavior/availability`](../../../domain/workflows/workflow/skills/behavior/availability.yml)
 
 Before implementation, decide which user actions must remain available when a dependency fails, which can run with reduced functionality and which must stop.
 
-**Try two outages.** [Search can fall back to text](.stopslop/documents/guide.md) when the embedding model is unavailable. Make that visible to the agent doing the lookup in item 11. A [required check that cannot start](.stopslop/documents/workflows/activity.md) must block the affected work. Silence cannot count as success.
+**Try two outages.** [Search can fall back to text](../../../.stopslop/documents/guide.md) when the embedding model is unavailable. Make that visible to the agent doing the lookup in item 11. A [required check that cannot start](../../../.stopslop/documents/workflows/activity.md) must block the affected work. Silence cannot count as success.
 
 Try a stalled dependency as well as an immediate error. Verify that unrelated reads still finish and normal service resumes after recovery. See [Nygard’s integration failures](https://media.pragprog.com/titles/mnee2/antipatterns.pdf#page=7) and [Google’s account of cascading failures](https://sre.google/sre-book/addressing-cascading-failures/).
 
 ### 48. Learn from architectural mistakes
 
-[`process/conventions`](domain/workflows/workflow/skills/process/conventions.yml)
+[`process/conventions`](../../../domain/workflows/workflow/skills/process/conventions.yml)
 
 When the same mistake recurs, find the decision that allowed it. Decide whether to change the architecture, a type, a lint rule, a workflow or a skill. Prefer a design that makes the recurring mistake impossible when that design is simple.
 
 **Try the correction on a new feature.** If agents keep adding unrelated helpers to `models/`, first check whether they received the existing guidance. If the agreed architecture requires a model per file, try a real model with queries and a file of date helpers named `order`. The latter should fail for its contents. Record who will check the fix. After owner review, give another agent a different model to add without a reminder.
 
-This extends item 10 and [the project Goal](.stopslop/documents/goal.md#growth). [Google’s postmortem examples](https://sre.google/workbook/postmortem-culture/) emphasize assigning preventive work and checking its outcome. [OpenAI’s account of agent feedback](https://openai.com/index/harness-engineering/) illustrates when to move a repeated correction into a check.
+This extends item 10 and [the project Goal](../../../.stopslop/documents/goal.md#growth). [Google’s postmortem examples](https://sre.google/workbook/postmortem-culture/) emphasize assigning preventive work and checking its outcome. [OpenAI’s account of agent feedback](https://openai.com/index/harness-engineering/) illustrates when to move a repeated correction into a check.
 
 ### 49. Give callers useful operations
 
-[`structure/isolation`](domain/workflows/workflow/skills/structure/isolation.yml)
+[`structure/isolation`](../../../domain/workflows/workflow/skills/structure/isolation.yml)
 
 Let callers choose what they want to do. Hide the details of doing it. When several callers coordinate the same sequence of private steps, give them a single operation. Keep the decisions that differ with each caller.
 
@@ -621,7 +636,7 @@ Let callers choose what they want to do. Hide the details of doing it. When seve
 
 ### 50. Set a reliability target for one user action
 
-[`purpose/reliability`](domain/workflows/workflow/skills/purpose/reliability.yml)
+[`purpose/reliability`](../../../domain/workflows/workflow/skills/purpose/reliability.yml)
 
 Choose an outcome users can observe. Agree on which attempts count, what success looks like, how long it may take and the period being measured. Decide who acts if the team misses the target.
 
@@ -631,7 +646,7 @@ Use [Google’s workbook on service level objectives](https://sre.google/workboo
 
 ### 51. Recognize when the same word has different meanings
 
-[`structure/domains`](domain/workflows/workflow/skills/structure/domains.yml)
+[`structure/domains`](../../../domain/workflows/workflow/skills/structure/domains.yml)
 
 Ask two people what decision a shared term lets them make. When their answers depend on different inputs, define the word inside each domain and identify what actually crosses the boundary.
 
@@ -658,6 +673,8 @@ Start with the lost reply in item 44, the slow dependency in 47 and the user-vis
 - Jerome H. Saltzer, David P. Reed and David D. Clark, [End-to-End Arguments in System Design](https://web.mit.edu/saltzer/www/publications/endtoend/endtoend.pdf). Identify which participant can confirm the outcome.
 - Gregory Abowd, Len Bass, Paul Clements and Rick Kazman, [Scenario-Based Analysis of Software Architecture](https://www.sei.cmu.edu/library/scenario-based-analysis-of-software-architecture/). Write down the workload and the response that would disqualify a design.
 - AWS Builders’ Library, [Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/). Distinguish a repeated delivery from a deliberate second request.
+
+## Checks
 
 ### Review Batch 1
 

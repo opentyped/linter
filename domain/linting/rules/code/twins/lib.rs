@@ -25,18 +25,18 @@ fn check(ctx: &Context) -> Verdict {
     }
     let declarations: Vec<Declaration> =
         area.sources.iter().flat_map(|path| repository.code(path).declarations()).collect();
-    let fields = fields.map(|least| twins(&declarations, Kind::Field, least));
-    let members = members.map(|least| twins(&declarations, Kind::EnumMember, least));
+    let types: BTreeMap<Id, &Declaration> =
+        declarations.iter().map(|declaration| (declaration.id, declaration)).collect();
+    let fields = fields.map(|least| twins(&types, Kind::Field, least));
+    let members = members.map(|least| twins(&types, Kind::EnumMember, least));
     Ok(fields.into_iter().chain(members).flatten().collect())
 }
 
 /// The types that share `least` or more of their parts of `kind`.
-fn twins(declarations: &[Declaration], kind: Kind, least: usize) -> Vec<Finding> {
-    let types: BTreeMap<Id, &Declaration> =
-        declarations.iter().map(|declaration| (declaration.id, declaration)).collect();
+fn twins(types: &BTreeMap<Id, &Declaration>, kind: Kind, least: usize) -> Vec<Finding> {
     // Several variants of one enum may have the same: that is one thing it has.
     let mut owners: BTreeMap<(&str, Option<&str>), BTreeSet<Id>> = BTreeMap::new();
-    for part in declarations.iter().filter(|declaration| declaration.symbol.kind == kind) {
+    for part in types.values().filter(|declaration| declaration.symbol.kind == kind) {
         // A field without a type says too little to be the same as another.
         let said = kind != Kind::Field || part.signature.returns.is_some();
         if let Some(of) = part.signature.owner.filter(|_| said) {
@@ -48,9 +48,11 @@ fn twins(declarations: &[Declaration], kind: Kind, least: usize) -> Vec<Finding>
     }
     let mut common: BTreeMap<(Id, Id), usize> = BTreeMap::new();
     for owners in owners.values() {
-        for (at, one) in owners.iter().enumerate() {
-            let others = owners.iter().skip(at + 1);
-            others.for_each(|other| *common.entry((*one, *other)).or_default() += 1);
+        let mut remaining = owners.iter();
+        while let Some(&one) = remaining.next() {
+            for &other in remaining.clone() {
+                *common.entry((one, other)).or_default() += 1;
+            }
         }
     }
     let twins = common.into_iter().filter(|(_, count)| *count >= least);

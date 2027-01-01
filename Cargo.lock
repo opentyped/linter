@@ -1989,6 +1989,7 @@ dependencies = [
  "hash",
  "lang",
  "ontology",
+ "rayon",
  "schemars",
  "serde",
  "serde-saphyr",

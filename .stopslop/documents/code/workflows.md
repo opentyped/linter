@@ -31,11 +31,11 @@ reviewed:
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/workflow/Cargo.toml: d313c2cfca897d8f
   domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
-  domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
+  domain/workflows/crates/workflow/src/claim.rs: 7f17c4920465ddd0
   domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
   domain/workflows/crates/workflow/src/command.rs: e70ef9f231c1058a
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/database.rs: 23cb86eef4e1aef9
+  domain/workflows/crates/workflow/src/database.rs: e6536f73c1622bc7
   domain/workflows/crates/workflow/src/database/lifecycle.rs: e4ffab137c9a6d75
   domain/workflows/crates/workflow/src/instruction.rs: a5e627948909c5b1
   domain/workflows/crates/workflow/src/library.rs: 91b5f85a5902e299
@@ -98,3 +98,5 @@ A reviewer can [trace a run through storage and cleanup](#/docs/documents/code/s
 A start can report an error after the run committed. Check history first. A failed cleanup can also leave a private Git reference without a run. If history is unavailable, pause before retrying. Applying an accepted change leaves it unstaged.
 
 Try a task with the same skill assigned and preloaded. A project brief should contain it once. The search and save tools use the same fixed list of domains. Searching by tag lists every matching skill. A query ranks matches by meaning and text when the model is present and by text alone otherwise. Read the selected definition before relying on its example.
+
+Give a blind design group a revised requirements brief. Its inputs should contain the latest published brief alone. A regular group still receives each eligible output under its stage, group and task name.

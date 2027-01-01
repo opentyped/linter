@@ -61,7 +61,7 @@ pub(super) fn architecture(root: &Path) -> Result<Value> {
             first.message
         )));
     }
-    Ok(json!({"check":"architecture","findings":0,"external_rules_skipped":report.unasked}))
+    Ok(json!({"check":Check::Architecture,"findings":0,"external_rules_skipped":report.unasked}))
 }
 
 /// Only adoption can carry findings on unchanged files. Document issues always block.
@@ -82,7 +82,7 @@ pub(super) fn compliance(root: &Path, data: &Value, adoption: Option<&[String]>)
     }
     reconcile(baseline, &data["baseline"])?;
     Ok(json!({
-        "check":"architecture",
+        "check":Check::Architecture,
         "findings":report.findings.len(),
         "clean":report.findings.is_empty() && report.unasked.is_empty(),
         "external_rules_skipped":report.unasked

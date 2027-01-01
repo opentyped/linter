@@ -221,25 +221,25 @@ impl Inputs {
     }
 
     fn append(&mut self, stage: &str, group: &Assignment, blind: bool, allowed: Option<&[String]>) {
-        for task in &group.tasks {
-            let Some(result) = task.accepted() else { continue };
+        let accepted = group.tasks.iter().filter_map(|task| Some((task, task.accepted()?)));
+        for (task, result) in accepted {
             for artifact in &result.outputs {
                 let reference = format!("{}.{}", task.alias, artifact.name);
-                if let Some(names) = allowed
-                    && !names.contains(&reference)
-                {
-                    continue;
+                let published = allowed.is_none_or(|names| names.contains(&reference));
+                let brief = task.task == builtin::REQUIREMENTS && artifact.name == "brief";
+                if published && (!blind || brief) {
+                    let key = format!("{stage}.{}.{reference}", group.name);
+                    self.include(key, artifact, blind);
                 }
-                let key = format!("{stage}.{}.{reference}", group.name);
-                if blind && (task.task != builtin::REQUIREMENTS || artifact.name != "brief") {
-                    continue;
-                }
-                // A revised requirements brief supersedes the earlier one.
-                if blind && let Some(old) = self.brief.replace(key.clone()) {
-                    self.artifacts.remove(&old);
-                }
-                self.artifacts.insert(key, artifact.clone());
             }
         }
+    }
+
+    fn include(&mut self, key: String, artifact: &Artifact, blind: bool) {
+        // A blind reader sees only the latest published requirements brief.
+        if blind && let Some(old) = self.brief.replace(key.clone()) {
+            self.artifacts.remove(&old);
+        }
+        self.artifacts.insert(key, artifact.clone());
     }
 }

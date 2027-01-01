@@ -13,47 +13,56 @@ type Props = {
   card?: string;
 };
 
+type LabelProps = Pick<Frame, 'name' | 'count'> & Pick<Props, 'card' | 'edit'>;
+
+function FrameLabel({ name, count, card, edit }: LabelProps) {
+  const total = card
+    ? tally(count, card.toLowerCase())
+    : `${count} ${count === 1 ? 'entity' : 'entities'}`;
+  const label = (
+    <>
+      <Folder />
+      <strong>{name}</strong>
+      <small>{total}</small>
+    </>
+  );
+  if (!edit) return <div title={name}>{label}</div>;
+  return (
+    <button
+      type="button"
+      aria-label={'Edit container ' + name}
+      title={'Edit ' + name + ' · ' + total}
+      onClick={() => {
+        edit(name);
+      }}
+    >
+      {label}
+      <Edit className="pencil" />
+    </button>
+  );
+}
+
 export const Frames = memo(function Frames({ frames, edit, view, card }: Props) {
-  return frames.map(({ name, count, box }) => {
-    const total = card
-      ? tally(count, card.toLowerCase())
-      : `${count} ${count === 1 ? 'entity' : 'entities'}`;
-    const label = (
-      <>
-        <Folder />
-        <strong>{name}</strong>
-        <small>{total}</small>
-      </>
-    );
-    return (
-      <Boundary
-        key={name}
-        data-container={name}
-        style={{
-          left: box.x - box.width / 2,
-          top: box.y - box.height / 2,
-          width: box.width,
-          height: box.height,
-        }}
-      >
-        {edit && Object.hasOwn(view.graph.containers ?? {}, name) ? (
-          <button
-            type="button"
-            aria-label={'Edit container ' + name}
-            title={'Edit ' + name + ' · ' + total}
-            onClick={() => {
-              edit(name);
-            }}
-          >
-            {label}
-            <Edit className="pencil" />
-          </button>
-        ) : (
-          <div title={name}>{label}</div>
-        )}
-      </Boundary>
-    );
-  });
+  const containers = view.graph.containers ?? {};
+  return frames.map(({ name, count, box }) => (
+    <Boundary
+      key={name}
+      data-container={name}
+      style={{
+        left: box.x - box.width / 2,
+        top: box.y - box.height / 2,
+        width: box.width,
+        height: box.height,
+      }}
+    >
+      <FrameLabel
+        name={name}
+        count={count}
+        card={card}
+        edit={Object.hasOwn(containers, name) ? edit : undefined}
+      />
+    </Boundary>
+  ));
 });
 
 const Boundary = styled.div`

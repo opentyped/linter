@@ -113,7 +113,7 @@ reviewed:
   domain/knowledge/crates/knowledge/src/notes.rs: 0b2cbae1183ddf35
   domain/knowledge/crates/knowledge/src/ontologies.rs: 6204ea0642a00944
   domain/knowledge/crates/knowledge/src/project.rs: 48e362545e2bb634
-  domain/knowledge/crates/knowledge/src/references.rs: df92189e09311e18
+  domain/knowledge/crates/knowledge/src/references.rs: acc9dac44742535d
   domain/knowledge/crates/knowledge/src/view.rs: f11c59c205a42715
   domain/linting/crates/arch/src/arch.rs: edc2500c2ce01e22
   domain/linting/crates/arch/src/linter.rs: 7a39e16fb0032adf
@@ -132,11 +132,11 @@ reviewed:
   domain/workflows/crates/toolbox/src/registry.rs: ffaadd34e3eac9e2
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
-  domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
+  domain/workflows/crates/workflow/src/claim.rs: 7f17c4920465ddd0
   domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
   domain/workflows/crates/workflow/src/command.rs: e70ef9f231c1058a
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/database.rs: 23cb86eef4e1aef9
+  domain/workflows/crates/workflow/src/database.rs: e6536f73c1622bc7
   domain/workflows/crates/workflow/src/database/lifecycle.rs: e4ffab137c9a6d75
   domain/workflows/crates/workflow/src/database/outputs.rs: 637fbab1703a6716
   domain/workflows/crates/workflow/src/integration.rs: df94007bbf5375ca
@@ -350,3 +350,5 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 Cancelling a run keeps its history. Only `stopslop workflow forget` removes the closed run and releases retained Git references. Log entries have no foreign key to a run and can survive the deletion. It cannot undo edits already applied to the project. Resetting local state also loses history and any unaccepted work that depends on it. Confirm which work is still in review first.
 
 A run keeps the skill text selected at startup. Edit a project skill and compare the saved brief with a new catalog read in that checkout. Only the live definition changes. The catalog validates project tags against the built-in domain list. The assignment keeps its original tags. Clearing the embedding cache leaves exact filters available.
+
+Open a project that has no local database. Checking which setup to offer leaves storage untouched. If several setup runs are active or awaiting review, the newest wins. Equal start times favor the last inserted row.

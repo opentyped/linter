@@ -94,12 +94,22 @@ impl Skill {
 
     pub(crate) fn validate(&self) -> Result<()> {
         identifier("id", &self.id, 2)?;
-        for (field, value) in [("title", &self.title), ("description", &self.description)] {
+        let Self { title, description, .. } = self;
+        for (field, value) in [(stringify!(title), title), (stringify!(description), description)] {
             ensure!(
                 value.as_ref().is_none_or(|s| !s.trim().is_empty()),
                 Error::invalid_argument(format!("empty skill {field}")).field(field, NOT_BLANK)
             );
         }
+        self.validate_tags()?;
+        ensure!(
+            !self.body.trim().is_empty(),
+            Error::invalid_argument(format!("empty skill {}", self.id)).field("body", NOT_BLANK)
+        );
+        Ok(())
+    }
+
+    fn validate_tags(&self) -> Result<()> {
         let mut seen = BTreeSet::new();
         for (index, tag) in self.tags.iter().enumerate() {
             ensure!(
@@ -113,10 +123,6 @@ impl Skill {
                     .field("tags", "tags must be distinct")
             );
         }
-        ensure!(
-            !self.body.trim().is_empty(),
-            Error::invalid_argument(format!("empty skill {}", self.id)).field("body", NOT_BLANK)
-        );
         Ok(())
     }
 }

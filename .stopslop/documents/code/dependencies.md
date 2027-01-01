@@ -39,7 +39,7 @@ reviewed:
   domain/indexing/crates/graph/Cargo.toml: 2eeca92a8efecc4e
   domain/indexing/crates/index/Cargo.toml: f3032b63896c3063
   domain/indexing/crates/store/Cargo.toml: 8a471c742ef4deb7
-  domain/knowledge/crates/knowledge/Cargo.toml: 4d6e5a6b37c7bba6
+  domain/knowledge/crates/knowledge/Cargo.toml: d90d6d5d818343d5
   domain/knowledge/crates/ontology/Cargo.toml: 3cf988e6bc76e681
   domain/linting/crates/arch/Cargo.toml: 41dc7e22d9790366
   domain/linting/crates/command/Cargo.toml: b75f7eedf436071b
@@ -103,3 +103,5 @@ Find the consumer in the left column. Its manifest declares the packages on the 
 ## Checks
 
 Regenerate the workspace inventory with `cargo metadata --no-deps --format-version 1`. Examine the relevant import before treating a declared dependency as a live call. VS Code invokes the CLI through a subprocess and the browser accesses HTTP. Neither interaction needs a Cargo dependency.
+
+The table covers workspace packages. For example, `knowledge` uses `source` to read a file and Rayon to share declaration checks across workers. Only `source` has its own row here.

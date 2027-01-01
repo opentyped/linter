@@ -8,9 +8,9 @@ dependencies:
   directories:
   - domain/knowledge/crates/knowledge
 reviewed:
-  domain/knowledge/crates/knowledge: b2b1773e58d163a4
-  domain/knowledge/ontologies/code.yaml: f62a67dcf18a1608
-  domain/knowledge/ontologies/database.yaml: ad36fb3c262f3b06
+  domain/knowledge/crates/knowledge: c23020a6baed134b
+  domain/knowledge/ontologies/code.yaml: d3e6410ba5933c99
+  domain/knowledge/ontologies/database.yaml: bf7d4039d10bbd8f
 ---
 # Trace design decisions to source
 
@@ -26,6 +26,8 @@ A graph with typed entities, relationships, open questions, supporting quotation
 
 Choose one ontology for each graph. Store project definitions in `.stopslop/ontologies/`, working graphs in `.stopslop/kg/` and independent flows in `.stopslop/flows/`. Use one YAML file per item. A project may override a built-in definition. Check dependent graphs before changing it or restoring the built-in.
 
+The ontology can describe a card view. Database opens on tables with their columns. Code opens on the full graph and offers package cards with their operations. Both views use the same entities and relationships.
+
 Organize related entities in named containers within the graph. Each entity may belong to one container or stand alone. On save, an omitted container map preserves the groups. A supplied map replaces them. Removing an entity clears its membership and drops any group left empty. Removing a container preserves its entities, links, notes and flow references.
 
 For a database, distinguish declared columns from implicit columns used in joins. Identify the primary key and pair the columns of a foreign key in order. Separate application joins from database constraints. Record the update and delete actions of each foreign key. Connect a model field to its stored column and a statement to the tables it reads or changes.
@@ -40,7 +42,7 @@ Attach notes and implementation links to the item they describe. Reject a differ
 
 Publish a valid edit atomically. Reject stale revisions, ambiguous quotes and dangling references. A workflow must verify the selected graph and ontology, the submitted overview order and a Goal citation. Check the source and code links for each flow that visits the graph. Replay all its saved scenarios. Reject missing, repeated or unrelated outcomes. Block simulation on stale procedure evidence.
 
-Track a declaration by identity and a line range by its unique opening line. Compare the selected content after a move. Report missing, changed, ambiguous or unavailable source.
+Track a declaration by identity and a line range by its unique opening line. Compare the selected content after a move. Return one result per link in order. A missing, changed, ambiguous or unavailable source affects only the links that rely on it.
 
 ## No requirements
 

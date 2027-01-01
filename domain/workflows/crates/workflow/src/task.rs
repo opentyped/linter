@@ -38,6 +38,11 @@ pub struct Task {
     pub outputs: BTreeMap<String, Output>,
 }
 
+// Markdown indented four spaces is a code block, including a table or bullet inside it.
+fn unindent(line: &str) -> Option<&str> {
+    (!line.starts_with("    ")).then(|| line.trim_start_matches(' '))
+}
+
 fn bullets<'a, const N: usize>(
     text: &'a str,
     labels: [&str; N],
@@ -46,21 +51,10 @@ fn bullets<'a, const N: usize>(
     let mut lines = text.lines().map(str::trim_end).filter(|line| !line.is_empty());
     let mut values = [""; N];
     for (value, label) in values.iter_mut().zip(labels) {
-        let line = lines.next()?;
-        let bullet = line.trim_start_matches(' ');
-        if line.len() - bullet.len() > 3 {
-            return None;
-        }
-        *value = bullet.strip_prefix(label)?;
+        *value = unindent(lines.next()?)?.strip_prefix(label)?;
     }
-    lines
-        .all(|line| {
-            allow_table
-                && !line.starts_with("    ")
-                && line.trim_start_matches(' ').starts_with('|')
-                && line.ends_with('|')
-        })
-        .then_some(values)
+    let table_row = |row: &str| row.starts_with('|') && row.ends_with('|');
+    lines.all(|line| allow_table && unindent(line).is_some_and(table_row)).then_some(values)
 }
 
 fn example_file(input: &str) -> bool {

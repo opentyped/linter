@@ -364,8 +364,15 @@ fn says_a_mistake_of_the_spec_once() -> Result<()> {
     run(place, &["fmt"])?;
     run(place, &["lock"])?;
     let (_, says) = run(place, &["check"])?;
-    let wrong = ".stopslop/stopslop.spec:13: `high` and `all` both have high/b.py and 1 more";
-    assert!(says.starts_with(wrong) && says.contains("\n1 findings"), "{says}");
+    // Absolute module paths can wrap across lines when the spec is formatted.
+    let layer = read_to_string(&path)?
+        .lines()
+        .position(|line| line.starts_with("layer \"all\""))
+        .context("missing overlapping layer")?
+        + 1;
+    let wrong =
+        format!(".stopslop/stopslop.spec:{layer}: `high` and `all` both have high/b.py and 1 more");
+    assert!(says.starts_with(&wrong) && says.contains("\n1 findings"), "{says}");
     Ok(())
 }
 

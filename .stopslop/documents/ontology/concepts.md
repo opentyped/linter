@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/knowledge/crates/ontology
 reviewed:
-  domain/knowledge/crates/ontology: 7e405bcd9be8cee7
+  domain/knowledge/crates/ontology: 5fc8ccc9fb0d2784
 ---
 # Relationships and behavior
 
@@ -27,7 +27,11 @@ reviewed:
 | `Property` | A field with a type, whether it is required, allowed choices and constraints on related values. | — |
 | `EntityType` | A class of nouns with a common meaning and permitted properties. | `Property` |
 | `Relation` | A directed link with allowed endpoints and typed relationship fields. | `Property` |
-| `Ontology` | The types, permitted links and instructions for modeling a domain. | `EntityType`, `Relation` |
+| `Group` | The parent type and relationship that can group a card. | — |
+| `Rows` | The relationship and fields that supply a card’s rows. | — |
+| `Link` | The label and appearance of a relationship between cards. | — |
+| `Display` | Which type gets a card, how to draw each card and which view opens first. | `Group`, `Rows`, `Link` |
+| `Ontology` | The types, permitted relationships, modeling instructions and optional card view for a domain. | `EntityType`, `Relation`, `Display` |
 | `Entity` | One typed noun with its property values and optional word sense. | — |
 | `ReadingGuide` | The graph’s named containers, ordered overview and questions for the owner. Each container lists the entities a reader should see together. | — |
 | `Graph` | A connected answer to one question under one named ontology. | `Entity`, `Assertion`, `Pending`, `ReadingGuide` |

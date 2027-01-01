@@ -1,18 +1,20 @@
 title: Find hidden capabilities
 description: Find capabilities hidden among private functions.
 when: A review covers module boundaries or decomposition.
-skills: [representation/code, structure/isolation, structure/interfaces, behavior/errors]
+skills: [representation/code, structure/responsibility, structure/modules, structure/isolation, behavior/errors]
 instructions: |-
-  1. Count all functions in each module and the share inaccessible to package users. Rank modules by
-     that share. Explain every private majority, including justified ones.
-  2. For every private function, record its purpose, inputs, shared argument groups, branches and
-     callers. Decide whether it serves one caller’s sequence or offers a distinct operation.
-  3. Group related helpers. Sketch each candidate owner, its operations, results and refusals. Show
-     the inputs an independent consumer needs and how it would call the part. Leave visibility
-     unchanged.
+  1. Count named free-standing functions declared directly in each selected module. Exclude
+     methods, nested functions and callbacks. Count private and restricted functions together
+     under private. Record their actual visibility, including access from a parent module.
+     Rank by private share. A high count alone says nothing about the design.
+  2. Give each private function one row with its path, line and name. Trace its callers, inputs,
+     decisions, effects and failures. Follow callbacks inside their enclosing function.
+     Distinguish a step used once from an operation a caller could use on its own.
+  3. Group functions that share state or enforce the same rule. Show a real call and a failure
+     for each candidate. Check the existing types first. Keep visibility unchanged.
 done: |-
   - **Deliverable** Give the ranked module counts and a justified classification for every private function. List the helpers behind each proposed capability.
-  - **Check** Demonstrate each capability with a caller and a failure case. Explain which steps stay private and why.
+  - **Check** Recount declarations from source. Each module’s private count must match its distinct helper rows. Explain exclusions and any visibility you could not establish.
 example: |-
   - **Input** `src/csv/import.ts` exposes only `importRows` among four functions. Preview also needs to read quoted fields.
   - **Action** Trace `"a,b"` and the unclosed field `"a,b` through the helpers. Compare their inputs and effects with what preview needs.
@@ -20,7 +22,7 @@ example: |-
 outputs:
   capabilities:
     type: data
-    description: Classify each qualified helper. For each proposed capability, show a call and its failure in one example.
+    description: Count free-standing declarations per module. Identify each private or restricted function by path, line and name. Give a call and a failure for each candidate.
     schema:
       type: object
       additionalProperties: false

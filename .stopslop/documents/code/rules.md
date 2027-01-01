@@ -133,7 +133,7 @@ reviewed:
   domain/linting/rules/code/cohesive/Cargo.toml: efca1f3a536474e8
   domain/linting/rules/code/cohesive/lib.rs: 0acfa4b98954d368
   domain/linting/rules/code/copies/Cargo.toml: 4466e8ca91f5a11d
-  domain/linting/rules/code/copies/lib.rs: 06f7765f5f22f4f4
+  domain/linting/rules/code/copies/lib.rs: 068e970367fbc26e
   domain/linting/rules/code/documented/Cargo.toml: 711e32605c8f2030
   domain/linting/rules/code/documented/lib.rs: 230b44b21e0a40f5
   domain/linting/rules/code/each/Cargo.toml: 3baeb75ea5fd6f01
@@ -147,15 +147,15 @@ reviewed:
   domain/linting/rules/code/nesting/Cargo.toml: 794b507d51a273b7
   domain/linting/rules/code/nesting/lib.rs: ec9e693435cebe19
   domain/linting/rules/code/once/Cargo.toml: d9c42a11ffb753fc
-  domain/linting/rules/code/once/lib.rs: 30fbc27754143ef8
+  domain/linting/rules/code/once/lib.rs: 5ba73b5333ebb9e6
   domain/linting/rules/code/rest/Cargo.toml: b9bf89c86d9e1d91
   domain/linting/rules/code/rest/lib.rs: 40891ade91eaa282
   domain/linting/rules/code/single/Cargo.toml: 40304294111b28d2
   domain/linting/rules/code/single/lib.rs: 0ace776da54b90c4
   domain/linting/rules/code/slim/Cargo.toml: 9e1ce732abb45b43
-  domain/linting/rules/code/slim/lib.rs: 2585942dc65b28cb
+  domain/linting/rules/code/slim/lib.rs: d637b83534697540
   domain/linting/rules/code/twins/Cargo.toml: 7b3a1b91228fb7a0
-  domain/linting/rules/code/twins/lib.rs: 50681b9f11b19ff9
+  domain/linting/rules/code/twins/lib.rs: 08a22d70fadcad67
   domain/linting/rules/code/unique/Cargo.toml: 77712126a47862df
   domain/linting/rules/code/unique/lib.rs: 63cfedae36001ea9
   domain/linting/rules/code/unsaid/Cargo.toml: c00f5651da9030e8
@@ -252,3 +252,5 @@ The `sdk` crate defines the guest bindings for `domain/linting/rule.wit`. Each p
 ## Checks
 
 Building a rule does not enable it. Check the project specification, locked module and enabled checks. A tool adapter also needs permission to invoke its program.
+
+To check `copies`, try a repeated block followed by a third block that starts partway through the second. Expect one report for the second block and another for the later match. Its source may start inside a reported block.

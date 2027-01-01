@@ -59,7 +59,7 @@ reviewed:
   apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
   apps/stopslop/ui/src/layout.tsx: 2c906455c7c02594
   apps/stopslop/ui/src/main.tsx: bcffbc20913230cf
-  apps/stopslop/ui/src/pages/design/schema: 9049808a32a6dcf1
+  apps/stopslop/ui/src/pages/design/schema: 7b1c53ea24cda299
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   apps/stopslop/vscode/src/cli.ts: 8ffd6bea3d92d446
   apps/stopslop/vscode/src/extension.ts: 03bd052d4ead1795
@@ -160,3 +160,5 @@ For an agent, `knowledge_read(graph="Code", focus="Start a run")` reaches the sa
 Removing a button only changes access through the browser. Check API, CLI and agent access before retiring an operation. By default MCP serves one project. With `--anywhere` the caller selects it. With `--assignment` the server omits `ui_start` and rejects direct calls. Consult [workflow execution](#/docs/documents/code/workflows) before retrying a failed start.
 
 The browser gets each skill’s selected tags from `GET /api/catalog` and the allowed domains from the generated API client. **By intent** calls the catalog search tool. Try the same domain and question from MCP. Check that both callers show only matching skills and that an older project skill without tags still opens.
+
+Open a graph and choose a stored container label to edit it. A group inferred from a relationship has a label and count but no edit button. The same distinction holds in the card view.

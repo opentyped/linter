@@ -8,6 +8,7 @@ use std::{collections::BTreeMap, path::Path};
 use crate::syntax::{self, Symbol};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
+use rayon::iter::{IndexedParallelIterator as _, IntoParallelIterator as _, ParallelIterator as _};
 use source::{Builtins, Entry, Repository, Revision, Root};
 
 /// Record the selected source without building or refreshing the code index.
@@ -146,56 +147,39 @@ fn needs_parser(group: &Group<'_>) -> bool {
     group.iter().any(|(anchor, _)| anchor.location.declaration.is_some())
 }
 
-fn inspect_files(root: &Path, repository: Repository, groups: BTreeMap<&str, Group<'_>>) {
-    use std::{
-        sync::{Mutex, PoisonError},
-        thread,
-    };
-
-    // Each parser loads its own grammars. Keep nearby paths together and only
-    // add a worker for large batches of files requiring declaration checks.
+// Each parser loads its own grammars. Only large sets of declarations
+// justify additional parsers. If a pool cannot start, inspect on the caller.
+fn parser_pool(files: usize) -> Option<rayon::ThreadPool> {
     const FILES_PER_PARSER: usize = 32;
     const MAX_PARSERS: usize = 4;
-    let files_to_parse = groups.values().filter(|group| needs_parser(group)).count();
-    let workers = (files_to_parse / FILES_PER_PARSER)
-        .clamp(1, MAX_PARSERS)
-        .min(thread::available_parallelism().map_or(1, usize::from));
-    if workers == 1 {
-        let mut parse = syntax::declarations();
-        for (path, group) in groups {
-            observe(group, read(root, &repository, path), |bytes| parse(path, bytes));
-        }
-        return;
+    let workers = (files / FILES_PER_PARSER).min(MAX_PARSERS);
+    if workers < 2 {
+        return None;
     }
+    rayon::ThreadPoolBuilder::new().num_threads(workers).build().ok()
+}
 
-    let size = groups.len().div_ceil(workers);
-    let files = Mutex::new(groups.into_iter());
+fn inspect_files(root: &Path, repository: Repository, groups: BTreeMap<&str, Group<'_>>) {
+    use std::sync::{Mutex, PoisonError};
+
+    let pool = parser_pool(groups.values().filter(|group| needs_parser(group)).count());
     let repository = Mutex::new(repository);
-    let inspect = || {
+    let inspect = |files: Vec<(&str, Group<'_>)>| {
         let mut parse = syntax::declarations();
-        loop {
-            let batch: Vec<_> =
-                files.lock().unwrap_or_else(PoisonError::into_inner).by_ref().take(size).collect();
-            if batch.is_empty() {
-                break;
-            }
-            for (path, group) in batch {
-                // Release the shared Git handle before parsing the file.
-                let contents =
-                    read(root, &repository.lock().unwrap_or_else(PoisonError::into_inner), path);
-                observe(group, contents, |bytes| parse(path, bytes));
-            }
+        for (path, group) in files {
+            // Release the shared Git handle before parsing the file.
+            let contents =
+                read(root, &repository.lock().unwrap_or_else(PoisonError::into_inner), path);
+            observe(group, contents, |bytes| parse(path, bytes));
         }
     };
-    thread::scope(|scope| {
-        // The caller drains any remaining batches even if a thread cannot start.
-        for _ in 1..workers {
-            if thread::Builder::new().spawn_scoped(scope, inspect).is_err() {
-                break;
-            }
-        }
-        inspect();
-    });
+    let files: Vec<_> = groups.into_iter().collect();
+    if let Some(pool) = pool {
+        let size = files.len().div_ceil(pool.current_num_threads());
+        pool.install(|| files.into_par_iter().chunks(size).for_each(inspect));
+    } else {
+        inspect(files);
+    }
 }
 
 fn observe(
