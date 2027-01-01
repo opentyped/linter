@@ -11,24 +11,19 @@ use crate::{
     unit::{
         Location, Name,
         import::{Binding, ImportSource, Items},
-        piece::Shape,
     },
 };
 
-/// What `text` imports, in the order `matches` capture it, in `declarations`, read as
-/// `definition` writes imports; `test_code` is what is test code.
+/// Expand imports in capture order. All names in a group share the import's test status.
 pub(crate) fn imports(
     definition: &Definition,
-    text: Text,
+    masked: Text,
     matches: &Matches,
     declarations: &Declarations,
     test_code: &Spans,
 ) -> Vec<Import> {
-    let comments = matches.captured(Capture::Shape(Shape::Comment));
-    let code = text.without_comments(comments.map(|(_, node)| node));
-    let text = Text { text: &code };
     let all = matches.captured(Capture::Import);
-    all.flat_map(|found| import(definition, text, found, declarations, test_code)).collect()
+    all.flat_map(|found| import(definition, masked, found, declarations, test_code)).collect()
 }
 
 /// What the import `one` captures as `node` names, groups spread: `a.{b => _, _}` is all of `a`

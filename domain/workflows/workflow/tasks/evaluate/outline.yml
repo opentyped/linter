@@ -2,13 +2,11 @@ title: Check paths and signatures
 description: "Test the proposed paths and signatures before writing any bodies."
 when: "After selecting an architecture and outlining calls, before inspecting or writing implementations."
 skills:
-  - structure/isolation
-  - structure/concepts
-  - structure/responsibility
-  - structure/modules
-  - structure/ports
+  - process/guidance
+  - representation/code
   - representation/naming
-  - process/independence
+  - structure/isolation
+  - structure/interfaces
 instructions: |-
   1. Read each proposed path left to right. Explain how each segment narrows its parent.
      Assign the file one concept, cohesive family or explicit wiring role.

@@ -1,5 +1,6 @@
 import Add from '@mui/icons-material/Add';
 import Book from '@mui/icons-material/MenuBookOutlined';
+import Diagram from '@mui/icons-material/ViewQuiltOutlined';
 import { IconButton } from '@mui/material';
 
 import type { Editing } from './editing';
@@ -13,16 +14,20 @@ export function Navigator({ editing, addType, addRelation }: Actions & { editing
   const types = Object.entries(model.types);
   return (
     <S.Rail aria-label="Ontology structure">
-      <button
-        type="button"
-        className="guide"
-        aria-current={selected === 'guide' ? 'page' : undefined}
-        onClick={() => {
-          select('guide');
-        }}
-      >
-        <Book fontSize="small" /> Purpose &amp; guide
-      </button>
+      {(['guide', 'display'] as const).map((page) => (
+        <button
+          key={page}
+          type="button"
+          className={page}
+          aria-current={selected === page ? 'page' : undefined}
+          onClick={() => {
+            select(page);
+          }}
+        >
+          {page === 'guide' ? <Book fontSize="small" /> : <Diagram fontSize="small" />}
+          {page === 'guide' ? 'Purpose & guide' : 'Graph display'}
+        </button>
+      ))}
       <div>
         <h2>
           Entity types <small>{types.length}</small>
@@ -38,7 +43,7 @@ export function Navigator({ editing, addType, addRelation }: Actions & { editing
           type="button"
           className="type"
           aria-current={
-            selected !== 'guide' && 'type' in selected && selected.type === type
+            typeof selected === 'object' && 'type' in selected && selected.type === type
               ? 'page'
               : undefined
           }
@@ -70,7 +75,7 @@ export function Navigator({ editing, addType, addRelation }: Actions & { editing
           type="button"
           className="relationship"
           aria-current={
-            selected !== 'guide' && 'relation' in selected && selected.relation === rule.id
+            typeof selected === 'object' && 'relation' in selected && selected.relation === rule.id
               ? 'page'
               : undefined
           }

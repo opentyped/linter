@@ -43,16 +43,24 @@ impl<'a> Subject<'a> {
         &self.declaration
     }
 
-    /// What uses it: where that is certain, and what may, by its name alone.
+    /// Confirmed uses and possible callers of this declaration.
     ///
     /// # Errors
     ///
     /// When the index cannot be read.
     pub(super) fn callers(&self) -> Result<Consumers<Caller>> {
-        let store = &self.index.store;
-        let certain =
-            store.references().find_of(&self.declaration)?.iter().map(Caller::from).collect();
-        let maybe = store.mentions().find_of(&self.declaration)?.iter().map(Caller::from).collect();
+        let confirmed = self.index.store.references().find_of(&self.declaration)?;
+        self.callers_with_mentions(confirmed)
+    }
+
+    /// Look up possible callers by name and exclude sites already confirmed for this declaration.
+    pub(super) fn callers_with_mentions(
+        &self,
+        confirmed: Vec<store::Reference>,
+    ) -> Result<Consumers<Caller>> {
+        let certain = confirmed.into_iter().map(|row| Caller::from(&row)).collect();
+        let mentions = self.index.store.mentions();
+        let maybe = mentions.find_of(&self.declaration)?.iter().map(Caller::from).collect();
         Ok(Consumers::new(certain, maybe))
     }
 

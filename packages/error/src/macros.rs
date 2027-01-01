@@ -54,26 +54,22 @@ macro_rules! bail {
     };
 }
 
-/// Returns early unless `$condition` holds, as [`bail!`] does: with an
-/// [`crate::Error`] of kind `$kind` and a formatted message, or with any error value.
+/// If the condition fails, pass the remaining arguments to [`bail!`].
+/// A successful check skips all error arguments.
 ///
+/// ```
+/// fn validate_limit(limit: u32) -> error::Result<()> {
+///     error::ensure!(limit > 0, InvalidArgument, field = "limit", "must be positive");
+///     Ok(())
+/// }
+///
+/// let error = validate_limit(0).unwrap_err().context("save");
+/// assert_eq!(error.message, "save: limit: must be positive");
+/// assert_eq!(error.details.fields[0].field, "limit");
+/// assert_eq!(error.details.fields[0].message, "must be positive");
+/// ```
 #[macro_export]
 macro_rules! ensure {
-    ($condition:expr, $kind:ident, reason = $reason:expr, field = $field:expr, $($message:tt)+) => {
-        if !$condition {
-            $crate::bail!($kind, reason = $reason, field = $field, $($message)+);
-        }
-    };
-    ($condition:expr, $kind:ident, reason = $reason:expr, $($message:tt)+) => {
-        if !$condition {
-            $crate::bail!($kind, reason = $reason, $($message)+);
-        }
-    };
-    ($condition:expr, $kind:ident, field = $field:expr, $($message:tt)+) => {
-        if !$condition {
-            $crate::bail!($kind, field = $field, $($message)+);
-        }
-    };
     ($condition:expr, $kind:ident, $($message:tt)+) => {
         if !$condition {
             $crate::bail!($kind, $($message)+);

@@ -8,12 +8,15 @@ import {
   type Catalog,
   catalogPlaceholder,
   catalogSearch,
+  catalogSearchArgs,
   type Kind,
   readCatalog,
   records,
+  type SkillTag,
   workflowsLink,
 } from '@/_components/studio/model';
 import { catalogOptions } from '@/_components/studio/picker';
+import { TagFilter } from '@/_components/studio/search';
 import { draftGuard } from '@/route';
 
 import { DefinitionFields, useDefinitions } from './definition';
@@ -68,12 +71,14 @@ function Editors() {
 
 export function CatalogSearch({ submit, clear }: Controls) {
   const [kind, choose] = useState<Filter>('');
+  const [tag, setTag] = useState<SkillTag | ''>('');
   return (
     <SearchForm
       name={catalogSearch}
       clear={clear}
+      queryOptional={!!tag}
       onSearch={(query) => {
-        submit(kind ? { query, kind } : { query });
+        submit(catalogSearchArgs(kind, query, tag));
       }}
     >
       <Type
@@ -81,9 +86,20 @@ export function CatalogSearch({ submit, clear }: Controls) {
         value={kind}
         choose={(next) => {
           clear();
+          if (next && next !== 'skill') setTag('');
           choose(next);
         }}
       />
+      {(!kind || kind === 'skill') && (
+        <TagFilter
+          label="Skill tag"
+          tag={tag}
+          filter={(value) => {
+            clear();
+            setTag(value);
+          }}
+        />
+      )}
     </SearchForm>
   );
 }

@@ -1,0 +1,23 @@
+title: Decide what still works when a dependency fails
+description: Keep unrelated reads working during a third-party outage. Choose when to fall back, wait or block a required action.
+tags: [reliability]
+body: |
+  # What can the user still trust?
+
+  Pick a dependency and name the promise each caller makes. For each action, decide
+  whether it needs the dependency, set a timeout and describe what the user sees
+  when the wait ends. Keep unrelated work available.
+
+  **Example.** A document search can rank by meaning or match words. A release must
+  pass a required check.
+
+  - If the ranking model stalls, stop waiting early enough to run a keyword search before
+    the request deadline. Label the results “Text search only.” Opening a document
+    should still work.
+  - If the required check cannot run, show “Check unavailable” and leave the release
+    blocked. An empty list of findings cannot establish that the check ran.
+
+  **Check.** Make each dependency fail immediately, hang and then recover in a test.
+  Send enough slow requests to occupy the workers. Confirm independent reads still
+  finish on time. If they stall, limit concurrent calls to the slow dependency and
+  repeat. Verify normal results return after recovery.

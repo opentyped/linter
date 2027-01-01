@@ -18,7 +18,7 @@ export const MapFrame = styled.div`
       stroke-width: 2.2px;
     }
   }
-  a {
+  a:is(.entity, .relation) {
     display: flex;
     text-decoration: none;
     color: var(--ink);
@@ -116,6 +116,75 @@ export const MapFrame = styled.div`
       0 0 0 1.5px var(--hue),
       0 4px 12px #25385414;
     border-color: var(--surface);
+  }
+  &[data-dense='true'] {
+    .entity {
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      padding: 2px 8px;
+      border-left: 4px solid var(--hue);
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--hue) 6%, var(--surface));
+      small {
+        position: absolute;
+        right: 3px;
+        top: -9px;
+        background: var(--surface);
+      }
+      strong {
+        font-size: 15px;
+        line-height: 16px;
+        overflow-wrap: anywhere;
+      }
+      em {
+        position: absolute;
+        top: 100%;
+        left: 3px;
+        max-width: 100%;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        padding: 0 4px;
+        background: var(--surface);
+        color: var(--accent);
+        font-style: normal;
+        font-weight: 600;
+        font-size: 13px;
+        line-height: 18px;
+        z-index: 1;
+      }
+    }
+    > svg a {
+      pointer-events: stroke;
+      cursor: pointer;
+      fill: none;
+      stroke: var(--wire);
+      stroke-width: 1.6;
+      stroke-linejoin: round;
+      opacity: 0.34;
+    }
+    &[data-tracing='true'] {
+      svg a {
+        opacity: 0.05;
+      }
+      svg a[data-active='true'] {
+        stroke: var(--accent);
+        stroke-width: 3;
+        opacity: 1;
+      }
+      [data-active='false'] .entity {
+        opacity: 0.4;
+      }
+      [data-active='true'] .entity {
+        border-color: var(--accent);
+      }
+      .entity:is(:hover, :focus-visible, [aria-current]) {
+        background: var(--accent);
+        color: var(--surface);
+      }
+    }
   }
   .relation {
     width: max-content;

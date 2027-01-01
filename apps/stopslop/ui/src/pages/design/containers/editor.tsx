@@ -30,13 +30,15 @@ type Selection = {
   select: (next: Set<string>) => void;
 };
 
-function useMatches({ entities, ontology }: View['graph'], selected: Set<string>) {
+function useMatches({ graph, ontologies }: View, selected: Set<string>) {
+  const { entities, ontology } = graph;
+  const card = ontologies[ontology]?.display?.card;
   const types = [...new Set(Object.values(entities).map((entity) => entity.type))].sort();
   const [type, setType] = useState(() =>
-    ontology === 'database' &&
-    types.includes('Table') &&
-    (!selected.size || [...selected].some((key) => entities[key]?.type === 'Table'))
-      ? 'Table'
+    card &&
+    types.includes(card) &&
+    (!selected.size || [...selected].some((key) => entities[key]?.type === card))
+      ? card
       : '',
   );
   const [query, search] = useState('');
@@ -52,7 +54,7 @@ function useMatches({ entities, ontology }: View['graph'], selected: Set<string>
 }
 
 function Entities({ view, name, selected, select }: Pick<Props, 'view' | 'name'> & Selection) {
-  const { type, setType, types, query, search, matches } = useMatches(view.graph, selected);
+  const { type, setType, types, query, search, matches } = useMatches(view, selected);
   const owners = membership(view);
   const hidden = selected.difference(matches).size;
   const all = matches.size > 0 && selected.isSupersetOf(matches);

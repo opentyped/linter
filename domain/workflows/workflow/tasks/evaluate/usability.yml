@@ -1,7 +1,11 @@
 title: Test usability in the browser
 description: Verify that a new user can finish each important job in a browser without coaching.
 when: Establishing the baseline or verifying a UI change before reporting.
-skills: [representation/bearing, representation/interface, representation/layout, process/testing]
+skills:
+  - representation/interface
+  - representation/layout
+  - purpose/perspective
+  - structure/components
 instructions: |-
   Give a fresh reviewer a realistic goal, safe data and the starting page. Withhold click
   instructions. Record the first click, predicted result, confusion and actual outcome.
@@ -10,7 +14,9 @@ instructions: |-
   Exercise a phone, laptop and wide display. Test keyboard and touch, long labels, empty
   results, pending requests and recovery after failure. Compare spacing and repeated controls.
   Follow deep links. Check Back, focus, selection, drafts and cancel. Repeat changed journeys
-  with a fresh reviewer. Separate observed results from guesses and missing checks.
+  with a fresh reviewer. Where volume matters, repeat with representative larger
+  data. Measure time until the requested result is correct and usable. Separate
+  observed results from guesses and missing checks.
 done: |-
   - **Deliverable** Give a row per job and viewport. Include the observed steps, evidence and result. Add a failure only for a wrong turn or broken promise.
   - **Check** Each priority job has a verified outcome or a reproducible failure. A passing result requires every primary action to remain reachable without clipping or losing work.

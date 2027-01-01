@@ -26,7 +26,7 @@ import {
   wording,
 } from './model';
 import { ConceptCode, RelatedStatements } from './related';
-import { Table } from './schema/table';
+import { CardDetails } from './schema/table';
 import { CodeLinks } from './source';
 import { Tag } from './styles';
 
@@ -195,8 +195,9 @@ function Concept({
   const { gloss, paths, broader } = concept;
   const name =
     Object.keys(view.entity_ids).find((key) => view.entity_ids[key] === id) ?? concept.name;
-  if (view.graph.ontology === 'database' && entity?.type === 'Table') {
-    return <Table {...{ view, entity, id, name, reload }} />;
+  const display = view.ontologies[view.graph.ontology]?.display;
+  if (display && entity?.type === display.card) {
+    return <CardDetails {...{ view, display, id, reload }} />;
   }
   return (
     <>

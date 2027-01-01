@@ -1,7 +1,10 @@
 //! Code that was installed or built, not written here: reading it would take the time of all
 //! of it, to say what is wrong with somebody else's.
 
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use relative_path::RelativePath;
 
@@ -17,43 +20,82 @@ pub struct Installation {
 }
 
 impl Installation {
-    /// Those that hold some of `paths`, under `root`, as `languages` mark them. One inside another
-    /// is of it, and is not told again.
+    /// Count file occurrences by installation, in directory path order.
+    /// A directory already covered by an earlier installation gets no separate row.
     #[must_use]
     pub fn find(root: &Root, paths: &[String], languages: &Languages) -> Vec<Self> {
-        Self::from_marks(&root.directory, paths, languages.marks())
-    }
-
-    pub(super) fn from_marks<'a>(
-        root: &Path,
-        paths: &[String],
-        marks: impl Iterator<Item = &'a String>,
-    ) -> Vec<Self> {
-        let marks: Vec<Mark> = marks.map(|mark| Mark::parse(mark)).collect();
-        let ends = |path: &'_ String| -> Vec<usize> {
-            path.match_indices('/').map(|(at, _)| at).collect()
-        };
-        // Sorted, a directory comes before those inside it.
-        let directories: BTreeSet<&str> =
-            paths.iter().flat_map(|path| ends(path).into_iter().map(|end| &path[..end])).collect();
-        let is = |directory: &&str| marks.iter().any(|mark| mark.marks(root, directory));
-        let mut found: Vec<Self> = Vec::new();
-        for directory in directories.into_iter().filter(is) {
-            if !found.iter().any(|outer| outer.holds(directory)) {
-                let count = paths
-                    .iter()
-                    .filter(|path| RelativePath::new(path).starts_with(directory))
-                    .count();
-                found.push(Self { directory: directory.to_owned(), count });
+        let files = paths.iter().map(String::as_str);
+        let folders = InstalledFolders::detect(&root.directory, files, languages.marks());
+        let mut counts = BTreeMap::new();
+        for path in paths {
+            for directory in folders.containing(path) {
+                *counts.entry(directory).or_default() += 1;
             }
         }
-        found
+        counts
+            .into_iter()
+            .map(|(directory, count)| Self { directory: directory.to_owned(), count })
+            .collect()
     }
 
     /// Whether the file at `path` is in it.
     #[must_use]
     pub fn holds(&self, path: &str) -> bool {
         RelativePath::new(path).starts_with(&self.directory)
+    }
+}
+
+/// Match by path component, but keep the first spelling of each installed directory for reports.
+#[derive(Default)]
+pub(super) struct InstalledFolders<'a> {
+    // Each (parent, name) gets one folder number. Zero is reserved for the root.
+    children: BTreeMap<(usize, &'a str), usize>,
+    directories: BTreeMap<usize, &'a str>,
+}
+
+impl<'a> InstalledFolders<'a> {
+    const ROOT: usize = 0;
+
+    pub(super) fn detect<'m>(
+        root: &Path,
+        files: impl Iterator<Item = &'a str>,
+        marks: impl Iterator<Item = &'m String>,
+    ) -> Self {
+        let marks: Vec<_> = marks.map(|mark| Mark::parse(mark)).collect();
+        let directories: BTreeSet<_> = files
+            .flat_map(|path| path.match_indices('/').map(move |(end, _)| &path[..end]))
+            .collect();
+        let mut folders = Self::default();
+        for directory in directories {
+            if marks.iter().any(|mark| mark.marks(root, directory)) {
+                folders.insert(directory);
+            }
+        }
+        folders
+    }
+
+    fn insert(&mut self, directory: &'a str) {
+        let mut folder = Self::ROOT;
+        for part in RelativePath::new(directory) {
+            if self.directories.contains_key(&folder) {
+                return;
+            }
+            let next = self.children.len() + 1;
+            folder = *self.children.entry((folder, part)).or_insert(next);
+        }
+        self.directories.entry(folder).or_insert(directory);
+    }
+
+    /// A different spelling can sort a child before its parent. Both count in the report.
+    pub(super) fn containing<'p>(&'p self, path: &'p str) -> impl Iterator<Item = &'a str> + 'p {
+        let mut folder = Self::ROOT;
+        let parents = RelativePath::new(path).iter().map_while(move |part| {
+            folder = *self.children.get(&(folder, part))?;
+            Some(folder)
+        });
+        std::iter::once(Self::ROOT)
+            .chain(parents)
+            .filter_map(|id| self.directories.get(&id).copied())
     }
 }
 

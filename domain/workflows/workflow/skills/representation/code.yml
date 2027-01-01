@@ -1,17 +1,27 @@
+title: Decide whether a type or function earns its name
+description: Choose a domain concept and check how an outside caller would construct it, use it and recognize its effects.
+tags: [domain, api]
 body: |
-  # When to introduce a type or function
+  # Can another caller use this on its own?
 
-  - Give incompatible units distinct types when the compiler would otherwise accept either.
-    For example, use `ByteOffset` and `CharOffset` instead of two `usize` parameters.
-  - In Rust, move fields valid in only one case into that enum variant.
-  - If every caller passes a literal mode flag, name the operations separately.
-  - For a private helper called once, name the operation without referring to its caller.
-    Inline steps that only continue the caller’s work, regardless of length.
-  - If several arguments describe one object, move the operation to its owner. Introduce a type
-    only when it enforces a rule. Never bundle arguments just to pass a parameter limit.
-  - Keep independently testable calculations and required entry points. When suppressing
-    `single`, state the contract that requires the boundary.
-  - Let `from_config_path` read the file and delegate validation to `from_config`.
-    Callers with parsed settings can skip I/O.
-  - Put sorting, filtering and paging on the collection.
-  - Pass cancellation and tracing together in the request context.
+  Name a tangible concept in the package’s vocabulary. For an entity, choose a
+  noun, state what it holds and show how to construct it. Use a collection when
+  several items share operations. A name like `OrderList` or `OrderMap` can tell
+  the reader how to look up an order. Name a function for one recognizable action.
+
+  **Example.** `ast.File` and `ast.Declaration` describe familiar parts of a parsed
+  file. `ast.Admission` leaves the reader guessing. Prefer one main concept per
+  file and a path such as `ast/declaration` that predicts its contents.
+
+  ```text
+  path = Path.parse(text) or return error
+  Directory.ensure(path) or return error
+  ```
+
+  Parsing establishes valid syntax. Creating a missing directory can still fail
+  because the filesystem denies access. A caller can use both operations without
+  constructing the graph that first needed them.
+
+  Prefer methods useful through the public API. If several private helpers pass
+  the same arguments around, find the owner of that state. Keep a one-use step
+  inline unless it expresses a distinct algorithm, contract or required entry point.

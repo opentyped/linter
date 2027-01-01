@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useMemo, useState } from 'react';
 import { Comparison } from './comparison';
 import { Contracts, contracts, outputIssue, outputRows } from './contracts';
 import { DialogButton } from './dialog-button';
-import { Fields } from './fields';
+import { type FieldPatch, Fields } from './fields';
 import {
   blank,
   type Catalog,
@@ -18,10 +18,11 @@ import {
   type Stage,
   validId,
 } from './model';
+import { catalogTitle } from './picker';
 import { Sequence } from './sequence';
 import * as S from './styles';
 import { taskIssue } from './task';
-import { readableName, stageIssue, taskTitle } from './workflow';
+import { readableName, stageIssue } from './workflow';
 
 type Props = {
   catalog: Catalog;
@@ -68,7 +69,7 @@ function useDraft({ original, kind, group, dirty }: Props) {
       update(initial);
       bump(resetVersion + 1);
     },
-    change: (patch: Partial<Document>) => {
+    change: (patch: FieldPatch) => {
       set((current) => ({ ...current, ...patch }));
     },
   };
@@ -83,8 +84,8 @@ const explanation = {
 };
 
 function heading(original: Document) {
-  if (isTask(original)) return taskTitle(original);
-  return 'stages' in original ? readableName(original.id) : original.id;
+  if ('stages' in original) return readableName(original.id);
+  return catalogTitle(original) ?? original.id;
 }
 
 type HeaderProps = { props: Props; draft: Draft; issue: string };
@@ -93,12 +94,15 @@ function Header({ props, draft, issue }: HeaderProps) {
   const { original, catalog, kind } = props;
   const hint = useId();
   const origin = original && originOf(catalog, kind, original.id);
+  const title = original && heading(original);
   return (
     <>
       <S.Bar data-kind={kind}>
         <S.Actions>
-          <h2 title={original?.id}>{original ? heading(original) : 'New ' + kind}</h2>
-          {original && isTask(original) && <S.Counts>{original.id}</S.Counts>}
+          <h2 title={original?.id}>{title ?? 'New ' + kind}</h2>
+          {original && kind !== 'workflow' && title !== original.id && (
+            <S.Counts>{original.id}</S.Counts>
+          )}
           {'stages' in draft.value && (
             <>
               {origin && <S.Origin title={explanation[origin]}>{originLabel[origin]}</S.Origin>}

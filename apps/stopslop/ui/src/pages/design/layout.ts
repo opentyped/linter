@@ -4,7 +4,7 @@ import { relationships } from '@/_components/design/relationships';
 import type { KnowledgeEntity } from '@/api/http';
 import { fontFamily } from '@/theme';
 
-import { arrange as place, membership } from './containers/layout';
+import { arrange as place, groupsFor } from './containers/layout';
 import type { View } from './model';
 
 type Point = { x: number; y: number };
@@ -25,7 +25,7 @@ function headline({ properties }: KnowledgeEntity) {
   return values.find((value) => typeof value === 'string') ?? '';
 }
 
-function network(view: View) {
+export function recordsFor(view: View) {
   const { graph, entity_ids: terms } = view;
   const schema = view.ontologies[graph.ontology];
   const types = Object.keys(schema?.types ?? {});
@@ -35,7 +35,8 @@ function network(view: View) {
     if ('assertion' in target) notes.add(target.assertion);
   }
   const stale = new Set(view.stale);
-  const groups = membership(view);
+  const edges = relationships(view);
+  const groups = groupsFor(view, edges);
   const entities = Object.entries(graph.entities).flatMap(([name, entity]) => {
     const id = terms[name];
     if (!id) return [];
@@ -53,7 +54,7 @@ function network(view: View) {
       },
     ];
   });
-  const links = relationships(view).map((edge) => ({
+  const links = edges.map((edge) => ({
     ...edge,
     note: notes.has(edge.id),
     stale: stale.has(edge.id),
@@ -61,7 +62,7 @@ function network(view: View) {
   return { entities, links };
 }
 
-type Records = ReturnType<typeof network>;
+export type Records = ReturnType<typeof recordsFor>;
 
 function card({ name, type, note, detail }: Records['entities'][number], compact: boolean) {
   const title = textWidth(name, 15, 650);
@@ -125,14 +126,14 @@ function arrange({ entities, links }: Records, direction: 'LR' | 'TB', compact: 
   };
 }
 
-export function layouts(view: View) {
-  const records = network(view);
+export function diagrams(records: Records) {
   const choices = (compact: boolean) =>
     [arrange(records, 'LR', compact), arrange(records, 'TB', compact)] as const;
   const full = choices(false);
   let compact: ReturnType<typeof choices> | undefined;
   return (width: number, height: number) => {
-    const fit = (layout: Network) => Math.min(width / layout.width, height / layout.height);
+    const fit = (layout: ReturnType<typeof arrange>) =>
+      Math.min(width / layout.width, height / layout.height);
     const best = ([across, down]: ReturnType<typeof choices>) =>
       fit(across) >= fit(down) ? across : down;
     const layout = best(full);
@@ -143,7 +144,7 @@ export function layouts(view: View) {
   };
 }
 
-export type Network = ReturnType<typeof arrange>;
+export type Diagram = ReturnType<typeof arrange>;
 
 // Keep the first and last segment on the perimeter, including self-references.
 export function route(points: Point[]) {

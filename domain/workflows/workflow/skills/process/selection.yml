@@ -1,11 +1,18 @@
+title: Compare a library with the code it would replace
+description: Test the same real inputs and failure cases before choosing a dependency or maintaining custom logic.
+tags: [packages]
 body: |
-  # Check for an existing library
+  # Which part can an existing library handle?
 
-  - Separate the operation from product policy. Python’s `csv.reader` handles quoted commas.
-    The importer decides which rows to keep.
-  - Check project code, the standard library and installed packages first. Search for maintained
-    alternatives even when the current code works. Verify support in a compatible version.
-  - Run the same normal, boundary and failure cases against each option. Reject any that break
-    a required guarantee. For example, a Git merge in a dirty worktree must preserve staged edits.
-  - Weigh code removed against adapter size, build time, switching costs and ongoing maintenance.
-    Record the evidence for replacing the code or the specific gap that justifies keeping it.
+  Separate the operation from product policy. Check existing project code,
+  the standard library and installed packages first. If a gap remains, compare
+  maintained alternatives compatible with the project.
+
+  **Example.** A CSV importer needs quoted commas, escaped quotes and errors
+  for malformed rows. Give the current parser and a candidate library the same
+  file. Check the parsed fields and the row reported on failure. Keep the decision
+  about which customers to import with the application.
+
+  Reject options that lose a required outcome. Compare the code removed with
+  the adapter, build time, migration effort and maintenance added. Record the
+  specific gap that justifies custom code or the evidence for using the library.

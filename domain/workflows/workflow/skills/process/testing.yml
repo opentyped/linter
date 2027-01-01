@@ -1,25 +1,26 @@
+title: Keep tests that prove a complete outcome
+description: Use integration tests for public behavior, compare refactors with a baseline and keep focused tests for failures that matter.
+tags: [testing, refactoring, database]
 body: |
-  # Keep tests that exercise a whole user outcome
+  # Which failure would this test catch?
 
-  Prefer one request through the real application over separate tests of each function it calls.
-  Extend an existing scenario first. Keep a new test only when it protects distinct behavior
-  across the entry point, use case, models, packages and actual storage or external boundary.
+  While the design changes, run temporary probes freely. Delete your own one-off
+  checks after use. Once the boundary settles, extend the smallest existing scenario
+  that reaches the real handler, worker or public package API.
 
-  1. Give each test an isolated connection, pool or temporary database. Reuse package helpers.
-     Use the production driver and schema. An in-memory SQLite database must stay on the
-     connection that owns it. For PostgreSQL, bind every request query to the test transaction
-     and roll it back even on failure. If handlers open other connections, commit independently
-     or run workers, give the test its own disposable database.
-  2. Seed just the required records through real model operations or queries. Exercise the
-     actual router, middleware, use case and driver. Invoke a third-party client against a
-     sandbox or a controlled service at the network boundary. Never touch live user data.
-  3. Assert the response **and** the effects. Check persisted rows, outbound requests, refusals
-     with no write and retries with no duplicate. Use a second connection when testing commit
-     visibility. Verify cleanup. A second test must never depend on the first.
+  **Example.** Seed two accounts in an isolated database. Give the handler the same
+  connection. Transfer 30, check the response and both balances. Fail the second
+  write and inspect both balances before teardown can hide a partial change.
+  Finally roll back the fixture. If work commits independently or uses other
+  connections, use a disposable database and verify the result from a new connection.
 
-  Two identical invoice requests should return the same ID, create one row and send one charge.
-  A status-only assertion misses a double debit.
+  **Refactoring.** Capture a normal input, a boundary and a failure before editing.
+  Replay identical inputs after each change. Compare outputs, errors, database writes
+  and outgoing calls. An unchanged response with a second charge is a regression.
+  Explain differences and keep unrelated fixes separate. Retire the old path after
+  verification. If both versions must coexist, set a rollback plan and an end date.
 
-  For diagnosis, run a focused check in a disposable workspace. Remove it after verification.
-  **Keep a unit test only with explicit user agreement.** Preserve existing tests unless their
-  removal is in scope. State what real path was verified and which defects remain untested.
+  **Retention.** Keep independent scenarios that catch distinct failures worth their
+  CI and maintenance cost. Prefer a complete input file for a parser. A focused test
+  can earn its place for complex branches such as an escaped quote at end of input.
+  Preserve existing tests unless their removal is in scope.

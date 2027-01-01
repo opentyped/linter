@@ -1,18 +1,26 @@
 title: Rank risks by impact
 description: Rank reachable failures by the damage they can cause.
 when: A review covers failures, shared state, resource use or outside inputs.
-skills: [behavior/lifecycle, structure/auditability, structure/transactions, behavior/reliability, behavior/errors, process/review]
+skills:
+  - behavior/availability
+  - behavior/capacity
+  - behavior/reliability
+  - storage/locking
+  - storage/jobs
+  - purpose/reliability
 instructions: |-
-  1. Trace invalid inputs, interruptions and overlapping calls through high-impact operations. Look
-     for partial writes, hidden failures and silent defaults. For a repeated guard, name the
-     event that invalidated the earlier check. Trace recovery back to the caller’s contract.
-  2. Find the shortest trigger for each failure. Follow the effect to callers and identify the
-     assertion that would catch it or the gap that lets it escape.
-  3. Check acquisition and release on every exit, including cancellation. Find bounds on queues,
-     caches, file reads and nested scans. Trace outside input into paths, commands, queries and
-     rendered pages.
-  4. Separate demonstrated defects from unverified risks. Explain omissions and propose the smallest
-     repair and a regression check. Leave code unchanged.
+  1. Start with one action people depend on. State what counts as success, where
+     it is observed and any agreed time limit. Trace invalid input, cancellation,
+     a lost reply and competing calls where relevant. Check the caller's recovery.
+  2. For shared writes identify the contested resource. Trace a failed second write,
+     release of the connection and the next writer. If work is queued, compare the
+     saved change and its job after an interruption. Check for duplicate effects.
+  3. For external calls, follow one slow request by trace ID. Check timeouts, worker
+     limits, queue growth and what an unrelated caller can still do. Check bounds on
+     reads, caches and nested scans. Trace outside input to its eventual use.
+  4. Find the shortest trigger and the assertion that would catch each failure.
+     Rank by observed harm and exposure. Separate proven failures from untested risks.
+     Name the smallest repair and verification. Leave code unchanged.
 done: |-
   - **Deliverable** Rank risks by reachable damage, starting with the worst failure and its detection gap. Give preconditions, effects, confidence and a repair for each.
   - **Check** Support each verdict with a trace or a named evidence gap. Account for resource cleanup, limits and outside inputs on all reviewed paths.

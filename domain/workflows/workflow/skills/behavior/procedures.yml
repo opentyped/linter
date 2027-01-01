@@ -1,3 +1,6 @@
+title: Separate policy rules from workflow steps
+description: Use project documents to verify which rules apply and how each branch changes the outcome.
+tags: [knowledge-graph, domain]
 body: |
   # Distinguish a policy from a procedure
 

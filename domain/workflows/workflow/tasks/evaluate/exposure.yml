@@ -1,7 +1,7 @@
 title: Find hidden capabilities
 description: Find capabilities hidden among private functions.
 when: A review covers module boundaries or decomposition.
-skills: [structure/isolation, structure/interfaces, process/review, process/independence]
+skills: [representation/code, structure/isolation, structure/interfaces, behavior/errors]
 instructions: |-
   1. Count all functions in each module and the share inaccessible to package users. Rank modules by
      that share. Explain every private majority, including justified ones.
@@ -16,7 +16,7 @@ done: |-
 example: |-
   - **Input** `src/csv/import.ts` exposes only `importRows` among four functions. Preview also needs to read quoted fields.
   - **Action** Trace `"a,b"` and the unclosed field `"a,b` through the helpers. Compare their inputs and effects with what preview needs.
-  - **Result** Three of four functions are private. `readField` and `skipQuote` share bytes and position. A cursor’s `nextField()` can return `a,b` or `UnclosedQuote` for both callers. Only import needs `saveRow`.
+  - **Result** Three of four functions are private. `readField` and `skipQuote` share bytes and position. For both callers, the cursor’s `nextField()` returns `a,b` or reports `InvalidArgument` with reason `unclosed_quote`. Only import needs `saveRow`.
 outputs:
   capabilities:
     type: data

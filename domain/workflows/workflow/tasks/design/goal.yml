@@ -1,7 +1,7 @@
-title: Draft the business goal
-description: Draft the business Goal the owner will approve.
+title: Draft the project Goal in the owner’s words
+description: Show who can do what, which outcomes matter now and where the agreed scope ends.
 when: Setup or a scope review needs an initial or revised product decision.
-skills: [purpose/goal, representation/requirements, representation/bearing, purpose/value, process/asking, representation/documentation, structure/services]
+skills: [purpose/goal, representation/requirements, purpose/value, representation/overview]
 instructions: |-
   Use the owner-confirmed interview to resolve stale or missing guidance. Keep undecided economics open and name a test that would change the decision.
   Read the Goal template, prior decisions and interview answers. Draft one page in the
@@ -10,6 +10,11 @@ instructions: |-
   long-term ambition. Describe the business case, minimum outcomes today, exclusions,
   economics, growth and vision. Mark untested ideas as hypotheses. State the smallest
   delivery approach and what must happen before investing more.
+
+  Sketch the core relationships in plain language, such as “a clerk reserves a seat
+  for one show.” Check that an agent could reconstruct the high-level graph from the
+  Goal alone. Refine the wording with the owner. Leave graph creation to the knowledge
+  workflow.
 
   Give each requirement a distinct document ID other than `goal`. Reuse the current ID
   for an existing use case. Put every proposed use case in `drafts.cases` once.

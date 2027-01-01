@@ -2,18 +2,11 @@ title: Check agreed boundaries
 description: "Verify the finished feature against the agreed boundaries and current requirements."
 when: "After behavior checks and before reporting a feature, fix or refactor complete."
 skills:
-  - structure/simplicity
-  - behavior/lifecycle
-  - structure/auditability
-  - structure/services
-  - structure/domains
-  - structure/flow
-  - structure/isolation
-  - structure/removal
   - structure/extension
-  - process/independence
-  - process/review
-  - process/testing
+  - structure/isolation
+  - structure/auditability
+  - structure/simplicity
+  - structure/flow
 instructions: |-
   1. Compare the latest acceptance cases with the original brief. A changed requirement
      blocks completion. Preserve the current design and evidence. Restart from the revised

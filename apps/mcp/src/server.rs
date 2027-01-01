@@ -18,18 +18,19 @@ use toolbox::Toolbox;
 /// Who answers agents.
 pub(crate) struct Server {
     toolbox: Arc<Toolbox>,
-    ui: Arc<ui::Sessions>,
+    ui: Option<Arc<ui::Sessions>>,
     instructions: String,
     anywhere: Option<Arc<Preload>>,
 }
 
 impl Server {
     pub(crate) fn new(toolbox: Toolbox, directory: Option<&Path>) -> Self {
+        let assignment = toolbox.assignment();
         Self {
-            instructions: Preload::instructions(directory, toolbox.assignment()),
+            instructions: Preload::instructions(directory, assignment),
+            ui: assignment.is_none().then(Arc::default),
             anywhere: directory.is_none().then(Arc::default),
             toolbox: Arc::new(toolbox),
-            ui: Arc::default(),
         }
     }
 }
@@ -51,7 +52,7 @@ impl ServerHandler for Server {
         _: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        let ui = self.toolbox.assignment().is_none().then(|| self.toolbox.scoped(ui::tool()));
+        let ui = self.ui.as_ref().map(|_| self.toolbox.scoped(ui::tool()));
         let all = self.toolbox.tools().into_iter().chain(ui);
         let all = all.map(|one| Tool::new(one.name, one.description, Arc::new(one.takes)));
         Ok(ListToolsResult::with_all_items(all.collect()))
@@ -65,7 +66,7 @@ impl ServerHandler for Server {
         let toolbox = Arc::clone(&self.toolbox);
         let CallToolRequestParams { name, arguments, .. } = request;
         // It reads a whole codebase: others are answered meanwhile.
-        let ui = Arc::clone(&self.ui);
+        let ui = self.ui.clone();
         let anywhere = self.anywhere.clone();
         let answer = spawn_blocking(move || {
             let arguments = arguments.unwrap_or_default();
@@ -78,10 +79,9 @@ impl ServerHandler for Server {
                 })
                 .and_then(|d| d.as_str())
                 .map(PathBuf::from);
-            let result = if name == ui::START && toolbox.assignment().is_none() {
-                ui.start(&toolbox, arguments)
-            } else {
-                toolbox.call(&name, arguments)
+            let result = match ui {
+                Some(sessions) if name == ui::START => sessions.start(&toolbox, arguments),
+                _ => toolbox.call(&name, arguments),
             };
             result.map(|text| {
                 let mut content = vec![ContentBlock::text(text)];

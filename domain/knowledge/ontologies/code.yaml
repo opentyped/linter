@@ -8,6 +8,15 @@ construction: |-
   Cite a project document for each claim. Link manifests, handlers, contracts and storage to source. Keep file lists and call trees in the code index. Choose a few sourced claims for the overview.
   Remove a surface in thought. Which callers lose access and which still reach the operation? Then remove a provider. Check the selection rule before claiming that a replacement will take over. Mark missing evidence as a question.
 
+display:
+  title: Packages
+  card: Package
+  open_full_graph: true
+  group_by: {type: Domain, verb: include}
+  rows: {verb: implement, type: Operation, detail: result}
+  links:
+    depend on: {label: Dependency}
+
 types:
   Domain:
     description: A responsibility that can change independently. Name the decision its maintainers own.

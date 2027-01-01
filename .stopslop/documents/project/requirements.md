@@ -1,6 +1,11 @@
 ---
 template: requirements
 directory: '.'
+dependencies:
+  files:
+  - domain/knowledge/crates/ontology/src/flow.rs
+reviewed:
+  domain/knowledge/crates/ontology/src/flow.rs: 298c13593d87b652
 ---
 # What a maintainer can rely on
 
@@ -11,7 +16,7 @@ A project owner sets a Goal and describes an outcome. A developer brings a reque
 ## What it gives back
 
 - **Intent.** A requirement serves a promise in the Goal. The owner can distinguish a present commitment from a future possibility. See `project/brief` and `project/proposal`.
-- **Design.** A relationship cites a document or carries a proposal. A flow reuses relationships. A code reference identifies a file or declaration. See `knowledge/review`, `knowledge/trace` and `knowledge/scenarios`.
+- **Design.** A relationship cites a document or remains a proposal. Each flow step names a graph and an entity. Code links point to files or declarations. See `knowledge/review`, `knowledge/trace` and `knowledge/scenarios`.
 - **Impact.** A developer traces a declaration to callers and affected tests. The code index separates resolved references from possible mentions. See `navigation/impact` and `navigation/refresh`.
 - **Boundaries.** A rule checks a constraint. A finding identifies a problem and its location. The project owner can check an architecture change against approved policy. See `checks/boundary`.
 - **Review.** An annotation records source feedback. A document records a decision. A reviewer can tell which evidence changed. See `annotations/review` and `docs/review`.

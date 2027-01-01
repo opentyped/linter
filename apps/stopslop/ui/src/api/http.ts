@@ -22,6 +22,12 @@ export type EntityType = Schema['EntityType'];
 
 export type OntologyRelation = Schema['OntologyRelation'];
 
+export type OntologyDisplay = Schema['OntologyDisplay'];
+
+export type OntologyRows = Schema['OntologyRows'];
+
+export type OntologyLink = Schema['OntologyLink'];
+
 export type KnowledgeTarget = Schema['KnowledgeTarget'];
 
 export type KnowledgeEdit = Schema['KnowledgeEdit'];

@@ -1,12 +1,20 @@
 title: Decide which code to share
 description: Group candidate operations by domain and concept, then choose a shared owner or defer.
 when: A package review, design or refactor identifies portable operations.
-skills: [representation/examples, structure/simplicity, structure/packages, structure/architecture, structure/modules, process/selection, process/refactoring]
+skills:
+  - structure/packages
+  - process/selection
+  - structure/isolation
+  - structure/modules
+  - representation/examples
 instructions: |-
   1. In a full package review verify one current note per candidate before grouping. Block on missing evidence. Plans and other workflows may use verified ranges or proposed calls. Group across source packages by destination domain, then concept. Split incompatible contracts within a concept.
      For package reviews copy the ledger group into `concept`, for example `std/io`. Cite each candidate once in `evidence`, including deferrals. In a full review use decimal note IDs as strings. In a plan use exact ledger spans including any labels. Return no groups only when the ledger has no candidates.
   2. Count distinct callers and independent needs. Compare success, failures, limits and side effects on the same examples. Try the standard library, existing packages and mature libraries first.
-  3. Choose reuse, extend, extract or defer. A new package needs independent demand or a cohesive family with a stable contract. Weigh imports, maintenance and migration against duplication removed. Defer a lone speculative helper.
+  3. Choose reuse, extend, extract or defer. Try a call from a second product and
+     sketch a natural companion operation. Explain which inputs and errors both
+     products understand. Weigh migration and maintenance against duplication removed.
+     Defer a helper that only makes sense in its original caller.
   4. For each active proposal, sketch the smallest public call, destination path, exclusions and allowed dependency direction. Order caller moves, duplicate removal and behavior checks for a separate refactor. Change no code.
 done: |-
   - **Deliverable** Rank one row per group with evidence, consumers, decision, cost and next step. Include the destination and example for each move or reuse, and any exclusions.

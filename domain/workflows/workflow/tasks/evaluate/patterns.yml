@@ -1,7 +1,7 @@
 title: Assess design patterns
 description: Decide whether a design pattern simplifies repeated work.
 when: A review covers repeated setup, branching, combinations or coordination.
-skills: [structure/patterns, structure/simplicity, structure/extension, process/review, structure/concepts]
+skills: [structure/patterns, structure/simplicity, structure/extension, structure/interfaces]
 instructions: |-
   1. Trace repeated construction, switches, duplicate sequences and tangled interactions to their
      callers and recent changes. Name the recurring problem and the domain concept involved.

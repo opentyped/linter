@@ -1,37 +1,22 @@
+title: Design from requirements without seeing the implementation
+description: Restrict the brief to user outcomes and constraints so current code and competing proposals cannot bias a design.
+tags: [architecture, requirements]
 body: |
-  # Blind design from requirements
+  # What may a designer see?
 
-  Design the package as if nothing had been written. A fresh designer gets only the
-  required outcomes, examples of behavior, binding constraints and design principles.
-  Withhold code, paths, history, tools and suggested solutions.
+  Prepare a short brief for one concrete package. State who uses it, what they
+  can do, observable outcomes, limits and failure cases. Include only binding
+  constraints and the general principles needed to reason about them.
 
-  The result is a **concept model someone could implement**, usually two or three pages.
+  Keep source, current names and paths, saved graphs, flow definitions, findings,
+  implementation advice and competing plans outside the brief. Use fresh contexts.
+  Have the coordinator resolve missing requirements without revealing a solution.
 
-  1. **Domains.** Group outcomes that change for the same reason. Justify each boundary
-     with the decisions it owns. Give a narrower and wider alternative. The coordinator
-     confirms the split with the user before the separate primary model.
-  2. **Concepts.** Use names people in the field recognize. Identify primitive values,
-     entities with identity, collections, keyed maps or indexes, relations and the few
-     processes best expressed as verbs. For each, answer six questions.
+  **Example.** Give the designer “A group gets all requested seats or none. If A8
+  is taken, A7 must remain free.” Withhold the current database layout, a proposed
+  reservation class and the patch that exposed the bug.
 
-     - What is it? A cart is a shopper's unsubmitted order.
-     - Which decision belongs to it? Whether another unit fits.
-     - What does it hold? A quantity per product.
-     - What can a caller ask? `cart.add(product, units)`.
-     - What does it depend on? Product identity and quantity limits.
-     - Why does it exist? A shopper must be able to revise quantities before checkout.
-
-  3. **Composition.** Build a tree from primitive values up to the whole. Show membership,
-     shared parts and lookup keys. Remove objects invented to carry inputs between steps.
-  4. **Dependencies.** Separately order concepts and modules from simplest to most dependent.
-     Assign general operations to std, reusable field rules to external and product decisions
-     to domain. Break every cycle. Merge inseparable owners or name the missing shared concept.
-  5. **Flows.** Branch from the entry point. Trace each use case in short, language-neutral
-     pseudocode. Ask the object that owns each decision. Give distinct answers for absence,
-     uncertainty with a reason, ambiguity or external resolution when callers act differently.
-     Explain why loops end and why repeated refinement reaches a fixed point.
-  6. **Variants.** State the common rule once. Choose a kind once. Show where a new kind
-     fits and what leaves with it. Existing kinds must work unchanged.
-
-  Resolve every ambiguity or identify the user decision blocking it. Cut anything without
-  a requirement. Freeze proposed paths, signatures and allowed imports before comparison.
+  **Check.** Each statement should describe required behavior or a genuine constraint.
+  If a designer saw an implementation or another proposal, start again in a clean
+  context. A changed requirement needs a fresh brief. A failed check under unchanged
+  requirements calls for correcting the design and repeating the check.

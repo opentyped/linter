@@ -1,17 +1,19 @@
+title: Verify a finding through a real caller
+description: Trace a suspected defect to its trigger, check competing explanations and distinguish reproduced failures from untested risks.
+tags: [review, testing]
 body: |
-  # Evidence for a review finding
+  # What would disprove this finding?
 
-  - Start from the user-visible result. Find the relevant declaration, inspect its callers,
-    dependencies and tests. Follow all pages. Confirm possible matches at the use site.
-  - Check freshness and coverage before claiming a use is absent. Count examined, skipped
-    and uncertain items separately.
-  - Record the path, trigger, consequence and smallest fix. Distinguish reproduced failures
-    from risks. Merge findings only when both cause and remedy match.
+  Start with a user-visible consequence. Find the entry point, follow callers,
+  dependencies and checks, then identify the last place the bad result could still
+  be prevented. Check index freshness, page through all results and resolve possible
+  matches at their use sites before claiming there are no callers.
 
-  For an unfamiliar folder, describe its work as a request a caller could make. Search for
-  that responsibility and a failure it could cause. Use the closest skill to choose a
-  criterion and a review task to test it. A match suggests a question. Only a source trace,
-  reproducible failure or binding rule can establish a problem.
+  **Example.** An importer skips a route’s refund limit. Try a refund above the
+  remaining balance with disposable records. A database constraint may reject it.
+  If the balance stays intact but the importer reports success, the finding is a
+  false success. Claim lost funds only if the stored balance actually changed.
 
-  If an importer skips a route's balance check, try a refund above the remaining balance.
-  A database constraint may protect the money. Check what the importer reports too.
+  Record the path, input, expected and actual effects, evidence and smallest fix.
+  Label an untested consequence as a risk. List skipped or uncertain paths.
+  Combine findings only when the cause and remedy match.

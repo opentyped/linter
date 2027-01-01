@@ -21,10 +21,13 @@ if (
 
 const types = astToString(await openapiTS(contract));
 const table = JSON.stringify(statuses, null, 2);
+const domains = contract.components.schemas.Skill.properties.tags.items.enum;
+if (!domains?.length) throw new Error('Regenerate openapi.json with the skill domains');
 await publish(
   'src/api/generated.ts',
   `${COMMENT_HEADER}${types}
 export const errorStatuses = ${table} as const satisfies Record<components["schemas"]["Kind"], number>;
+export const skillDomains = ${JSON.stringify(domains, null, 2)} as const satisfies NonNullable<components["schemas"]["Skill"]["tags"]>;
 `,
 );
 

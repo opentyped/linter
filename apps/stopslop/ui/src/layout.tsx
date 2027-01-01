@@ -275,10 +275,11 @@ export function Layout({ children, ...props }: LayoutProps) {
   );
 
   function follow(event: MouseEvent) {
-    const link = clickedLink(event);
-    if (!link || link.hash.startsWith('#//')) return;
+    // SVG links store the destination in href without exposing HTMLAnchorElement.hash.
+    const hash = clickedLink(event)?.getAttribute('href');
+    if (!hash || hash.startsWith('#//')) return;
     event.preventDefault();
-    if (link.hash !== window.location.hash) void navigate(link.hash.slice(1));
+    if (hash !== window.location.hash) void navigate(hash.slice(1));
   }
 
   return (

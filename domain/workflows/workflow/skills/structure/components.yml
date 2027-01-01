@@ -1,14 +1,19 @@
+title: Keep UI code with the pages that use it
+description: Place components, hooks, libraries and state at the narrowest scope shared by their callers.
+tags: [ui, architecture]
 body: |
-  # Who owns a UI component?
+  # What disappears if this route is removed?
 
-  Classify a control by what it must know to work.
+  Follow the framework’s routing conventions. Place each control, hook, library
+  or store with its consumers. Move it up only to the nearest shared owner.
+  Use `_components`, `_hooks`, `_lib` and `_store` for those roles where supported.
 
-  - **Generic.** A button or dialog needs labels, state and events. Use the existing library.
-    Removing orders leaves the control unchanged.
-  - **Shared within a domain.** An order picker understands order IDs, labels and availability.
-    Give callers a selection and a change event. Keep lookup, validation and empty states together.
-  - **Page only.** A refund form owns the refund decision and assembles existing controls.
-    Keep it beside the refund page. The domain decides whether the order is refundable.
+  - **Application.** Build a shared button on the existing component library.
+    Keep sidebar visibility in the shared layout store.
+  - **Domain.** Put sign-in and registration under `app/(auth)/`. Put their shared
+    controls in `app/(auth)/_components/` and authentication state in its `_store/`.
+  - **Page.** Keep a control used by sign-in alone next to the sign-in page.
 
-  Sketch two callers and the same interaction before sharing a control. Remove one feature on paper.
-  Its labels, bindings, routes and styles must leave with it. Other callers must still work.
+  For a concrete caller, trace where data loads, who stores it and what renders
+  the result. Remove the auth group on paper. Its routes and private state should
+  disappear together. Shared controls and unrelated pages must work unchanged.

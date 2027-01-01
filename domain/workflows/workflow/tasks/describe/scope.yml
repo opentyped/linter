@@ -1,7 +1,7 @@
 title: Define the scope of work
 description: Identify affected files, callers and exclusions.
 when: Setup, review or development needs a clear boundary for the work.
-skills: [structure/responsibility, process/conventions, process/scope, process/review, process/compliance]
+skills: [process/scope, structure/extension, process/compliance]
 instructions: |-
   1. Confirm the contract review is complete. For review notes, match the saved path, scope and revision against the current target. If moved or stale, locate the current owner. Block on ambiguity.
   2. Start with the request. Check repository history, ignore rules and build metadata before reading source. Name the responsibility in scope and one neighboring responsibility to preserve.

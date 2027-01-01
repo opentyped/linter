@@ -1,19 +1,21 @@
+title: Establish prerequisites once
+description: Put setup and validation at the step that guarantees them. Check again only when a real event can invalidate the result.
+tags: [general]
 body: |
   # What can the next step assume?
 
-  Give each guarantee one owner. Name the step that establishes it, who relies on it
-  and what can invalidate it.
+  Walk through the requested behavior from start to finish. For each prerequisite,
+  name the step that establishes it and what later steps can rely on. Pass the
+  ready resource or checked value forward.
 
-  - Validate outside input where it enters. Pass the validated value or ready resource
-    to consumers. Keep setup, upgrades and repair out of ordinary calls.
-  - Before adding a check, name a reachable event that breaks the guarantee. If it can
-    happen, handle it where the failure occurs. Report the missing prerequisite.
-    Recover automatically only when the caller expects that effect.
-  - Test a normal call and a broken prerequisite. Check for unexpected writes, downloads
-    and retries in both.
+  Before adding a guard, identify what can change between the two steps and what
+  the caller should do about it. Omit speculative checks, repair paths and extra
+  features. Let real failures reach the caller.
 
-  **Installation.** The installer verifies and places the binaries. Launch runs the installed
-  command. If the binary disappears, startup fails. Only an explicit install downloads it.
+  **Installation.** The installer verifies and places the executable. Launch runs
+  it directly. If it has disappeared, report the failure. Launching must never
+  download or reinstall anything.
 
-  **Orders.** A validated quantity stays positive. Stock can change between requests.
-  Reserve it atomically at checkout. Rechecking the quantity in every layer adds nothing.
+  **Orders.** Once parsed, a positive quantity stays positive. Stock can change
+  after the form loads. Reserve stock atomically at checkout. Try two simultaneous
+  orders for the last item. Only one should succeed.

@@ -1,10 +1,13 @@
 title: Map code to user outcomes
 description: Map each domain, package and file to a promised outcome.
 when: Problem discovery, a scope review or extraction needs coverage beyond recent changes.
-skills: [process/scope, process/review, purpose/requirements, structure/flow]
+skills: [process/scope, structure/packages, structure/flow, purpose/value]
 instructions: |-
   1. After blind design, fix a snapshot. From the project root list every domain, package and path. Include apps, tests, configuration, tooling and assets. Record generated or third-party origins and any exclusions.
-  2. Read each owned file's outline. Follow callers and dependencies to a Goal outcome, integrity guarantee or operational need. Check the source when an outline is missing or incomplete.
+  2. Read each owned file's outline. Follow callers and dependencies to a Goal outcome,
+     integrity guarantee or operational need. Check the source when an outline is missing
+     or incomplete. Search by each package's responsibility and topic tag before judging
+     what belongs there. A missing local caller alone cannot prove a public API is dead.
   3. Map each directory, including root, to its direct files, children and physical packages. Give each folder and package one sentence naming the concept, its callers, the decision it owns and the outcome served. Mark empty, mixed or unexplained owners explicitly.
   4. For extraction, list all public and private signatures with qualified names and ranges per package. Include helpers, methods, constructors, callbacks, interfaces and overloads. Count each overload declaration and implementation once at its defining range. Identify anonymous callbacks by parent and range. Treat re-exports as references.
      In a package review always submit `counts`. Use one row per package, keyed by its owner path. Include root files under `.` when needed. List each file in that owner's paths.

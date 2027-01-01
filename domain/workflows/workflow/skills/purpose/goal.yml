@@ -1,15 +1,24 @@
-preload: true
+title: Define the project goal with its owner
+description: Use one real situation to agree on the domain, immediate outcome, limits and first relationships for the knowledge graph.
+tags: [requirements, knowledge-graph]
 body: |
-  # Project Goal interview — what are we building and why?
+  # What should someone be able to do?
 
-  Reuse known answers. Ask the owner one question at a time.
+  Reuse known answers and ask the owner one question at a time. Start with their
+  work, even when the document template labels the first section “Business case”.
 
-  - **Business case** — Who struggled last time? What did it cost them?
-  - **Vision** — What should become possible for them?
-  - **Essential now** — What must work today? How can they tell?
-  - **Exclusions** — What can wait? What must never happen? Who decides?
-  - **Economics** — Who pays or saves effort?
-  - **Growth** — What breaks first? When should we invest?
+  1. Who is trying to do what? Walk me through the last time it happened.
+  2. What do you call the people and things involved? How are they connected?
+  3. Where does it go wrong today? What should become possible?
+  4. What must work first, what can wait and what is out of scope?
+  5. What would we observe if the project succeeded?
 
-  Tell the story back. Confirm promises, mark unknowns and give each requirement
-  its own What, How and Why.
+  Play back the example in the owner’s words. Clarify who benefits or pays, what
+  growth would change and the longer-term aim. Separate confirmed outcomes from
+  unknowns. Refine both questions and answers when new cases arise.
+
+  **Example.** A clerk reserves the last copy for a reader. A second clerk sees
+  it is held. Sketch `clerk → reserves → copy` and `copy → held for → reader`.
+  Check the outcome with the owner. Use the agreed terms to seed the first graph
+  when graph work is authorized. A new agent should understand the promise without
+  reading implementation details.

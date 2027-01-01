@@ -1,34 +1,36 @@
 import dagre from '@dagrejs/dagre';
 
+import { dense, gridLayout } from '../containers/grid';
 import { arrange as place } from '../containers/layout';
 import { route } from '../layout';
 import { tally, type View } from '../model';
-import { components, type Edge, foreignKey, type Table } from './model';
+import { type Card, cardsFor, type Display, type Edge } from './model';
 
-function card({ id, name, storage, columns, implicit, primary, foreign, joins }: Table) {
-  const declared = columns.filter((key) => !implicit.has(key));
-  const summary = [tally(declared.length, 'column'), storage].filter(Boolean).join(' · ');
-  const keys = new Set([...foreign, ...joins]);
-  const ordered = columns.filter((key) => keys.has(key));
-  const visible = new Set([...primary, ...ordered, ...keys]);
-  const rows = (visible.size ? [...visible] : declared.slice(0, 3)).map((key) => {
-    const pk = primary.has(key);
-    const fk = foreign.has(key);
-    const join = !pk && !fk && joins.has(key);
-    const title = [
-      key,
-      pk && 'Primary key',
-      fk && foreignKey,
-      join && 'Join',
-      implicit.has(key) && 'Implicit column',
-    ]
+function card(item: Card, display: Display) {
+  const { id, name, properties } = item;
+  const fields = [...item.rows.values()];
+  const declared = fields.filter((row) => !row.implicit);
+  const footer = display.footer && properties[display.footer];
+  const summary = [
+    display.rows && tally(declared.length, display.rows.type.toLowerCase()),
+    typeof footer === 'string' && footer.split('·')[0]?.trim(),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const keys = fields.filter((row) => row.primary);
+  const connected = fields.filter((row) => !row.primary && row.markers.size);
+  const visible = keys.length || connected.length ? [...keys, ...connected] : declared.slice(0, 3);
+  const rows = visible.map(({ key, primary, markers, implicit }) => {
+    const labels = [...markers].map(([label, dashed]) => ({ label, dashed }));
+    if (primary) labels.unshift({ label: 'PK', dashed: false });
+    const title = [key, primary && 'Primary key', ...markers.keys(), implicit && 'Implicit']
       .filter(Boolean)
       .join(' · ');
-    return { key, pk, fk, join, title };
+    return { key, primary, labels, title };
   });
-  const description = [summary, ...rows.map((row) => row.title)].join(', ');
+  const description = [summary, ...rows.map((row) => row.title)].filter(Boolean).join(', ');
   const longest = Math.max(
-    ...rows.map(({ key, pk, fk }) => key.length * 8.5 + (pk && fk ? 74 : 62)),
+    ...rows.map(({ key, labels }) => key.length * 8.5 + (labels.length > 1 ? 74 : 62)),
   );
   const width = Math.min(290, Math.max(136, name.length * 9 + 24, longest));
   const header = 12 + 20 * Math.ceil((name.length * 9) / (width - 24));
@@ -40,21 +42,21 @@ function card({ id, name, storage, columns, implicit, primary, foreign, joins }:
     rows,
     width,
     header,
-    height: header + 30 + rows.length * 22,
+    height: header + (summary ? 30 : 4) + rows.length * 22,
   };
 }
 
-function caption({ from, to, columns, target, cascade }: Edge, count: number) {
-  if (from !== to && count === 1) return cascade ? 'CASCADE' : '';
-  if (from === to && columns.length > 1) {
-    const pairs = columns.flatMap((column, i) => {
+function caption({ from, to, source, target, caption }: Edge, count: number) {
+  if (from !== to && count === 1) return caption;
+  if (from === to && source.length > 1) {
+    const pairs = source.flatMap((column, i) => {
       const other = target[i];
       return other && column !== other ? [column + ' → ' + other] : [];
     });
     const mapping = pairs.join(', ');
     if (mapping && mapping.length <= 18) return mapping;
   }
-  const label = columns.join(', ');
+  const label = source.join(', ') || caption;
   return label.length > 18 ? label.slice(0, 17) + '…' : label;
 }
 
@@ -72,9 +74,9 @@ function loop(
   return route([point(-span, rim), point(-span, bend), point(span, bend), point(span, rim)]);
 }
 
-function arrange(tables: Table[], rankdir: 'LR' | 'TB') {
+function arrange(items: Card[], display: Display, rankdir: 'LR' | 'TB') {
   const graph = new dagre.graphlib.Graph({ multigraph: true, compound: true });
-  const grouped = tables.some((table) => table.container);
+  const grouped = items.some((item) => item.container);
   graph.setGraph({
     rankdir,
     nodesep: 24,
@@ -83,9 +85,9 @@ function arrange(tables: Table[], rankdir: 'LR' | 'TB') {
     marginx: 16,
     marginy: grouped ? 30 : 16,
   });
-  const cards = tables.map(card);
+  const cards = items.map((item) => card(item, display));
   for (const { id, width, height } of cards) graph.setNode(id, { width, height });
-  const links = tables.flatMap(({ outgoing }) => {
+  const links = items.flatMap(({ outgoing }) => {
     const loops = outgoing.filter(({ from, to }) => from === to);
     return outgoing.map((edge) => {
       const { from, to, id } = edge;
@@ -96,23 +98,24 @@ function arrange(tables: Table[], rankdir: 'LR' | 'TB') {
       return { ...edge, text, width, fraction };
     });
   });
-  const frames = place(graph, tables);
+  const frames = place(graph, items);
   return {
     frames,
+    dense: false,
     width: Math.ceil(graph.graph().width ?? 0),
     height: Math.ceil(graph.graph().height ?? 0),
     cards: cards.map((card) => ({ ...card, box: graph.node(card.id) })),
-    links: links.map((edge) => {
+    links: links.map(({ fraction, ...edge }) => {
       const { points } = graph.edge(edge.from, edge.to, edge.id);
       const middle = Math.floor(points.length / 2);
       const center = points[middle];
       // Pin the curve to the label instead of rounding off a sharp turn there.
       if (edge.text && center) points.splice(middle, 0, center);
       const path =
-        center && edge.fraction
+        center && fraction
           ? loop(graph.node(edge.from), center, {
               across: rankdir === 'LR',
-              fraction: edge.fraction,
+              fraction,
             })
           : route(points);
       return { ...edge, path, center };
@@ -122,7 +125,7 @@ function arrange(tables: Table[], rankdir: 'LR' | 'TB') {
 
 export type Group = ReturnType<typeof arrange>;
 
-// Wrap whole components, keeping isolated tables out of the connected ranks.
+// Wrap whole components, keeping isolated cards out of the connected ranks.
 function pack(groups: Group[], limit: number, vertical: boolean) {
   let length = 0;
   let depth = 0;
@@ -142,12 +145,58 @@ function pack(groups: Group[], limit: number, vertical: boolean) {
   return { groups, vertical, width: vertical ? depth : length, height: vertical ? length : depth };
 }
 
-export function schemaLayout(view: View) {
-  const parts = components(view);
+// Containers stay together even without a direct link between their cards.
+function components(cards: Map<string, Card>) {
+  const graph = new dagre.graphlib.Graph<Card>();
+  const first = new Map<string, string>();
+  for (const item of cards.values()) graph.setNode(item.id, item);
+  for (const { id, container, outgoing } of cards.values()) {
+    if (container) {
+      const sibling = first.get(container);
+      if (sibling) graph.setEdge(sibling, id, {});
+      else first.set(container, id);
+    }
+    for (const { to } of outgoing) graph.setEdge(id, to, {});
+  }
+  return dagre.graphlib.alg
+    .components(graph)
+    .map((ids) => ids.map((id) => graph.node(id)).sort((a, b) => a.name.localeCompare(b.name)));
+}
+
+export function schemaLayout(view: View, display: Display) {
+  const cards = cardsFor(view, display);
+  const items = [...cards.values()];
+  const links = items.flatMap((item) => item.outgoing);
+  if (dense({ entities: items, links })) {
+    const entities = items.map((item) => {
+      const { rows, ...base } = card(item, display);
+      return { ...base, container: item.container, rows: rows.slice(0, 1), header: 32 };
+    });
+    const layout = gridLayout(
+      {
+        entities,
+        links: links.map((edge) => ({ ...edge, text: '', width: 0, center: undefined })),
+      },
+      display.rows ? 84 : 60,
+    );
+    return (width: number, height: number) => {
+      const plan = layout(width, height);
+      const group = {
+        dense: true,
+        width: plan.width,
+        height: plan.height,
+        frames: plan.frames,
+        cards: plan.nodes,
+        links: plan.edges,
+      };
+      return { groups: [group], width: plan.width, height: plan.height, vertical: false };
+    };
+  }
+  const parts = components(cards);
   const layouts = (['LR', 'TB'] as const).map((dir) => {
     const dimension = dir === 'TB' ? 'height' : 'width';
     const groups = parts
-      .map((part) => arrange(part, dir))
+      .map((part) => arrange(part, display, dir))
       .sort((a, b) => b[dimension] - a[dimension]);
     return { groups, dimension, vertical: dir === 'TB' } as const;
   });

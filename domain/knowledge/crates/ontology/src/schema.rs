@@ -25,6 +25,9 @@ pub struct Ontology {
     pub types: BTreeMap<String, EntityType>,
     /// Allowed subject type, verb and object type combinations.
     pub relations: Vec<Relation>,
+    /// Optional diagram built from the same entity types and relationships as the full graph.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display: Option<Display>,
 }
 
 /// Shared attributes of things of the same kind.
@@ -61,6 +64,86 @@ pub struct Relation {
     /// Additional typed fields required or permitted on this relationship.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub roles: BTreeMap<String, Property>,
+}
+
+/// Show all instances of one type as cards. The full graph stays available.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(as=OntologyDisplay)]
+pub struct Display {
+    /// Short diagram name, such as Schema or Packages.
+    pub title: String,
+    /// Entity type to draw once per instance.
+    pub card: String,
+    /// Start with every entity and relationship instead of this diagram.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open_full_graph: bool,
+    /// Text property to print at the foot of a card.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub footer: Option<String>,
+    /// Group cards by a single parent when no graph container is assigned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_by: Option<Group>,
+    /// Show the targets of one relationship inside each card.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows: Option<Rows>,
+    /// Relationships between cards, keyed by their declared verbs.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub links: BTreeMap<String, Link>,
+}
+
+/// The parent is the subject of an incoming relationship to the card.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(as=OntologyGroup)]
+pub struct Group {
+    /// Parent entity type.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Verb from the parent to the card.
+    pub verb: String,
+}
+
+/// Each row represents an entity or a name in a list on its card.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(as=OntologyRows)]
+pub struct Rows {
+    /// Target entity type.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Verb from card to row.
+    pub verb: String,
+    /// Text role selecting from a list on the card. Keeps list order, including unlinked names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Primary key list on the card, selecting from the same list as `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    /// Text property to show beside the row name in details.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    /// Boolean property on a row excluded from the count when true.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub implicit: Option<String>,
+}
+
+/// Presentation of one declared card-to-card relationship.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(as=OntologyLink)]
+pub struct Link {
+    /// Meaning of this line in the legend.
+    pub label: String,
+    /// Short marker on rows named by the source roles of this relationship.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub badge: Option<String>,
+    /// Text role to show on the line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption: Option<String>,
+    /// Use a dashed line.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dashed: bool,
 }
 
 impl EntityType {
@@ -157,7 +240,11 @@ impl Ontology {
         ensure!(!self.types.is_empty(), "define at least one entity type");
         ensure!(!self.relations.is_empty(), "define the allowed relationships");
         self.check_types()?;
-        self.check_relations()
+        self.check_relations()?;
+        if let Some(display) = &self.display {
+            display.validate(self).context("invalid ontology display")?;
+        }
+        Ok(())
     }
 
     fn check_types(&self) -> Result<()> {
@@ -186,5 +273,91 @@ impl Ontology {
 
     pub(crate) fn relation(&self, subject: &str, verb: &str, object: &str) -> Option<&Relation> {
         self.relations.iter().find(|r| r.from == subject && r.verb == verb && r.to == object)
+    }
+}
+
+fn field<'a>(
+    fields: &'a BTreeMap<String, Property>,
+    name: &str,
+    expected: PropertyKind,
+) -> Result<&'a Property> {
+    let property = fields.get(name).with_context(|| format!("unknown field {name}"))?;
+    ensure!(property.kind == expected, "{name} must be {expected:?}");
+    Ok(property)
+}
+
+impl Ontology {
+    fn signature(&self, from: &str, verb: &str, to: &str) -> Result<&Relation> {
+        self.relation(from, verb, to)
+            .with_context(|| format!("missing relationship {from} → {verb} → {to}"))
+    }
+}
+
+impl Display {
+    fn validate(&self, schema: &Ontology) -> Result<()> {
+        check_name(&self.title)?;
+        let card = schema
+            .types
+            .get(&self.card)
+            .with_context(|| format!("unknown card type {}", self.card))?;
+        if let Some(name) = &self.footer {
+            field(&card.properties, name, PropertyKind::Text)?;
+        }
+        if let Some(group) = &self.group_by {
+            schema.signature(&group.kind, &group.verb, &self.card)?;
+        }
+        if let Some(rows) = &self.rows {
+            rows.validate(schema, &self.card).context("invalid card rows")?;
+        }
+        for (verb, link) in &self.links {
+            link.validate(schema.signature(&self.card, verb, &self.card)?)?;
+        }
+        Ok(())
+    }
+}
+
+impl Link {
+    fn validate(&self, relation: &Relation) -> Result<()> {
+        check_name(&self.label)?;
+        if let Some(badge) = &self.badge {
+            check_name(badge)?;
+        }
+        if let Some(name) = &self.caption {
+            field(&relation.roles, name, PropertyKind::Text)?;
+        }
+        Ok(())
+    }
+}
+
+impl Rows {
+    fn validate(&self, schema: &Ontology, card: &str) -> Result<()> {
+        let relation = schema.signature(card, &self.verb, &self.kind)?;
+        let fields = &schema.types[&self.kind].properties;
+        if let Some(name) = &self.detail {
+            field(fields, name, PropertyKind::Text)?;
+        }
+        if let Some(name) = &self.implicit {
+            field(fields, name, PropertyKind::Boolean)?;
+        }
+        if let Some(role) = &self.name {
+            let name = field(&relation.roles, role, PropertyKind::Text)?;
+            self.check_key(name, &schema.types[card])?;
+        } else {
+            ensure!(self.key.is_none(), "choose a row name before setting a key");
+        }
+        Ok(())
+    }
+
+    fn check_key(&self, name: &Property, card: &EntityType) -> Result<()> {
+        let list = name
+            .values_from
+            .as_deref()
+            .and_then(|s| s.strip_prefix("from."))
+            .context("row name must select from a list on the card")?;
+        if let Some(key) = &self.key {
+            let key = field(&card.properties, key, PropertyKind::List)?;
+            ensure!(key.values_from.as_deref() == Some(list), "key must select from {list}");
+        }
+        Ok(())
     }
 }

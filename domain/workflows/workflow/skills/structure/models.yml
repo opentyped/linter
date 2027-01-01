@@ -1,19 +1,24 @@
+title: Assign checks to models and collections
+description: Map one table or view per model, check a batch together and distinguish a missing row from an empty list.
+tags: [database, domain]
 body: |
-  # Model, collection, storage or use case?
+  # Who checks a batch of edits?
 
-  In `models/endpoint_route.rs` the model, its collection and their queries live together.
+  An administrator renames team members.
 
-  - **One route.** `Route.validate()` checks a nonempty method, at least one endpoint and
-    distinct endpoint IDs. It needs no connection.
-  - **Several routes.** `Routes.validate()` checks each route and rejects a repeated method.
-    `routes.within(endpoints)` checks membership against a supplied set. Keep a plain list
-    when iteration suffices.
-  - **Storage.** `endpoint_route::db::update(conn, ids, routes)` replaces the affected
-    rows in a batch. Keep queries, row conversions and database-generated IDs here.
-    Expose a serialized model directly only when the shape is safe for that caller.
-  - **Use case.** The handler validates `Routes`. `networks::replace_routes` loads the
-    organization's endpoints for this network, checks membership and replaces the routes
-    in one transaction. Reload the live transport after commit.
+  - **Model.** Map each storage model to one table or view. A `User` represents
+    one row and rejects a blank name.
+  - **Collection.** `Users` holds user rows and rejects duplicate IDs. Neither
+    check needs a database.
+  - **Storage.** Keep queries beside the model, one operation per function.
+    In `users.db`, `get` returns one user or `NotFound`. `find` returns a
+    collection, empty for no matches. Both report query failures. Use `create`
+    for one row, `createMany` for batches, plus `update` and `delete`.
+  - **Use case.** Check membership and update names in one transaction.
+    Roll back if any ID falls outside the team.
 
-  Test duplicate IDs on one route, duplicate methods across two routes and a foreign
-  endpoint separately. The first two need no database. The third must leave stored routes unchanged.
+  For a reusable join, map the `user_with_tokens` view to `UserWithTokens`,
+  one row per user with a JSON array of token metadata. Materialize only if callers
+  tolerate stale results and faster reads justify refresh costs.
+
+  **Check.** Include another team’s user. All names must stay unchanged.

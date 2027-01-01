@@ -3,16 +3,20 @@ description: "Predict the result and final state of each operation."
 when: "An operation may fail, change state or run more than once."
 skills:
   - behavior/lifecycle
-  - behavior/reliability
+  - behavior/transitions
   - behavior/errors
-  - behavior/procedures
-  - structure/isolation
+  - behavior/retry
   - structure/transactions
+  - behavior/procedures
+  - storage/locking
 instructions: |-
   Identify the owner of each precondition and when it stops holding.
-  Trace each acceptance case from initial state through the proposed calls. Show the first
-  refusal, any effects that already happened and the result a caller receives.
-  Where retries or concurrent calls are allowed, trace one overlap and one lost response.
+  Trace each acceptance case through the proposed calls. For a state change, name
+  the initial state, actor, action, required revision and final state. Show the first
+  refusal, effects already committed and the error class that reaches the caller.
+  For competing writes, identify the shared resource and trace two distinct requests
+  against it. Show which step prevents a conflicting write. Separately lose a reply
+  after commit and trace a retry with the same key. How does it recover the saved result?
   When the baseline cites a working graph, check its name and revision before following
   the links to affected rules. Check each flow's own revision and the nodes it visits.
   Compare predicted decisions with rule outcomes and simulated visits. Flag stale evidence
@@ -24,7 +28,7 @@ done: |-
 example: |-
   - **Input** `src/booking/reserve.rs` commits reservation R4 for evening seat A7 under key K9. The reply is lost.
   - **Action** Trace a retry with K9 and a second clerk claiming the same seat under K10. Compare the linked refusal rule with the second trace.
-  - **Result** Record the K9 retry returning R4 in `recovery`. K10 gets `Taken` as predicted. Both cases end with one evening reservation and A7 free for the matinee.
+  - **Result** Record the K9 retry returning R4 in `recovery`. K10 gets `AlreadyExists` with reason `seat_taken` as predicted. Both cases end with one evening reservation and A7 free for the matinee.
 outputs:
   traces:
     type: data

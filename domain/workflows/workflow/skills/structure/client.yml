@@ -1,0 +1,22 @@
+title: Choose a portable UI and generate its service client
+description: Decide how the UI ships, how it consumes typed operations and how long older clients must keep working.
+tags: [ui, api]
+body: |
+  # Can the client update with the service?
+
+  Prefer a web UI for portability unless the product requires native features.
+  For a new web app, a practical starting point is React, Vite and TypeScript
+  with a mature component library such as Material UI. Reuse an existing stack
+  that meets the needs. Reserve a hand-built UI for small prototypes.
+
+  Generate the service contract from the endpoint definitions and generate the
+  typed client from that contract. Keep configuration outside generated files.
+  Call a typed operation from the page or its data hook and render the result
+  with shared controls.
+
+  **Example.** A web UI and server released together can coordinate a rename.
+  An installed mobile client may still request the old field months later.
+  Agree which versions must work before retiring it.
+
+  Regenerate the client, type-check the consuming pages and try the same action
+  on the oldest supported client. Confirm both can still read the required data.

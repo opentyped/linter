@@ -1,27 +1,68 @@
-import { FormControlLabel, Switch, TextField } from '@mui/material';
+import { Autocomplete, FormControlLabel, Switch, TextField } from '@mui/material';
 import { useId } from 'react';
 
 import { Markdown } from '@/_components/markdown';
 
-import { type Catalog, type Document, isTask, type Kind, type Skill } from './model';
+import {
+  type Catalog,
+  type Document,
+  isTask,
+  type Kind,
+  type Skill,
+  skillDomains,
+  skillTags,
+} from './model';
 import { DefinitionName, SkillPicker } from './picker';
 import * as S from './styles';
 import { sectionText, taskSections } from './task';
 import { taskTitle } from './workflow';
 
+export type FieldPatch = Partial<Document> & { description?: string };
+
 type FieldsProps = {
   kind: Kind;
   value: Document;
   existing: boolean;
-  change: (patch: Partial<Document>) => void;
+  change: (patch: FieldPatch) => void;
   catalog: Catalog;
   resetVersion: number;
 };
 
 function SkillFields({ value, change }: { value: Skill; change: FieldsProps['change'] }) {
   const hint = useId();
+  const tags = skillTags(value);
   return (
     <>
+      <TextField
+        size="small"
+        label="Skill description"
+        placeholder="When should someone use this skill?"
+        multiline
+        maxRows={2}
+        value={value.description ?? ''}
+        onChange={(e) => {
+          const description = e.target.value;
+          change({ description: description.trim() ? description : undefined });
+        }}
+      />
+      <Autocomplete
+        size="small"
+        multiple
+        filterSelectedOptions
+        options={skillDomains}
+        value={tags}
+        noOptionsText="Choose an existing domain"
+        onChange={(_, next) => {
+          change({ tags: next.length ? next : undefined });
+        }}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            label="Skill tags"
+            placeholder={tags.length ? '' : 'Choose domains'}
+          />
+        )}
+      />
       <S.SkillPreload>
         <FormControlLabel
           label="Preload"
@@ -64,12 +105,12 @@ export function Fields({ kind, value, existing, change, catalog, resetVersion }:
           }}
         />
       )}
-      {isTask(value) && (
+      {!('stages' in value) && (
         <TextField
           size="small"
-          label="Task title"
+          label={isTask(value) ? 'Task title' : 'Skill title'}
           value={value.title ?? ''}
-          placeholder={taskTitle(value)}
+          placeholder={isTask(value) ? taskTitle(value) : undefined}
           onChange={(e) => {
             const title = e.target.value;
             change({ title: title.trim() ? title : undefined });
@@ -77,7 +118,7 @@ export function Fields({ kind, value, existing, change, catalog, resetVersion }:
         />
       )}
       {'body' in value ? (
-        <SkillFields value={value} change={change} />
+        <SkillFields key={resetVersion} value={value} change={change} />
       ) : (
         <TextField
           variant={existing && kind === 'workflow' ? 'standard' : 'outlined'}

@@ -1,10 +1,24 @@
+title: Make database ownership visible
+description: Identify who writes each table and what a database function or trigger changes.
+tags: [database, domain]
 body: |
-  # Who controls database writes
+  # Who can change a user?
 
-  - Open the transaction around all writes that must succeed together. Pass it into nested calls.
-    Verify nesting semantics by failing the outer transaction after the inner write.
-  - Keep persistence code beside its domain. Generate records from schemas and validate conversions.
-  - Name shared tables by domain and entity. Grant other domains read access through views.
-  - Before adding a queue service, check whether a PostgreSQL jobs table suffices.
-    Store jobs in rows and use `LISTEN/NOTIFY` to wake workers.
-  - Introduce a storage interface only for a second implementation or a required extension point.
+  Keep each table’s writes with its owning domain. When Identity and Orders
+  share a database, only Identity writes user records. Give Orders a read-only
+  view of the fields it needs.
+
+  Use `users` within one domain. Prefix shared database tables by domain.
+  Use separate schemas when domains need distinct permissions.
+
+  Let `orders_purchase.user_id` reference `identity_user.id` in one direction.
+  Keep that foreign key unless a database split or measured performance problem
+  warrants replacing it. Explain how the replacement prevents orphaned orders.
+
+  Prefer explicit writes and column defaults. When a small function simplifies
+  a call, name its domain, action and resource, as in `identity_create_user`.
+  Give each trigger one effect. Let `orders_notify_worker_trigger` wake a worker.
+  Avoid chains of triggers.
+
+  **Check.** A missing user must block a test purchase. Identity must work without
+  Orders. Verify naming checks flag triggers missing the `_trigger` suffix.

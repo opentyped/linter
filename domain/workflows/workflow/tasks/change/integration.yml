@@ -2,31 +2,28 @@ title: Update affected callers
 description: Connect a changed contract to its callers and verify each path.
 when: A caller, adapter, entrypoint or data path must adopt a changed contract.
 skills:
-  - representation/examples
-  - structure/simplicity
-  - behavior/lifecycle
-  - structure/services
-  - structure/interfaces
-  - structure/api
-  - structure/middleware
   - process/compiler
   - structure/ports
-  - structure/architecture
-  - structure/extension
-  - process/configuration
-  - structure/transactions
-  - process/testing
+  - structure/api
+  - structure/middleware
+  - structure/client
+  - behavior/errors
+  - behavior/retry
 instructions: |-
-  1. Follow the transition plan in dependency order. Select concrete implementations at the agreed boundary and update each listed caller.
-  2. Keep consumer-specific policy with its caller. Trace the same input through every supported entrypoint, including older paths still in use.
-  3. Compare each observed result and side effect with the contract. Break one prerequisite and verify the consumer reports it without silently repeating setup. Report incompatible external callers as blockers.
+  1. Start at the contract owner. Regenerate affected schemas, models and clients in
+     dependency order. Build every consumer. Check which older clients remain supported.
+  2. Keep protocol conversion in adapters. Call the same use case from each handler,
+     worker or library caller. Pass a success and a refusal through each supported path.
+  3. Compare the result, public error class and lasting effects. Break a prerequisite
+     and verify the caller reports it without repeating setup. Treat an incompatible
+     external caller as a blocker.
 done: |-
   - **Deliverable** The selected implementations and a record of the contract, input and observed outcome for each affected caller.
   - **Check** Current and older supported paths meet their guarantees. Every incompatible external caller is identified and blocks completion.
 example: |-
-  - **Input** `domain/orders/api/grpc/orders.rs` adds order creation beside `lib.rs` and `api/http/routes/orders.rs`. The client timed out after order K9 was stored.
-  - **Action** Submit order K9 over gRPC and retry the same key over HTTP. Read the result through the existing direct API. Check the stored order count.
-  - **Result** Both submissions return order 42. Direct callers still read 42. Exactly one order exists. The new adapter shares the existing use case and retry rule.
+  - **Input** `domain/orders/api/grpc/orders.rs` commits order 42 for request key K9. The client times out before receiving the reply.
+  - **Action** Have the same caller retry the same input and key over HTTP. Repeat with changed input under K9. Read the order through the direct API.
+  - **Result** The HTTP retry recovers order 42. Reusing K9 with changed input fails. The direct call returns 42 and exactly one order exists.
 outputs:
   wiring:
     type: patch

@@ -1,11 +1,34 @@
 //! Validate and publish project definitions as whole YAML files.
-use crate::{Catalog, Definition, Origin, catalog::path};
+use crate::{Catalog, Definition, Origin, Task, builtin, catalog::path};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde_json::{Value, json};
 use std::path::Path;
 use store::resources::{self, Resource};
 const KINDS: [&str; 3] = ["skill", "task", "workflow"];
+
+// Resolve old references only when reading a project file. New submissions and
+// frozen runs keep their exact IDs. Skills load before tasks in KINDS.
+fn resolve_skills(catalog: &Catalog, task: &mut Task, except: Option<&str>) -> Result<()> {
+    for (old, current) in builtin::RENAMED_SKILLS {
+        let Some(index) = task.skills.iter().position(|id| id == old) else { continue };
+        // A project may define the old ID itself. A pending edit or deletion
+        // must still check its consumers against that exact ID.
+        if catalog.origin("skill", old).is_some() || except == Some(path("skill", old)?.as_str()) {
+            continue;
+        }
+        // Copied tasks can name both skills. Keep the first position and
+        // collapse only this pair so validation still catches other duplicates.
+        let first = if let Some(other) = task.skills.iter().position(|id| id == current) {
+            task.skills.remove(index.max(other));
+            index.min(other)
+        } else {
+            index
+        };
+        current.clone_into(&mut task.skills[first]);
+    }
+    Ok(())
+}
 
 /// The installed catalog and the files that override it in one checkout.
 pub struct Library<'a> {
@@ -33,8 +56,11 @@ impl Library<'_> {
                 }
                 let file = Resource::open(self.root, &path)?;
                 let yaml = file.current().context("catalog changed while reading")?;
-                let item = Definition::parse(kind, &id, yaml)
+                let mut item = Definition::parse(kind, &id, yaml)
                     .with_context(|| Error::invalid_argument(format!("invalid {path}")))?;
+                if let Definition::Task(task) = &mut item {
+                    resolve_skills(&catalog, task, except)?;
+                }
                 catalog.insert(item, Origin::Project);
             }
         }

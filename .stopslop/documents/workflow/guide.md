@@ -4,7 +4,11 @@ directory: '.'
 dependencies:
   files:
   - apps/stopslop/ui/src/_components/studio/editor.tsx
+  - apps/stopslop/ui/src/_components/studio/fields.tsx
+  - apps/stopslop/ui/src/_components/studio/library.tsx
+  - apps/stopslop/ui/src/_components/studio/picker.tsx
   - apps/stopslop/ui/src/_components/studio/runs.tsx
+  - apps/stopslop/ui/src/_components/studio/search.tsx
   - domain/workflows/crates/workflow/src/brief.rs
   - domain/workflows/crates/workflow/src/claim.rs
   - domain/workflows/crates/workflow/src/consolidation.rs
@@ -16,8 +20,12 @@ dependencies:
   directories:
   - domain/workflows/workflow/workflows
 reviewed:
-  apps/stopslop/ui/src/_components/studio/editor.tsx: 54a270c2c4137373
+  apps/stopslop/ui/src/_components/studio/editor.tsx: 09b7026ffad37e26
+  apps/stopslop/ui/src/_components/studio/fields.tsx: 3f4be1daf5235bf5
+  apps/stopslop/ui/src/_components/studio/library.tsx: 7a3923ddc0d946f0
+  apps/stopslop/ui/src/_components/studio/picker.tsx: f63c16246916bfcb
   apps/stopslop/ui/src/_components/studio/runs.tsx: db0faf2b6967808c
+  apps/stopslop/ui/src/_components/studio/search.tsx: c41c1caee715de65
   domain/workflows/crates/workflow/src/brief.rs: 8d4f669b6454a886
   domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
@@ -51,7 +59,7 @@ A workflow delivers one outcome. Each stage has a short title, a sentence descri
 
 Confirm setup first. Use `plan` for proposals or `refactor` in `review` mode for assessment. Authorized edits need a full run.
 
-Start `knowledge` with one question and the relevant Goal passages. Name the graph if you know it. Run `plan` to list gaps or `full` to edit and verify the design. Give two readers the same brief before showing them the existing models. Compare their predictions with an ordinary case and an exception. Choose the graph and its ontology before adding facts.
+Start `knowledge` with one question and the relevant Goal passages. Name the graph if you know it. Run `plan` to list gaps or `full` to edit and verify the design. Give two readers the same brief before showing them the existing models. Compare their predictions with an ordinary case and an exception. Choose the graph and its ontology before adding relationships.
 
 Connect the supported claims. Choose a short overview. Store each process independently. Point each step to a named entity in a graph. A flow can cross graphs and ontologies. Replay every scenario of each flow visiting the chosen graph. Ask a fresh reader to explain the result. Inspect the separate ontology, graph and flow files in the diff. Copying a graph leaves flow references alone. Save named revisions outside the workflow.
 
@@ -62,11 +70,15 @@ Finish “The caller gets ___.” Split independent deliverables. Keep evidence 
 1. **change** persists edits to code, policy, tests, documents or annotations.
 2. **design** proposes or selects a future state.
 3. **evaluate** judges against a criterion.
-4. **describe** establishes facts or obligations.
+4. **describe** establishes current behavior or obligations.
 
 Measuring latency describes. Judging the budget evaluates. Choosing a fix designs. Applying it changes.
 
 Give the task a short action title such as “Trace dependencies”. Keep the task ID stable. Specify when to act, the goal, steps, limits and skills. Omit tool names. Define each output’s purpose, type, checks and optionality. Give data a schema. Prefer a single value or a table with one decision per row. Keep a field only if someone uses it to act or verify the result. End with **Deliverable** and **Check** bullets. Give a worked example with **Input** (a relative path in backticks), **Action** and observable **Result**. For a table, show a realistic row below **Result** with a pipe at each edge. Hide the result and retry.
+
+Search for skills using the task’s decision and failure case. In the task editor, filter by tag, then search by intent. Read the matches. Attach the few lessons needed to judge the deliverable. For example, a lost reply needs retry guidance. Competing writes also need a locking decision. Use a project search for extra topics that only arise in some assignments.
+
+Preview the task in its workflow. In isolated groups, include every essential lesson by ID. Review project overrides of those lessons for clues that would give away the existing solution.
 
 ### Write a skill
 
@@ -79,11 +91,40 @@ Finish “I can decide ___.” Split independent decisions. Keep each principle,
 | representation | How to express meaning | Encode it as hex |
 | structure | Who owns the decision | Validate at upload |
 | behavior | What happens at runtime | Reject a mismatch |
+| storage | How stored changes stay consistent | Save the upload and its processing job together |
+
+Search by intent and domain before adding a lesson. Extend a close match if it teaches the same decision. Write a short title, say when to use the skill and show a concrete input, action and expected result. The example should stand on its own.
+
+#### Choose skill domains
+
+A skill’s ID tells you where it lives. Its tags tell you which problems it helps solve. Choose the most specific applicable domains in **Skill tags**. The list is fixed. Each domain must cover at least two skills, including after a project override.
+
+For example, saving an order and scheduling a job together belongs to `database` and `workers`. Put `SKIP LOCKED` in the example so a reader can search for it directly.
+
+| Domain | When to use it |
+| --- | --- |
+| `api` | Define the operations, inputs, outputs and errors a caller can rely on. |
+| `architecture` | Choose layers, ownership and permitted dependencies. |
+| `database` | Design tables, queries, migrations and transactions. |
+| `deployment` | Configure, release and run an application. |
+| `documentation` | Explain a decision or demonstrate a package to a new reader. |
+| `domain` | Model business concepts, rules and state changes. |
+| `general` | Apply a practice across the project, such as finding guidance or naming operations. |
+| `knowledge-graph` | Define an ontology, connect evidence or check a flow. |
+| `packages` | Choose dependencies and design reusable modules. |
+| `refactoring` | Change or remove code while preserving required behavior. |
+| `reliability` | Handle failures, competing writes, overload and recovery. |
+| `requirements` | Agree on goals, user outcomes and scope. |
+| `review` | Inspect a change and verify a finding. |
+| `testing` | Choose scenarios and check observable results. |
+| `transport` | Deliver a request, map a response or reuse a service across protocols. |
+| `ui` | Design screens, components and browser interactions. |
+| `workers` | Schedule jobs and handle retries and delivery. |
 
 ### Coordinate a run
 
 1. Read the Goal. Confirm obligations, exclusions and uncertainties. A removal note asks which behavior must survive.
-2. Use **Workflows** to preview tasks and save definitions. Saving never starts a run. Once the owner chooses a workflow, the agent starts it through MCP, freezing the request, definitions and Git-visible edits. Follow progress in **Runs**. Assign one agent per group. **Project files** gives writers isolated checkouts and readers a shared clean checkout. **Shared results** gives the request and previous handoffs without a checkout.
+2. Use **Workflows** to preview tasks and save definitions. Saving never starts a run. Once the owner chooses a workflow, the agent starts it through MCP, freezing the request, definitions and Git-visible edits. Follow progress in **Runs**. Assign one agent per group. **Project files** gives writers isolated checkouts and readers a shared clean checkout. **Shared results** gives the delegate approved inputs and prior handoffs without a checkout. Include any required context in those handoffs.
 3. Use **Brief only** for fresh designers. Give them only the latest published requirements, assigned tasks and skills. Before opening source, derive domains, concepts, dependencies, signatures and examples. Freeze both designs before comparing the same addition and removal. Changed requirements require a fresh run linked by `previous_run`.
 4. Submit named outputs at the current position. Explain optional omissions. Leave edits in the checkout for capture. Rejected evidence keeps the task pending.
 5. Stopslop adds `evaluate/consolidation` to each stage. The runner assigns a separate agent to review every group’s outputs, omissions and diff. **Combine** keeps all contributions. **Compare** keeps one alternative. Resolve conflicts, verify the result and record the decision, action and next step.

@@ -1,12 +1,7 @@
 title: Compare code with the model
 description: Decide which types, traits and modules represent one clear concept.
 when: Existing types and modules need comparison with the model derived from requirements.
-skills:
-  - structure/responsibility
-  - structure/concepts
-  - structure/models
-  - process/independence
-  - process/review
+skills: [structure/concepts, structure/responsibility, structure/models, representation/code]
 instructions: |-
   1. Use the caller questions and primary model recorded before source review. Compare the agreed owners with actual declarations. Inventory every type, trait and module before
      judging any.

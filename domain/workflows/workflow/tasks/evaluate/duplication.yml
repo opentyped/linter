@@ -1,7 +1,7 @@
 title: Find duplicate logic
 description: Find repeated rules and choose an owner for each.
 when: A review covers duplicate logic or similar implementations.
-skills: [structure/concepts, structure/packages, process/review]
+skills: [structure/concepts, structure/packages, structure/simplicity, process/review]
 instructions: |-
   1. For each substantive function and type, look across packages for the rule it implements,
      including differently named versions. Record the search scope and gaps.

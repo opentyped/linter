@@ -1,0 +1,22 @@
+title: Trace a request and flag slow database queries
+description: Follow one request across services, measure database time and distinguish a slow query from routine debug output.
+tags: [reliability, database]
+body: |
+  # Can you follow one slow request?
+
+  Use the project’s logging and tracing library. Continue the incoming trace or
+  start one at the entry point. Carry it through use cases, database calls and
+  outbound requests. Write structured events to standard output with `trace_id`,
+  `level`, `operation` and `duration_ms`.
+
+  For a service using a database pool, configure it from the database URL at
+  startup. Run `SELECT 1` through the pool before accepting work. Report a failed
+  connection without printing the URL.
+
+  Measure queries in the driver’s completion hook. Record a query name or
+  parameterized SQL. Omit credentials and private parameter values. Emit a warning
+  above the configured limit. Log other queries at debug level only.
+
+  **Check.** At info level with a 500 ms limit, a 30 ms query stays quiet. A 780 ms
+  query produces one warning. Filter by its trace ID to find the request and its
+  outbound calls. At debug level the short query should also appear.

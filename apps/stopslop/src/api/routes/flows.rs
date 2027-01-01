@@ -1,5 +1,6 @@
 //! Application flows are pure simulations, separate from automation workflow runs.
 use crate::api::{
+    design,
     error::Error,
     extract::Payload,
     reply::{Reply, json},
@@ -68,7 +69,7 @@ struct ApplyResponse(Receipt);
 )]
 async fn apply(State(state): State<Arc<AppState>>, body: Payload) -> Reply<ApplyResponse> {
     let ApplyRequest(edit) = body.decode().map_err(Error)?;
-    super::knowledge::save(state, move |root| edit.save(root), ApplyResponse).await
+    design::write(state, move |checkout| edit.save(&checkout.root).map(ApplyResponse)).await
 }
 
 #[derive(Deserialize, ToSchema)]

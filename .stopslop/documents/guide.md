@@ -12,11 +12,11 @@ dependencies:
   - domain/linting/crates/arch/src/checks.rs
   - install.sh
 reviewed:
-  apps/mcp/src/guide.txt: 7d69188ecb438056
-  apps/mcp/src/server.rs: 4fc6a67be95290bb
+  apps/mcp/src/guide.txt: 4d49713729b32e08
+  apps/mcp/src/server.rs: fcb523ef5ee627db
   apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: 54d922411bb2be1d
+  apps/stopslop/ui/openapi.json: 0eead3961bc44d5a
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   domain/linting/crates/arch/src/checks.rs: 39866dca709737ee
   install.sh: add5319325f8a020
@@ -44,7 +44,7 @@ stopslop ui
 
 In **Workflows**, preview tasks and expand Outputs to see what passes between stages. Ask your agent to run `start_new` for an empty project or `start_existing` for existing code. The agent starts the chosen workflow through MCP and assigns each ready group to a separate agent. Follow progress and review changes in **Runs**.
 
-For a delegate, claim the group first. Start its restricted server with `mcp -C /path/to/checkout --assignment ID`. The delegate reads `workflow_brief` with no arguments. In a shared session, use `assignment` instead of `directory`.
+For a delegate, claim the group first. Start its restricted server with `mcp -C /path/to/checkout --assignment ID`. Call `workflow_brief` without arguments. Use the main session for `ui_start`. In a shared session, use `assignment` instead of `directory`.
 
 Read the Goal with the owner. To start or revisit it, ask the agent for `purpose/goal`. Each agreed outcome gets one What, How and Why requirement. In **Skills**, choose **Preload** to include a skill in new sessions. Reconnect MCP after changes. A multi-project server sends the project selection on the first ordinary request and when switching projects. Project assignments keep the selection from the start of the run. Blind and report groups receive only the skills named in their tasks. Approve proposals in the UI or with `stopslop workflow approve ASSIGNMENT DIGEST`. Inspect the combined result with `stopslop workflow diff RUN` before `stopslop workflow apply RUN SNAPSHOT`. Applying leaves changes unstaged.
 
@@ -67,6 +67,7 @@ Project ontologies live in `.stopslop/ontologies/`, graphs in `.stopslop/kg/` an
 - Follow callers and tests with `code_impact`. Check possible matches at their use sites. Continue with `next` as `offset`.
 - `arch_dependencies` shows caller → dependency. Inspect the first divergent layer. Permissions alone cannot prove use.
 - Find documents, notes or guidance with `docs_search`, `annotations_search` or `catalog_search`. `stopslop search init` installs one local embedding model for code and project knowledge. Search falls back to text when it is unavailable.
+- Before a task, read its assigned skills. With project access, use `catalog_search` with `{"tag":"database"}` to list matching skills or add `"query":"save an order and queue a job together"` to rank just those skills. Open a match with `catalog_read` and `{"kind":"skill","id":"storage/jobs"}`. In **Skills**, choose **Filter by tag** and use **By intent** to rank a search. The editor offers the same fixed domains. Write narrower terms such as “row lock” in the lesson.
 
 ### Review evidence
 
@@ -83,6 +84,6 @@ VS Code uses the nearest folder containing `.stopslop` or `.git`. In a trusted w
 - Run `stopslop check` and `stopslop gaps`. On unfamiliar projects use `--no-run` to skip external programs. Automatic UI checks skip them too. Unchanged rule inputs can reuse results for one minute. Document checks stay live.
 - Open an issue for source context. The activity feed records operation names, timing, outcome and related runs. It can miss events under contention.
 - A trailing `stopslop:allow single -- preserves an audit breakpoint` covers its line. Immediately above a construct it covers the construct. `stopslop:allow-file` covers a file. Firm findings require correction.
-- Findings and search failures exit 1. Other operation failures exit 2. Use `kind` and `reason` in JSON. Recheck stale links and template violations before finishing a full run.
+- Findings and search failures exit 1. Other operation failures exit 2. Check the JSON error `kind` first. Use `reason` when present. See [HTTP error details](#/docs/documents/code/http-contract) for validation fields. Recheck stale links and template violations before finishing a full run.
 
 See `workflow/guide` for delegation and `development` for repository checks.

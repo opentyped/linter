@@ -35,12 +35,12 @@ dependencies:
   - domain/workflows/crates/workflow/src/lib.rs
   - domain/workflows/crates/workflow/src/start.rs
   directories:
-  - apps/stopslop/ui/src/pages/design/architecture
+  - apps/stopslop/ui/src/pages/design/schema
 reviewed:
   action.yml: 226b23725f2064c5
   apps/mcp/Cargo.toml: 7754bbb1a68cbec3
   apps/mcp/src/main.rs: 7f60e908cdf868e5
-  apps/mcp/src/server.rs: 4fc6a67be95290bb
+  apps/mcp/src/server.rs: fcb523ef5ee627db
   apps/mcp/src/ui.rs: 63d14fb3ca8aa773
   apps/stopslop/Cargo.toml: 137e2865031ca406
   apps/stopslop/build.rs: 1bbb16bd55b3c8b0
@@ -53,13 +53,13 @@ reviewed:
   apps/stopslop/src/cli.rs: ad9718f069dd831c
   apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: 54d922411bb2be1d
+  apps/stopslop/ui/openapi.json: 0eead3961bc44d5a
   apps/stopslop/ui/package.json: b2fdb0969e30612c
-  apps/stopslop/ui/src/api/http.ts: 77526d7a44208a79
-  apps/stopslop/ui/src/api/routes.ts: 32aaedf4252d95b3
-  apps/stopslop/ui/src/layout.tsx: 714b9462ab597195
+  apps/stopslop/ui/src/api/http.ts: c1e2cd7f355ba941
+  apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
+  apps/stopslop/ui/src/layout.tsx: 2c906455c7c02594
   apps/stopslop/ui/src/main.tsx: bcffbc20913230cf
-  apps/stopslop/ui/src/pages/design/architecture: d9082d613b94a565
+  apps/stopslop/ui/src/pages/design/schema: 9049808a32a6dcf1
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   apps/stopslop/vscode/src/cli.ts: 8ffd6bea3d92d446
   apps/stopslop/vscode/src/extension.ts: 03bd052d4ead1795
@@ -149,14 +149,14 @@ See the [entry points for each operation](#/docs/documents/code/entry-points) an
 
 ### Read the Code graph
 
-Open [Code](#/graph?graph=Code) for a map of domains and groups. Select a package on the map or in **Browse areas**. Its panel lists its callers, dependencies and operations. Select a dependency for the reason and the manifest. Solid arrows show direct runtime dependencies between groups. Test and build dependencies appear in package details. Dashed arrows show access to data. Select an arrow to see the individual connections and their sources.
+Open [Code](#/graph?graph=Code) to see all entities and their connections. Point to **Start a run** to highlight its callers and effects. Select it for sources and notes. Select a connection to read its evidence. A flow explains the order of steps.
 
-Choose **Workflow execution** and **Start a run** to trace one operation. Read its promise and owner in the middle. Follow callers on the left and effects on the right, or above and below on a phone. An arrow shows a relationship. A flow explains the order of steps.
-
-Choose a neighboring card to follow its connections. Select a relationship label to read the evidence. Open the source link on the operation for code and notes. **All domains** returns to the map.
+Choose **Packages** to see how packages depend on one another. Each card shows a package with a sample operation when one exists. Select a card for its operations and connections. Choose **Full graph** to return to all entities.
 
 For an agent, `knowledge_read(graph="Code", focus="Start a run")` reaches the same evidence. Add `summary=true` for immediate connections. To check a specific caller, search for the exact route or command and compare it with the entries the caller uses. An unlisted caller means we have no evidence of that use.
 
 ## Checks
 
-Removing a button only changes access through the browser. Check direct API, CLI and agent access before retiring an operation. Consult [workflow execution](#/docs/documents/code/workflows) before retrying a failed start.
+Removing a button only changes access through the browser. Check API, CLI and agent access before retiring an operation. By default MCP serves one project. With `--anywhere` the caller selects it. With `--assignment` the server omits `ui_start` and rejects direct calls. Consult [workflow execution](#/docs/documents/code/workflows) before retrying a failed start.
+
+The browser gets each skill’s selected tags from `GET /api/catalog` and the allowed domains from the generated API client. **By intent** calls the catalog search tool. Try the same domain and question from MCP. Check that both callers show only matching skills and that an older project skill without tags still opens.

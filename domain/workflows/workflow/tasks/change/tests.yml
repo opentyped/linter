@@ -1,21 +1,20 @@
 title: Cover untested user outcomes
 description: "Exercise an uncovered user outcome from request to persisted effects."
 when: "An authorized change needs a check that existing scenarios cannot prove."
-skills:
-  - process/testing
-  - structure/transactions
+skills: [process/testing, behavior/reliability, behavior/retry]
 instructions: |-
-  1. Extend a public scenario or add one that crosses real application boundaries. For a
-     database endpoint use the actual router, middleware, use case and driver. Give the
-     test its own storage. Seed only required records with model operations or queries.
-  2. Execute success, refusal and retry cases as needed. Check status, body, rows and
-     external effects. Capture the baseline or reproduce the defect before implementation.
-  3. Roll back or dispose of test data even on failure. Repeat in isolation. Keep production
-     code unchanged. Run narrow diagnostics outside the suite and remove them after use.
-     Keep a unit test only if the user explicitly agreed.
+  1. Reproduce the defect or record the baseline. Extend an existing scenario through
+     the public API, worker or handler. For a database operation, use the real driver
+     and isolated storage. Seed only the records the case needs.
+  2. Exercise success, refusal and retry where relevant. Check the result, stored state
+     and external effects before cleanup. For a failed write, verify rollback and
+     release of the connection separately.
+  3. Clean up even on failure. Run again in isolation. Keep production code unchanged.
+     Remove your temporary probes after use. Retain a focused test only when it covers
+     a difficult branch or important failure the wider scenarios would miss.
 done: |-
   - **Deliverable** A public scenario with setup, observed and expected outcomes, cleanup and any blocked checks. Record temporary findings separately.
-  - **Check** The scenario distinguishes a real defect from a passing case. A repeat starts clean. No temporary probe or unapproved unit test remains.
+  - **Check** Each retained test detects a distinct failure. A repeat starts clean. No one-off probe remains.
 example: |-
   - **Input** `tests/checkout.ts` exercises checkout. The offer discounts ten or more $2 items by 10%.
   - **Action** Seed the offer and stock in a disposable database. Submit baskets of nine and ten items through checkout. Compare receipts and stored totals before disposal.

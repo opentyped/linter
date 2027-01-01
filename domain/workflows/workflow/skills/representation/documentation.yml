@@ -1,18 +1,21 @@
+title: Write documentation that prevents a mistake
+description: Choose the right template and keep the decisions, exceptions and examples a reader needs to act.
+tags: [documentation]
 body: |
-  # Writing documentation that stays useful
+  # What would the reader get wrong if this disappeared?
 
-  - Ask what a reader would get wrong if a sentence vanished. Keep the decision, reason,
-    constraint or exception that prevents that mistake.
-  - Read the template's rules and example before editing. Put one business outcome in
-    `use-case`, package guarantees in `requirements`, entities and their parts in
-    `concepts`, and procedures in `process`.
-  - Check each concept against its declaration. Distinguish an item from a collection.
-    `Files` contains `File` only if it holds those files. Returning files from a query
-    proves no such relationship.
-  - Cut introductions, recaps, praise and instructions to be careful. Replace a warning with
-    the action, failure and recovery. Comment on why an order or exception matters.
-  - Remove file inventories, current totals, version lists and code walkthroughs that a tool
-    can reproduce. Keep exact values when callers rely on them. Preserve unresolved questions.
-  - Use the shortest example that separates two plausible interpretations. Test executable
-    examples. Check required headings automatically. Stop cutting when another cut changes
-    a reader's decision or hides a failure.
+  Read the template’s rules and example. Put one user outcome in `use-case`,
+  package guarantees in `requirements`, entities and their parts in `concepts` and
+  ordered actions in `process`. Preserve required headings and unresolved questions.
+
+  Replace a warning with the specific condition, action and expected result.
+  Keep a reason or exception when a reader could make a plausible wrong choice.
+  Remove inventories, volatile totals and walkthroughs the reader can get from tools.
+
+  **Example.** “Retry on error” could create a second run. Write “After a timeout,
+  check run history. Resume the matching run. If history is unavailable, wait until
+  you can establish whether the run started.”
+
+  Verify claims against declarations and evidence. A query returning files does
+  not prove a collection owns them. Check the template and run executable examples.
+  Stop cutting when another deletion changes the reader’s decision.

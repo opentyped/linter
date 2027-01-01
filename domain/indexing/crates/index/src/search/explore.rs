@@ -162,56 +162,63 @@ const LINES: u32 = 60;
 /// How many characters of code an exploration gives at most: more at once is not read.
 const ROOM: usize = 24_000;
 
-/// `found`, with its code as far as there is room for it, by file; and how it hangs together.
+/// Group ranked matches by file and link their uses, including members covered by a larger body.
 pub(super) fn explore(index: &Index, found: &[Indexed]) -> Result<Exploration> {
-    let whole: Vec<&Indexed> = found.iter().filter(|one| is_whole(one, found)).collect();
+    let bodies: Vec<_> = found.iter().filter(|target| can_show_body(target, found)).collect();
     let notes = Annotations::load(index.root(), found.iter().map(|one| one.path.as_str()))?;
+    let references = index.store.references();
     let mut budget = Budget { left: ROOM };
     let mut pieces = Vec::new();
-    // What is in something given whole is given with it; the room is taken the most first.
-    for one in found.iter().filter(|one| !whole.iter().any(|it| it.holds(one))) {
-        let subject = Subject::new(index, one.clone());
-        let code = if whole.contains(&one) { budget.take(subject.code()?) } else { Code::Members };
-        pieces.push((one, piece(&subject, code, &notes)?));
+    let mut links = BTreeSet::new();
+    let mut covered = Vec::new();
+    for target in found {
+        if bodies.iter().any(|parent| parent.holds(target)) {
+            covered.push(target);
+            continue;
+        }
+        let subject = Subject::new(index, target.clone());
+        let code =
+            if bodies.contains(&target) { budget.take(subject.code()?) } else { Code::Members };
+        let confirmed = references.find_of(target)?;
+        links.extend(links_between_matches(found, target, &confirmed));
+        let callers = subject.callers_with_mentions(confirmed)?;
+        let piece = Piece {
+            declaration: Declaration::from(target),
+            annotations: notes.declaration(target),
+            users: callers.certain().len(),
+            maybe: callers.maybe().len(),
+            code,
+        };
+        pieces.push((target, piece));
     }
-    Ok(Exploration::new(pieces, references(index, found)?))
-}
-
-/// Whether all of `one` is given: what is long is told by what in it was found.
-fn is_whole(one: &Indexed, found: &[Indexed]) -> bool {
-    one.body.count() < LINES || !found.iter().any(|other| one.holds(other))
-}
-
-/// `subject`, with what is given of its `code`.
-fn piece(subject: &Subject, code: Code, notes: &Annotations) -> Result<Piece> {
-    let callers = subject.callers()?;
-    Ok(Piece {
-        declaration: Declaration::from(subject.declaration()),
-        annotations: notes.declaration(subject.declaration()),
-        users: callers.certain().len(),
-        maybe: callers.maybe().len(),
-        code,
-    })
-}
-
-/// Which of `found` uses which, and where.
-fn references(index: &Index, found: &[Indexed]) -> Result<Vec<Reference>> {
-    let mut all = BTreeSet::new();
-    for to in found {
-        let references = index.store.references().find_of(to)?;
-        all.extend(references.iter().filter_map(|reference| tell(found, to, reference)));
+    // Read covered targets last so a link failure cannot mask a failure in a displayed piece.
+    for target in covered {
+        let confirmed = references.find_of(target)?;
+        links.extend(links_between_matches(found, target, &confirmed));
     }
-    Ok(all.into_iter().collect())
+    Ok(Exploration::new(pieces, links.into_iter().collect()))
 }
 
-/// Tells `reference` of `to` by the first of `found` that is its user or holds it, and does not hold `to`.
-fn tell(found: &[Indexed], to: &Indexed, reference: &store::Reference) -> Option<Reference> {
-    let store::Reference { by, line, .. } = reference;
-    let from = found.iter().find(|from| (from.id == by.id || from.holds(by)) && !from.holds(to))?;
-    Some(Reference {
-        user: from.name.clone(),
-        used: to.name.clone(),
-        at: format!("{}:{line}", by.path),
+/// Prefer the matched members of a long declaration. The character budget applies afterwards.
+fn can_show_body(target: &Indexed, found: &[Indexed]) -> bool {
+    target.body.count() < LINES || !found.iter().any(|other| target.holds(other))
+}
+
+/// Attribute each use to the first ranked match that covers the caller without enclosing the target.
+fn links_between_matches(
+    found: &[Indexed],
+    target: &Indexed,
+    confirmed: &[store::Reference],
+) -> impl Iterator<Item = Reference> {
+    confirmed.iter().filter_map(move |store::Reference { by, line, .. }| {
+        let caller = found
+            .iter()
+            .find(|item| (item.id == by.id || item.holds(by)) && !item.holds(target))?;
+        Some(Reference {
+            user: caller.name.clone(),
+            used: target.name.clone(),
+            at: format!("{}:{line}", by.path),
+        })
     })
 }
 

@@ -1,47 +1,30 @@
+title: Trace a claim from the graph to current evidence
+description: Check a named graph, its sources and affected flow steps before relying on or changing a relationship.
+tags: [knowledge-graph, review]
 body: |
-  # Trace a promise through the knowledge graph
+  # What supports this relationship?
 
-  Keep saved graphs, ontologies and flows closed through requirements and blind design.
-  In project context, choose capabilities by their descriptions and input schemas.
-  Use the assigned worktree.
-  For a behavior baseline without a graph, continue from the documents and code.
+  Keep saved graphs, ontologies and flows closed during requirements and blind
+  design. In project work, use the assigned checkout. If there is no graph,
+  continue from documents and source. Inspection never requires creating one.
 
-  - Each tab shows one named graph. Its entities and relationships form one
-    connected set under one ontology. List graphs and compare their purposes.
-    Open the selected graph by name. Check its ontology, entities and revision.
-    Name the Markdown document supporting each claim and explain what it says.
-  - A project can have no graphs. Leave it empty during inspection. For an
-    authorized design, choose a name and purpose in coverage. If more than one
-    graph fits, resolve the choice with the owner. Use the exact `graph` name on
-    graph reads, edits, copies and reports. Copies can share IDs and a revision.
-  - A working graph lives in `.stopslop/kg/<name>.yaml`. Its ontology and the flows
-    that refer to its nodes have their own files and revisions. Copying a graph
-    leaves flows pointing to the original nodes. Only copy or archive a graph on
-    explicit request outside the run. Never edit these files directly.
-  - Read notes on affected graph nodes and flow steps before acting. Check the user's
-    intent against the request and ask about conflicts. Notes never count as evidence.
-  - Start with an affected path and declaration, or a term. Follow links both ways
-    through neighboring concepts and rules. Find flows that reference the graph
-    or a particular named entity. Follow their steps to other affected nodes.
-    Check all pages and expand grouped edges to concrete IDs. Two approvals can
-    share a label and still have different thresholds and deadlines.
-  - Check citation freshness and code status separately. Compare the exact quote with
-    the current Goal or named Stopslop document. Reopen the linked code. Flag stale
-    sources, changed or missing declarations and disputes before relying on a claim.
-    Code shows implementation. A proposal offers a design. Neither supplies a requirement.
-  - Look up the whole qualified noun or verb. Compare definitions in context, then inspect
-    a candidate ID's ancestry. A library can be an institution or a building.
-    Keep the domain name and omit the sense if none fits. When only a broader noun
-    matches, check whether every instance qualifies. “Limit price” is a price.
-    “Support ticket” need not be an admission ticket. Leave proposals unresolved
-    unless the full term matches.
-  - For authorized changes, read the revision even for an empty graph. Make small edits
-    against the latest revision through the matching capability. On conflict, reread and
-    reconcile. Preserve unrelated work. Read back the resulting IDs and revision.
-    If unchanged, return the existing revision without writing.
-  - Preserve separate occurrences of the same words. Use the zero-based evidence index
-    at the revision you inspected to replace one quote. A new citation adds support.
-    For a concept or assertion, save code links against the graph revision.
-    For a step, use the flow name and its revision. Before changing the step's
-    node, review its notes and remove its old code link. Check the new target
-    against the implementation before linking it again.
+  1. Choose by graph name, purpose and ontology. A copy may share node IDs
+     and revision numbers. Resolve ambiguous choices with the owner.
+  2. Follow links both ways, expand grouped edges, inspect all pages and find
+     flow steps that reference the node. Review attached feedback. A note can
+     raise a question. A current requirement establishes the promised behavior.
+  3. Check each exact Markdown quote against its named document. Separately
+     verify the linked path and declaration. Mark missing, stale or disputed
+     evidence. Match terms in context before assigning a sense.
+
+  **Example.** Two approvals have the same label. One is for a loan over 14 days,
+  the other for a renewal. Check the conditions and the actual node each step
+  visits before changing either claim.
+
+  For an authorized edit use the graph tools with the exact name and current
+  revision, even for an empty graph. Replace the intended quote by its zero-based
+  occurrence. Add new evidence separately. On conflict reread and reconcile.
+  Skip unchanged writes and read back changed IDs. A flow owns its own revision.
+  Remove an obsolete step link before changing its node. Copying a graph leaves
+  flows pointing to the original. Only copy or archive on explicit request outside
+  the run.

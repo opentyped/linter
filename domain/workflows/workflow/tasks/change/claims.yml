@@ -1,7 +1,11 @@
 title: Apply the ontology and add claims
 description: Use the chosen ontology to connect named entities in one graph. Cite the evidence for each relationship.
 when: Coverage has chosen the model and identified gaps. The Goal supports a relationship.
-skills: [representation/overview, representation/knowledge, representation/ontology, process/asking]
+skills:
+  - representation/ontology
+  - representation/knowledge
+  - representation/overview
+  - process/asking
 instructions: |-
   1. Check the Goal, supporting documents and the graph chosen in coverage.
      Block if the Goal is missing, supports no claim or leaves a material choice

@@ -1,17 +1,26 @@
+title: Write a runnable example for a reusable package
+description: Show an outside caller how to initialize the public API, use it and check an observable result with minimal dependencies.
+tags: [documentation, packages, api]
 body: |
-  # Give every reusable package a runnable example
+  # Can the example explain the package by itself?
 
-  Every std and external package needs an example a new caller can find and run.
+  Give every Standard and External package a runnable example in its conventional
+  examples directory or executable documentation. For application-specific code,
+  show the actual command or request when that helps more.
 
-  - Start with a real caller’s problem. Import the public package, make the smallest
-    useful call and show the expected result. Include the failure that changes what
-    the caller should do. Use local sample data and no application internals.
-  - Use the language’s usual home. Rust uses a crate-level rustdoc example or
-    `examples/` for a complete program. Go uses an `Example` function with checked
-    output in `example_test.go`. Python can run a docstring with `doctest`. For
-    TypeScript, type-check and run an `examples/` consumer with the project’s runner.
-  - Run the example in the normal build checks. Compiling a snippet alone cannot
-    verify its output. Revise or remove the example with its API.
+  Use only public imports and small local inputs. Show construction, one useful
+  operation and an expected result. Include a failure if it changes what a caller
+  does next. Translate this sketch into the package’s own testable example.
 
-  **Path matching.** Show whether `src/*.rs` matches `src/lib.rs` and
-  `src/db/row.rs`. The two results explain how far the wildcard reaches.
+  ```text
+  routes = Graph.directed()
+  routes.connect("Lima", "Quito")
+  routes.connect("Quito", "Bogotá")
+  expect routes.shortestPath("Lima", "Bogotá") == ["Lima", "Quito", "Bogotá"]
+  ```
+
+  A code graph would instead show who calls `sendInvoice`. A knowledge graph
+  might trace a requirement to a capability. Pick the case that explains this API.
+
+  Run it in the normal build checks. If the reader needs most of the application
+  or private state to reproduce the result, revisit the package boundary.

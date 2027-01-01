@@ -2,20 +2,18 @@ title: Assign ownership of business rules
 description: "Assign each business guarantee to the part that can enforce it."
 when: "A concept, operation or ownership boundary is proposed or disputed."
 skills:
-  - behavior/lifecycle
+  - process/guidance
   - structure/responsibility
   - structure/models
-  - structure/concepts
-  - structure/removal
-  - structure/ownership
-  - structure/isolation
-  - behavior/errors
   - structure/domains
-  - process/independence
+  - behavior/lifecycle
+  - behavior/errors
 instructions: |-
   From the brief and domain decisions, name the smallest owner with the needed inputs.
   Return disputed responsibilities to the user. Redraw the split until no rule has two owners.
-  Separate one model's rules, collection-wide rules, persistence, transaction coordination and presentation.
+  Separate one model's rules, collection-wide rules, persistence, transaction
+  coordination and presentation. For stored data, name the table or view each
+  model represents. Distinguish a missing single record from an empty collection.
   For each guarantee name its first consumer and what can invalidate it.
   Specify a call, its result and a nearby operation owned elsewhere. Distinguish absence,
   ambiguity, uncertainty and external resolution when the caller must act differently.
@@ -26,7 +24,7 @@ done: |-
 example: |-
   - **Input** `src/models/user.rs` is proposed to handle empty names, duplicate batch IDs and failed inserts in one constructor.
   - **Action** Trace an empty name on one record, two records with ID 7, and a disconnected database.
-  - **Result** `User.rename` rejects the name, `Users.new` rejects the duplicate and `users::db::insert` reports the write failure. The first two need no connection.
+  - **Result** `User.rename` rejects the name, `Users.new` rejects the duplicate and `users.db.create` reports the write failure. The first two need no connection.
 outputs:
   guarantees:
     type: data

@@ -1,5 +1,37 @@
+title: Match a design pattern to a concrete problem
+description: Name what must vary, compare two calls and check whether an ordinary function or a standard feature already solves it.
+tags: [architecture, api]
 body: |
-  # Choosing design patterns
+  # Which behavior has to vary?
+
+  Sketch two calls. Name what changes and what every caller can still rely on.
+  Try the language’s simplest built-in tool first. For sorting, a key function
+  can select an order. A collection of strategy classes needs a stronger reason.
+
+  **Decorator.** One caller submits a batch. Each wrapper exposes the same client
+  API. Count the caller’s batch once, split it, then pace and trace each send.
+
+  ```text
+  transport = Trace(Http())
+  client = Count(Split(Throttle(transport), maxBatch = 2))
+  answers = client.batch([a, b, c, d, e])
+  ```
+
+  Expect one counted batch, three paced and traced sends of 2, 2 and 1, and five
+  answers in order. Move the counter inside the splitter and it counts three sends.
+  A counter needed at just one call site can stay there.
+
+  **Construction.** Require the URL. Give most callers a sensible timeout and let
+  others override it. Use the idiom that keeps a simple call simple.
+
+  | Language | Override | Choose it when |
+  | --- | --- | --- |
+  | Go | `NewClient(url, WithTimeout(limit))` | Independent options can configure the client. Use a settings value when callers share a group of options. |
+  | Rust | `Client::builder(url).timeout(limit).build()?` | Several settings must be assembled. Use a macro for syntax or generation, a function for ordinary shared logic. |
+  | Python | `Client(url, timeout=5)` | A named argument can express the change. |
+  | TypeScript | `new Client(url, { timeoutMs: 5000 })` | A typed options object names independent settings. |
+
+  **Reference.** Drop the pattern if it adds steps without making the second case easier.
 
   | Problem | Pattern |
   | --- | --- |
@@ -25,7 +57,5 @@ body: |
   | Share a sequence with customizable steps | Template method |
   | Vary behavior by state | State |
   | Add operations across stable types | Visitor |
-
-  Try a closure before introducing strategy classes or a match before adding a visitor for fixed cases.
 
   Adapted from [Design Patterns for Humans](https://github.com/nilbuild/design-patterns-for-humans) (CC BY 4.0).

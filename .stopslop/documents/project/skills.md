@@ -6,10 +6,12 @@ dependencies:
   - apps/mcp/src/preload.rs
   - domain/workflows/crates/toolbox/src/search.rs
   - domain/workflows/crates/workflow/src/catalog.rs
+  - domain/workflows/workflow/skills/process/guidance.yml
 reviewed:
   apps/mcp/src/preload.rs: b3ec26fb3906971e
-  domain/workflows/crates/toolbox/src/search.rs: aa9b22f7b8179bd7
-  domain/workflows/crates/workflow/src/catalog.rs: e35c8611cccc82cc
+  domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
+  domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
+  domain/workflows/workflow/skills/process/guidance.yml: c7315cbd39a7df5c
 ---
 # Find the convention before changing code
 
@@ -19,7 +21,7 @@ An agent can discover how the project handles a change even if the request uses 
 
 ## How
 
-The agent reads its preloaded guidance. The agent describes the intended behavior and searches the catalog. If a skill matches, the agent reads the skill and its examples. The agent applies the convention to the request. If no skill resolves an important choice, the agent asks the owner.
+Start each task with the assigned lessons. With project access, describe the outcome and a failure in a catalog search. Try “save an order and queue a job together”. Choose `database` or `workers` from the fixed domains. Use a tag alone to browse all matching skills. Put narrower terms such as “row lock” in the query. Open the relevant skills and read their examples. If the local model is unavailable, try concrete words and tags. Repeat when the work changes.
 
 ## Why
 

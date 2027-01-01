@@ -1,7 +1,7 @@
 title: Choose the graph and its ontology
 description: Test a reusable vocabulary and choose one named graph for the question.
 when: Both independent models are sealed. The project may have no graphs yet.
-skills: [representation/knowledge, representation/ontology, process/asking]
+skills: [representation/ontology, representation/knowledge, structure/domains, process/asking]
 instructions: |-
   1. Stay read-only. Choose the question and its limits. Find similar cases
      with different effects in the two readings. Say what the Goal or another

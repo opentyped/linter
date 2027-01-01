@@ -1,7 +1,7 @@
 title: Report results and risks
 description: Report verified outcomes, remaining risks and the first repair.
 when: A review, plan, setup or implementation reaches its reporting point.
-skills: [structure/simplicity, representation/bearing, process/review, representation/documentation]
+skills: [representation/bearing, process/review, representation/documentation]
 instructions: |-
   1. Say what the user can accomplish, what prevents it and which decision matters next.
      Assume the reader knows the project goal and has not read the code. Rank findings by consequence. Merge only those with the same cause and remedy. Cite locations

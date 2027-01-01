@@ -1,0 +1,25 @@
+title: Define which state changes are allowed
+description: Use when approval, cancellation or another action depends on the current state, actor or revision.
+tags: [domain]
+body: |
+  # Who may change this record now?
+
+  Write one row per action. Include the current state, actor, condition, result and
+  lasting effect. Give one domain operation responsibility for each decision.
+  Have every caller use it, including background workers.
+
+  **Example.** A publishing team requires review of the exact text that goes live.
+
+  | Current state | Action and condition | Result |
+  | --- | --- | --- |
+  | Draft | Author submits revision 7 | Revision 7 awaits review |
+  | In review | Author edits the text | Revision 8 is a draft |
+  | In review | Reviewer approves the current revision | Publish that revision once |
+
+  Check state and revision in the same write that records approval. If revision 8
+  already exists, approval for 7 must leave 8 untouched and publish nothing.
+  A published revision stays fixed. A correction starts another draft.
+
+  **Check.** Try approval with the wrong actor, a stale revision and two simultaneous
+  reviewers. Only a current, authorized approval may publish. Verify the stored revision
+  and the number of publication events through each entry point.

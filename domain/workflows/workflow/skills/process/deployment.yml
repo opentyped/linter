@@ -1,0 +1,20 @@
+title: Start with the simplest deployment that meets the requirements
+description: Choose a deployment target with the owner and verify delivery, startup and recovery on one host before adding infrastructure.
+tags: [deployment]
+body: |
+  # What must the first deployment support?
+
+  Confirm the host, supported platforms, persistence and downtime requirements
+  with the owner. For a new service that fits on one host, start with Docker
+  Compose on a machine such as an EC2 instance. Keep the image definition,
+  Compose file and short build instructions in the top-level `build/` directory.
+
+  **Example.** Build a versioned image locally for the target platform. Export
+  it with `docker save`, transfer the archive, import it on the host with
+  `docker load` and run `docker compose up -d` from the Compose directory. Use
+  a registry when it simplifies delivery. Keep settings and data outside the image.
+
+  Verify the expected version, one real request and persistence after a restart
+  in a test deployment. Describe how to return to the last compatible version.
+  Consider a cluster when a concrete requirement such as surviving host failure
+  justifies the added operations.

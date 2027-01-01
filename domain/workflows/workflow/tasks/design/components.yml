@@ -1,13 +1,22 @@
 title: Design reusable components
 description: Assign each repeated interaction and visual rule to its smallest useful owner.
 when: Page jobs and navigation are settled, before editing UI code.
-skills: [structure/components, structure/removal, structure/interfaces, representation/layout]
+skills:
+  - structure/components
+  - structure/rendering
+  - structure/client
+  - representation/layout
+  - structure/extension
 instructions: |-
   Compare the rendered controls across pages with their source. Group by behavior and
   the concepts they require. Distinguish general controls, domain controls and page composition.
   For each shared control sketch inputs, states and emitted events at two actual call sites.
-  Name the existing library primitive or file that owns it. Define shared spacing, type,
-  focus and loading conventions. List which files disappear if the feature is removed.
+  Place each control, hook and store with its nearest shared owner. Trace a typed call
+  from the page to the client and the returned data to the screen. In a server-rendered
+  app show where server-only imports end.
+  Name the library component or file to reuse. Define shared spacing, type, focus and
+  loading conventions. Remove the route on paper. Identify which files disappear and
+  which shared controls and state must still work.
 done: |-
   - **Deliverable** A component ownership map, compact caller examples, visual conventions and a removal plan with paths.
   - **Check** Both callers express their intent without page flags. Removing a feature leaves no feature-specific strings or logic in generic controls.

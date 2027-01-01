@@ -2,18 +2,20 @@ title: Agree on domain boundaries
 description: "Agree with the user on where each responsibility belongs."
 when: "Before modeling a feature, correction or refactor, including a request to remove something."
 skills:
-  - structure/auditability
-  - representation/bearing
-  - structure/services
+  - process/guidance
   - structure/domains
+  - structure/services
   - process/asking
   - purpose/requirements
-  - process/independence
 instructions: |-
   Use the brief without opening the independent proposal. Group outcomes that change for
   the same reason. Compare one broad owner with a narrower split. For each name list required operations, a shared invariant,
   one exclusion and who would have to coordinate a change. Merge empty or inseparable
   groups. Split unrelated decisions even when the code would be short.
+
+  When groups use the same word, compare their decisions on one example. If a
+  shipment can be booked but has never departed, who owns its route and who records
+  movement? Name the identifier or events that cross that boundary.
 
   Separate business ownership from deployment. Explain whether a second binary or more
   instances meet the scaling need without a new service.

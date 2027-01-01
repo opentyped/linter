@@ -1,13 +1,20 @@
+title: Organize screens around the user’s next action
+description: Choose what appears first, when a dialog helps and what the user should recover on returning to a list.
+tags: [ui]
 body: |
-  # What belongs on a screen
+  # Why did the user open this screen?
 
-  - Complete “People come here to ___.” Put the answer or action that answers it first.
-    For a failed payment, show whether money moved before the request ID.
-  - Group pages by jobs and familiar objects. Predict where someone will look for a task
-    without knowing the code. Test adjacent labels with one request that could fit either.
-  - A list helps compare. A detail view explains one item. Give durable work a link and
-    a Back path that restores the list, filter and selection.
-  - Reserve a dialog for a short decision in context. Return focus to the trigger.
-    Use the same opening, cancel and save behavior everywhere that decision occurs.
-  - Compare a familiar product that solves the same job. Reuse a pattern only if it preserves
-    the user’s expectation here. Test the first click without coaching.
+  Finish “People come here to …” with a specific action. Put the information that
+  changes that action first. Name navigation by familiar jobs and objects. Try a
+  request that could fit two adjacent labels and watch the first click without hints.
+
+  **Example.** A payment timed out. Show whether money moved and how to check the
+  outcome before showing a request ID. A retry should only appear when safe.
+
+  Use a list to compare items and a detail view to investigate one. Give lasting
+  work a link. Use a dialog for a short decision in context. Keep Save and Cancel
+  consistent and return focus to the trigger.
+
+  **Check.** Filter a list, open the second result, cancel a change and go back.
+  The same result, selection and filter should remain visible. Try the journey by
+  keyboard too.

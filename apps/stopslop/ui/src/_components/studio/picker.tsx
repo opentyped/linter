@@ -1,19 +1,25 @@
 import styled from '@emotion/styled';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
+import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { type HTMLAttributes, type Key, useMemo } from 'react';
+import { type HTMLAttributes, type Key, useMemo, useRef } from 'react';
 
+import { progress } from '../loading';
 import {
   type Catalog,
   description,
   type Document,
   isTask,
   type Kind,
+  matchSummary,
   part,
   records,
   type Skill,
+  skillTags,
   validId,
 } from './model';
+import { TagFilter, useCatalogSearch } from './search';
+import * as S from './styles';
 import { taskTitle } from './workflow';
 
 export const CatalogLabel = styled.span`
@@ -38,15 +44,19 @@ export const CatalogLabel = styled.span`
 type CatalogItemProps = {
   label: string;
   id?: string;
+  detail?: string;
   summary?: string;
+  tags?: string[];
 };
 
-export function CatalogItem({ label, id, summary }: CatalogItemProps) {
+export function CatalogItem({ label, id, detail, summary, tags }: CatalogItemProps) {
+  const info = [id !== label && id, detail].filter(Boolean).join(' · ');
   return (
     <CatalogLabel>
       {label}
-      {id && id !== label && <small title={id}>{id}</small>}
+      {info && <small title={id}>{info}</small>}
       {summary && <small>{summary}</small>}
+      {!!tags?.length && <small title={tags.join(', ')}>#{tags.join(' #')}</small>}
     </CatalogLabel>
   );
 }
@@ -63,18 +73,23 @@ const popup = {
 
 type OptionProps = HTMLAttributes<HTMLLIElement> & { key: Key };
 
-function picker(summaries: Map<string, string>, titles: Map<string, string>) {
+function picker(
+  summaries: Map<string, string>,
+  titles: Map<string, string>,
+  tags: Map<string, string[]>,
+) {
   return {
     options: [...summaries.keys()],
     filterOptions: createFilterOptions<string>({
       trim: true,
-      stringify: (id) => [titles.get(id), id, summaries.get(id)].filter(Boolean).join(' '),
+      stringify: (id) =>
+        [titles.get(id), id, summaries.get(id), tags.get(id)?.join(' ')].filter(Boolean).join(' '),
     }),
     renderOption({ key, ...props }: OptionProps, id: string) {
       const summary = summaries.get(id);
       return (
         <li key={key} {...props} title={summary}>
-          <CatalogItem label={titles.get(id) ?? id} id={id} summary={summary} />
+          <CatalogItem label={titles.get(id) ?? id} id={id} summary={summary} tags={tags.get(id)} />
         </li>
       );
     },
@@ -143,11 +158,25 @@ export function DefinitionName({ kind, catalog, id, change }: NameProps) {
   );
 }
 
+export function catalogTitle(item: Document) {
+  if (isTask(item)) return taskTitle(item);
+  if ('body' in item) {
+    const title = item.title?.trim();
+    if (title) return title;
+  }
+}
+
 // Keep IDs as the controlled values. The catalog order need not match the order of a draft.
 export function catalogOptions(items: Document[]) {
   const summaries = new Map(items.map((item) => [item.id, description(item)]));
-  const titles = new Map(items.filter(isTask).map((task) => [task.id, taskTitle(task)]));
-  return { summaries, titles, input: picker(summaries, titles) };
+  const titles = new Map<string, string>();
+  const tags = new Map<string, string[]>();
+  for (const item of items) {
+    const title = catalogTitle(item);
+    if (title) titles.set(item.id, title);
+    if ('body' in item) tags.set(item.id, skillTags(item));
+  }
+  return { summaries, titles, input: picker(summaries, titles, tags) };
 }
 
 type Skills = {
@@ -157,25 +186,71 @@ type Skills = {
 };
 
 export function SkillPicker({ skills, value, change }: Skills) {
-  const choices = useMemo(() => catalogOptions(skills), [skills]);
+  const input = useRef<HTMLInputElement>(null);
+  const search = useCatalogSearch('skill', skills);
+  const { available, tag, filter, results, pending, error } = search;
+  const choices = useMemo(() => catalogOptions(available).input, [available]);
+  const matches = results?.matches.filter(({ id }) => !value.includes(id));
+
+  function byIntent() {
+    search.submit();
+    input.current?.focus();
+  }
+
   return (
-    <Autocomplete
-      {...choices.input}
-      multiple
-      filterSelectedOptions
-      value={value}
-      onChange={(_, ids) => {
-        change(ids);
-      }}
-      noOptionsText={skills.length ? 'No more matching skills' : 'No skills available'}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          label="Skills"
-          placeholder={value.length ? 'Add skill' : 'Search by ID or heading'}
+    <S.SkillSearch>
+      <TagFilter {...{ tag, filter }} />
+      <S.Actions>
+        <Autocomplete
+          {...choices}
+          multiple
+          filterSelectedOptions
+          clearOnBlur={false}
+          clearText={search.text ? 'Clear search' : 'Clear selected skills'}
+          openOnFocus
+          value={value}
+          inputValue={search.text}
+          onInputChange={(_, text) => {
+            search.change(text);
+          }}
+          options={pending ? [] : (matches?.map(({ id }) => id) ?? choices.options)}
+          filterOptions={matches ? (options) => options : choices.filterOptions}
+          loading={pending}
+          loadingText={progress.catalogSearch}
+          onChange={(_, ids, reason) => {
+            // MUI also clears all selected IDs when clearing the search text.
+            if (reason !== 'clear' || !search.text) change(ids);
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              !event.nativeEvent.isComposing &&
+              !input.current?.getAttribute('aria-activedescendant')
+            )
+              byIntent();
+          }}
+          noOptionsText={skills.length ? 'No more matching skills' : 'No skills available'}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              inputRef={input}
+              label="Skills"
+              placeholder={value.length ? 'Add skill' : 'Search by title, ID or description'}
+              helperText={error ?? (matches && results && matchSummary({ ...results, matches }))}
+              error={!!error}
+            />
+          )}
         />
-      )}
-    />
+        <Button
+          aria-label="Search skills by intent"
+          title="Search skills by intent (Enter)"
+          disabled={!search.query || pending}
+          onClick={byIntent}
+        >
+          By intent
+        </Button>
+      </S.Actions>
+    </S.SkillSearch>
   );
 }
 

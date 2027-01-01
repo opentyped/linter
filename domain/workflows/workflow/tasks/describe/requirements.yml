@@ -1,9 +1,18 @@
 title: Confirm user requirements
 description: Write the requirements for a blind design.
 when: A project or change needs a brief before blind design and concept work.
-skills: [purpose/goal, representation/requirements, purpose/perspective, representation/bearing, purpose/requirements, purpose/value, process/asking, process/independence]
+skills:
+  - process/guidance
+  - purpose/requirements
+  - purpose/perspective
+  - representation/requirements
+  - process/blind
+  - process/independence
 instructions: |-
-  1. Read the current project Goal when available. Name the promise this request serves and who would notice if it failed. Ask only about gaps or conflicts that change the outcome. Use only confirmed goals, public obligations and examples. Keep source and history closed through the blind design, concept model and contract review.
+  1. Use the supplied Goal or read it when project access permits. For a report-only
+     assignment use the supplied evidence alone. Name the promise and who would notice
+     if it failed. Ask only about gaps that change the outcome. Keep source and history
+     closed through the blind design, concept model and contract review.
   2. Identify who decides whether to proceed, who does the work and who verifies or recovers it. For each distinct decision, record what that person knows at the time. Describe each user's inputs, outcomes, side effects, failures, exclusions and unavoidable constraints in domain terms. Give examples on both sides of each boundary.
      Draft What, How and Why for each distinct outcome in the run. Keep open questions separate.
   3. A removal note challenges a responsibility. Ask which outcome can disappear and what must survive. Keep its target and revision with the coordinator. Do not infer consent to retire behavior.

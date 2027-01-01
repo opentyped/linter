@@ -1,7 +1,18 @@
+title: Identify which files the project maintains
+description: Trace a file’s origin before excluding generated code, third-party copies or unsupported languages from a review.
+tags: [review]
 body: |
-  # Which files count as project code
+  # Would maintainers edit this file or regenerate it?
 
-  - Include maintained forks, assets and unsupported languages.
-  - Before excluding generated or third-party files, verify their origin in Git history, ignore
-    rules, build steps or generator headers.
-  - Ignore installed dependencies and build output in Git. Justify each tracked exclusion in the spec.
+  For each directory, identify its purpose, owner and build inputs. Check history,
+  generator headers, manifests and ignore rules before excluding anything. Keep
+  maintained forks, assets and unsupported source in the inventory. Distinguish
+  an unavailable check from an intentional exclusion.
+
+  **Example.** A generated client can be rebuilt from the API contract. Check that
+  regeneration reproduces it. Review its source contract and generator configuration.
+  A copied client with local patches is maintained code until those edits can be
+  recreated.
+
+  List installed dependencies and build output separately. Explain every tracked
+  exclusion and confirm a new hand-written sibling still receives its checks.

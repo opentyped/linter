@@ -1,13 +1,18 @@
+title: Identify behavior that must survive a change
+description: Separate a promised outcome from an implementation choice before redesigning or retiring anything.
+tags: [requirements, refactoring]
 body: |
-  # Separate promised behavior from the current implementation
+  # What would break for a caller?
 
-  - Name the user, input, visible result and failure. Give two cases requiring different
-    answers. A lookup can find no match or several equally plausible matches.
-  - Treat “this shouldn't exist” as a question about a responsibility. Ask which outcome
-    can disappear, who relies on it and which guarantees must remain. Distinguish an
-    unwanted wrapper from an unwanted capability. Keep paths and blame out of blind briefs.
-  - After independent design, verify the exact annotation, target and revision. Trace the
-    obligation to a caller or public promise. A test can preserve an accident. If the
-    target moved, identify its current owner before proposing a change.
-  - Preserve required behavior through reassignment. Losing an outcome requires user
-    agreement. Removing a feature grants no permission to delete independently owned data.
+  Name the person, triggering input, visible result and failure. Find the promise
+  in the approved Goal, a requirement or the owner’s decision. Write two cases
+  that must yield different answers.
+
+  **Example.** A search for a customer can return no match or two equally plausible
+  matches. The clerk can offer registration in the first case and must disambiguate
+  in the second. Replacing the search engine must preserve that distinction.
+
+  Keep paths, blame and suggested fixes out of a blind brief. During discovery,
+  check the current callers, tests and cited revision. If the code moved, find
+  the new owner. A test can preserve an accident. Resolve disagreements before
+  dropping behavior. Retiring a wrapper gives no authority to delete stored records.

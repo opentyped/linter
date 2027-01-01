@@ -1,13 +1,18 @@
+title: Decide which object owns an operation
+description: Use a real call and a close counterexample to put a decision on the object that knows the inputs and owns the rule.
+tags: [domain]
 body: |
-  # Single responsibility: define the boundary before coding
+  # Which change would move this method?
 
-  - Before adding or changing a type, finish this sentence in domain terms.
-    “A ___ represents ___, guarantees ___ and leaves ___ to ___.”
-  - Write a real call and its expected result. Read it without the caller’s code.
-    The receiver names the owner, the verb names the operation and the arguments name its inputs.
-  - Test the boundary with a close counterexample. If an unrelated rule could change the
-    operation, give it to the owner of that rule.
+  Complete “A ___ represents ___, guarantees ___ and leaves ___ to ___.”
+  Write one call showing its receiver, inputs and expected result. Change a rule
+  belonging to a neighboring concept and see whether the method must change too.
 
-  A `Vector2D` represents a displacement in a plane. Addition combines corresponding components.
-  `offset.plus(delta)` adds `(2, 3)` and `(4, -1)` to produce `(6, 2)`.
-  `canvas.draw(offset)` belongs to the canvas. Changing how arrows look cannot change vector addition.
+  **Example.** A displacement owns vector addition. Adding `(4, -1)` to `(2, 3)`
+  produces `(6, 2)`. Drawing the result depends on the canvas. Put drawing on
+  `canvas.draw(offset)`. Changing arrow colors must leave `offset.plus(delta)`
+  alone.
+
+  Check another caller. If several callers repeat the same calculation with the
+  same state, give it one owner. If a method needs the policy of a different
+  object, move the decision to that object.

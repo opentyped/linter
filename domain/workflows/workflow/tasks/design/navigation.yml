@@ -1,7 +1,7 @@
 title: Design page navigation
 description: Decide how users find a job, see its answer and act on it.
 when: The current screen map and the user's priorities are available.
-skills: [representation/bearing, representation/interface, representation/layout, structure/concepts]
+skills: [representation/interface, representation/layout, structure/components]
 instructions: |-
   Group real jobs by the objects users recognize. Compare two plausible homes for an
   ambiguous action. Choose labels by predicting a first click without implementation names.

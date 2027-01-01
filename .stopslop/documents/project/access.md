@@ -8,7 +8,7 @@ dependencies:
   - apps/stopslop/ui/src/pages/issues/page.tsx
   - apps/stopslop/vscode/package.json
 reviewed:
-  apps/mcp/src/server.rs: 4fc6a67be95290bb
+  apps/mcp/src/server.rs: fcb523ef5ee627db
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
   apps/stopslop/ui/src/pages/issues/page.tsx: bd9c0ac6b31c1514
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
@@ -21,7 +21,7 @@ A developer can work on one project from the editor, terminal, browser or an age
 
 ## How
 
-In VS Code the reviewer selects a range and writes an annotation. In the terminal the developer runs a check. In the browser the maintainer inspects a finding and opens the source. Through MCP the agent reads the annotation and finds the code. The owner reviews the proposed change.
+In VS Code the reviewer selects a range and writes an annotation. In the terminal the developer runs a check. In the browser the maintainer inspects a finding and opens the source. The agent reads the annotation through MCP and finds the code. Only an unassigned MCP server can open the UI. The owner reviews the proposed change.
 
 ## Why
 

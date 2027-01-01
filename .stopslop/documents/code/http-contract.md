@@ -21,11 +21,11 @@ reviewed:
   apps/stopslop/src/api/routes/openapi.rs: 3b01d6460b25b5a3
   apps/stopslop/src/cli.rs: ad9718f069dd831c
   apps/stopslop/tests/run/workflow.rs: 8deb47d6f40d006e
-  apps/stopslop/ui/generate.mjs: 4a59bab384135cc0
-  apps/stopslop/ui/openapi.json: 54d922411bb2be1d
+  apps/stopslop/ui/generate.mjs: 583f9345563f5f14
+  apps/stopslop/ui/openapi.json: 0eead3961bc44d5a
   apps/stopslop/ui/package.json: b2fdb0969e30612c
   apps/stopslop/ui/src/api/error.ts: 7a2c5f5507ed4acb
-  apps/stopslop/ui/src/api/http.ts: 77526d7a44208a79
+  apps/stopslop/ui/src/api/http.ts: c1e2cd7f355ba941
 ---
 # What breaks when the HTTP contract changes?
 
@@ -46,5 +46,7 @@ When a request fails, the browser uses the error kind in a valid response. If th
 
 ## Checks
 
+- **Changed a skill field?** Refresh the contract. The generator reads the allowed domains from the enum on `Skill.tags.items`. Compare the generated `skillDomains` choices with the MCP search and save schemas. Open an older skill with no tags. Edit the title of a skill with two tags and verify both survive.
+- **Changed error handling?** Check that the shared error package supplies the status, `kind` and a short public `message`. Preserve any `reason`, validation errors in `details.fields` and extra key-value pairs in `details.metadata`. Keep the original cause on the server.
 - **Changed a route or an error kind?** Run `npm --prefix apps/stopslop/ui run contract` from the repository root. Inspect the JSON diff and run `npm --prefix apps/stopslop/ui run build`. Generation stops if a kind lacks an integer status.
 - **Removing the HTTP endpoint?** The generator can still use the CLI. The check `published_openapi_matches_the_cli_and_server` will fail because it requests the endpoint, compares the response with the CLI and checks the saved file byte for byte.

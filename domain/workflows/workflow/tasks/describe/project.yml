@@ -1,7 +1,7 @@
 title: Explain what each program does
 description: Explain how the existing programs serve their users.
 when: An existing project needs an overview for architecture setup.
-skills: [process/review, purpose/requirements]
+skills: [representation/bearing, purpose/requirements, structure/architecture]
 instructions: |-
   1. Read the project overview, build instructions, manifests and program entrypoints. Identify each program's users and purpose.
   2. Follow a typical request from input to outcome. Name the domain concepts and outside systems involved. Label inferred intent and leave proposed changes out.

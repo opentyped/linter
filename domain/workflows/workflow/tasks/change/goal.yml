@@ -1,7 +1,7 @@
 title: Save the approved goal
 description: Save the exact approved Goal and use cases and verify every revision.
 when: The owner approved this run's Goal and complete set of use-case drafts.
-skills: [purpose/goal, representation/requirements, representation/bearing, purpose/value, representation/documentation]
+skills: [purpose/goal, representation/requirements, representation/documentation]
 instructions: |-
   1. Find the final proposed Goal in this run and the owner's decision on that version. Before the first write, check the revisions and dependencies of both the Goal and all approved guidance. Block if a decision, source or reviewed revision has changed.
   2. Compare the current document and template. Keep relevant business evidence linked. Preserve the location and valid dependencies unless the approved change replaces them. An empty project can start without sources.

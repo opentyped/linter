@@ -1,15 +1,27 @@
+title: Draw domain boundaries around business rules
+description: Use a concrete request to decide which rules belong together and when the same word needs different models.
+tags: [domain, architecture]
 body: |
-  # Decide what belongs in one domain
+  # Where does the meaning of this word change?
 
-  - Group user outcomes that share a rule and change for the same reason. Name each group
-    in the user's vocabulary. Give it a decision it owns and a nearby decision it must refuse.
-  - Try the narrower and wider names. A lone digest operation can live under `crypto` alongside
-    signing and key handling. Keep `hash` separate when callers need a family of digest
-    operations with its own contract. One function by itself seldom warrants a domain.
-    If only one digest is needed, use the library directly.
-  - Split when one rule can change without consulting the other. Merge parts that always
-    change together. If each needs the other's internals, look for a missing shared concept.
-    A domain may stay inside one process.
-  - Show the user the competing splits, a real request and the effect of each choice.
-    Ask who owns the disputed outcome and what must survive removal. Repeat until every
-    requirement has one accountable owner. Record the answer before naming types.
+  1. Ask each group for a decision it makes with the term. Record the inputs, rule,
+     owner and a nearby decision that belongs elsewhere.
+  2. Keep rules that change together in one model. Where meanings differ, decide
+     what to share and translate it on arrival. Both models can live in one process.
+  3. Compare a narrower package with a wider one. Try adding the next related
+     operation and removing it. Prefer the broader name when both operations belong
+     together. Tell the owner what falls outside it and confirm disputed decisions.
+
+  **Example.** Ask what “shipment status” means. Booking needs to know whether a
+  route meets the requested destination and deadline. Tracking needs to know where
+  the cargo has actually been. Both use a shipment ID. Keep the route plan and
+  recorded movements distinct.
+
+  **Check.** Book a route without a departure. Tracking must still show no departure.
+  Change the destination after departure. Booking may need a new route. The recorded
+  departure must survive.
+
+  **Another boundary.** A digest alone may need only a standard library call.
+  If a project also needs secure random bytes for UUIDs, consider a shared
+  `crypto` package for the digest and randomness. UUID formatting has a different
+  job. Split out `hash` when callers need an independent family of digest operations.

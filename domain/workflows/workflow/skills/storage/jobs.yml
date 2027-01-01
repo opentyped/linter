@@ -1,0 +1,22 @@
+title: Save a record and enqueue its job atomically
+description: Keep committed jobs available across missed notifications, competing workers and restarts.
+tags: [database, workers, reliability]
+body: |
+  # What if checkout stops before the worker wakes?
+
+  Each order needs one fulfillment job. Make `order_id` unique in the queue.
+  Insert both rows and issue `NOTIFY` in one PostgreSQL transaction. If either
+  insert fails, roll back and return the error. Workers wake after commit.
+
+  The job row is durable. When a worker connects, commit `LISTEN` before
+  scanning for pending jobs. Poll periodically to catch missed notifications.
+
+  Claim a job with `FOR UPDATE SKIP LOCKED`. Record the worker and lease expiry
+  before committing the claim. Reclaim jobs when leases expire. Only the current
+  lease holder may mark a job complete. Have the fulfillment service deduplicate
+  requests by order ID.
+
+  **Check.** In a test database, fail the job insert and verify neither row
+  remains. Commit another order with workers stopped. Restart two workers.
+  Only one should claim the job. Stop it after fulfillment but before it records
+  completion. After the lease expires, a retry must leave one shipment.

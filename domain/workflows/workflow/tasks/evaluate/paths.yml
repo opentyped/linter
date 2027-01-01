@@ -1,7 +1,7 @@
 title: Check file paths for clarity
 description: Check whether each path predicts its file’s purpose.
 when: A review covers file placement or directory layout.
-skills: [representation/naming, process/independence, process/review, process/compliance, structure/modules]
+skills: [representation/naming, structure/modules, process/compliance]
 instructions: |-
   1. Give a fresh reader only the path inventory. Withhold tools, history and hints. Block if an
      isolated reading is unavailable.

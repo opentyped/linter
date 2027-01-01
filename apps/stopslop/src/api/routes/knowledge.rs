@@ -1,17 +1,18 @@
 //! View a graph, edit its relationships or revise a reusable ontology.
-mod changes;
+mod notes;
 mod ontologies;
 
 use crate::api::{
+    design,
     error::Error,
     extract::Payload,
     reply::{Reply, json},
     state::{AppState, Resources, Work},
 };
 use axum::extract::{Query, State, rejection::QueryRejection};
-use changes::ApplyResponse;
-pub(super) use changes::save;
-use knowledge::{Author, Edit, GraphEntry, GraphRequest, GraphResult, KnowledgeView, NoteEdit};
+use knowledge::{
+    Edit, GraphEntry, GraphRequest, GraphResult, KnowledgeEdit, KnowledgeView, Receipt,
+};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use utoipa::ToSchema;
@@ -19,8 +20,8 @@ use utoipa_axum::routes;
 
 pub(super) fn routes() -> Resources {
     Resources::new()
-        .routes(routes!(read, changes::patch, create))
-        .routes(routes!(apply))
+        .routes(routes!(read, patch, create))
+        .routes(routes!(notes::apply))
         .routes(routes!(ontologies::apply))
 }
 
@@ -114,24 +115,27 @@ struct CreateResponse(GraphResult);
 )]
 async fn create(State(state): State<Arc<AppState>>, body: Payload) -> Reply<CreateResponse> {
     let CreateRequest(request) = body.decode().map_err(Error)?;
-    json(state, Work::Serial, move |state| {
-        let root = workflow::root(&state.directory)?;
-        let run = workflow::writer_run(&root)?;
-        request.apply(&root, run.is_some()).map(CreateResponse)
+    design::write(state, move |checkout| {
+        request.apply(&checkout.root, checkout.in_workflow).map(CreateResponse)
     })
     .await
 }
 
 #[derive(Deserialize, ToSchema)]
-#[schema(as = KnowledgeApplyRequest)]
-struct ApplyRequest(NoteEdit);
+#[schema(as = KnowledgePatchRequest)]
+struct PatchRequest(KnowledgeEdit);
 
-/// Add, edit or remove a note on a graph node, relationship or flow step.
+#[derive(Serialize, ToSchema)]
+#[schema(as = KnowledgePatchResponse)]
+struct PatchResponse(Receipt);
+
+/// Apply reviewed graph edits to a specific revision. Stale changes fail together.
 #[utoipa::path(
-    post, path = "/api/knowledge/notes", operation_id = "saveDesignNote",
-    request_body = ApplyRequest, responses((status = 200, body = ApplyResponse), Error)
+    patch, path = "/api/knowledge", operation_id = "updateKnowledge",
+    request_body = PatchRequest, responses((status = 200, body = PatchResponse), Error)
 )]
-async fn apply(State(state): State<Arc<AppState>>, body: Payload) -> Reply<ApplyResponse> {
-    let ApplyRequest(edit) = body.decode().map_err(Error)?;
-    save(state, move |root| Edit::Note(Author::User, edit).save(root), ApplyResponse).await
+async fn patch(State(state): State<Arc<AppState>>, body: Payload) -> Reply<PatchResponse> {
+    let PatchRequest(edit) = body.decode().map_err(Error)?;
+    design::write(state, move |checkout| Edit::Graph(edit).save(&checkout.root).map(PatchResponse))
+        .await
 }

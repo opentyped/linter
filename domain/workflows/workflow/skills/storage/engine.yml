@@ -1,0 +1,21 @@
+title: Choose storage for the way the application runs
+description: Match storage to shared writes, deployment and queries.
+tags: [database, deployment]
+body: |
+  # Where will the data live?
+
+  A notes app searches by date and tag. Its desktop edition runs on one laptop.
+  Hosted workers share notes across machines. List who reads and writes each
+  record, which queries run and which changes must commit together.
+
+  - Consider SQLite for local queries. For an embedded component that mostly
+    reads and writes by key, try an embedded key-value store.
+  - Start with PostgreSQL for a cloud service. Check whether transactions,
+    notifications, advisory locks and key-value tables cover the workload before
+    adding another service. For self-hosted PostgreSQL, plan query statistics
+    with `pg_stat_statements`. Consider TimescaleDB if time-series queries
+    exceed the latency budget.
+
+  **Check.** Save a note and its tags in a test database. Force the tag write
+  to fail. No partial note should remain. After a successful save, reopen the
+  desktop app or query from a worker. Find the note by date and tag.

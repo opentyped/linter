@@ -16,6 +16,7 @@ import { checkTool, rulesTool, showDependencies, toolLabel } from '@/api/tools';
 
 import type { Controls, FormProps } from './model';
 import { RunSelect } from './run-select';
+import * as S from './styles';
 
 const scopes = {
   arch_overview: [
@@ -100,20 +101,26 @@ type SearchProps = {
   name: string;
   clear: () => void;
   onSearch: (query: string) => void;
+  queryOptional?: boolean;
   children: ReactNode;
 };
 
-export function SearchForm({ name, clear, onSearch, children }: SearchProps) {
+export function SearchForm({ name, clear, onSearch, queryOptional, children }: SearchProps) {
   const [text, set] = useState('');
   const query = trimWhitespace(text);
-  const issue = searchIssue(query);
+  const issue = !query && queryOptional ? undefined : searchIssue(query);
 
   function search() {
     if (!issue) onSearch(query);
   }
 
   return (
-    <>
+    <S.Form
+      onSubmit={(event) => {
+        event.preventDefault();
+        search();
+      }}
+    >
       <TextField
         type="search"
         label={searchByIntent}
@@ -121,7 +128,7 @@ export function SearchForm({ name, clear, onSearch, children }: SearchProps) {
           name === catalogSearch ? 'Describe what you want to do' : 'Words or a question'
         }
         value={text}
-        required
+        required={!queryOptional}
         error={!!text && !!issue}
         helperText={text && issue}
         onChange={(event) => {
@@ -129,14 +136,16 @@ export function SearchForm({ name, clear, onSearch, children }: SearchProps) {
           set(event.target.value);
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) search();
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          search();
         }}
       />
       {children}
-      <Button variant="contained" disabled={!!issue} onClick={search}>
+      <Button type="submit" variant="contained" disabled={!!issue}>
         {toolLabel(name)}
       </Button>
-    </>
+    </S.Form>
   );
 }
 

@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: 1329223fb56a47c1
+  domain/indexing/crates/index: c9431b11128d8adf
 ---
 # Code search and navigation
 
@@ -27,16 +27,16 @@ reviewed:
 | `Query` | A command-line request with caller-relative paths. | — |
 | `Declaration` | A location and one-line signature. | — |
 | `Declarations` | Declaration summaries with a truncation flag. | `Declaration` |
-| `Caller` | A use site and its enclosing declaration’s target. | — |
+| `Caller` | `at` locates a use. `target` opens the caller’s declaration or file. | — |
 | `Callee` | A resolved declaration, package or library root. | — |
 | `Suite` | An affected test file. | — |
 | `Consumers<Caller>` | Call sites grouped by certainty. | `Caller` |
 | `Consumers<Suite>` | Test files grouped by certainty. | `Suite` |
 | `Detail` | A selection with source revision, notes and dependencies. | `Declaration`, `Consumers<Caller>`, `Callee` |
 | `Code` | An explored body or the reason for omission. | — |
-| `Piece` | An explored declaration with notes and use counts. | `Declaration`, `Code` |
+| `Piece` | A displayed match with notes and counts of confirmed and possible uses. | `Declaration`, `Code` |
 | `File` | One file’s matches in source order. | `Piece` |
-| `Reference` | A link between explored declarations. | — |
+| `Reference` | A confirmed link between matches, even when a parent shows the target’s code. | — |
 | `Exploration` | Ranked files and links between matches. | `File`, `Reference` |
 | `Dependent` | A downstream declaration at minimum distance. | `Declaration` |
 | `Impact` | Confirmed dependents and possible direct callers. | `Dependent`, `Caller` |

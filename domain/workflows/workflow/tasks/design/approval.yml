@@ -1,10 +1,7 @@
 title: Request approval for the proposal
 description: "Get the person's decision on the exact proposal for this run."
 when: "The workflow requires human approval before changes."
-skills:
-  - representation/bearing
-  - process/asking
-  - structure/extension
+skills: [process/guidance, process/asking, representation/bearing, structure/extension]
 instructions: |-
   Check the published inputs for the latest proposal. Show the owner the complete
   Goal and every proposed use-case ID with its exact Markdown when these are in scope.

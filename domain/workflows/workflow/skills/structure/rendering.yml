@@ -1,0 +1,19 @@
+title: Separate server-only code from browser code
+description: Keep database access and private settings out of client bundles while sharing browser-safe UI helpers.
+tags: [ui, architecture]
+body: |
+  # Which imports can reach a browser?
+
+  For a client-only application, treat the source root as browser code. In a
+  server-rendered project mark server-only modules with the framework’s boundary
+  mechanism. Keep database and private configuration code in root `_lib/`.
+  Put code safe for both environments under `app/_lib/`, with shared controls
+  under `app/_components/`. Follow existing framework conventions for route files.
+
+  **Example.** A server component loads a user from the database. It passes a
+  display name to an interactive menu. Both can import a name formatter from
+  `app/_lib/`. The menu needs no database client.
+
+  Trace indirect imports through shared modules and re-exports. Build the client.
+  Verify that neither the driver nor private settings enter the bundle. Moving
+  a file into a folder alone cannot enforce the boundary.

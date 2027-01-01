@@ -1,36 +1,25 @@
+title: Draw calls and imports separately
+description: Trace how an action executes and how failure returns, then look for reverse imports and dependency cycles.
+tags: [architecture, packages]
 body: |
-  # Sketch the branches from startup before writing code
+  # Which direction does each arrow mean?
 
-  Draw a path for each real user action. A branch names a use case. An arrow names a call
-  the caller needs. Show where branches meet and how a failure gets back to the caller.
+  Draw a call path for each real action. Start with the entry point, show branches
+  and shared work, then explain which failure reaches the caller.
 
   ```text
-  main
-  ├─ submit order
-  │  ├─ Orders.reserve → Order
-  │  ├─ shipping.quote → carrier rules
-  │  └─ packages/payments → provider client
-  └─ cancel order
-     ├─ Order.cancel
-     └─ packages/payments → provider client
+  submit order → reserve stock → quote shipping → request payment
+  cancel order → cancel reservation → request refund
   ```
 
-  - Startup supplies configuration and builds clients. A request selects the branch. A use case orders
-    calls. Models own state changes. A client translates a provider's protocol.
-  - Mark each operation `entrypoint`, `domain`, `external` or `std`. Here the shop owns when
-    to refund, a carrier's tariff can serve other shops and the payment client can serve
-    unrelated products. Keep the provider's data types at the adapter.
-  - Draw imports separately. Call order can differ from import direction. Pass a clock,
-    connection or client into its consumer. Forbid reaching into another owner's tables or
-    private modules. Check cycles even between types in one file.
-  - Draw entry points above domain, then external, then standard packages. Within each
-    level put the caller above what it uses. If `io` imports `strings`, `io` sits one row
-    higher. A permitted import creates no connection until source uses it.
-  - Group both ends of a cycle on one row and name the edge to break. Keep upward
-    imports visible. Check whether the lower owner needs the caller's policy at all.
-  - In a market data worker, startup supplies price providers. Each tick requests quotes
-    and stores them. One provider may fail while the others continue. A database failure
-    ends the tick. Write the failure policy beside each branch.
-  - Try a second entry point, a failed payment and removing cancellation. The worker must
-    reuse the same submission rules. A declined payment must release the reservation.
-    Removing cancellation leaves submission and its payment client intact.
+  If payment is declined, show who releases the reservation. If the reply is lost,
+  identify who checks the outcome before another payment attempt.
+
+  Draw imports separately. Put callers above dependencies. Mark the entry point,
+  Domain, External and Standard layers. Within a layer show the actual package
+  edges too. A permitted dependency alone proves no call occurred.
+
+  **Example.** Startup passes a carrier client into Orders. The client can return
+  a quote without importing the shop’s free-shipping rule. Check for cycles in
+  types, packages and callbacks. Name the edge that would break each cycle. Remove
+  cancellation on paper. Submission and the shared payment client should still work.

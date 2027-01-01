@@ -1,5 +1,6 @@
 //! Register each operation once for both the local server and the CLI export.
 mod assets;
+mod design;
 mod error;
 mod extract;
 mod middleware;

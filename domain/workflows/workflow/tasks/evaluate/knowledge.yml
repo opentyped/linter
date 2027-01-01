@@ -1,7 +1,11 @@
 title: Audit the graph against the Goal
 description: Check the graph, its ontology, supporting evidence, related flows and links to current code.
 when: The worktree contains a knowledge graph ready for independent review.
-skills: [representation/overview, representation/knowledge, representation/ontology, behavior/procedures, process/asking]
+skills:
+  - representation/overview
+  - representation/knowledge
+  - representation/ontology
+  - behavior/procedures
 instructions: |-
   Stay read-only. Check the behavior report's graph and revision. Return the
   same `graph` name and `revision`. From the overview alone, explain who

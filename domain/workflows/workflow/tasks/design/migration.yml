@@ -2,12 +2,16 @@ title: Plan migration and recovery
 description: "Plan compatibility and recovery while old and new consumers coexist."
 when: "A deployed caller, stored format or retained dataset must cross a version boundary."
 skills:
-  - structure/services
   - process/migrations
-  - process/refactoring
+  - structure/state
+  - process/deployment
+  - structure/services
+  - process/compiler
 instructions: |-
   Identify which formats every reader and writer supports, what data must survive and how
-  long versions overlap. Decide whether a schema update alone suffices.
+  long versions overlap. Separate disposable databases from installations that need
+  an upgrade. Compare a fresh schema and seed with an upgraded copy. For a release,
+  identify the compatible application versions and test restart and recovery.
   Order compatibility changes, backup, conversion, verification and retirement. Identify the
   last safe rollback point and recovery after it. This plan authorizes no reset or data edit.
 done: |-

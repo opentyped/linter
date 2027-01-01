@@ -1,7 +1,7 @@
 title: Build supported flows and link code
 description: Model documented procedures as independent flows and connect the selected graph to current files and declarations.
 when: The claims report identifies a graph with current evidence in the worktree.
-skills: [representation/knowledge, behavior/procedures]
+skills: [behavior/procedures, representation/knowledge, behavior/transitions]
 instructions: |-
   1. Check the selected graph's name, revision and ontology against the claims
      and coverage reports. Find all flows that reference this graph.
@@ -22,8 +22,9 @@ instructions: |-
      Save the name, complete definition and source at the flow's own revision
      (`new` on creation). Reread the flow by name before replaying it.
   4. Replay each saved scenario of every flow that visits the selected graph.
-     Compare visits and outcomes to predictions. Try a boundary or refusal
-     where it applies. Ask about gaps without inventing steps.
+   Compare visits and outcomes to predictions. For a state change, check the
+   starting state, permitted action and final state. Try a boundary or refusal
+   where it applies. Ask about gaps without inventing steps.
      Record the exact end label once per flow and scenario in `outcomes`.
      If no flow visits this graph, return an empty array and explain why in
      `no_flow_reason`.

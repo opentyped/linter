@@ -15,16 +15,16 @@ dependencies:
   directories:
   - apps/stopslop/ui/src/pages/ontology
 reviewed:
-  apps/stopslop/ui/src/pages/ontology: a1364071bc84294f
+  apps/stopslop/ui/src/pages/ontology: 905c7f6d5643c92c
   domain/knowledge/crates/knowledge/src/catalog.rs: 86f218e4ebf559d2
   domain/knowledge/crates/knowledge/src/ontologies.rs: 6204ea0642a00944
   domain/knowledge/crates/knowledge/src/questions.rs: 07ab394addc24389
   domain/knowledge/crates/ontology/src/graph.rs: e7ffeec121b2cc8b
-  domain/knowledge/crates/ontology/src/schema.rs: d087d2d247e6c2cf
+  domain/knowledge/crates/ontology/src/schema.rs: 7ca642cc69df6d57
   domain/knowledge/crates/ontology/src/schema/fields.rs: 3b9eccd88dc75191
   domain/knowledge/crates/ontology/src/schema/property.rs: f00462489e07a4ab
-  domain/knowledge/ontologies/code.yaml: f62a67dcf18a1608
-  domain/knowledge/ontologies/database.yaml: ad36fb3c262f3b06
+  domain/knowledge/ontologies/code.yaml: d3e6410ba5933c99
+  domain/knowledge/ontologies/database.yaml: bf7d4039d10bbd8f
 ---
 # Choose a vocabulary before adding facts
 
@@ -34,9 +34,9 @@ An ontology defines the types and relationships allowed in a graph. Containers g
 
 ## How
 
-Choose **Code** to ask who can start a run. A domain owns the shared behavior. A package implements it. A program can own a local action such as scheduling an editor check. CLI `workflow start` and MCP `workflow_start` both start a run. Record which entries each client actually calls.
+Choose **Code** to trace entry points. Both CLI `workflow start` and MCP `workflow_start` start a run. Choose **Database** to see what survives deletion. A foreign key can cascade. A join alone cannot.
 
-Choose **Database** to ask what survives deleting a run. List columns in SQL order. Use `references` for a foreign key with paired columns and update and delete actions. Use `matches` for a join such as the log’s run ID.
+In **Graph display**, choose a card type. Use a parent relationship to group cards, a child relationship for rows and links between cards. A manual container takes priority. Database uses tables as cards and columns as rows.
 
 Editing a built-in creates a project override. Saving checks each dependent graph.
 

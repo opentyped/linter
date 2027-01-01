@@ -17,22 +17,18 @@ use crate::{
     },
 };
 
-/// What the code of `text` that `matches` capture names, imports left out, and the paths in the
-/// tokens of macros, in the order they are written, read as `modules` writes paths.
+/// Combine name uses outside bindings and imports with paths in macro tokens, in source order.
 pub(crate) fn references(
     modules: &ModuleSystem,
-    text: Text,
+    masked: Text,
     matches: &Matches,
     declarations: &Declarations,
 ) -> Vec<Reference> {
-    let comments = matches.captured(Capture::Shape(Shape::Comment));
-    let code = text.without_comments(comments.map(|(_, node)| node));
-    let text = Text { text: &code };
     let mut references: Vec<Reference> = matches
         .captured(Capture::Tokens)
-        .flat_map(|(_, tokens)| paths(modules, text, tokens, declarations))
+        .flat_map(|(_, tokens)| paths(modules, masked, tokens, declarations))
         .collect();
-    references.extend(used(modules, text, matches, declarations));
+    references.extend(used(modules, masked, matches, declarations));
     references.sort_by_key(|reference| reference.location.span.start);
     references
 }

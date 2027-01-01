@@ -1,0 +1,25 @@
+title: Set a reliability target for one user action
+description: Decide how many slow requests or failed actions users can tolerate and when to pause a rollout.
+tags: [reliability, requirements]
+body: |
+  # What counts as a successful attempt?
+
+  Set a service level objective (SLO) for one action users depend on.
+  Agree with its owner on which attempts count, where to observe the result,
+  the latency limit and the measurement window. Divide good attempts by all
+  eligible attempts. Include failures and timeouts. State which events are
+  excluded and why.
+
+  **Example.** Suppose a team wants 99% of graph opens over 28 days to show the
+  requested revision and accept input within two seconds. Count once per user action,
+  including opens that never finish. An HTTP success followed by a blank canvas fails.
+  A background retry does not create another user attempt.
+
+  With 10,000 opens, the error budget is 100 misses. If 130 miss, 98.7% succeeded.
+  The team is 30 over budget. Agree in advance who investigates and whether to pause
+  an unrelated rollout until the service recovers.
+
+  **Check.** Walk through a fast correct result, a fast stale result, a slow result
+  and a timeout. Only the first passes. Reconcile recorded starts with completions
+  so failed clients cannot silently disappear from the count. Use targets agreed
+  for this product.

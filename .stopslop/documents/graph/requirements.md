@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/graph
 reviewed:
-  domain/indexing/crates/graph: 28d27094c43dee3e
+  domain/indexing/crates/graph: 9f01c0260fc8f567
 ---
 # Project reference resolution
 
@@ -31,6 +31,7 @@ References retain the enclosing declaration, line, expanded name, test status, c
 
 - Respect lexical shadowing, visibility and generic arity. Resolve aliases and bases where declared. Require full type matches. Body imports cannot change signature types.
 - Link a typed parameter’s method only when one eligible instance method remains. Account for receiver borrows and competing trait methods in Rust. Exclude tests before judging production uniqueness. Distinguish field reads from calls.
+- Resolve a Java argument type separately from the method it is passed to. In `pick(new alpha.Option())`, `alpha.Option` can be known even when `pick` is ambiguous.
 
 **Uncertainty and file links**
 

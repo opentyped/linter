@@ -1,25 +1,22 @@
 import { Alert, Button, TextField } from '@mui/material';
-import { useCallback, useState } from 'react';
-
-import { useResource } from '@/store/app';
 
 import { Loading, progress } from '../loading';
 import {
   type Catalog,
   description,
   type Document,
-  isTask,
   type Kind,
   matchSummary,
   originLabel,
   originOf,
   records,
   searchByIntent,
-  searchCatalog,
+  skillTags,
 } from './model';
-import { CatalogItem } from './picker';
+import { CatalogItem, catalogTitle } from './picker';
+import { TagFilter, useCatalogSearch } from './search';
 import * as S from './styles';
-import { readableName, taskTitle } from './workflow';
+import { readableName } from './workflow';
 
 export type View = Kind | 'run';
 
@@ -31,10 +28,9 @@ type Props = {
 };
 
 export function Library(props: Props) {
-  const { view, pick } = props;
-  const [search, set] = useState('');
-  const [attempt, request] = useState(0);
-  const query = search.trim();
+  const { catalog, view, pick } = props;
+  const search = useCatalogSearch(view, records(catalog, view));
+  const { query, tag, filter } = search;
   const intent = view === 'skill' || view === 'task';
   const action = intent && (
     <Button
@@ -51,7 +47,7 @@ export function Library(props: Props) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (intent && query) request((n) => n + 1);
+          if (intent) search.submit();
         }}
       >
         <TextField
@@ -59,15 +55,15 @@ export function Library(props: Props) {
           size="small"
           type="search"
           label={'Search ' + view + 's'}
-          value={search}
+          value={search.text}
           slotProps={{ input: { endAdornment: action } }}
           onChange={(e) => {
-            set(e.target.value);
-            request(0);
+            search.change(e.target.value);
           }}
         />
       </form>
 
+      {view === 'skill' && <TagFilter {...{ tag, filter }} />}
       <Button
         variant="outlined"
         onClick={() => {
@@ -77,11 +73,7 @@ export function Library(props: Props) {
         + New {view}
       </Button>
 
-      {intent && attempt ? (
-        <Matches {...props} kind={view} query={query} attempt={attempt} />
-      ) : (
-        <Groups {...props} query={query.toLowerCase()} />
-      )}
+      <Entries {...props} search={search} />
     </>
   );
 }
@@ -90,75 +82,73 @@ type EntryProps = Pick<Props, 'selected' | 'pick'> & {
   kind: Kind;
   id: string;
   label: string;
+  name?: string;
   title: string;
   summary: string;
+  tags: string[];
   detail?: string;
 };
 
-function Entry({ kind, id, label, title, summary, detail, selected, pick }: EntryProps) {
-  const task = kind === 'task';
+function Entry(props: EntryProps) {
+  const { kind, id, name, label, title, summary, tags, detail, selected, pick } = props;
+  const short = !name && id !== label;
+  const inline = kind === 'skill' && name;
+  const side = inline ? undefined : detail;
   return (
     <S.Entry
       title={title}
-      aria-label={!task && id !== label ? id : undefined}
-      aria-description={kind === 'skill' && id !== label ? detail : undefined}
+      aria-label={short ? id : undefined}
+      aria-description={short ? [detail, ...tags].filter(Boolean).join(' · ') : undefined}
       aria-current={id === selected}
       onClick={() => {
         if (id !== selected) pick(id);
       }}
     >
-      {task || summary ? (
-        <CatalogItem label={label} id={task ? id : undefined} summary={summary} />
-      ) : (
-        label
-      )}
-      {detail && <small>{detail}</small>}
+      <CatalogItem
+        label={name ?? label}
+        id={name ? id : undefined}
+        detail={inline ? detail : undefined}
+        summary={summary}
+        tags={tags}
+      />
+      {side && <small>{side}</small>}
     </S.Entry>
   );
 }
 
-type SearchProps = Pick<Props, 'catalog' | 'selected' | 'pick'> & {
-  kind: Kind;
-  query: string;
-  attempt: number;
-};
+type SearchProps = Props & { search: ReturnType<typeof useCatalogSearch> };
 
-function Matches({ catalog, kind, query, attempt, selected, pick }: SearchProps) {
-  const load = useCallback(
-    (signal: AbortSignal) => searchCatalog(kind, query, signal),
-    [kind, query],
-  );
-  const { data, error } = useResource(load, attempt);
+function Entries(props: SearchProps) {
+  const { catalog, view: kind, selected, pick, search } = props;
+  const { results, error, pending } = search;
   if (error) return <Alert severity="error">{error}</Alert>;
-  if (!data) return <Loading label={progress.catalogSearch} inline />;
-  const items = new Map(records(catalog, kind).map((item) => [item.id, item]));
-  const matches = data.matches.flatMap((match) => {
-    const item = items.get(match.id);
-    return match.kind === kind && item ? [{ ...match, item }] : [];
-  });
+  if (pending) return <Loading label={progress.catalogSearch} inline />;
+  if (!results) return <Groups {...props} />;
   return (
     <S.List>
-      <S.Group role="status">{matchSummary({ ...data, matches })}</S.Group>
-      {matches.map(({ id, description, excerpt, item }) => (
+      <S.Group role="status">{matchSummary(results)}</S.Group>
+      {results.matches.map(({ id, description: summary, excerpt, item }) => (
         <Entry
           key={id}
           {...{ kind, id, selected, pick }}
-          label={isTask(item) ? taskTitle(item) : id}
+          name={catalogTitle(item)}
+          label={id}
+          tags={skillTags(item)}
           detail={libraryDetail(catalog, kind, item)}
-          summary={description}
-          title={excerpt ?? description}
+          summary={'body' in item && item.description?.trim() ? item.description : summary}
+          title={excerpt ?? summary}
         />
       ))}
     </S.List>
   );
 }
 
-function Groups({ catalog, view, selected, pick, query }: Props & { query: string }) {
-  const source = records(catalog, view);
-  const rows = source
+function Groups({ catalog, view, selected, pick, search }: SearchProps) {
+  const query = search.query.toLowerCase();
+  const rows = search.available
     .map((item) => libraryRow(item, libraryDetail(catalog, view, item)))
-    .filter(({ id, label, detail, summary }) =>
-      [id, label, detail, summary].join(' ').toLowerCase().includes(query),
+    .filter(({ id, label, name, detail, summary, tags }) =>
+      [id, name ?? label, detail, summary, ...tags].join(' ').toLowerCase().includes(query),
     );
   const groups = Map.groupBy(rows, (row) => row.group);
   return (
@@ -180,13 +170,13 @@ function Groups({ catalog, view, selected, pick, query }: Props & { query: strin
               </button>
             </S.Group>
           )}
-          {items.map(({ id, label, detail, summary }) => (
+          {items.map(({ id, label, name, detail, summary, tags, showSummary }) => (
             <Entry
               key={id}
               kind={view}
-              {...{ id, label, detail, selected, pick }}
+              {...{ id, label, name, detail, tags, selected, pick }}
               title={summary}
-              summary={query && summary}
+              summary={query || showSummary ? summary : ''}
             />
           ))}
         </div>
@@ -200,7 +190,10 @@ function libraryRow(item: Document, detail?: string) {
   return {
     id: item.id,
     group: label ? (group ?? '') : '',
-    label: isTask(item) ? taskTitle(item) : (label ?? readableName(item.id)),
+    label: label ?? readableName(item.id),
+    name: catalogTitle(item),
+    tags: skillTags(item),
+    showSummary: 'body' in item && item.description?.trim(),
     summary: description(item),
     detail,
   };

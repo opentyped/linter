@@ -1,7 +1,7 @@
 title: Infer types and test relationships
 description: Sketch a reusable vocabulary from the brief, then test it against concrete cases.
 when: The approved brief is ready for an independent reading before opening any graph or code.
-skills: [purpose/perspective]
+skills: [process/guidance, process/blind, purpose/perspective, structure/concepts]
 instructions: |-
   Use only the sanitized brief. Keep graphs, saved ontologies, flows, code, history and other designs closed.
   1. Name the question. Pick similar examples with different effects. Draft a

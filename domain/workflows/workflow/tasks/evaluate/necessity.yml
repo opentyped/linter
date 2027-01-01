@@ -2,28 +2,22 @@ title: Identify unnecessary features
 description: Identify behavior and options with no demonstrated user need.
 when: A review covers excess functionality or maintenance cost.
 skills:
-  - behavior/lifecycle
-  - purpose/perspective
-  - structure/auditability
   - purpose/value
-  - process/migrations
-  - process/configuration
+  - purpose/requirements
   - structure/simplicity
+  - structure/extension
+  - behavior/lifecycle
   - process/review
-  - structure/concepts
-  - representation/code
-  - process/asking
-  - structure/removal
-  - structure/ports
 instructions: |-
   1. For a removal annotation, verify the exact target and its current owner. Compare removing
      the abstraction with retiring its behavior. Ask which outcome must survive. If uncertain,
      block the cut. A superseded or missing target still needs a check of its former callers.
   2. Use the current Goal or confirmed interview. State the minimum for this stage. Inventory each file’s options, modes, formats, parameters,
      caches, fallbacks and special cases. Include settings supplied at startup.
-  3. Trace each item to a public guarantee, user need, actual caller or measurement.
-     Flag consumers repeating setup or checking a guarantee no intervening event can break. Preserve
-     uncertain cases for investigation. Check external commitments before proposing removal.
+  3. Can anything still reach this code? Check commands, workers, public clients and
+     recovery paths. Even when it runs, what would someone lose if it disappeared?
+     Trace the answer to an obligation, consumer or measurement. Flag repeated setup
+     and checks of guarantees nothing could invalidate. Keep uncertain cases open.
   4. Count the concepts and state values a reader tracks across functions. Rank files by that burden.
      Separate essential rules from unsupported choices. Estimate the code, tests and branches each
      removal saves and what users would lose.
@@ -38,7 +32,7 @@ done: |-
   - **Check** Cite evidence for each decision, give a preservation test for each proposed cut and list missing evidence. Leave all behavior in place.
 example: |-
   - **Input** `src/users/repository.rs` has a review note saying “This should not exist”. Registration and import both call its one-line insert.
-  - **Action** Ask whether creating users must remain possible. Trace both writes and their rollback behavior. Compare retaining the wrapper with calling `user::db::insert`.
+  - **Action** Ask whether creating users must remain possible. Trace both writes and their rollback behavior. Compare the wrapper with calling `users.db.create` directly.
   - **Result** The user needs both callers. Propose retiring only the wrapper. Keep the table, model and transaction. A failed profile write must still leave no user row.
 outputs:
   decisions:

@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/parsing/crates/lang
 reviewed:
-  domain/parsing/crates/lang: 41f5c46ee6af6f9d
+  domain/parsing/crates/lang: 08d41e39675962eb
 ---
 # Language definitions and file syntax
 
@@ -31,9 +31,9 @@ reviewed:
 | `ImportSource` | Path and selection locations before aliasing. | `Location` |
 | `Binding` | Names an import introduces. | `Name` |
 | `Import` | One path from an expanded import. | `Name`, `ImportSource`, `Binding` |
-| `Include` | A file path relative to the source file. | — |
+| `Include` | A path relative to the source file. Trim the original text and replace each run of whitespace with one space. | — |
 | `Links` | A file’s unresolved dependencies. | `Reference`, `Import`, `Include` |
 | `LocalMap` | Scopes, receivers and implementation targets by declaration. | — |
 | `ExportMap` | Local names behind aliases and default exports. | — |
-| `Comment` | Comment text and the lines it covers. | — |
+| `Comment` | A comment’s starting line, text and covered lines. Trim the text, then remove the configured closing delimiter. Keep the opening delimiter and any space before the closing one. | — |
 | `Unit` | One file’s syntax and unresolved names. | `Declaration`, `Piece`, `Links`, `LocalMap`, `ExportMap`, `Comment` |

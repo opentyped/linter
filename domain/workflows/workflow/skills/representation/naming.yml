@@ -1,8 +1,24 @@
+title: Name files and operations in their existing context
+description: Remove repeated package names and distinguish one item, a collection and a keyed lookup at the call site.
+tags: [general, packages]
 body: |
-  # Naming files and collections
+  # What does the parent name already tell us?
 
-  - Drop context already in the path. Use `order/line` instead of `order/order_line`.
-  - Each child names a part, kind, operation or result of its parent. Split `utils` by responsibility.
-  - Use plurals for lists and `Map` for keyed collections. Distinguish single lookups from searches.
-  - For a one-file directory, check whether the file duplicates a sibling, belongs in the parent
-    or has independent callers that justify the boundary.
+  Read the full path and a call as an outside user would. Each segment should
+  narrow the subject. Replace a vague directory such as `utils` with the concepts
+  that own its functions. A directory with one file needs a reason to exist.
+
+  | Repeated context | Caller sees |
+  | --- | --- |
+  | `graph/graph_params` | `graph/params` |
+  | `graph.GraphParams` | `graph.Params` |
+  | `users.db.findUsers(filter)` | `users.db.find(filter)` |
+
+  Use a singular noun for one item, a plural or `List` for a sequence and `Map`
+  for keyed access when the distinction matters. Qualify an export if it loses
+  its namespace elsewhere. Before renaming an existing public symbol, check its
+  consumers and compatibility.
+
+  **Check.** Ask a reader to predict the contents of `orders/line` and the result
+  of `users.db.get(id)` without opening either file. Restore a missing distinction
+  if two names now collide.

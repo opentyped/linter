@@ -8,7 +8,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/run.rs
 reviewed:
   apps/mcp/src/preload.rs: b3ec26fb3906971e
-  domain/workflows/crates/workflow/src/catalog.rs: e35c8611cccc82cc
+  domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
   domain/workflows/crates/workflow/src/run.rs: d5cb25406061e8b8
 ---
 # Give a fresh agent the right skills
@@ -19,8 +19,10 @@ An owner can put a few essential instructions in every project session while kee
 
 ## How
 
-The owner marks a skill for preload. A fixed project sends the selected skills when MCP connects. A multi-project server sends project skills on the first ordinary tool call and when switching projects. An assignment always uses its frozen brief. A workflow freezes the skill selection at the start. A project assignment receives the assigned and preloaded skills once each. A blind or report assignment receives only its assigned skills.
+Mark a skill for preload and reconnect MCP. A fixed project sends the selection on connection. A multi-project server sends it on the first ordinary call and when switching projects.
+
+A run freezes its lessons at the start. A project assignment receives assigned and preloaded skills once each. Additional searches read the current catalog in its checkout. Blind and report groups receive only the lessons their tasks name.
 
 ## Why
 
-An agent changing an endpoint should know to look for API conventions. A short reminder to search lets the agent find the right convention on demand. An independent designer must be free to question the existing implementation.
+An agent changing an endpoint should know to look for API conventions. A reminder to search `api` and `transport` helps distinguish the service contract from the protocol. An independent designer must be free to question the existing implementation.

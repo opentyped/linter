@@ -11,7 +11,7 @@ export const Legend = styled.section`
     width: 22px;
     margin-left: 6px;
     border-top: 2px solid var(--accent);
-    &.join {
+    &.dashed {
       border-top: 2px dashed var(--dashed-link);
     }
   }
@@ -20,6 +20,18 @@ export const Legend = styled.section`
 export const Diagram = styled.div`
   position: relative;
   flex: none;
+  &[data-dense='true'] {
+    .entity strong {
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .relation[data-active='false'] {
+      opacity: 0.32;
+    }
+    &[data-tracing='true'] .relation[data-active='false'] {
+      opacity: 0.08;
+    }
+  }
   .relation {
     color: var(--accent);
     cursor: pointer;
@@ -28,7 +40,7 @@ export const Diagram = styled.div`
       stroke: currentColor;
       stroke-width: 1.8;
     }
-    &[data-match='true'] {
+    &[data-dashed='true'] {
       color: var(--dashed-link);
       .line {
         stroke-dasharray: 6 4;
@@ -102,10 +114,10 @@ export const Diagram = styled.div`
       background: color-mix(in srgb, currentColor 9%, transparent);
       padding: 0 4px;
       border-radius: 4px;
-      &.pk {
+      &.primary {
         color: ${primary};
       }
-      &.join {
+      &.dashed {
         color: var(--dashed-link);
       }
     }

@@ -116,7 +116,7 @@ impl SourceFile {
     }
 }
 
-/// Check each anchor in input order, reading and parsing each path at most once.
+/// Return statuses in input order, reading and parsing each path at most once.
 ///
 /// # Errors
 /// The project root or its Git repository cannot be opened. Individual file
@@ -128,11 +128,7 @@ pub fn inspect(root: &Path, anchors: &[Anchor]) -> Result<Vec<Status>> {
     let root = Root::resolve(root)?;
     let repository = Repository::open(&root)?;
     let mut result = vec![Status { state: State::Unavailable, line: None }; anchors.len()];
-    let mut parse = syntax::declarations();
-    for (path, group) in by_path(anchors, &mut result) {
-        let contents = read(&root, &repository, path);
-        observe(group, contents, |bytes| parse(path, bytes));
-    }
+    inspect_files(&root, repository, by_path(anchors, &mut result));
     Ok(result)
 }
 
@@ -146,13 +142,69 @@ fn by_path<'a>(anchors: &'a [Anchor], result: &'a mut [Status]) -> BTreeMap<&'a 
     groups
 }
 
+fn needs_parser(group: &Group<'_>) -> bool {
+    group.iter().any(|(anchor, _)| anchor.location.declaration.is_some())
+}
+
+fn inspect_files(root: &Path, repository: Repository, groups: BTreeMap<&str, Group<'_>>) {
+    use std::{
+        sync::{Mutex, PoisonError},
+        thread,
+    };
+
+    // Each parser loads its own grammars. Keep nearby paths together and only
+    // add a worker for large batches of files requiring declaration checks.
+    const FILES_PER_PARSER: usize = 32;
+    const MAX_PARSERS: usize = 4;
+    let files_to_parse = groups.values().filter(|group| needs_parser(group)).count();
+    let workers = (files_to_parse / FILES_PER_PARSER)
+        .clamp(1, MAX_PARSERS)
+        .min(thread::available_parallelism().map_or(1, usize::from));
+    if workers == 1 {
+        let mut parse = syntax::declarations();
+        for (path, group) in groups {
+            observe(group, read(root, &repository, path), |bytes| parse(path, bytes));
+        }
+        return;
+    }
+
+    let size = groups.len().div_ceil(workers);
+    let files = Mutex::new(groups.into_iter());
+    let repository = Mutex::new(repository);
+    let inspect = || {
+        let mut parse = syntax::declarations();
+        loop {
+            let batch: Vec<_> =
+                files.lock().unwrap_or_else(PoisonError::into_inner).by_ref().take(size).collect();
+            if batch.is_empty() {
+                break;
+            }
+            for (path, group) in batch {
+                // Release the shared Git handle before parsing the file.
+                let contents =
+                    read(root, &repository.lock().unwrap_or_else(PoisonError::into_inner), path);
+                observe(group, contents, |bytes| parse(path, bytes));
+            }
+        }
+    };
+    thread::scope(|scope| {
+        // The caller drains any remaining batches even if a thread cannot start.
+        for _ in 1..workers {
+            if thread::Builder::new().spawn_scoped(scope, inspect).is_err() {
+                break;
+            }
+        }
+        inspect();
+    });
+}
+
 fn observe(
     group: Group<'_>,
     contents: Result<Vec<u8>>,
     parse: impl FnOnce(&[u8]) -> Result<Vec<Symbol>>,
 ) {
     let bytes = contents.map_err(Error::from);
-    let needed = group.iter().any(|(anchor, _)| anchor.location.declaration.is_some());
+    let needed = needs_parser(&group);
     // Parser failures affect declaration anchors alone. The file is still readable.
     let symbols = bytes.as_deref().ok().filter(|_| needed).and_then(|text| parse(text).ok());
     let ranges = group.iter().any(|(a, _)| a.location.end_line.is_some());

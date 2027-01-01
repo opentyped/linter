@@ -1,11 +1,19 @@
 title: Verify behavior after changes
 description: Verify changed behavior and preserved guarantees.
 when: Part or all of a change is ready to test.
-skills: [representation/examples, behavior/lifecycle, structure/auditability, process/refactoring, process/testing, structure/removal]
+skills:
+  - process/testing
+  - structure/auditability
+  - behavior/lifecycle
+  - representation/examples
+  - structure/extension
 instructions: |-
   1. Replay baseline inputs under equivalent conditions. Exercise new successes and refusals. Break one prerequisite and check for unrequested recovery. Compare
      returned values, side effects and stored state with the agreed outcomes.
-  2. Confirm isolated fixtures and cleanup. Trace the real call through to storage or its external effects. Report gaps and any temporary diagnostics left behind.
+  2. Confirm isolated fixtures and cleanup. Trace the real call through to storage or
+     its external effects. For a failed write, inspect the state before teardown. For
+     an uncertain result, check the operation record before repeating it. Report gaps
+     and any temporary diagnostics left behind.
   3. Run each affected shared package’s example as an outside caller. Compare the output with its promise.
   4. Explain every difference. Flag unrequested changes, including any behavior change in a refactor.
      Leave fixes to a separate change.

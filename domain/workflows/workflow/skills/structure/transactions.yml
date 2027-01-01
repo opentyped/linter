@@ -1,21 +1,36 @@
+title: Share one transaction across nested writes
+description: Reuse the caller’s transaction so a model operation is atomic alone and as part of a larger use case.
+tags: [database, reliability]
 body: |
-  # Pass one connection through a business transaction
+  # Who commits the transfer?
 
-  - Let the caller that knows which writes must succeed together own the transaction.
-    Borrow a connection once. Pass it to model functions. Never borrow another inside the unit.
-  - Validate inputs first. Inside the transaction reread mutable state, scope each
-    lookup to its owner and enforce concurrent claims with a constraint, conditional write
-    or lock. Starting a transaction alone cannot prevent a competing change.
-  - With `dsql::begin(conn, async |tx| …)` an inner call joins the outer transaction.
-    There is no savepoint. Catching an inner application error can leave its writes in
-    place. A failed SQL statement can abort the transaction. Propagate failures to the
-    outer caller, which alone commits or rolls back. Check the driver's nesting contract before relying on this elsewhere.
-  - Use `dsql::read` for one consistent read snapshot. Nested reads retain the caller's
-    isolation. A nested write cannot upgrade a read-only transaction.
-  - Cancellation before commit may leave an open transaction. Return the connection to
-    a pool that discards it. After commit starts the outcome can be unknown. Reconcile
-    before retrying. Keep irreversible external effects outside the rollback promise.
+  A payment transfers 30 from A to B and then records a ledger entry.
+  Callers can also run the transfer alone.
 
-  `give_up` calls `indexes::forget(tx, …)` inside its transaction, then marks an index
-  abandoned. The nested write joins the outer one. Force the second write to fail.
-  A different connection must still see both original records.
+  Use one helper. Start a transaction on a plain connection or reuse the active
+  transaction. Pass it to every query and nested call. Only the caller that
+  started it may commit or roll back. Commit once all steps succeed. Propagate
+  failures to that caller for rollback and return the error.
+
+  ```text
+  transfer(db):
+      return begin(db, tx =>
+          try debit(tx, A, 30)
+          return credit(tx, B, 30))
+
+  pay(db):
+      return begin(db, tx =>
+          try transfer(tx)
+          return recordPayment(tx, A, B, 30))
+  ```
+
+  Here `try` returns the first error to the enclosing block. Calling `transfer`
+  with a plain connection opens one transaction. Calling `pay` also opens just one.
+  On cancellation before commit, roll back or discard the connection. If the
+  commit reply is lost, check the payment record before retrying. Stop if uncertain.
+
+  **Check.** Start each test with balances of 100 and 20. A successful payment
+  leaves 70 and 50 plus one ledger entry. Fail the credit during a standalone
+  transfer. Separately, fail the ledger insert after the nested transfer. Verify
+  both errors reach callers and another connection sees unchanged balances
+  and ledger.

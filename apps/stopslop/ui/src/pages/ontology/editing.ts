@@ -8,7 +8,7 @@ import { loadError } from '@/store/app';
 
 import { type Draft, type Issue, prepare, startDraft } from './draft';
 
-export type Selection = 'guide' | { type: string } | { relation: number };
+export type Selection = 'guide' | 'display' | { type: string } | { relation: number };
 
 export type EditorProps = {
   view: KnowledgeView;
@@ -110,6 +110,7 @@ export function useOntologyEdit(props: EditorProps) {
 
   function invalid(problem: Issue) {
     if (typeof problem.at === 'number') select({ relation: problem.at });
+    else if (problem.at === 'display') select('display');
     else if (problem.chosen) select({ type: problem.chosen });
     else select('guide');
     show(problem);

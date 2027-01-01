@@ -1,14 +1,26 @@
 title: Interview the owner about the Goal
 description: Establish who needs the project, what changes for them now and what success would make possible.
 when: Setting a project's first Goal or reassessing its scope with the owner.
-skills: [purpose/goal, purpose/perspective, representation/bearing, purpose/value, process/asking, process/independence]
+skills:
+  - process/guidance
+  - purpose/goal
+  - purpose/perspective
+  - purpose/value
+  - process/asking
 instructions: |-
-  Interview the owner before inspecting implementation. Walk through one real case
-  from the first sign of trouble to the result they would trust. Contrast a request
-  they would accept with one they would refuse. Ask what would reverse that choice.
+  Use the supplied brief. Ask one unanswered question at a time before any code review.
+
+  - Who is trying to do what? What happened the last time they tried?
+  - What do they call the people and things involved? How are they connected?
+  - What result would they trust? What similar request should be refused?
+  - What must work now? What would make a deferred outcome worth adding?
+
+  Follow up when a real case changes an answer. Name the actors, actions and objects
+  in the owner's words so another reader can sketch the first relationships.
   Check delivery constraints and how the first users would find and fund the product.
   Read back the commitments for correction. Omit unconfirmed details and keep future bets separate.
-  Block only on missing decisions that affect today's product. Omit architecture.
+  Block only on missing decisions that affect today's product. Leave architecture
+  and saved graphs untouched.
 done: |-
   - **Deliverable** Summarize the confirmed case, minimum and exclusions with one success and one refusal. Include confirmed funding, limits, growth and vision. Label hypotheses.
   - **Check** Every commitment traces to an answer. One success and one refusal distinguish today's promise from future options. No material conflict remains.

@@ -1,7 +1,7 @@
 title: Verify suspected problems
 description: Try to disprove each suspected problem and identify the cause shared by its symptoms.
 when: Local reviews and dependency checks produced findings or gaps.
-skills: [process/review, process/testing, structure/removal]
+skills: [process/review, purpose/requirements, process/testing]
 instructions: |-
   1. Give a fresh reviewer the obligation and concrete case without the first reviewer's verdict. Check alternate paths, guards, generated origins, documented exceptions and actual runtime behavior.
   2. Reproduce in isolation or prove the effect from resolved source, constraints or a binding rule. Compare expected and actual results. When a design is disputed, name a realistic change that crosses an unrelated boundary. Reject preference alone.

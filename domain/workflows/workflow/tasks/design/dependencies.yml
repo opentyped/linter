@@ -2,13 +2,11 @@ title: Plan dependency changes
 description: "Propose an acyclic import graph and a safe order for correcting wrong edges."
 when: "A dependency crosses a boundary or the architecture needs an import policy."
 skills:
-  - structure/services
-  - structure/architecture
-  - structure/packages
-  - structure/modules
-  - process/refactoring
-  - process/compliance
   - structure/flow
+  - structure/modules
+  - structure/services
+  - process/compiler
+  - structure/ownership
 instructions: |-
   Draw actual and intended imports from entry points to packages, modules and types.
   For each disputed edge identify the value or contract that creates it. Decide whether
@@ -16,6 +14,8 @@ instructions: |-
   from the caller. Specify which imports to allow and reject for future siblings.
   Draw service calls separately, including callbacks across transports. Break each cycle
   before selecting the binaries that run these operations.
+  For a shared database, identify the writer of each table. Show the direction of
+  cross-domain references and how a later split could preserve the same guarantee.
   Plan each transition so the affected consumers build. Keep policy changes separate.
 done: |-
   - **Deliverable** An ordered import graph, service calls where applicable and one change, check or justified exception per disputed edge.
@@ -23,7 +23,7 @@ done: |-
 example: |-
   - **Input** `src/booking.rs` returns an HTTP response from `src/api.rs`, which imports booking.
   - **Action** Trace a rejected claim. Identify who needs the HTTP status and who owns the rejection.
-  - **Result** Booking returns `Taken`. The API alone maps it to 409. The remaining edge is `api → booking` and neither module imports itself indirectly.
+  - **Result** Booking returns a project error of kind `AlreadyExists` with reason `seat_taken`. The API uses the shared mapping for HTTP 409. Only `api → booking` remains between them, with no indirect cycle.
 outputs:
   graph:
     type: data

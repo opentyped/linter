@@ -2,36 +2,31 @@ title: Propose the system architecture
 description: "Assign every operation and file to an owner with explicit dependency rules."
 when: "Setup, a feature, a fix or a refactor requires a structure decision before edits."
 skills:
-  - behavior/lifecycle
-  - structure/auditability
+  - process/guidance
   - structure/architecture
-  - structure/packages
-  - structure/models
-  - structure/modules
-  - structure/extension
-  - structure/ports
-  - process/configuration
-  - process/conventions
-  - structure/services
-  - structure/api
-  - structure/ownership
-  - structure/components
-  - process/asking
   - structure/flow
-  - structure/domains
-  - process/independence
+  - structure/packages
+  - structure/services
+  - storage/schema
+  - structure/extension
 instructions: |-
   Work from requirements and the primary model alone. Draw one branch per user action
-  from startup through its adapter and use case to models, storage, packages and clients.
+  from startup through its adapter and use case to the dependencies it actually needs.
   Mark shared calls, failures and resource lifetimes. Name the step that prepares each
   resource and the operations entitled to assume it is ready. Separate containment, call order
-  and permitted imports. Classify decisions as entrypoint, domain, external or std.
+  and permitted imports. Classify decisions as entry point, Domain, External or Standard.
+
+  For a database-backed service, derive relationships and constraints from the approved
+  domains. Show how one schema change reaches generated models, queries, a use case and
+  its callers. Keep a library that needs no storage independent of the database.
 
   For each service, name the supported operations, domains, owner, release boundary and
   authority over writes. Map binaries to work and running copies. Justify a new service
   by team ownership and independent releases. Draw service calls separately, including
   queues and callbacks. Mark which callers can use a direct library call.
 
+  Sketch the public signatures on each branch. Trace a success and a refusal
+  through them. Name one change each boundary hides and show which callers stay unchanged.
   Propose paths using the chosen language's conventions. Include configuration, schema,
   generated clients, UI and tests where needed. Each segment must narrow its parent.
   Record an immutable candidate before asking someone else to choose an extension.
@@ -46,7 +41,7 @@ example: |-
 outputs:
   candidate:
     type: data
-    description: Versioned branches by outcome with owners, traces, import rules and applicable service boundaries.
+    description: Versioned branches with owners, signatures, success and failure traces, import rules and service boundaries.
     schema:
       type: object
       additionalProperties: false
@@ -64,6 +59,7 @@ outputs:
               outcome: {type: string, pattern: '\S'}
               owner: {type: string, pattern: '\S'}
               paths: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+              signatures: {type: array, items: {type: string, pattern: '\S'}}
               trace: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
         allowed: {type: array, items: {type: string, pattern: '\S'}}
         forbidden: {type: array, items: {type: string, pattern: '\S'}}

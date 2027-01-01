@@ -6,6 +6,7 @@ use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use git2::Repository;
 use graph::{Declaration, DeclarationId, FileId, Graph, Kind, Reference, Shape, Target};
+use itertools::Itertools as _;
 use position::Line;
 use source::{Code, Languages, Root, Selection};
 use wasm::runtime::{self, Engine};
@@ -280,31 +281,40 @@ fn a_name_is_open_where_something_is_given() -> Result<()> {
 /// Each is said in one line, the same way in every language, however many it was written on.
 #[test]
 fn what_is_declared_is_said() -> Result<()> {
-    let said = |language: &str, name: &str| -> Result<String> {
-        let (_, graph) =
-            graphs()?.into_iter().find(|(one, _)| one == language).context("no program")?;
-        Ok(graph.signature(node(&graph, name)?))
+    let programs = graphs()?;
+    let signature = |language: &str, name: &str| -> Result<String> {
+        let (_, graph) = programs.iter().find(|(one, _)| one == language).context("no program")?;
+        Ok(graph.signature(node(graph, name)?))
     };
-    assert_eq!(said("rust", "save")?, "pub method save(conn: &Conn, count: u32): u32");
-    assert_eq!(said("typescript", "save")?, "pub method save(conn: Conn, count: number): number");
-    assert_eq!(said("go", "Save")?, "pub method Save(conn: *conn.Conn, count: int): int");
+    assert_eq!(signature("rust", "save")?, "pub method save(conn: &Conn, count: u32): u32");
+    assert_eq!(
+        signature("typescript", "save")?,
+        "pub method save(conn: Conn, count: number): number"
+    );
+    assert_eq!(signature("go", "Save")?, "pub method Save(conn: *conn.Conn, count: int): int");
     Ok(())
 }
 
-/// The graph of `files`, in a repository called `name`.
+/// Read a generated example in its own temporary Git repository.
 fn graph(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
-    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    if place.exists() {
-        fs::remove_dir_all(&place)?;
-    }
-    fs::create_dir_all(&place)?;
-    Repository::init(&place)?;
+    let place =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+    fs::create_dir(&place)?;
+    let result = write_and_read_repository(&place, files);
+    let cleanup = fs::remove_dir_all(&place);
+    let graph = result?;
+    cleanup?;
+    Ok(graph)
+}
+
+fn write_and_read_repository(place: &Path, files: &[(&str, &str)]) -> Result<Graph> {
+    Repository::init(place)?;
     for (path, text) in files {
         let file = place.join(path);
         fs::create_dir_all(file.parent().context("missing fixture directory")?)?;
         fs::write(file, text)?;
     }
-    read(&place, &Cache::locate()?, &runtime::start()?)
+    read(place, &Cache::locate()?, &runtime::start()?)
 }
 
 /// What runs tests knows one by its mark: so is it known here, and what it names is named by a test.
@@ -1107,21 +1117,7 @@ func verify(p store.Wallet) {{ p.Save(); p.Check() }}
 
     #[test]
     fn imported_parameter_uses_the_defining_package() -> Result<()> {
-        let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("go-imported-parameter");
-        if place.exists() {
-            fs::remove_dir_all(&place)?;
-        }
-        fs::create_dir_all(place.join("db"))?;
-        Repository::init(&place)?;
-        fs::write(place.join("go.mod"), "module example.com/app\n\ngo 1.24\n")?;
-        fs::write(place.join("db/type.go"), "package conn\ntype Conn struct{}\n")?;
-        fs::write(
-            place.join("db/save.go"),
-            "package conn\nfunc (c Conn) Save() {}\nfunc (c Conn) hide() {}\n",
-        )?;
-        fs::write(
-            place.join("use.go"),
-            r#"package app
+        let code = r#"package app
 import "example.com/app/db"
 type Conn struct{}
 func (c Conn) Save() {}
@@ -1133,9 +1129,16 @@ type Loop = Loop
 func through(a *Chain) { a.Save(); a.hide() }
 func separate(d Defined) { d.Save() }
 func invalid(l Loop) { l.Save() }
-"#,
+"#;
+        let graph = graph(
+            "go-imported-parameter",
+            &[
+                ("go.mod", "module example.com/app\n\ngo 1.24\n"),
+                ("db/type.go", "package conn\ntype Conn struct{}\n"),
+                ("db/save.go", "package conn\nfunc (c Conn) Save() {}\nfunc (c Conn) hide() {}\n"),
+                ("use.go", code),
+            ],
         )?;
-        let graph = read(&place, &Cache::locate()?, &runtime::start()?)?;
         assert!(!graph.references.iter().any(|r| r.name.text == "conn.hide"));
         let calls: Vec<_> =
             graph.references.iter().filter(|r| r.name.text == "conn.Save").collect();
@@ -1626,16 +1629,16 @@ fn java_static_calls_prefer_a_local_method_and_preserve_overload_ambiguity() -> 
         ("withArgument", "Over.java"),
         ("nested", "Base.java"),
     ] {
-        let id =
-            method_target(&project, caller)?.with_context(|| format!("unresolved {caller}"))?;
+        let id = single_call_target(&project, caller, "value")?
+            .with_context(|| format!("unresolved {caller}"))?;
         let declaration = &project.declarations[id.index()];
         assert_eq!(declaration.syntax.name, "value", "{caller}");
         assert_eq!(project.files[declaration.file.index()].path, file, "{caller}");
     }
-    assert_eq!(method_target(&project, "ambiguous")?, None);
-    assert_eq!(method_target(&project, "competing")?, None);
-    assert_eq!(method_target(&project, "clash")?, None);
-    assert_eq!(method_target(&project, "plain")?, None);
+    assert_eq!(single_call_target(&project, "ambiguous", "pick")?, None);
+    assert_eq!(single_call_target(&project, "competing", "value")?, None);
+    assert_eq!(single_call_target(&project, "clash", "value")?, None);
+    assert_eq!(single_call_target(&project, "plain", "value")?, None);
     Ok(())
 }
 
@@ -1670,21 +1673,31 @@ fn java_overloads_match_arity_but_respect_distinct_type_imports() -> Result<()> 
             ),
         ],
     )?;
+    let arguments = node(&project, "Arguments")?.id;
     for (name, count) in [("readNone", 0), ("readOne", 1), ("readTwo", 2)] {
-        let id = method_target(&project, name)?.context("missing overload")?;
-        assert_eq!(project.declarations[id.index()].syntax.signature.params.len(), count);
+        let id = single_call_target(&project, name, "value")?.context("missing overload")?;
+        let method = &project.declarations[id.index()];
+        assert_eq!(method.types.owner, Some(arguments), "{name}");
+        assert_eq!(method.syntax.name, "value", "{name}");
+        assert_eq!(method.syntax.signature.params.len(), count, "{name}");
     }
-    assert_eq!(method_target(&project, "fromParent")?, None);
+    assert_eq!(single_call_target(&project, "fromParent", "pick")?, None);
     Ok(())
 }
 
-fn method_target(project: &Graph, caller: &str) -> Result<Option<DeclarationId>> {
+fn single_call_target(
+    project: &Graph,
+    caller: &str,
+    method: &str,
+) -> Result<Option<DeclarationId>> {
     let from = node(project, caller)?.id;
     let call = project
         .references
         .iter()
-        .find(|r| r.from == from)
-        .with_context(|| format!("missing reference in {caller}"))?;
+        .filter(|r| r.from == from && r.called && r.name.text == method)
+        .exactly_one()
+        .ok()
+        .with_context(|| format!("expected one call to {method} in {caller}"))?;
     Ok(call.target.declaration())
 }
 

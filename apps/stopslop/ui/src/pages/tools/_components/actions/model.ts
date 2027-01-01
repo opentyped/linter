@@ -17,8 +17,6 @@ export function isWorkflow(name: string): name is WorkflowName {
   return workflowOrder.some((tool) => tool === name);
 }
 
-export type Entry = { id: string; kind: string; description: string };
-
 export function accepts(tool: Partial<Tool>, key: string) {
   return !!tool.inputSchema?.properties?.[key];
 }

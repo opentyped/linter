@@ -1,11 +1,7 @@
 title: Review test coverage
 description: "Decide which tests protect distinct outcomes through real application paths."
 when: "Reviewing test coverage, choosing what to retain or checking a proposed suite."
-skills:
-  - process/testing
-  - structure/transactions
-  - process/review
-  - structure/ports
+skills: [process/testing, behavior/reliability, behavior/retry, process/review]
 instructions: |-
   Trace each test from public input to observable assertions. Identify how far it reaches.
   Check the real driver, seeded records, transaction boundaries, service calls and cleanup
@@ -13,11 +9,12 @@ instructions: |-
   hide a missed or duplicate write.
 
   Map uncovered outcomes to the smallest number of end-to-end scenarios. Identify duplicate
-  checks and temporary probes. Require explicit agreement for new permanent unit tests.
+  checks and temporary probes. For each focused test, identify the difficult branch or
+  important regression it catches and compare its cost with extending a public scenario.
   Propose retirement only after naming where each guarantee is covered. Leave files unchanged.
 done: |-
   - **Deliverable** Coverage by user outcome, missing effects, isolation failures and a keep, extend, combine or remove recommendation with reasons.
-  - **Check** Every proposed permanent test detects a distinct failure across real boundaries or has explicit unit-test approval. Each proposed retirement preserves required coverage.
+  - **Check** Every retained test detects a distinct failure worth its maintenance and CI cost. Each proposed retirement preserves required coverage.
 example: |-
   - **Input** `tests/charges.ts` checks only the status from a $12 charge. Retrying key `k7` must be safe.
   - **Action** Trace the endpoint through payment and storage. Check whether the test would catch two debits. Plan two requests against a disposable store and a sandbox payment account.

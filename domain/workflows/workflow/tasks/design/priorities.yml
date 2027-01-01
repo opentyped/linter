@@ -1,7 +1,7 @@
 title: Set feature priorities
 description: Agree which capabilities to keep, simplify, defer or retire at the current stage.
 when: A full inventory and a necessity review are ready for a product decision.
-skills: [purpose/goal, representation/bearing, purpose/value, process/asking, structure/removal]
+skills: [purpose/value, purpose/goal, structure/extension, process/asking]
 instructions: |-
   1. Reconcile the stored Goal with the owner-confirmed interview. Use confirmed answers where the document is missing or stale. Block on a conflict that changes the product.
   2. Compare keeping, simplifying and retiring each use case. Weigh actual usage, recurring cost, migration effort, lost opportunities and future demand. Rank proposals by avoidable cost and risk. Include the evidence that would reverse each recommendation.

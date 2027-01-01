@@ -1,11 +1,12 @@
 title: Verify compliance with rules
 description: Verify rule coverage and whether the project passes its checks.
 when: Setup, a policy change or an implementation increment needs verification.
-skills: [process/conventions, process/compliance, process/testing, structure/modules]
+skills: [process/compliance, process/conventions, process/scope, process/compiler]
 instructions: |-
-  1. Run applicable builds, tests, language and architecture checks. Verify which rules ran, their
-     settings, scope and results. Check spec formatting without rewriting, lock validity, exclusions
-     and CI coverage.
+  1. Run applicable builds, tests, language and architecture checks. For a changed
+     schema, check regeneration in a disposable copy and type-check each consumer.
+     Verify which rules ran, their settings, scope and results. Check spec formatting
+     without rewriting, lock validity, exclusions and CI coverage.
   2. Test each new convention with a passing and a failing fixture. Report unenforced rules,
      unjustified exceptions and unused suppressions. For every extracted part, including internal
      ones, check where methods are defined, dependency cycles and limits on function size and

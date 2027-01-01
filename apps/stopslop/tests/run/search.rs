@@ -682,6 +682,9 @@ fn clusters_track_shared_passages_across_revisions_and_deletions() -> Result<()>
     let body = format!("# {}\n\n{passage}", task.description);
     project.library().save(&Definition::Skill(Skill {
         id: id.clone(),
+        title: None,
+        description: None,
+        tags: Vec::new(),
         body: body.clone(),
         preload: false,
     }))?;

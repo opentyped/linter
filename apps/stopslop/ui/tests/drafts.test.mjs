@@ -222,6 +222,78 @@ test('catalog search validates the query and sends only the selected definition 
   assert.match(document.body.textContent, /No matches/);
 });
 
+async function chooseTag(label, domain) {
+  const input = field(label);
+  await act(async () => input.focus());
+  await change(input, domain);
+  const option = () =>
+    [...document.querySelectorAll('[role=option]')].find((item) => item.textContent === domain);
+  await until(option);
+  await click(option());
+}
+
+test('catalog search accepts an exact skill tag alone or with a query and clears it for other kinds', async (t) => {
+  const state = await mount(t, 'catalog_search');
+  const match = {
+    kind: 'skill',
+    id: 'ui/write',
+    title: 'Update the form',
+    description: 'Edit a field',
+    tags: ['testing', 'ui'],
+    excerpt: 'testing ui',
+  };
+  const untitled = {
+    kind: 'skill',
+    id: 'ui/read',
+    description: 'Inspect controls',
+    tags: ['testing'],
+    excerpt: 'testing',
+  };
+  state.write = (_, { query }) => ({
+    result: JSON.stringify({
+      ranking: query ? 'text' : 'tag',
+      matches: query ? [] : [match, untitled],
+    }),
+  });
+  const query = field('Search by intent');
+  const tag = field('Skill tag');
+  const search = () => button('Search catalog');
+  assert.ok(search().disabled);
+  await change(tag, 'unlisted-domain');
+  assert.ok(search().disabled);
+  await chooseTag('Skill tag', 'testing');
+  await change(query, '  ');
+  await click(search());
+  assert.match(document.body.textContent, /2 matches · exact tag/);
+  assert.match(document.body.textContent, /Update the form · ui\/write/);
+  assert.match(document.body.textContent, /Edit a field/);
+  assert.match(document.body.textContent, /Tags · testing, ui/);
+  assert.ok(find('a[href="#/skills/ui/write"]'));
+  assert.ok(find('a[href="#/skills/ui/read"]'));
+  await select('Definition type', 'skill');
+  assert.ok(!find('a[href="#/skills/ui/write"]'));
+  await change(query, '!!!');
+  assert.ok(search().disabled);
+  await change(query, '  field  ');
+  await click(search());
+  assert.match(document.body.textContent, /No matches · text ranking/);
+  await select('Definition type', 'workflow');
+  await click(search());
+  await select('Definition type', '');
+  assert.equal(field('Skill tag').value, '');
+  await click(search());
+  const path = '/api/tools/catalog_search';
+  assert.deepEqual(
+    state.calls.filter(([method]) => method === 'POST'),
+    [
+      ['POST', path, { tag: 'testing' }],
+      ['POST', path, { query: 'field', kind: 'skill', tag: 'testing' }],
+      ['POST', path, { query: 'field', kind: 'workflow' }],
+      ['POST', path, { query: 'field' }],
+    ],
+  );
+});
+
 test('workflow edits block switching until discarded or saved and browsing a saved definition never starts a run', async (t) => {
   const state = await mount(t, 'studio');
   await change(field('Workflow description'), 'unsaved');
@@ -342,6 +414,8 @@ test('saving a task leaves the skill draft protected until its own save succeeds
   const state = await mount(t, 'catalog_save');
   await change(find('[data-kind] input[role=combobox]'), 'ui/write');
   await markdown('instructions');
+  await chooseTag('Skill tags', 'ui');
+  await chooseTag('Skill tags', 'testing');
   await select('Definition type', 'task');
   await change(field('Task description'), 'Review a dialog');
   await state.leave();
@@ -374,12 +448,21 @@ test('saving a task leaves the skill draft protected until its own save succeeds
   await ready('.cm-content');
   assert.equal(find('[data-kind] input[role=combobox]').value, 'ui/write');
   assert.equal(find('.cm-content').textContent, 'instructions');
+  assert.deepEqual(
+    [...document.querySelectorAll('.MuiChip-label')].map((e) => e.textContent),
+    ['ui', 'testing'],
+  );
   state.write = () => {
     throw new Error('save failed');
   };
   await click('Save definition');
   assert.equal(unload(), true);
   assert.match(document.body.textContent, /save failed/);
+  assert.deepEqual(state.calls.at(-1), [
+    'POST',
+    '/api/tools/catalog_save',
+    { item: { id: 'ui/write', body: 'instructions', tags: ['ui', 'testing'] } },
+  ]);
   const pending = Promise.withResolvers();
   state.write = () => pending.promise;
   await click('Save definition');

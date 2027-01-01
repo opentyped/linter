@@ -7,12 +7,25 @@ use download::Cache;
 use graph::{Graph, Kind, ParamType};
 use source::{Builtins, Entry, Root};
 
-fn read(path: &str, code: &str) -> Result<Graph> {
-    project("rust-scope", &[(path, code)])
+fn write_and_read(path: &str, code: &str) -> Result<Graph> {
+    project(path, &[(path, code)])
 }
 
 fn project(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
-    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let directory =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+    fs::create_dir(&directory)?;
+    let result = write_and_read_files(&directory, files);
+    let cleanup = fs::remove_dir_all(&directory);
+    let graph = result?;
+    cleanup?;
+    for &(path, _) in files {
+        assert_eq!(graph.file(path).context("missing fixture")?.broken, None, "{path}");
+    }
+    Ok(graph)
+}
+
+fn write_and_read_files(directory: &Path, files: &[(&str, &str)]) -> Result<Graph> {
     let mut entries = Vec::new();
     for &(path, code) in files {
         let file = directory.join(path);
@@ -20,12 +33,8 @@ fn project(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
         fs::write(file, code)?;
         entries.push(Entry::File(path.to_owned()));
     }
-    let root = Root { here: directory.clone(), directory };
-    let graph = Graph::from(Builtins::default().read(&entries, &root, &Cache::locate()?)?);
-    for &(path, _) in files {
-        assert_eq!(graph.file(path).context("missing fixture")?.broken, None, "{path}");
-    }
-    Ok(graph)
+    let root = Root { here: directory.to_owned(), directory: directory.to_owned() };
+    Ok(Graph::from(Builtins::default().read(&entries, &root, &Cache::locate()?)?))
 }
 
 fn wallet_calls(graph: &Graph) -> Result<Vec<(u32, &str)>> {
@@ -61,7 +70,7 @@ fn run(p: &mut Wallet) {
     p.check();
 }
 ";
-    let graph = read("explicit.rs", code)?;
+    let graph = write_and_read("explicit.rs", code)?;
     assert_eq!(wallet_calls(&graph)?, [(8, "save"), (9, "edit"), (10, "check")]);
     for method in graph.declarations.iter().filter(|d| d.syntax.kind == Kind::Method) {
         let signature = &method.syntax.signature;
@@ -84,7 +93,7 @@ impl Wallet {
 }
 fn run(p: &Wallet) { p.open(); p.copy(p); p.new(1); }
 ";
-    let graph = read("associated.rs", code)?;
+    let graph = write_and_read("associated.rs", code)?;
     assert!(wallet_calls(&graph)?.is_empty());
     let methods = graph.declarations.iter().filter(|d| d.syntax.kind == Kind::Method);
     let statics: Vec<_> =
@@ -104,7 +113,7 @@ impl Wallet { fn save(&self) {} }
 fn concrete(p: &Wallet) { p.save(); }
 fn abstract_store(p: &Store) { p.save(); p.flush(); }
 ";
-    assert_eq!(wallet_calls(&read("trait.rs", code)?)?, [(7, "save")]);
+    assert_eq!(wallet_calls(&write_and_read("trait.rs", code)?)?, [(7, "save")]);
 
     let own = "impl Wallet { fn save(&self) {} }";
     let store = "impl Store for Wallet { fn save(&self) {} }";
@@ -114,7 +123,7 @@ fn abstract_store(p: &Store) { p.save(); p.flush(); }
         let code = format!(
             "struct Wallet;\ntrait Store {{ fn save(&self); }}\ntrait Other {{ fn save(&self); }}\n{a}\n{b}\nfn use_it(p: &Wallet) {{ Wallet::save(p); p.save(); }}"
         );
-        let project = read("associated_calls.rs", &code)?;
+        let project = write_and_read("associated_calls.rs", &code)?;
         let calls = project.references.iter().filter(|r| r.called);
         let resolved: Vec<_> = calls
             .filter_map(|r| r.target.declaration())
@@ -134,7 +143,7 @@ impl Wallet {
 }
 fn compare(p: &mut Wallet) { p.save(); Wallet::save(p); }
 ";
-    let project = read("borrowed.rs", code)?;
+    let project = project("trait-methods", &[("borrowed.rs", code)])?;
     let own: Vec<(u32, u32)> = project
         .references
         .iter()
@@ -199,7 +208,7 @@ fn chained(p: Borrowed<'_>) { p.save(); }
 type Nested<'a> = &'a Wallet<Vec<u8>>;
 fn nested(p: Nested<'_>) { p.save(); }
 ";
-    let graph = read("borrowed.rs", code)?;
+    let graph = write_and_read("borrowed.rs", code)?;
     assert_eq!(wallet_calls(&graph)?, [(6, "save"), (7, "save"), (8, "save"), (10, "save")]);
     let wallet = graph
         .declarations
@@ -223,7 +232,7 @@ fn alias(p: Alias) { p.save(); }
 fn other(p: Other) { p.save(); }
 ";
     assert_eq!(
-        wallet_calls(&read("alias_impl.rs", code)?)?,
+        wallet_calls(&write_and_read("alias_impl.rs", code)?)?,
         [(5, "save"), (6, "save"), (7, "save")]
     );
     Ok(())
@@ -242,7 +251,7 @@ fn original(p: Wallet) { p.save(); }
 fn alias(p: Alias) { p.save(); p.unique(); }
 fn cycle(p: Second) { p.save(); }
 ";
-    assert_eq!(wallet_calls(&read("ambiguous.rs", code)?)?, [(9, "unique")]);
+    assert_eq!(wallet_calls(&write_and_read("ambiguous.rs", code)?)?, [(9, "unique")]);
     Ok(())
 }
 
@@ -263,7 +272,7 @@ fn generic(p: Generic<Card>) { p.save(); p.swipe(); }
 type Associated = Wallet<u8>::Item<Card>;
 fn associated(p: Associated) { p.save(); p.swipe(); }
 ";
-    assert_eq!(wallet_calls(&read("outer.rs", code)?)?, [(9, "save")]);
+    assert_eq!(wallet_calls(&write_and_read("outer.rs", code)?)?, [(9, "save")]);
     Ok(())
 }
 
@@ -279,7 +288,7 @@ impl Wallet { fn save(&self) {} }
 type Ref<'a> = &'a store::Coins;
 fn run(p: Ref<'_>) { p.save(); p.hide(); }
 ";
-    assert_eq!(wallet_calls(&read("module_alias.rs", code)?)?, [(9, "save")]);
+    assert_eq!(wallet_calls(&write_and_read("module_alias.rs", code)?)?, [(9, "save")]);
     Ok(())
 }
 
@@ -294,7 +303,7 @@ type Alias = Payment;
 fn ambiguous(p: Alias) { p.save(); }
 fn known(p: Wallet) { p.save(); }
 ";
-    assert_eq!(wallet_calls(&read("duplicate_alias.rs", code)?)?, [(8, "save")]);
+    assert_eq!(wallet_calls(&write_and_read("duplicate_alias.rs", code)?)?, [(8, "save")]);
     Ok(())
 }
 
@@ -469,7 +478,7 @@ fn qualified(p: db::Wallet) { p.save(); }
 use ::db::Wallet as External;
 fn external(p: External) { p.save(); }
 ";
-    let graph = read("inline_import.rs", code)?;
+    let graph = write_and_read("inline_import.rs", code)?;
     let imports = graph.references.iter().filter(|r| r.imported);
     let local: Vec<_> = imports.map(|r| r.target.declaration().is_some()).collect();
     assert_eq!(local, [true, false], "only the relative import names the inline module");
@@ -489,7 +498,7 @@ impl Wallet {{
 impl Card {{ fn save(&self) -> bool {{ false }} }}
 "
     );
-    assert_eq!(wallet_calls(&read(path, &code)?)?, expected);
+    assert_eq!(wallet_calls(&write_and_read(path, &code)?)?, expected);
     Ok(())
 }
 

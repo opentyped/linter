@@ -1,7 +1,7 @@
 title: Compare existing options
 description: Compare existing ways to meet a requirement.
 when: A feature needs a reusable operation, or existing code implements one by hand.
-skills: [process/selection, process/review]
+skills: [process/selection, structure/packages, structure/simplicity]
 instructions: |-
   1. Name the operation and its required effects. Check the standard library, installed dependencies and mature alternatives. Cite the supported version or document why no candidate fits.
   2. Compare each option with the current solution on the same cases. Record concrete uses, guarantees, limits, compatibility and adoption costs. Leave installation and selection for later.

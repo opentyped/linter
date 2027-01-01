@@ -1,15 +1,18 @@
+title: Explain a technical decision to a newcomer
+description: Show a reader what changes for a user, where the decision happens and how to verify it.
+tags: [documentation]
 body: |
-  # Mental bearing
+  # What does a new reader need first?
 
-  Help a reader who knows the project goal but has never opened the code.
+  Start with a user trying to do something. Name the obstacle or decision that
+  changes the result. Introduce a package by the job it does before naming its
+  files. Put the evidence beside the claim. Link details a reader only needs
+  to verify the explanation.
 
-  - Start with what the user can do, what prevents it or which choice changes the outcome.
-  - Use the reader’s terms. Explain a package by the job it does. Ask what the reader already
-    knows when the answer changes the explanation.
-  - Put evidence beside the claim it supports. Move implementation details behind a link
-    unless they change the decision.
-  - Read each sentence on its own. Give it a subject and an effect. Let it rely on the previous
-    sentence only when the connection is clear. Cut details that leave the decision unchanged.
+  **Example.** Two clerks can offer the same seat. Booking reserves it for the
+  first confirmed request. The second clerk sees that the seat is taken. Link
+  the transaction or test that demonstrates the outcome.
 
-  “Two clerks can sell the same seat. Reservations must hold the seat until checkout finishes.”
-  Show the transaction trace when the reader wants to verify the cause.
+  Ask a newcomer who makes the decision, what the second clerk sees and where
+  to check it. Rewrite the first sentence that made them guess. Cut details
+  that leave all three answers unchanged.

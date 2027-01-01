@@ -6,6 +6,7 @@ dependencies:
   - action.yml
   - apps/mcp/src/server.rs
   - apps/mcp/src/ui.rs
+  - apps/stopslop/src/api/design.rs
   - apps/stopslop/src/api/routes/annotations.rs
   - apps/stopslop/src/api/routes/architecture.rs
   - apps/stopslop/src/api/routes/catalog.rs
@@ -13,7 +14,7 @@ dependencies:
   - apps/stopslop/src/api/routes/docs.rs
   - apps/stopslop/src/api/routes/flows.rs
   - apps/stopslop/src/api/routes/knowledge.rs
-  - apps/stopslop/src/api/routes/knowledge/changes.rs
+  - apps/stopslop/src/api/routes/knowledge/notes.rs
   - apps/stopslop/src/api/routes/knowledge/ontologies.rs
   - apps/stopslop/src/api/routes/logs.rs
   - apps/stopslop/src/api/routes/map.rs
@@ -76,17 +77,18 @@ dependencies:
   - domain/workflows/crates/workflow/src/submission.rs
 reviewed:
   action.yml: 226b23725f2064c5
-  apps/mcp/src/server.rs: 4fc6a67be95290bb
+  apps/mcp/src/server.rs: fcb523ef5ee627db
   apps/mcp/src/ui.rs: 63d14fb3ca8aa773
+  apps/stopslop/src/api/design.rs: 3de267c568b1f29b
   apps/stopslop/src/api/routes/annotations.rs: 91466f6d302221b1
   apps/stopslop/src/api/routes/architecture.rs: 1c647c0c3f1a4fa5
   apps/stopslop/src/api/routes/catalog.rs: eeb9c29b7a36fa9f
   apps/stopslop/src/api/routes/descriptions.rs: aae013203fbe01bc
   apps/stopslop/src/api/routes/docs.rs: f52d31cb6c74e22b
-  apps/stopslop/src/api/routes/flows.rs: 24829a6c29c77b25
-  apps/stopslop/src/api/routes/knowledge.rs: d34bd0481cca1f32
-  apps/stopslop/src/api/routes/knowledge/changes.rs: 8752ec28d0b79827
-  apps/stopslop/src/api/routes/knowledge/ontologies.rs: 68aac7361f02b145
+  apps/stopslop/src/api/routes/flows.rs: f013f293311b608b
+  apps/stopslop/src/api/routes/knowledge.rs: 8e1ed093c88297ce
+  apps/stopslop/src/api/routes/knowledge/notes.rs: d2a22475d0ea4f89
+  apps/stopslop/src/api/routes/knowledge/ontologies.rs: 5a240cdfd87eb51d
   apps/stopslop/src/api/routes/logs.rs: 2a234c8b11b0a900
   apps/stopslop/src/api/routes/map.rs: 6057e5d4d84ee4a6
   apps/stopslop/src/api/routes/openapi.rs: 3b01d6460b25b5a3
@@ -113,12 +115,12 @@ reviewed:
   apps/stopslop/src/cli/workflow.rs: 4f9145ac32514636
   apps/stopslop/src/cli/workflow/owner.rs: fb346069a6dcb384
   apps/stopslop/src/cli/workflow/view.rs: d45eaeb4d05e16f8
-  apps/stopslop/ui/openapi.json: 54d922411bb2be1d
+  apps/stopslop/ui/openapi.json: 0eead3961bc44d5a
   apps/stopslop/ui/src/_components/studio/runs.tsx: db0faf2b6967808c
   apps/stopslop/ui/src/_components/studio/runs/output.tsx: 79b7583ac7fbaeb1
-  apps/stopslop/ui/src/api/http.ts: 77526d7a44208a79
-  apps/stopslop/ui/src/api/routes.ts: 32aaedf4252d95b3
-  apps/stopslop/ui/src/layout.tsx: 714b9462ab597195
+  apps/stopslop/ui/src/api/http.ts: c1e2cd7f355ba941
+  apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
+  apps/stopslop/ui/src/layout.tsx: 2c906455c7c02594
   apps/stopslop/ui/src/pages/tools/page.tsx: f4dcf4d63a93cd8d
   apps/stopslop/ui/src/root.tsx: 0cdae3ffad4911b3
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
@@ -138,7 +140,7 @@ reviewed:
   domain/workflows/crates/toolbox/src/design.rs: a2b6e02bb80b6950
   domain/workflows/crates/toolbox/src/docs.rs: ba27642f622b6d98
   domain/workflows/crates/toolbox/src/registry.rs: ffaadd34e3eac9e2
-  domain/workflows/crates/toolbox/src/search.rs: aa9b22f7b8179bd7
+  domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/toolbox/src/tool.rs: 1070cdc6f3ba4ad7
   domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
   domain/workflows/crates/workflow/src/database.rs: 23cb86eef4e1aef9
@@ -403,4 +405,6 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 
 ## Checks
 
-Compare the CLI help, the MCP tool list, the OpenAPI contract and the VS Code manifest before removing an operation. Check a caller separately from the contract it uses. A tool available to the default MCP server can be unavailable in an assignment.
+Compare the CLI help, the MCP tool list, the OpenAPI contract and the VS Code manifest before removing an operation. Check access with each caller. A workflow writer can create or copy a graph. Save and restore named revisions outside workflow checkouts.
+
+To find guidance, try `catalog_search` with `{"tag":"database"}` in an agent session with project access. Choose the domain from the tool schema. Compare the returned IDs with **Skills** filtered by the same tag. Supply a query as well to rank those skills. A brief-only delegate gets its assigned lessons directly.

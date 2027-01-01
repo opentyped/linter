@@ -295,6 +295,218 @@ test('library search preserves order, distinguishes full IDs and shows skill hea
   );
 });
 
+const taggedSkills = [
+  {
+    id: 'ui/write',
+    title: 'Edit a dialog',
+    description: 'Change a field.',
+    body: '# Editing\n\nUse a form.',
+    tags: ['ui', 'testing'],
+    preload: true,
+  },
+  { id: 'ui/read', body: '# Inspect controls', tags: ['ui'] },
+  { id: 'other/write', body: '# UI rules', tags: ['architecture'] },
+  { id: 'other/legacy', body: '# No tags' },
+];
+
+const options = () => [...document.querySelectorAll('[role=option]')];
+
+async function filterByTag(tag, label = 'Filter by tag') {
+  const input = field(label);
+  await act(async () => input.focus());
+  await change(input, tag);
+  await until(() => options().some((option) => option.textContent === tag));
+  await click(options().find((option) => option.textContent === tag));
+}
+
+test('a skill override can only select existing domains and preserves them on other edits', async (t) => {
+  let current = taggedSkills[0];
+  const path = '/api/catalog/skill/ui%2Fwrite';
+  const calls = api(t, (url, body, method) => {
+    if (url === '/api/catalog')
+      return {
+        ...catalog,
+        skills: [current],
+        origins: { 'skill/ui/write': current === taggedSkills[0] ? 'builtin' : 'override' },
+      };
+    if (url === path && method === 'PUT') {
+      current = body;
+      return current;
+    }
+  });
+  await renderComponent(t, Studio)({ views: ['skill'] });
+  await until(() => document.querySelector('.cm-content[aria-label="Skill instructions"]'));
+  const tags = () => field('Skill tags');
+  const chips = () => [...document.querySelectorAll('.MuiChip-label')].map((e) => e.textContent);
+  assert.deepEqual(chips(), ['ui', 'testing']);
+  await change(field('Skill title'), 'Edit forms');
+  await click('Save override');
+  await until(() => button('Save skill'));
+  const edited = { ...taggedSkills[0], title: 'Edit forms' };
+  assert.deepEqual(current, edited);
+
+  await act(async () => tags().focus());
+  await change(tags(), 'new-domain');
+  assert.equal(options().length, 0);
+  assert.ok(button('Save skill').disabled);
+  await change(tags(), 'testing');
+  assert.ok(!options().some((option) => option.textContent === 'testing'));
+  await filterByTag('api', 'Skill tags');
+  assert.deepEqual(chips(), ['ui', 'testing', 'api']);
+  await click('Discard edits');
+  assert.deepEqual(chips(), ['ui', 'testing']);
+  assert.ok(button('Save skill').disabled);
+  await filterByTag('database', 'Skill tags');
+  await click('Save skill');
+  await until(
+    () => button('Save skill')?.disabled && entries()[0]?.textContent.includes('#database'),
+  );
+  assert.deepEqual(current, { ...edited, tags: ['ui', 'testing', 'database'] });
+  const clearTags = () =>
+    click(tags().closest('.MuiAutocomplete-root').querySelector('[title="Clear"]'));
+  await clearTags();
+  await click('Save skill');
+  await until(
+    () => button('Save skill')?.disabled && !entries()[0]?.textContent.includes('#database'),
+  );
+  assert.ok(!('tags' in current));
+  await filterByTag('ui', 'Skill tags');
+  await clearTags();
+  assert.ok(button('Save skill').disabled);
+  assert.equal(calls.filter(([method]) => method === 'PUT').length, 3);
+});
+
+test('the skill library combines an exact tag with local filtering and text ranking', async (t) => {
+  const matches = ['ui/read', 'ui/write'].map((id) => ({ kind: 'skill', id, description: 'Hit' }));
+  const calls = api(t, (url) => {
+    if (url === '/api/tools/catalog_search')
+      return { result: JSON.stringify({ ranking: 'text', matches }) };
+  });
+  const pick = t.mock.fn();
+  await mount(t, Library)({ view: 'skill', catalog: { ...catalog, skills: taggedSkills }, pick });
+  assert.match(entries()[0].textContent, /#ui #testing/);
+  await filterByTag('ui');
+  assert.equal(entries().length, 2);
+  assert.match(entries()[0].textContent, /Edit a dialog.*Preload/);
+  await change(field('Search skills'), 'dialog');
+  assert.equal(entries().length, 1);
+  await change(field('Search skills'), '  restore focus  ');
+  assert.equal(entries().length, 0);
+  assert.deepEqual(calls, []);
+  await click('Search by intent');
+  await until(() => entries().length === 2);
+  assert.deepEqual(calls, [
+    ['POST', '/api/tools/catalog_search', { kind: 'skill', query: 'restore focus', tag: 'ui' }],
+  ]);
+  assert.match(document.body.textContent, /2 matches · text ranking/);
+  assert.match(entries()[0].textContent, /ui\/read.*#ui/);
+  await click(entries()[0]);
+  assert.deepEqual(pick.mock.calls[0].arguments, ['ui/read']);
+  await change(field('Search skills'), '');
+  assert.equal(entries().length, 2);
+  await change(field('Filter by tag'), '');
+  assert.equal(entries().length, 4);
+});
+
+test('the task picker keeps selected IDs and offers ranked skills beyond literal matches', async (t) => {
+  const original = {
+    ...task,
+    skills: ['other/legacy', 'other/write'],
+    example:
+      '- **Input** `help.ts` opens Help.\n- **Action** Press Escape.\n- **Result** Help closes.',
+  };
+  const matches = ['ui/read', 'missing/id', 'other/write', 'ui/write'].map((id) => ({
+    id,
+    kind: 'skill',
+    description: 'Hit',
+  }));
+  const calls = api(t, (url) => {
+    if (url === '/api/tools/catalog_search')
+      return { result: JSON.stringify({ ranking: 'hybrid', matches }) };
+  });
+  const save = t.mock.fn();
+  const render = mount(t, Editor);
+  await render({
+    kind: 'task',
+    original,
+    catalog: { ...catalog, skills: taggedSkills },
+    dirty: t.mock.fn(),
+    save,
+  });
+  await exampleView();
+  await filterByTag('ui');
+  const input = field('Skills');
+  await act(async () => input.focus());
+  await until(() => options().length === 2);
+  assert.match(options()[0].textContent, /Edit a dialog.*#ui #testing/);
+  await change(input, 'field');
+  assert.equal(options().length, 1);
+  await click('Clear search');
+  assert.equal(input.value, '');
+  assert.ok(button('Save task').disabled);
+  await change(input, '  restore focus  ');
+  assert.equal(options().length, 0);
+  assert.ok(button('Save task').disabled);
+  await act(async () => input.blur());
+  await click('Search skills by intent');
+  await until(() => options().length === 2);
+  assert.match(document.body.textContent, /2 matches · hybrid ranking/);
+  assert.match(options()[0].textContent, /ui\/read.*#ui/);
+  await click(options()[0]);
+  assert.equal(input.value, '');
+  assert.equal(field('Filter by tag').value, 'ui');
+  await act(async () => input.blur());
+  await act(async () => input.focus());
+  await until(() => options().length === 1);
+  assert.match(options()[0].textContent, /Edit a dialog/);
+  await click(options()[0]);
+  await click('Save task');
+  assert.deepEqual(save.mock.calls[0].arguments[0], {
+    ...original,
+    skills: [...original.skills, 'ui/read', 'ui/write'],
+  });
+  assert.deepEqual(calls, [
+    ['POST', '/api/tools/catalog_search', { kind: 'skill', query: 'restore focus', tag: 'ui' }],
+  ]);
+});
+
+test('the task picker supports keyboard text ranking without tags and ignores late results', async (t) => {
+  const pending = Promise.withResolvers();
+  const calls = api(t, async (url, body) => {
+    if (url !== '/api/tools/catalog_search') return;
+    if (body.query === 'first') await pending.promise;
+    const id = body.query === 'first' ? 'ui/write' : 'ui/read';
+    const matches = [{ kind: 'skill', id, description: 'Hit' }];
+    return { result: JSON.stringify({ ranking: 'text', matches }) };
+  });
+  const render = mount(t, Editor);
+  await render({ kind: 'task', original: task, dirty: t.mock.fn() });
+  await exampleView();
+  const input = field('Skills');
+  const key = (key) =>
+    act(async () => {
+      input.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
+    });
+  await act(async () => input.focus());
+  await change(input, 'first');
+  await key('Enter');
+  await until(() => calls.length === 1);
+  await change(input, 'second');
+  await key('Enter');
+  await until(() => options().length === 1);
+  await act(async () => pending.resolve());
+  assert.match(document.body.textContent, /1 match · text ranking/);
+  assert.match(options()[0].textContent, /ui\/read/);
+  await key('ArrowDown');
+  await key('Enter');
+  assert.equal(input.value, '');
+  assert.ok(button('Discard edits'));
+  assert.deepEqual(calls, [
+    ['POST', '/api/tools/catalog_search', { kind: 'skill', query: 'first' }],
+    ['POST', '/api/tools/catalog_search', { kind: 'skill', query: 'second' }],
+  ]);
+});
+
 test('workflow searches match the description and project origin', async (t) => {
   const render = mount(t, Library);
   await render({ view: 'workflow' });

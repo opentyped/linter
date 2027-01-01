@@ -1,7 +1,11 @@
 title: Correct and simplify documentation
 description: Correct misleading documents and cut text that obscures a decision.
 when: Documentation needs review, a correction or an update after a code change.
-skills: [representation/requirements, representation/examples, structure/simplicity, representation/bearing, representation/documentation, representation/naming]
+skills:
+  - representation/documentation
+  - representation/requirements
+  - representation/examples
+  - representation/bearing
 instructions: |-
   1. Review all agreed documents, including current ones. Trace changed files and folders to linked documents. Check project-wide staleness and flag out-of-scope corrections as blockers.
   2. Check one document at a time against its template, example and source changes, including additions and deletions. Verify each owned entity and its parts.

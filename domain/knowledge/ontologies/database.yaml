@@ -6,6 +6,15 @@ construction: |-
   Trace a write and a read. Link the table to its SQL definition, the model to its declaration and the statement to the query.
   Check one real case and one exception. Keep the sequence of actions and conditional outcomes in a separate flow.
 
+display:
+  title: Schema
+  card: Table
+  footer: storage
+  rows: {verb: have, type: Column, name: column, key: primary_key, detail: data_type, implicit: implicit}
+  links:
+    reference: {label: Foreign key, badge: FK, caption: on_delete}
+    match: {label: Application join, badge: JOIN, dashed: true}
+
 types:
   Table:
     description: A stored collection of rows. Use its SQL name, qualified by schema when needed.

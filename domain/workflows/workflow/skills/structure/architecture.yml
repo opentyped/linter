@@ -1,13 +1,21 @@
+title: Trace a feature from its entry point to its owners
+description: Follow one request through startup, transport, use case, models and storage. Check who can change each rule.
+tags: [architecture, transport, domain]
 body: |
-  # Trace a feature from the entry point to its owners
+  # Where does each decision live?
 
-  - Start at `main`. Choose configuration, connections and implementations there. A handler
-    translates one request into a call and maps the answer back to its transport.
-  - Follow one user goal inward. A use case orders the work. A model or collection enforces
-    each business rule. The model's storage functions know how to persist it.
-  - Classify each operation by who can reuse its contract. Draw imports in this order
-    `entrypoint → domain → external → std`. A layer may skip levels. Allow peers explicitly.
-  - Keep knowledge of concrete drivers at startup. Break cycles by supplying a dependency,
-    extracting a shared concept or merging inseparable parts. Check types, modules and packages.
-  - Give every new file one owner and a permitted import direction. Test the same rule with a
-    second feature before adopting it.
+  Trace one user action from the running program to its lasting effect. At startup
+  choose configuration, connections and clients. The entry point translates a
+  request. The use case orders the work. A model or collection enforces its rules.
+  Storage code knows how to persist it.
+
+  **Example.** Checkout and a scheduled worker both request a shipping quote. Both
+  call the orders operation. Items supply weight. A carrier library applies its
+  tariff. The shop decides who receives free shipping. Replacing the carrier must
+  leave that decision with the shop.
+
+  Draw permitted imports from entry point to Domain, External and Standard.
+  Allow skipped levels and agreed peers. Trace actual imports separately. Resolve
+  cycles by supplying a dependency, extracting a shared concept or combining
+  inseparable owners. Check every new file has a home. Try adding and removing
+  a second caller without changing the existing one.

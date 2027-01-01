@@ -37,7 +37,11 @@ pub struct Catalog {
 struct Summary<'a> {
     kind: &'a str,
     id: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<&'a str>,
     description: &'a str,
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    tags: &'a [String],
 }
 
 /// How a definition entered the current checkout.
@@ -72,6 +76,14 @@ impl Catalog {
         let skills: BTreeSet<_> = self.skills.iter().map(|s| s.id.as_str()).collect();
         for skill in &self.skills {
             skill.validate()?;
+        }
+        for &tag in Skill::TAGS {
+            let mut members = self.skills.iter().filter(|s| s.tags.iter().any(|t| t == tag));
+            ensure!(
+                members.nth(1).is_some(),
+                Error::invalid_argument(format!("the {tag} domain needs at least two skills"))
+                    .field("tags", format!("assign {tag} to another skill before removing it"))
+            );
         }
         for task in &self.tasks {
             task.validate(&skills)?;
@@ -117,8 +129,14 @@ impl Catalog {
             })?;
             return self.definition(kind, id);
         }
-        let entries: Vec<_> =
-            self.summaries().filter(|entry| kind.is_none_or(|k| k == entry.kind)).collect();
+        let skills = self.skills.iter().map(CatalogEntry::summary);
+        let tasks = self.tasks.iter().map(CatalogEntry::summary);
+        let workflows = self.workflows.iter().map(CatalogEntry::summary);
+        let entries: Vec<_> = skills
+            .chain(tasks)
+            .chain(workflows)
+            .filter(|entry| kind.is_none_or(|k| k == entry.kind))
+            .collect();
         serde_json::to_value(entries)
             .context(Error::internal("could not serialize catalog summaries"))
     }
@@ -146,6 +164,40 @@ impl Catalog {
         Ok(serde_json::to_value(ranker.search(query, records)?)?)
     }
 
+    /// List all skills with one exact tag, or rank just those skills for a query.
+    ///
+    /// # Errors
+    /// Invalid tag, incompatible kind, encoder failure or inconsistent cache.
+    pub fn search_tag(
+        &self,
+        kind: Option<&str>,
+        tag: &str,
+        ranking: Option<(&Ranker, &Query<'_>)>,
+    ) -> Result<Value> {
+        ensure!(
+            matches!(kind, None | Some("skill")),
+            Error::invalid_argument("only skills have tags")
+                .field("kind", "use skill or omit kind")
+        );
+        let tag = tag.trim().to_ascii_lowercase();
+        ensure!(
+            Skill::TAGS.contains(&tag.as_str()),
+            Error::invalid_argument("unknown skill domain").field("tag", Skill::tag_choices())
+        );
+        let records =
+            self.skills.iter().filter(|skill| skill.tags.contains(&tag)).map(Skill::record);
+        if let Some((ranker, query)) = ranking {
+            return Ok(serde_json::to_value(ranker.search(query, records.collect())?)?);
+        }
+        let matches: Vec<_> = records
+            .map(|mut record| {
+                record.metadata["excerpt"] = json!(tag);
+                record.metadata
+            })
+            .collect();
+        Ok(json!({"ranking":"tag", "matches":matches}))
+    }
+
     fn definition(&self, kind: &str, id: &str) -> Result<Value> {
         identifier("id", id, if kind == "workflow" { 1 } else { 2 })?;
         let entry = match kind {
@@ -157,18 +209,11 @@ impl Catalog {
             .with_context(|| missing(kind, id))?
             .context(Error::internal("could not serialize catalog definition"))
     }
-
-    fn summaries(&self) -> impl Iterator<Item = Summary<'_>> {
-        let skills = self.skills.iter().map(CatalogEntry::summary);
-        let tasks = self.tasks.iter().map(CatalogEntry::summary);
-        let workflows = self.workflows.iter().map(CatalogEntry::summary);
-        skills.chain(tasks).chain(workflows)
-    }
 }
 
 impl<'a> Summary<'a> {
     fn new(kind: &'a str, id: &'a str, description: &'a str) -> Self {
-        Self { kind, id, description }
+        Self { kind, id, title: None, description, tags: &[] }
     }
 }
 
@@ -179,13 +224,34 @@ trait CatalogEntry {
 
 impl CatalogEntry for Skill {
     fn summary(&self) -> Summary<'_> {
-        Summary::new("skill", &self.id, self.body.lines().next().unwrap_or_default())
+        let title = self.title.as_deref();
+        let description = self
+            .description
+            .as_deref()
+            .or(title)
+            .unwrap_or_else(|| self.body.lines().next().unwrap_or_default());
+        Summary { kind: "skill", id: &self.id, title, description, tags: &self.tags }
     }
 
     fn record(&self) -> Record<Value> {
-        let title = self.summary().description.trim_start_matches('#').trim();
-        let body = self.body.split_once('\n').map_or("", |(_, body)| body);
-        searchable("skill", &self.id, title, body.to_owned(), &[])
+        let (heading, rest) = self.body.split_once('\n').unwrap_or((&self.body, ""));
+        let title = self.title.as_deref().unwrap_or_else(|| heading.trim_start_matches('#').trim());
+        let instructions = if self.title.is_some() { &self.body } else { rest };
+        let mut body = match &self.description {
+            Some(description) => format!("{description}\n\n{instructions}"),
+            None => instructions.to_owned(),
+        };
+        if !self.tags.is_empty() {
+            body.push_str("\n\n");
+            body.push_str(&self.tags.join(" "));
+        }
+        let mut record = searchable("skill", &self.id, title, body, &[]);
+        if self.title.is_some() || self.description.is_some() {
+            record.metadata = json!(self.summary());
+        } else if !self.tags.is_empty() {
+            record.metadata["tags"] = json!(self.tags);
+        }
+        record
     }
 }
 

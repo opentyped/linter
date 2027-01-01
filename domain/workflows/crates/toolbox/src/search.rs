@@ -1,6 +1,7 @@
 //! Search project knowledge without building a code index or downloading a model.
 use anyhow::{Context as _, Result};
 use download::Cache;
+use error::Error;
 use index::Embeddings;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -40,15 +41,11 @@ fn knowledge(catalog: &Catalog) -> Result<Knowledge> {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) enum Search {
-    /// Find skills, tasks or workflows by behavior. Returns ranked excerpts and related skill IDs. Use `catalog_read` for full definitions.
+    /// Find skills, tasks or workflows by behavior, or list every skill with an exact tag.
+    /// Supply query, tag or both. A query ranks the matching entries by meaning or text.
+    /// Use `catalog_read` for full definitions.
     #[serde(rename = "catalog_search")]
-    Catalog {
-        /// Describe the problem, e.g. "two writes must roll back together".
-        #[schemars(length(min = 1, max = 1024))]
-        query: String,
-        /// Restrict to skill, task or workflow. Omit to search all three.
-        kind: Option<String>,
-    },
+    Catalog(CatalogFilter),
     /// Find saved documents by meaning or wording. Returns passages and current review status. Use `docs_read` with an ID to open one.
     #[serde(rename = "docs_search")]
     Documents(Filter),
@@ -67,6 +64,26 @@ pub(super) enum Search {
         #[schemars(range(min = 1))]
         workflow_id: Option<i64>,
     },
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(extend(
+    "anyOf" = [{"required": ["query"]}, {"required": ["tag"]}],
+    "if" = {"required": ["tag"]},
+    "then" = {"properties": {"kind": {"const": "skill"}}}
+))]
+pub(super) struct CatalogFilter {
+    /// Describe the problem, e.g. "two writes must roll back together". Optional with tag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String", length(min = 1, max = 1024), pattern(r"\S"))]
+    query: Option<String>,
+    /// Choose one fixed skill domain. Omit query to list all matches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String", extend("enum" = workflow::Skill::TAGS))]
+    tag: Option<String>,
+    /// Restrict to skill, task or workflow. With tag, use skill or omit kind.
+    kind: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -93,19 +110,32 @@ impl Lookup {
     }
 
     pub(super) fn answer(&self, dir: &Path, cache: &Cache, search: Search) -> Result<Value> {
-        let model = self.embeddings.cached(cache)?;
-        let encoder = model.as_deref().map(|m| -> &dyn store::Encoder { m });
         let text = match &search {
-            Search::Catalog { query, .. } | Search::Annotations { query, .. } => query,
+            Search::Catalog(CatalogFilter { query: None, kind, tag }) => {
+                let tag = tag.as_deref().context(
+                    Error::invalid_argument("supply query or tag")
+                        .field("query", "required without tag"),
+                )?;
+                let catalog = Project::open(&workflow::root(dir)?)?.library().catalog()?;
+                return catalog.search_tag(kind.as_deref(), tag, None);
+            }
+            Search::Catalog(CatalogFilter { query: Some(query), .. })
+            | Search::Annotations { query, .. } => query,
             Search::Documents(args) => &args.query,
         };
+        let model = self.embeddings.cached(cache)?;
+        let encoder = model.as_deref().map(|m| -> &dyn store::Encoder { m });
         let query = Query::new(text, encoder)?;
         let root = workflow::root(dir)?;
         match search {
-            Search::Catalog { kind, .. } => {
+            Search::Catalog(CatalogFilter { kind, tag, .. }) => {
                 let catalog = Project::open(&root)?.library().catalog()?;
-                knowledge(&catalog)?.search_catalog(&root, &query, |query| {
-                    catalog.search(&self.ranker, query, kind.as_deref())
+                // Reconcile the whole catalog so filtering cannot evict other entries' passages.
+                knowledge(&catalog)?.search_catalog(&root, &query, |query| match tag {
+                    Some(tag) => {
+                        catalog.search_tag(kind.as_deref(), &tag, Some((&self.ranker, query)))
+                    }
+                    None => catalog.search(&self.ranker, query, kind.as_deref()),
                 })
             }
             Search::Documents(args) => {

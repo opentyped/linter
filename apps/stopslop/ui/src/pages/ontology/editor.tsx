@@ -8,6 +8,7 @@ import { OntologyTabs } from '@/_components/design/tabs';
 import { resourceOrigins } from '@/api/tools';
 import { draftGuard } from '@/route';
 
+import { GraphDisplay } from './display';
 import { type Editing, type EditorProps, type Selection, useOntologyEdit } from './editing';
 import { EntityDetail, TypeDialog } from './entities';
 import { Relationship } from './fields';
@@ -20,6 +21,7 @@ type DetailProps = Pick<EditorProps, 'view' | 'name'> & Actions & { editing: Edi
 function Detail(props: DetailProps) {
   const { editing, view, addRelation } = props;
   const { selected, model } = editing;
+  if (selected === 'display') return <GraphDisplay editing={editing} />;
   if (selected !== 'guide') {
     if ('type' in selected) {
       const spec = model.types[selected.type];
@@ -154,7 +156,7 @@ export function Editor(props: EditorProps & { keys: string[]; create: () => void
 
   function addRelation() {
     const id = (model.relations.at(-1)?.id ?? -1) + 1;
-    const from = selected !== 'guide' && 'type' in selected ? selected.type : '';
+    const from = typeof selected === 'object' && 'type' in selected ? selected.type : '';
     const rule = { id, from, verb: '', to: '', roles: [] };
     update({ ...model, relations: [...model.relations, rule] });
     select({ relation: id });

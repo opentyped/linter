@@ -1,7 +1,7 @@
 title: Check the package layout
 description: Check whether the package tree shows where each concept belongs.
 when: A review covers navigation across modules or packages.
-skills: [representation/naming, structure/concepts, structure/modules, process/independence, process/compliance]
+skills: [representation/naming, structure/modules, structure/concepts]
 instructions: |-
   1. Reuse recorded path and name predictions. For missing readings, give one fresh reader only paths
      and another only qualified names from package to item. Withhold tools, history and hints. Block

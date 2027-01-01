@@ -6,10 +6,10 @@ use tree_sitter::Node;
 use super::{Matches, written_on};
 use crate::{definition::Capture, text::Text};
 
-/// The test code of a file, as `matches` annotate it, `declares` telling which syntax is a
-/// declaration: what a test annotation is said `@of`, else what it is written on.
+/// A match can mark several tests. Its `@of` applies to every marker in that match.
+/// Without `@of`, follow each marker separately. `Spans` orders the resulting ranges.
 pub(crate) fn test_code(matches: &Matches, declares: impl Fn(Node) -> bool + Copy) -> Spans {
-    let annotations = matches.said().filter(|(_, capture, _)| *capture == Capture::Test);
+    let annotations = matches.captures().filter(|(_, capture, _)| *capture == Capture::Test);
     let tested = annotations.filter_map(|(one, _, annotation)| {
         one.get(Capture::Of).or_else(|| written_on(annotation, declares))
     });

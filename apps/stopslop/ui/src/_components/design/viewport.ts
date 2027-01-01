@@ -45,8 +45,10 @@ export function viewport(
   return {
     fit,
     resize,
-    reveal(target: Element | null) {
-      if (!automatic && target) center(target);
+    reveal(target?: Element) {
+      if (automatic) return;
+      const current = target ?? drawing.querySelector('[aria-current]');
+      if (current) center(current);
     },
     scale(factor: number) {
       automatic = false;

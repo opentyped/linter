@@ -3,9 +3,9 @@ template: concepts
 directory: domain/indexing/crates/graph
 dependencies:
   directories:
-    - domain/indexing/crates/graph
+  - domain/indexing/crates/graph
 reviewed:
-  domain/indexing/crates/graph: 28d27094c43dee3e
+  domain/indexing/crates/graph: 9f01c0260fc8f567
 ---
 # Project declarations and references
 
@@ -22,7 +22,7 @@ reviewed:
 | `ParamType` | A parameter’s project, external or unknown type. | — |
 | `Types` | A declaration’s signature and ownership links. | `ParamType`, `Target` |
 | `Declaration` | A definition whose type owner may differ from its parent. | `FileId`, `Types` |
-| `Reference` | A source occurrence or direct manifest dependency linked to its destination. | `Name`, `Target` |
+| `Reference` | A use in code or a direct manifest dependency. A call can be recorded even when its target is unknown. | `Name`, `Target` |
 | `Graph` | One project’s indexed code and dependencies. | `File`, `Declaration`, `Reference` |
 | `Mention` | A possible textual use of a project name. | — |
 | `Unresolved` | Potential unlinked production uses by language and name. | — |

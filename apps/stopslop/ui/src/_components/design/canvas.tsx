@@ -30,7 +30,10 @@ function useDiagram(children: Props['children'], selected?: string) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<Viewport | null>(null);
   const [scale, setScale] = useState(1);
-  const drawing = useMemo(() => children(width, height), [children, width, height]);
+  const drawing = useMemo(
+    () => (width && height ? children(width, height) : { width: 0, height: 0, content: null }),
+    [children, width, height],
+  );
   const fit = Math.min(
     1.15,
     width / Math.max(1, drawing.width),
@@ -44,7 +47,11 @@ function useDiagram(children: Props['children'], selected?: string) {
     const controls = viewport(node, layer.current, setScale);
     view.current = controls;
     const observer = new ResizeObserver(() => {
-      measure({ width: node.clientWidth, height: node.clientHeight });
+      const width = node.clientWidth;
+      const height = node.clientHeight;
+      measure((last) =>
+        width === last.width && height === last.height ? last : { width, height },
+      );
     });
     observer.observe(node);
     return () => {
@@ -59,7 +66,7 @@ function useDiagram(children: Props['children'], selected?: string) {
   }, [fit, minimum, width, height, drawing.width, drawing.height]);
 
   useLayoutEffect(() => {
-    view.current?.reveal(pane.current?.querySelector('.drawing [aria-current]') ?? null);
+    if (selected) view.current?.reveal();
   }, [selected, width, height]);
 
   return { pane, layer, view, drawing, scale, minimum };
@@ -96,7 +103,7 @@ export function Canvas({ label, controls, selected, children }: Props) {
         aria-description="Drag or use arrow keys to pan. Scroll, pinch or press plus and minus to zoom. Press 0 to fit."
         onFocus={(event) => {
           if (event.target !== event.currentTarget && event.target.matches(':focus-visible'))
-            view.current?.reveal(event.target);
+            if (selected) view.current?.reveal(event.target);
         }}
         onKeyDown={(event) => {
           keyboard(event, view.current);

@@ -43,7 +43,18 @@ function withType(
     from: r.from === original ? name : r.from,
     to: r.to === original ? name : r.to,
   }));
-  return { ...model, types: Object.fromEntries(types) as Draft['types'], relations };
+  const { display } = model;
+  const nextModel = { ...model, types: Object.fromEntries(types) as Draft['types'], relations };
+  if (display && name !== original) {
+    const { card, group_by, rows } = display;
+    nextModel.display = {
+      ...display,
+      card: card === original ? name : card,
+      group_by: group_by?.type === original ? { ...group_by, type: name } : group_by,
+      rows: rows?.type === original ? { ...rows, type: name } : rows,
+    };
+  }
+  return nextModel;
 }
 
 function useType({ editing, original, close }: TypeProps) {

@@ -4,23 +4,23 @@ when: Setup, design or refactoring needs a policy decision.
 skills:
   - process/conventions
   - process/compliance
-  - process/asking
-  - representation/naming
-  - process/testing
-  - structure/concepts
-  - structure/modules
+  - process/scope
   - structure/architecture
   - structure/extension
-  - representation/code
-  - process/refactoring
 instructions: |-
-  Use the chosen owners, imports and entity guarantees. Check supported syntax and settings.
+  Start with the owner's agreed design and the skills behind it. For each recurring
+  mistake, check whether an existing rule would already catch it. Choose a type,
+  structural check, workflow step or written example according to what can be verified.
+  Check supported syntax and settings before proposing an enforceable rule.
   Map each rule to paths and a specific violation. Cover languages, new siblings, ownership,
   external access, test scope, generated files and justified exclusions. Set limits on
   operations and signatures by kind. Retain stronger rules. Identify gaps and existing violations.
 
   Try a legal addition and removal plus a forbidden edge. Reject a rule that requires editing
-  for each valid sibling. Separate policy from installation and CI steps.
+  for each valid sibling. Where file roles matter, test the contents too. A model
+  beside its queries should pass. A file containing only unrelated helpers should
+  fail even if its name looks right. Record unsupported checks as gaps.
+  Separate policy from installation and CI steps.
   Return the full, exact policy in `specification.text`, including final whitespace.
   If the current policy and pins already cover the work, copy the existing text unchanged
   and explain the evidence in `coverage`. Leave the versioned files untouched.

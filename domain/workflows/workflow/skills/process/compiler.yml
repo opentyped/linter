@@ -1,14 +1,21 @@
+title: Carry types from the source to every consumer
+description: Find the authoritative contract, generate consumer types and prove that a breaking change reaches every affected build.
+tags: [api, database]
 body: |
-  # Extend compiler checks across project boundaries
+  # Would the compiler catch a renamed field?
 
-  - Follow a contract from its definition to the last caller. Find where a typed
-    value becomes a string, untyped JSON or a manually copied interface.
-  - Generate each consumer’s types and operations from the authoritative definition.
-    Use them at the call site. A cast to a locally declared shape hides incompatibilities.
-  - Build in dependency order. For example, derive OpenAPI from Rust request and
-    response types, regenerate the TypeScript client, then run `tsc` on the UI.
-    A renamed Rust response field should fail at every UI access using the old name.
-  - Prove the check with a temporary breaking change. If the consumer still builds,
-    look for stale generated files, unchecked casts or callers excluded from the build.
-  - Validate untrusted data at runtime. Generated types cannot verify what a deployed
-    server actually sends.
+  Name the owner of the data shape and trace it to each reader. Share types within
+  a build. Across boundaries, generate the contract and the consumer types from
+  that source. Record the regeneration and check commands in dependency order.
+
+  - **API.** Derive OpenAPI from the server and generate typed clients. For gRPC,
+    generate both sides from the same protocol definition.
+  - **Database.** Generate table types from the schema. Use them in queries so a
+    renamed column reaches callers.
+  - **Local JSON.** Decode the file into a checked type when reading it. Keep the
+    typed value through the application. Check external input at runtime.
+
+  **Check.** In a disposable copy rename `users.name` to `display_name`. Regenerate
+  and type-check every consumer. An old query selecting `name` should fail. If it
+  still passes, look for a hand-written copy, a cast, stale output or a skipped
+  build. Update the caller and repeat. Keep generated and handwritten code separate.

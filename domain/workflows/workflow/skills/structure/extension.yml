@@ -1,18 +1,23 @@
+title: Add, remove or replace a feature without changing its neighbors
+description: Trace what belongs to the feature, what must survive removal and which callers need to know about a replacement.
+tags: [refactoring, architecture]
 body: |
-  # Prove a feature can be added and removed
+  # Which files and callers have to change?
 
-  Before coding, ask **Can I add a sibling and remove it without modifying existing implementations?**
+  Choose a real feature. Name the user outcome, the owner, the allowed imports and a
+  decision the owner can change privately. Try three changes on paper before coding.
 
-  1. Name the owner, path rule, allowed imports and one forbidden dependency. Start with
-     requirements. Treat the current layout as a hypothesis that needs evidence.
-  2. Pick the next plausible feature. List the files it adds, the contracts it reuses and
-     every existing file that would change. Aim for additions alone. Isolate unavoidable
-     registration or generated output and explain why it changes.
-  3. Remove the feature on paper. Its routes, types, wiring, tests and instructions disappear.
-     Existing callers keep their answers. Shared models and stored records survive.
-  4. A new branch in a sibling, an edited allowlist per feature or an orphaned dependency
-     fails the exercise. Revise the boundary and retry. Record the passing rule before work.
-     Lock policy only after the required approval.
+  1. **Add a sibling.** A CSV exporter should need only its own code, registration
+     and generated output. Editing the JSON exporter to recognize CSV exposes a
+     misplaced decision. Explain each unavoidable change to an existing file.
+  2. **Remove one entry point.** Retiring `POST /sessions` removes the login route,
+     its request and response, login-only middleware, API declaration, generated call,
+     tests and documentation. Trace other callers before removing dependencies.
+     Keep the identity service, shared middleware and stored users. Deleting data
+     requires separate authorization.
+  3. **Replace a decision.** A CLI and a browser both call `documents.read(id)`.
+     Switching from files to a bucket belongs inside storage. Both callers still
+     receive the same document or missing-document error.
 
-  Adding `export/csv.rs` may require registering the format. Editing `export/json.rs` to
-  recognize CSV exposes the wrong owner.
+  Repeat the exercise with the proposed layout. A new sibling should fit the existing
+  path and dependency rules. Verify surviving callers before removing the old path.

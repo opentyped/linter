@@ -1,10 +1,18 @@
 title: Inspect packages for problems
 description: Find a concrete problem or justify the current design for every folder and package.
 when: The expected design, folder summaries and actual dependencies are available.
-skills: [structure/simplicity, behavior/lifecycle, process/review, purpose/requirements, structure/ownership]
+skills:
+  - process/review
+  - purpose/requirements
+  - structure/extension
+  - structure/simplicity
+  - process/scope
 instructions: |-
   1. Divide the inventory into disjoint batches. For each folder and package, restate its responsibility from its callers. Compare it with the expected concepts. Follow a typical input, a failure and a change that should stay local.
-  2. Search the catalog using the responsibility and a plausible failure in plain language. Read the closest skills and review tasks. Apply only criteria whose preconditions hold. Record the IDs and why they apply. With no match, test the obligation directly.
+  2. Search the catalog by responsibility and a plausible failure. Check relevant
+     tags too. For a queue, try `workers` and “order saved but job missing”. Read the
+     matches in full. Record which skills apply and why. With no suitable match,
+     test the obligation directly. Repeat for each new responsibility.
   3. Check source, actual consumers, architecture findings and existing feedback. Try an addition and a removal. Name the specific promise, owner or dependency that would fail. Record counterexamples and uncertain references separately.
   4. Trace in both directions. Identify outcomes with no implementation, owners with no apparent purpose, split guarantees, hidden setup, unsolicited repair and competing owners. Leave code and notes unchanged.
 done: |-

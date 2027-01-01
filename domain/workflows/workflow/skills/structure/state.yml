@@ -1,0 +1,21 @@
+title: Decide which copy of a record to trust
+description: Use when files, indexes, caches or event records disagree. Identify the writer and prove what can be rebuilt.
+tags: [database, reliability]
+body: |
+  # Which copy wins after an interruption?
+
+  For each stored value, name the writer allowed to change it, the authoritative record,
+  the copies derived from it and what remains if each copy disappears.
+
+  **Example.** An editor saves a document at revision 8. Search still shows revision 7.
+  Open revision 8 from the document store. Refresh the index from that copy. If an
+  older indexing job finishes last, discard its result. Never write the search result
+  back over the document.
+
+  A local run history can live beside the index in the same database. If nothing else
+  records those runs, rebuilding the index cannot recover their history. Agree whether
+  losing that history is acceptable. If it must survive, specify how to restore it.
+
+  **Check.** In a disposable copy, pause indexing, edit a document and let the old job
+  finish. The edit must survive. Rebuild search from the saved documents and confirm
+  it finds the new text. List any records that require a separate backup.

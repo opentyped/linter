@@ -2,74 +2,63 @@ import styled from '@emotion/styled';
 import { Link } from 'react-router';
 
 import { Notes } from '@/_components/design/notes';
+import { propertyValue } from '@/_components/design/relationships';
 import { Section } from '@/_components/design/section';
 import { SourceReference } from '@/_components/source/reference';
-import type { KnowledgeEntity } from '@/api/http';
 import { graphPath } from '@/api/routes';
 
 import { Attributes, FlowLinks } from '../entities';
 import { references, tally, type View } from '../model';
 import { CodeLinks } from '../source';
-import { applicationJoin, names as columnNames, type Part, parts } from './model';
+import { type Card, cardsFor, type Display } from './model';
 
-function columnConstraints(properties: Record<string, unknown>) {
-  const { nullable, generation, implicit } = properties;
-  const labels = [
-    implicit && 'Implicit',
-    generation,
-    nullable === true && 'Nullable',
-    nullable === false && !generation && 'Not null',
-    typeof properties.default === 'string' && 'Default ' + properties.default,
-  ];
-  return labels.filter(Boolean).join(' · ');
-}
+type Selection = { view: View; card: Card; display: Display };
 
-type ColumnsProps = { view: View; items: Part[]; names: string[]; primary: string[] };
-
-function Columns({ view, items, names, primary }: ColumnsProps) {
-  const fields = new Map(
-    items.filter((item) => item.kind === 'have').map((item) => [item.roles.column, item]),
-  );
-  const keys = new Set(
-    items
-      .filter((item) => !item.incoming && item.kind === 'reference')
-      .flatMap((item) => columnNames(item.roles.columns)),
-  );
-  const count = names.filter((name) => !fields.get(name)?.properties.implicit).length;
+function Rows({ view, card, display }: Selection) {
+  const definition = display.rows;
+  if (!definition || !card.rows.size) return null;
+  const { detail, key: primary, type } = definition;
+  const rows = [...card.rows.values()];
+  const count = rows.filter((row) => !row.implicit).length;
   return (
     <Fields>
       <h3>
-        {tally(count, 'column')}
-        {!primary.length && <small> · No declared primary key</small>}
+        {tally(count, type.toLowerCase())}
+        {primary && !rows.some((row) => row.primary) && <small> · No declared primary key</small>}
       </h3>
-      <table aria-label="Columns">
+      <table aria-label={type}>
         <thead>
           <tr>
             <th>Name</th>
-            <th>Type</th>
-            <th>Constraints</th>
+            {detail && <th>{detail.replaceAll('_', ' ')}</th>}
+            <th>Details</th>
           </tr>
         </thead>
         <tbody>
-          {names.map((name) => {
-            const column = fields.get(name);
-            const attributes = column?.properties ?? {};
+          {rows.map((row) => {
+            const properties = row.item?.properties ?? {};
+            const fields = Object.entries(properties).filter(([name]) => name !== detail);
             return (
-              <tr key={name}>
+              <tr key={row.key}>
                 <td>
-                  {column ? (
-                    <Link to={graphPath(view, column.key)}>
-                      <code>{name}</code>
-                    </Link>
-                  ) : (
-                    <code>{name}</code>
-                  )}
+                  {row.item ? <Link to={graphPath(view, row.item.id)}>{row.key}</Link> : row.key}
                 </td>
-                <td>{typeof attributes.data_type === 'string' ? attributes.data_type : '—'}</td>
+                {detail && <td>{propertyValue(properties[detail] ?? '—')}</td>}
                 <td>
-                  {primary.includes(name) && <b title="Primary key">PK</b>}
-                  {keys.has(name) && <b title="Foreign key">FK</b>}
-                  {columnConstraints(attributes)}
+                  {row.primary && <b title="Primary key">PK</b>}
+                  {[...row.markers.keys()].map((label) => (
+                    <b key={label}>{label}</b>
+                  ))}
+                  {fields.map(([name, value]) => (
+                    <div key={name}>
+                      {name.replaceAll('_', ' ')} · {propertyValue(value)}
+                    </div>
+                  ))}
+                  {row.claim && (
+                    <Link to={graphPath(view, row.claim)} aria-label={'Evidence for ' + row.key}>
+                      Evidence
+                    </Link>
+                  )}
                 </td>
               </tr>
             );
@@ -80,112 +69,64 @@ function Columns({ view, items, names, primary }: ColumnsProps) {
   );
 }
 
-function Joins({ view, items }: { view: View; items: Part[] }) {
-  const joins = items.filter((item) => item.kind === 'reference' || item.kind === 'match');
-  if (!joins.length) return null;
-  return (
-    <Section>
-      <h3>Linked tables</h3>
-      {joins.map(({ name, key, id, incoming, roles, kind, pairs }) => {
-        const fk = kind === 'reference';
-        const action = fk
-          ? 'On delete ' + String(roles.on_delete) + ' · On update ' + String(roles.on_update)
-          : applicationJoin;
-        return (
-          <div key={id}>
-            <Link to={graphPath(view, key)}>
-              <code>{name}</code>
-            </Link>
-            <div>
-              <Link to={graphPath(view, id)}>
-                {incoming ? 'Incoming' : 'Outgoing'} ·{' '}
-                {pairs.join(' · ') || columnNames(roles.columns).join(', ')}
+function Connections({ view, card, display }: Selection) {
+  const groups = Map.groupBy(card.related, (entry) => entry.item.type);
+  const types = [...groups.keys()].sort((a, b) => a.localeCompare(b));
+  const order = [display.card, ...types.filter((type) => type !== display.card)];
+  return order.map((type) => {
+    const entries = groups.get(type);
+    if (!entries) return null;
+    return (
+      <Section key={type}>
+        <h3>
+          {type} <small> · {entries.length}</small>
+        </h3>
+        {entries
+          .toSorted((a, b) => a.item.name.localeCompare(b.item.name))
+          .map(({ item, link }) => (
+            <div key={link.id}>
+              <Link to={graphPath(view, item.id)}>
+                <strong>{item.name}</strong>
               </Link>
-            </div>
-            <small>{action}</small>
-          </div>
-        );
-      })}
-    </Section>
-  );
-}
-
-function definition({ properties, roles, kind, pairs }: Part) {
-  if (kind === 'constrain') return String(properties.expression);
-  if (kind === 'index') {
-    const columns = columnNames(roles.columns).join(', ');
-    const where = typeof properties.predicate === 'string' ? ' WHERE ' + properties.predicate : '';
-    return (properties.unique ? 'UNIQUE ' : '') + '(' + columns + ')' + where;
-  }
-  return pairs.join(' · ');
-}
-
-function Resources({ view, items }: { view: View; items: Part[] }) {
-  const extra = items.filter(
-    (item) => !['reference', 'match', 'have', 'contain'].includes(item.kind),
-  );
-  if (!extra.length) return null;
-  return (
-    <Section>
-      {[...new Set(extra.map((item) => item.type))].sort().map((type) => {
-        const rows = extra.filter((item) => item.type === type);
-        return (
-          <div key={type}>
-            <h3>
-              {type === 'Index' ? 'Indexes' : type + 's'} <small>{rows.length}</small>
-            </h3>
-            {rows.map((item) => (
-              <div key={item.id} className="code-link">
-                <Link to={graphPath(view, item.key)}>
-                  <code>{item.kind === 'constrain' ? definition(item) : item.name}</code>
-                </Link>
-                <Link to={graphPath(view, item.id)}>
-                  <small>
-                    {item.kind === 'constrain'
-                      ? 'Applies to ' + columnNames(item.roles.columns).join(', ')
-                      : definition(item) || item.text}
-                  </small>
+              <div>
+                <Link to={graphPath(view, link.id)}>
+                  {link.from === card.id ? 'Outgoing' : 'Incoming'} · {link.text}
+                  {link.pairs.length > 0 && ' · ' + link.pairs.join(' · ')}
                 </Link>
               </div>
-            ))}
-          </div>
-        );
-      })}
-    </Section>
-  );
+              <Attributes properties={link.attributes} />
+              {type !== display.card && <Attributes properties={item.properties} />}
+            </div>
+          ))}
+      </Section>
+    );
+  });
 }
 
-type Props = { view: View; id: string; name: string; entity: KnowledgeEntity; reload: () => void };
+type Props = { view: View; display: Display; id: string; reload: () => void };
 
-export function Table({ view, id, name, entity, reload }: Props) {
-  const items = parts(view, id);
+export function CardDetails({ view, display, id, reload }: Props) {
+  const card = cardsFor(view, display).get(id);
+  if (!card) return null;
   const links = references(view, id);
-  const schema = links.filter((link) => link.anchor.line && link.anchor.end_line);
-  const code = links.filter((link) => !schema.includes(link));
-  const { columns, primary_key, purpose, storage, ...other } = entity.properties ?? {};
-  const database = items.find((item) => item.kind === 'contain');
+  const ranges = links.filter((link) => link.anchor.line && link.anchor.end_line);
+  const code = links.filter((link) => !ranges.includes(link));
+  const properties = Object.fromEntries(
+    Object.entries(card.properties).filter(
+      ([name]) => name !== card.list && name !== display.rows?.key,
+    ),
+  );
   return (
     <>
       <Section>
-        <h2>{name}</h2>
-        {typeof purpose === 'string' && <p>{purpose}</p>}
-        <small>
-          {database && <Link to={graphPath(view, database.key)}>{database.name}</Link>}
-          {database && !!storage && ' · '}
-          {typeof storage === 'string' && storage}
-        </small>
-        {schema.map((link) => (
+        <h2>{card.name}</h2>
+        <Attributes properties={properties} />
+        {ranges.map((link) => (
           <SourceReference key={link.id} link={link} />
         ))}
-        <Attributes properties={other} />
       </Section>
-      <Columns
-        {...{ view, items }}
-        names={columnNames(columns)}
-        primary={columnNames(primary_key)}
-      />
-      <Joins {...{ view, items }} />
-      <Resources {...{ view, items }} />
+      <Rows {...{ view, card, display }} />
+      <Connections {...{ view, card, display }} />
       <CodeLinks links={code} />
       <FlowLinks {...{ view, id }} />
       <Notes view={view} target={{ concept: id }} reload={reload} />
@@ -206,6 +147,7 @@ const Fields = styled(Section)`
     border-bottom: 1px solid var(--line);
   }
   th {
+    text-transform: capitalize;
     color: var(--soft);
     font-weight: 500;
   }

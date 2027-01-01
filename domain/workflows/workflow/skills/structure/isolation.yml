@@ -1,19 +1,25 @@
+title: Design a public API a caller can use on its own
+description: Decide which methods of a reusable library should be public. Try two callers and identify what each must know.
+tags: [api, packages]
 body: |
-  # Read one file as a public contract
+  # What does the caller need to know?
 
-  - **Predict.** Show only the signatures to a fresh reader. Ask what the owner does,
-    what changes, what comes back and what can fail. Record guesses before giving context.
-    If `quote(order)` charges a card, the caller cannot predict the cost of a retry.
-  - **Use.** Reveal the path, public contract, example and request. Ask for the calls
-    and expected outcomes. Keep bodies hidden. Compare both readings with the actual behavior.
-    A contract can specify an exact limit. A hidden charge needs a different boundary.
-    Repeat a changed reading with a new reader.
-  - Read each path from left to right. `orders/refunds/amount.rs` narrows from orders to
-    refunds to the amount rule. Give each file one concept or cohesive family and one
-    reason to change. Name the owner of any unrelated operation.
-  - List private helpers and callers. Several one-use helpers passing the same state may
-    hide a missing owner. A one-use step without an independent contract can stay inline.
-    Keep a separate function for a real boundary, event, algorithm or testable invariant.
-  - Exercise the part through its intended surface from a second caller without launching
-    the app or touching private state. Startup and wiring can be specific to the program.
-    Keep private details private.
+  Give a fresh reader the public signatures alone. Record their predictions about
+  the owner, result, lasting effects and failures. Where did they have to guess?
+  Then reveal the path, contract and two real calls. A path such as `editor/text`
+  should narrow the subject. Check which guesses the extra context corrected.
+
+  **Example.** A keyboard shortcut deletes one character. A batch editor removes a
+  matched phrase. Both can call `text.remove(start, end)`. The keyboard handler picks
+  the character and the batch editor finds the match. The text module owns how to
+  change its contents.
+
+  Document what the signature leaves open. Here positions count characters from zero
+  and exclude the end. On fresh copies of `abcd`, `remove(1, 2)` yields `acd` and
+  `remove(1, 3)` yields `ad`. Neither caller needs storage details.
+
+  **Check.** Try both calls without starting the application or reading private code.
+  If every caller must coordinate the same internal steps, offer one operation that
+  does them together. Keep separate helpers for meaningful algorithms or independent
+  contracts. Keep a one-use sequence together when splitting it forces the reader to
+  follow the same state through several functions. Repeat the reading with a new person.

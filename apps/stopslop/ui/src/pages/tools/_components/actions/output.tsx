@@ -7,6 +7,7 @@ import { isSearchResults, Results } from '@/_components/search';
 import {
   type Assignment,
   type Brief,
+  type CatalogEntry,
   type CatalogResults,
   catalogSearch,
   type Document,
@@ -14,6 +15,7 @@ import {
   isTask,
   matchSummary,
   type Run,
+  skillTags,
   taskInstructions,
 } from '@/_components/studio/model';
 import { taskId } from '@/_components/studio/workflow';
@@ -21,7 +23,7 @@ import { catalogSave } from '@/api/http';
 import { documentLink, runLink, workflowsLink } from '@/api/routes';
 
 import { docsAppend } from './docs';
-import { catalogRead, type Entry, isWorkflow, type Submit } from './model';
+import { catalogRead, isWorkflow, type Submit } from './model';
 import * as S from './styles';
 
 function decode(text: string): unknown {
@@ -32,10 +34,14 @@ function decode(text: string): unknown {
   }
 }
 
-function Listing({ entries, submit }: { entries: Entry[]; submit: Submit }) {
+function Tags({ tags }: { tags?: string[] }) {
+  return tags?.length ? <p>Tags · {tags.join(', ')}</p> : null;
+}
+
+function Listing({ entries, submit }: { entries: CatalogEntry[]; submit: Submit }) {
   const [query, search] = useState('');
   const matches = entries.filter((entry) =>
-    [entry.id, entry.description, entry.kind]
+    [entry.id, entry.title, entry.description, entry.kind, entry.tags?.join(' ')]
       .join(' ')
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
@@ -62,8 +68,9 @@ function Listing({ entries, submit }: { entries: Entry[]; submit: Submit }) {
             }}
           >
             <small>{entry.kind}</small>
-            <strong>{entry.id}</strong>
-            <p>{entry.description}</p>
+            <strong>{entry.title ? entry.title + ' · ' + entry.id : entry.id}</strong>
+            {entry.description !== entry.title && <p>{entry.description}</p>}
+            <Tags tags={entry.tags} />
           </button>
         ))}
       </S.List>
@@ -82,16 +89,17 @@ function Matches({ results }: { results: CatalogResults }) {
     <>
       <small role="status">{matchSummary(results)}</small>
       <S.List>
-        {results.matches.map(({ kind, id, description, excerpt, skills }) => (
+        {results.matches.map(({ kind, id, title, description, excerpt, skills, tags }) => (
           <S.Row key={kind + '/' + id}>
             <S.Links>
-              <strong>{id}</strong>
+              <strong>{title ? title + ' · ' + id : id}</strong>
               <a href={editors[kind] + id} aria-label={`Open ${kind} ${id}`}>
                 Open {kind}
               </a>
             </S.Links>
-            <p>{description}</p>
-            {excerpt && excerpt !== description && <p>{excerpt}</p>}
+            {description !== title && <p>{description}</p>}
+            {excerpt && excerpt !== description && excerpt !== tags?.join(' ') && <p>{excerpt}</p>}
+            <Tags tags={tags} />
             {!!skills?.length && <p>Skills · {skills.join(', ')}</p>}
           </S.Row>
         ))}
@@ -238,6 +246,7 @@ function Definition({ item, saved }: { item: Document; saved: boolean }) {
         </strong>
         <a href={editors[kind] + item.id}>Open {kind}</a>
       </S.Links>
+      <Tags tags={skillTags(item)} />
       {'body' in item ? <MarkdownPreview value={item.body} /> : <p>{item.description}</p>}
       {'stages' in item &&
         item.stages.map((stage, i) => (
@@ -285,7 +294,7 @@ function object(data: unknown): data is Record<string, unknown> {
 function catalogResult(name: string, data: unknown, submit: Submit) {
   if (name === catalogSearch && isCatalogResults(data)) return <Matches results={data} />;
   if (name !== catalogRead && name !== catalogSave) return;
-  if (Array.isArray(data)) return <Listing entries={data as Entry[]} submit={submit} />;
+  if (Array.isArray(data)) return <Listing entries={data as CatalogEntry[]} submit={submit} />;
   if (object(data) && typeof data.id === 'string')
     return <Definition item={data as Document} saved={name === catalogSave} />;
 }

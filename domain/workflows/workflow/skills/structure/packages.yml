@@ -1,29 +1,25 @@
+title: Choose a layer and test whether a package is reusable
+description: Try an outside caller before extracting a Standard or External library. Keep product decisions in the domain.
+tags: [packages, architecture]
 body: |
-  # Which layer owns this operation?
+  # Who could reuse this operation unchanged?
 
-  Split the operation wherever the rule deciding the answer changes. Apply the first match.
+  Split a function where the rule deciding the result changes.
 
-  1. **Entrypoint** wires a running program or translates its protocol. Reading the server's
-     port and mapping a refusal to an HTTP response belong here.
-  2. **Std** works unchanged in unrelated products. Bounded file reads, HTTP encoding and a
-     generic client for a third-party API fit `packages/` or `libs/`. Naming a vendor settles nothing.
-  3. **External** needs the field's vocabulary but another product in that field can use it
-     unchanged. A shipping library that computes chargeable weight from a carrier's tariff fits here.
-  4. **Domain** needs this product's decisions, records or use cases. A shop deciding which
-     customers receive free shipping owns that rule.
+  1. **Entry point** sets up a program or translates its protocol.
+  2. **Standard** works in unrelated products, such as a bounded file read.
+  3. **External** needs the field’s vocabulary but works in another product in
+     that field, such as a carrier’s chargeable weight formula.
+  4. **Domain** needs this product’s decisions, such as who gets free shipping.
 
-  Try a second caller and name the inputs it could supply. If the answer still needs local
-  policy, keep that part local. Reuse an existing library first. Create a shared package only
-  for a coherent independent contract. Neither reusable layer may import product code.
+  Before extracting a library, check existing packages. Write a call from an
+  unrelated project. Sketch one natural companion operation without implementing
+  it. Both should make sense without importing product code.
 
-  Count signatures by physical package, path, qualified symbol and range. In `shop/rates.ts`,
-  two `quote` overloads, one implementation and one nested callback count as four.
-  Re-exporting `quote` from `shop/index.ts` adds a reference. Ownership can still span
-  several domains inside one physical package.
+  **Example.** `bearerToken(headers)` reads a token. `setBearerToken(headers, token)`
+  can supply one on a request. Another service can use both with opaque tokens.
+  Interpreting the user’s scopes belongs to Identity.
 
-  A function can contain several operations. In `quote`, reading a bounded file is `std/io`,
-  computing chargeable weight is `external/shipping`, and waiving the fee belongs to Orders.
-  Mark only the portable ranges. Each new annotation carries the run's `workflow_id` and
-  names the proposed owner, for example `packages/io::read_bounded(path, limit)`.
-  Count independent consumers of the same contract. Ten reads with incompatible error
-  and overflow policies do not justify a single file library.
+  Mark only the portable ranges. Count distinct callers sharing the same inputs,
+  errors and limits. If one-off logic only helps its original caller, leave it
+  there. Require a runnable public example before extracting a package.

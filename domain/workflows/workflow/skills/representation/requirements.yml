@@ -1,18 +1,21 @@
+title: Write one use case per independent outcome
+description: Describe a person, the decision that changes their result and the promise that makes the outcome worth keeping.
+tags: [requirements, documentation]
 body: |
-  # One document per business or domain requirement
+  # Can the reader find the right requirement?
 
-  Use the `use-case` template. Give each independently changeable outcome its own
-  title and stable ID, such as `orders/reserve`. Start with what a person can do.
+  Use the `use-case` template. Give each independently changeable outcome a stable
+  ID and a title in the user’s words. Reuse an existing ID when the outcome stays
+  the same. Tell the story in the order the user experiences it.
 
-  - **What** — In one sentence, name the person and the result they need.
-  - **How** — Follow one request from trigger to result. Include the decision that
-    changes the answer. Name concepts in the order the reader encounters them.
-  - **Why** — Identify the promise in the Goal and what the user loses without it.
+  **Example.** For `bakery/reserve`, use the title “Reserve the last loaf”.
 
-  The title and first sentence should answer “Is this the right document?”
-  Link to a detailed rule, concept or procedure only when a reader needs the next
-  level of detail. Keep implementation steps out of the business requirement.
+  - **What** A customer can reserve a loaf for pickup.
+  - **How** The first confirmed request reserves the last loaf. Later callers
+    learn that it is taken.
+  - **Why** The bakery promises reliable pickups. Double booking leaves someone
+    empty-handed.
 
-  **Reserve the last loaf.** A baker can promise the last loaf to one customer.
-  The first confirmed pickup reserves it. Later callers see it is taken.
-  The Goal promises reliable pickups. Double booking leaves someone empty-handed.
+  Check that the title and first sentence identify the outcome. Link the deciding
+  rule if a reader needs further detail. Keep storage and implementation choices
+  in their own documents. A change to order storage should leave this promise intact.

@@ -1,39 +1,27 @@
+title: Build a project overview from one real example
+description: Connect the people, concepts and decisions that explain the goal. Check that the entire graph can be reached from one starting point.
+tags: [knowledge-graph, documentation]
 body: |
-  # Help a newcomer understand the project
+  # Can a newcomer explain what happens?
 
-  Who uses this project, what can they do, who is responsible and what result can
-  they count on? Explain one real example without naming a file.
+  When designing, start with the agreed Goal. In a first-impression test, ask
+  the reader what they see before revealing the Goal. In a review, report gaps
+  without editing.
 
-  When designing, start with the Goal. When testing first impressions, describe
-  the overview before opening the Goal. In a read-only review, list gaps and stop
-  before making edits.
+  **Example.** A reader borrows a copy from a library. If it is unavailable,
+  does the librarian decline or place a hold? Trace the requirement that answers
+  the question. Add the supported actor, copy and outcome. Leave an unanswered
+  choice open.
 
-  **Choose what to expand.** Use the graph's purpose and its ontology to decide
-  what belongs here. Start at the requested concept or the most important promise
-  a reader cannot trace. Flag questions for another domain separately.
-  Look for a missing actor, decision, responsibility, exception or visible result.
-  Give priority to a gap that changes what someone would build.
+  Use the graph’s ontology. Reuse an entity across roles when it represents the
+  same thing. Keep separate entities for distinct things with the same label.
+  Use a property for a value with no independent relationships.
 
-  **Follow one case.** Read the neighboring relationships, notes and sources.
-  Match the actual entity by meaning, name and sense. Reuse its ID across roles
-  and cases. Keep different things with the same label distinct. Store a caption
-  or value as a property when it has no independent relationships.
-  A file can show where a decision happens. Only a requirement can establish
-  what should happen.
+  Start at one node. Follow every sourced link in both directions across all
+  pages, preserving the actual direction of each claim. Every node should be
+  reachable. Shared labels, containers and the order of steps cannot join
+  disconnected claims. Ask for the missing evidence rather than inventing a link.
 
-  **Connect the whole graph.** Start with one sourced relationship or extend
-  an existing node. Add each supported connection through a shared endpoint.
-  Never invent a link or a common parent to join fragments. Ask for the missing
-  evidence. Check all pages from one starting node. Follow sourced claims both
-  ways to reach every entity. Keep each claim's direction intact. Shared types,
-  similar labels and flow order cannot connect two separate sets of entities.
-
-  **Read it back.** When editing, add one missing connection at a time and verify it.
-  Keep the overview short. Select existing relationships in reading order.
-  Leave supporting detail one step away. Repeat until a new reader can explain
-  the promised outcome, its limits and who owns it.
-  Ask about missing intent. Stop when another detail would only repeat the code.
-
-  For a library, start with “reader borrows a copy”. If the copy is unavailable,
-  does the desk decline the request or place a hold? Check the documented
-  procedure. A separate graph with a project vocabulary can explain storage.
+  Select existing relationships in reading order for the overview. Keep the full
+  graph accessible. Check that a new reader can explain the result, who owns it
+  and when it changes without reading a source file.

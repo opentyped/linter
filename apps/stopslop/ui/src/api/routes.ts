@@ -81,6 +81,10 @@ export function graphPath({ graph_name, version }: GraphSelection, id?: string) 
   return params.size ? path + '?' + params.toString() : path;
 }
 
+export function graphLink(view: GraphSelection, id: string) {
+  return '#' + graphPath(view, id);
+}
+
 export function ontologyPath(name?: string) {
   return name ? '/ontology/' + encodeURIComponent(name) : '/ontology';
 }

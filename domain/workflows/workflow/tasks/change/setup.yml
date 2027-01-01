@@ -1,11 +1,14 @@
 title: Set up architecture checks
 description: Prepare repository exclusions and existing CI for architecture checks.
 when: An approved setup run needs initialization, ignore rules or CI changes.
-skills: [process/compliance, process/scope]
+skills: [process/scope, process/compliance, process/shell]
 instructions: |-
   1. Confirm the user's approval for this setup run. Check whether local project storage exists and initialize it only if missing.
   2. Use build steps and history to identify installed dependencies and build output. Add missing ignore rules. Check effective exclusions against tracked and untracked paths, including owned source.
-  3. Add the architecture check to existing CI after its prerequisites. Report missing prerequisites or an absent CI job. Leave policy application, lock generation and clean checkout verification to `change/specification`.
+  3. Add the architecture check to existing CI after its prerequisites. Use a short
+     command that propagates the check's failure. Report missing prerequisites or
+     an absent job. Leave policy application, lock generation and clean checkout
+     verification to `change/specification`.
 done: |-
   - **Deliverable** The initialization status, ignored paths with evidence and the existing CI job and check step or missing prerequisites.
   - **Check** Ignore rules cover installed dependencies and build output while keeping owned source visible. Where CI exists, the check follows setup. Policy and lock files are untouched.

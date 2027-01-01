@@ -5,6 +5,7 @@ use error::Error;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 /// One Markdown lesson. The first segment of its ID is its group.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
@@ -12,11 +13,30 @@ use serde_json::{Value, json};
 pub struct Skill {
     /// group/name
     pub id: String,
+    /// Short action shown when choosing a skill.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// When to use the lesson and what it helps decide.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Choose distinct domains from the fixed skill catalog.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(extend("items" = {"type": "string", "enum": Skill::TAGS}, "uniqueItems" = true))]
+    #[schema(schema_with = skill_tags)]
+    pub tags: Vec<String>,
     /// Complete Markdown.
     pub body: String,
     /// Include in project sessions and project assignments without an explicit task link.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub preload: bool,
+}
+
+fn skill_tags() -> utoipa::openapi::Array {
+    use utoipa::openapi::schema::{ArrayBuilder, ObjectBuilder, Type};
+    let tag = ObjectBuilder::new()
+        .schema_type(Type::String)
+        .enum_values(Some(Skill::TAGS.iter().copied()));
+    ArrayBuilder::new().items(tag).unique_items(true).build()
 }
 
 /// Definitions are distinguished by their required fields.
@@ -46,8 +66,53 @@ impl Definition {
 pub(crate) const NOT_BLANK: &str = "must not be blank";
 
 impl Skill {
+    /// Shared by project validation, search, MCP and the generated browser client.
+    pub const TAGS: &'static [&'static str] = &[
+        "api",
+        "architecture",
+        "database",
+        "deployment",
+        "documentation",
+        "domain",
+        "general",
+        "knowledge-graph",
+        "packages",
+        "refactoring",
+        "reliability",
+        // stopslop:allow once -- Skill domains and document template IDs are independent.
+        "requirements",
+        "review",
+        "testing",
+        "transport",
+        "ui",
+        "workers",
+    ];
+
+    pub(crate) fn tag_choices() -> String {
+        format!("choose from {}", Self::TAGS.join(", "))
+    }
+
     pub(crate) fn validate(&self) -> Result<()> {
         identifier("id", &self.id, 2)?;
+        for (field, value) in [("title", &self.title), ("description", &self.description)] {
+            ensure!(
+                value.as_ref().is_none_or(|s| !s.trim().is_empty()),
+                Error::invalid_argument(format!("empty skill {field}")).field(field, NOT_BLANK)
+            );
+        }
+        let mut seen = BTreeSet::new();
+        for (index, tag) in self.tags.iter().enumerate() {
+            ensure!(
+                Self::TAGS.contains(&tag.as_str()),
+                Error::invalid_argument(format!("unknown domain at tags[{index}] on {}", self.id))
+                    .field("tags", Self::tag_choices())
+            );
+            ensure!(
+                seen.insert(tag),
+                Error::invalid_argument(format!("duplicate tag at tags[{index}] on {}", self.id))
+                    .field("tags", "tags must be distinct")
+            );
+        }
         ensure!(
             !self.body.trim().is_empty(),
             Error::invalid_argument(format!("empty skill {}", self.id)).field("body", NOT_BLANK)

@@ -1,20 +1,22 @@
 import styled from '@emotion/styled';
 import Edit from '@mui/icons-material/EditOutlined';
 import Folder from '@mui/icons-material/FolderOutlined';
+import { memo } from 'react';
 
-import { tally } from '../model';
+import { tally, type View } from '../model';
 import type { Frame } from './layout';
 
 type Props = {
   frames: Frame[];
   edit?: (name: string) => void;
-  tables?: boolean;
+  view: View;
+  card?: string;
 };
 
-export function Frames({ frames, edit, tables }: Props) {
+export const Frames = memo(function Frames({ frames, edit, view, card }: Props) {
   return frames.map(({ name, count, box }) => {
-    const total = tables
-      ? tally(count, 'table')
+    const total = card
+      ? tally(count, card.toLowerCase())
       : `${count} ${count === 1 ? 'entity' : 'entities'}`;
     const label = (
       <>
@@ -34,7 +36,7 @@ export function Frames({ frames, edit, tables }: Props) {
           height: box.height,
         }}
       >
-        {edit ? (
+        {edit && Object.hasOwn(view.graph.containers ?? {}, name) ? (
           <button
             type="button"
             aria-label={'Edit container ' + name}
@@ -52,7 +54,7 @@ export function Frames({ frames, edit, tables }: Props) {
       </Boundary>
     );
   });
-}
+});
 
 const Boundary = styled.div`
   position: absolute;

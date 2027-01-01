@@ -1,22 +1,16 @@
 title: Find common interfaces
 description: Find operations that can share a contract.
 when: A review covers similar operations, polymorphism or shared interfaces.
-skills:
-  - structure/interfaces
-  - structure/concepts
-  - structure/models
-  - process/review
-  - structure/simplicity
-  - representation/naming
-  - structure/ports
-  - structure/isolation
+skills: [structure/interfaces, structure/isolation, structure/simplicity, representation/naming]
 instructions: |-
   1. List the types, operations and consumers in scope. Look across packages for the same behavior
      under different names. Compare collections with their members.
   2. Try standard interfaces first. Compare inputs, results, partial progress, exhaustion and
      failures on the same cases. Reject any match that changes a caller’s outcome.
-  3. Propose a signature for each viable group. Show how each member fits, how the name reads at a
-     call site and which caller code disappears. Leave the code unchanged.
+  3. Start with the smallest capability every member supports. If a reader can
+     return a name but cannot rename anything, leave mutation out of the contract.
+     Show the call, each implementation and which caller code disappears. Leave
+     the code unchanged.
 done: |-
   - **Deliverable** Rank shared contracts by the work they save. Give each contract’s meaning, members, signature and a real caller.
   - **Check** Trace a boundary case for every member and give a distinguishing example for operations that must stay separate.

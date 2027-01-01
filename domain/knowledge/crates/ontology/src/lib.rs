@@ -21,5 +21,7 @@ pub use graph::{Graph, ReadingGuide};
 pub use projection::{Edge, Projection};
 pub use review::{Decision, Pending};
 pub use rule::{Effect, Op, Rule, Test};
-pub use schema::{EntityType, Ontology, Property, PropertyKind, Relation, check_name};
+pub use schema::{
+    Display, EntityType, Group, Link, Ontology, Property, PropertyKind, Relation, Rows, check_name,
+};
 pub use triple::{Mode, Triple};

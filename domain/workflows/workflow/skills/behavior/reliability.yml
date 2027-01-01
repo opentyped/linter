@@ -1,9 +1,22 @@
+title: Test rollback and resource cleanup separately
+description: Interrupt a multi-step write and check the returned error, stored state and availability of the next connection.
+tags: [testing, database, reliability]
 body: |
-  # Failure cases to probe
+  # What remains after the second write fails?
 
-  - Interrupt consecutive writes. Check for partial updates, held locks and open handles.
-  - Reorder calls and overlap writers. Repeat with empty input or missing files.
-  - Look for defaults that hide failures and background errors that never reach the caller.
-  - Trace untrusted input into commands, paths, queries and rendered pages.
-  - Check what bounds each queue, cache, whole-file read and repeated scan. For loops, identify
-    what advances on every path and when iteration stops.
+  Use an isolated database and a pool with one connection. Move 30 from account
+  A with 100 to B with 20. Both writes belong to one transaction. Run each case
+  from the same starting balances.
+
+  | Case | Expected balances | Caller sees |
+  | --- | --- | --- |
+  | Debit and credit succeed | A = 70, B = 50 | Success after commit |
+  | Credit fails after debit | A = 100, B = 20 | The failure after rollback |
+
+  Force the failure after the first write has actually run. Read the balances
+  before test teardown. Where the operation owns the transaction, check the
+  committed state from another connection.
+
+  After each case, borrow from the original pool and run a query with a bounded
+  wait. Correct balances can hide a leaked connection. If another writer needs
+  the same rows, verify it can proceed too.

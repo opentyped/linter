@@ -1,5 +1,10 @@
-use super::changes::{ApplyResponse, save};
-use crate::api::{error::Error, extract::Payload, reply::Reply, state::AppState};
+use crate::api::{
+    design::{self, ApplyResponse},
+    error::Error,
+    extract::Payload,
+    reply::Reply,
+    state::AppState,
+};
 use axum::extract::State;
 use knowledge::OntologyEdit;
 use serde::Deserialize;
@@ -20,5 +25,5 @@ pub(super) async fn apply(
     body: Payload,
 ) -> Reply<ApplyResponse> {
     let ApplyRequest(edit) = body.decode().map_err(Error)?;
-    save(state, move |root| edit.save(root), ApplyResponse).await
+    design::write(state, move |checkout| edit.save(&checkout.root).map(ApplyResponse)).await
 }

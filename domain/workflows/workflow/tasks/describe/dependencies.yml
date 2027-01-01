@@ -1,10 +1,13 @@
 title: Trace dependencies
 description: Map what each entrypoint uses and who depends on it.
 when: Setup, review or a proposed change needs a dependency map of existing code.
-skills: [structure/flow, structure/architecture, structure/packages, structure/modules, process/review]
+skills: [structure/flow, structure/modules, structure/services, structure/state]
 instructions: |-
   1. Inventory layers, packages, modules and types in scope. Compare manifest declarations with actual uses from each entrypoint, including intermediate steps and outside callers.
-  2. Draw a separate map for each level. List each unit once with its outgoing links, including units with none. Cite each link and mark name matches as unconfirmed.
+  2. Draw separate maps for imports, runtime calls and data copies. Include callbacks
+     and queues. Name the writer of each shared record and which copies can be rebuilt.
+     List each unit once per map, including units with no outgoing links. Cite each
+     edge and mark name matches as unconfirmed.
   3. Keep the maps and source evidence with the coordinator, separate from blind input. Leave redesign for later.
 done: |-
   - **Deliverable** Dependency maps showing declared and observed links, isolated units and unresolved references.

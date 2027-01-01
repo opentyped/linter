@@ -2,15 +2,12 @@ title: Compare both designs
 description: Compare the blind and primary designs on the same feature.
 when: Before selecting a design for a plan or implementation.
 skills:
-  - purpose/perspective
+  - process/guidance
   - process/independence
-  - process/review
-  - process/selection
   - purpose/requirements
-  - process/asking
   - structure/extension
-  - structure/simplicity
   - structure/flow
+  - process/asking
 instructions: |-
   1. Require two independent designs. Keep the blind design private until the primary design is
      complete. Block if either design is missing or one influenced the other.
@@ -18,9 +15,10 @@ instructions: |-
      proposals only now. Compare the blind and primary designs and any other proposals against the same requirements,
      constraints, callers, inputs and failures. Trace ownership, dependency order, outcomes and
      migration assumptions.
-  3. Have a separate reviewer choose a previously undisclosed sibling. Add and remove it on paper in every frozen design. Keep rules, existing
-     implementations and inputs unchanged. Outside the feature, allow changes only to explicit
-     registration and generated files.
+  3. Have a separate reviewer choose a previously undisclosed sibling. Add and remove it
+     on paper in each frozen design. Outside the feature, allow only registration and
+     generated files to change. Replace a hidden decision too. For example, switch disk
+     storage to a bucket. Which callers of `documents.read(id)` would need edits?
   4. Remove one original capability too. List every exclusive route, flag, test, type, client,
      setting and instruction that leaves with it. Verify shared behavior and data still have owners.
      A changed design invalidates the verdict. Freeze its revision and test another case.
@@ -36,7 +34,7 @@ example: |-
 outputs:
   comparison:
     type: data
-    description: Compare designs on the same sibling. Show existing file edits explicitly. Omit empty addition and removal lists.
+    description: Compare designs on the same sibling. Show file edits and replay a replacement through the same public signatures. Omit empty addition and removal lists.
     verify: [review]
     schema:
       type: object

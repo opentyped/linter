@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/parsing/crates/lang
 reviewed:
-  domain/parsing/crates/lang: 41f5c46ee6af6f9d
+  domain/parsing/crates/lang: 08d41e39675962eb
 ---
 # Reading a language definition and file
 
@@ -39,17 +39,25 @@ Apply facts once to `@of` or the enclosing declaration. Annotations may cross at
 
 When enabled, join consecutive sibling functions, methods or macros of equal kind, name and arity. Keep the first clause’s parameters and all attributes. Split grouped parameters and skip nested signatures. Separate Rust receivers from parameters and preserve generic targets even on empty implementations.
 
-Keep all conditional branches and group `else if` arms under their branch. Propagate test status to nested code and imports. Deduct each test line once per production ancestor. Renumber declaration IDs across files. Keep spans and piece indices local.
+Keep all conditional branches and group `else if` arms under their branch.
+
+Read every `@test` marker in a match. If the match names an `@of` target, apply all its markers to that target. Otherwise follow each marker separately. Propagate test status to nested code and imports. Deduct each test line once per production ancestor.
+
+Renumber declaration IDs across files. Keep spans and piece indices local.
 
 **Names and scope**
 
-Ignore comments without shifting offsets. Exclude bindings and imports from references. Prefer wider paths, then `Role` order. Return references in byte order. Identify calls by span. In `send(work, work())` only the second `work` is called.
+For imports and references, take the first `@comment` in each match. If the grammar marks it as an extra, replace each byte with a space so offsets stay fixed. In `use rates /* note */ :: pay;`, `note` stays out of the import path. Use the original text for include paths.
+
+Exclude bindings and imports from ordinary references. Also record multi-part paths found in macro tokens. Prefer wider paths, then `Role` order. Return references in byte order. Identify calls by span. In `send(work, work())` only the second `work` is called.
 
 Allow disjoint scopes for type and value locals. Start lookup outside the declaration for implemented types and file-module return types.
 
 Expand grouped imports in capture order, preserving original selections, aliases, wildcard exclusions and explicit scope. Grouped `self` denotes its prefix.
 
-Standalone comments cover the following statement or declaration across attributes. Trailing or untargeted comments cover only their starting line.
+Keep comments in capture order. Ignore a byte order mark at the start of the file. A comment following code covers only its starting line. When `@of` links consecutive comment captures, each leading comment covers the final target. Without an explicit target, use the next named sibling, even a function argument. Skip grammar extras. Skip attributes only within the same enclosing declaration. At the top level, the file is that declaration. With no target, cover only the starting line.
+
+Two comment lines above `#[inline]` and a Rust function each cover the function through its last line. Their ranges start on different lines and leave the next function uncovered.
 
 ## No requirements
 

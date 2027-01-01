@@ -28,9 +28,9 @@ reviewed:
   apps/stopslop/src/cli/workflow/owner.rs: fb346069a6dcb384
   domain/workflows/crates/toolbox/Cargo.toml: 168701dafdc12dc8
   domain/workflows/crates/toolbox/src/activity.rs: 812dc43a44a91049
-  domain/workflows/crates/toolbox/src/search.rs: aa9b22f7b8179bd7
+  domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/workflow/Cargo.toml: d313c2cfca897d8f
-  domain/workflows/crates/workflow/src/catalog.rs: e35c8611cccc82cc
+  domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
   domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
   domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
   domain/workflows/crates/workflow/src/command.rs: e70ef9f231c1058a
@@ -38,7 +38,7 @@ reviewed:
   domain/workflows/crates/workflow/src/database.rs: 23cb86eef4e1aef9
   domain/workflows/crates/workflow/src/database/lifecycle.rs: e4ffab137c9a6d75
   domain/workflows/crates/workflow/src/instruction.rs: a5e627948909c5b1
-  domain/workflows/crates/workflow/src/library.rs: 6368ef37886451a1
+  domain/workflows/crates/workflow/src/library.rs: 91b5f85a5902e299
   domain/workflows/crates/workflow/src/output.rs: cd5d1d12d4372073
   domain/workflows/crates/workflow/src/question.rs: acc9666a7cd221c8
   domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
@@ -96,3 +96,5 @@ A reviewer can [trace a run through storage and cleanup](#/docs/documents/code/s
 ## Checks
 
 A start can report an error after the run committed. Check history first. A failed cleanup can also leave a private Git reference without a run. If history is unavailable, pause before retrying. Applying an accepted change leaves it unstaged.
+
+Try a task with the same skill assigned and preloaded. A project brief should contain it once. The search and save tools use the same fixed list of domains. Searching by tag lists every matching skill. A query ranks matches by meaning and text when the model is present and by text alone otherwise. Read the selected definition before relying on its example.

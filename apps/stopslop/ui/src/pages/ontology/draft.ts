@@ -1,21 +1,10 @@
 import { normalized } from '@/_components/design/ontology';
-import type { EntityType, OntologyRelation, Schema } from '@/api/http';
+import type { OntologyRelation } from '@/api/http';
 
-type Model = Schema['Ontology'];
+import { prepareDisplay } from './display-options';
+import type { Draft, Entity, Field, Model, Property, Relation } from './model';
 
-export type Property = Schema['OntologyProperty'];
-
-// Keep independent rows until every key is valid, including while swapping names.
-export type Field = { id: number; name: string; value: Property; choicesText?: string };
-
-export type Entity = Omit<EntityType, 'properties'> & { properties: Field[] };
-
-export type Relation = Omit<OntologyRelation, 'roles'> & { id: number; roles: Field[] };
-
-export type Draft = Omit<Model, 'types' | 'relations'> & {
-  types: Record<string, Entity>;
-  relations: Relation[];
-};
+export type { Draft, Field, Entity, Relation, Property } from './model';
 
 function rows(fields: Record<string, Property> = {}): Field[] {
   return Object.entries(fields).map(([name, value], id) => ({ id, name, value }));
@@ -109,7 +98,7 @@ export type Issue = {
   error: string;
   chosen?: string;
   field?: number;
-  at?: 'name' | 'purpose' | 'usage' | 'types' | 'type' | 'relations' | number;
+  at?: 'name' | 'purpose' | 'usage' | 'types' | 'type' | 'relations' | 'display' | number;
 };
 
 function fieldIssue(chosen: string, group: FieldGroup): Issue | undefined {
@@ -164,5 +153,12 @@ export function prepare(model: Draft): { definition: Model } | Issue {
     ([name, { properties, ...spec }]) =>
       [name, { ...spec, properties: fieldMap(properties) }] as const,
   );
-  return { definition: { ...model, relations, types: Object.fromEntries(entries) } };
+  const { display, ...rest } = model;
+  const definition: Model = { ...rest, relations, types: Object.fromEntries(entries) };
+  if (display) {
+    const result = prepareDisplay(model, display);
+    if ('error' in result) return { at: 'display', error: result.error };
+    definition.display = result;
+  }
+  return { definition };
 }

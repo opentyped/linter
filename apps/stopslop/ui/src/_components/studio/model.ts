@@ -4,6 +4,11 @@ import { doneStub, exampleStub, taskSections } from './task';
 
 export type Skill = Schema['Skill'];
 
+// stopslop:allow resolved -- generated from the HTTP contract before type checking
+export { skillDomains } from '@/api/generated';
+
+export type SkillTag = NonNullable<Skill['tags']>[number];
+
 export type Task = Schema['Task'];
 
 export type Workflow = Schema['Workflow'];
@@ -78,6 +83,10 @@ export function validId(id: string, kind: Kind) {
   return parts.length === (kind === 'workflow' ? 1 : 2) && parts.every((x) => part.test(x));
 }
 
+export function skillTags(item: Document): SkillTag[] {
+  return 'body' in item ? (item.tags ?? []) : [];
+}
+
 export function taskInstructions(task: Task) {
   return taskSections
     .filter(({ key }) => key !== 'example' || task.example)
@@ -87,9 +96,11 @@ export function taskInstructions(task: Task) {
 
 export async function readCatalog() {
   const catalog = await getCatalog();
-  // Toggling Preload on and back off should leave the draft unchanged.
+  // Clearing an optional field back to its initial state should leave the draft unchanged.
   for (const skill of catalog.skills) {
     if (skill.preload === false) delete skill.preload;
+    if (skill.title === null) delete skill.title;
+    if (skill.description === null) delete skill.description;
   }
   return catalog;
 }
@@ -100,26 +111,39 @@ export const catalogPlaceholder = 'Search by ID or description';
 
 export const searchByIntent = 'Search by intent';
 
-type Match = {
+export type CatalogEntry = Pick<Skill, 'id' | 'title' | 'tags'> & {
   kind: Kind;
-  id: string;
   description: string;
+};
+
+type Match = CatalogEntry & {
   excerpt?: string;
   skills?: string[];
 };
 
-export type CatalogResults = { ranking: 'hybrid' | 'text'; matches: Match[] };
+export type CatalogResults = { ranking: 'hybrid' | 'text' | 'tag'; matches: Match[] };
+
+function optionalStrings(value: unknown) {
+  return (
+    value === undefined || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+  );
+}
+
+function optionalText(value: unknown) {
+  return value === undefined || typeof value === 'string';
+}
 
 function isMatch(value: unknown): value is Match {
   if (!value || typeof value !== 'object') return false;
-  const { kind, id, description, excerpt, skills } = value as Partial<Match>;
+  const { kind, id, title, description, excerpt, skills, tags } = value as Partial<Match>;
   return (
     (kind === 'skill' || kind === 'task' || kind === 'workflow') &&
     typeof id === 'string' &&
     typeof description === 'string' &&
-    (excerpt === undefined || typeof excerpt === 'string') &&
-    (skills === undefined ||
-      (Array.isArray(skills) && skills.every((id) => typeof id === 'string')))
+    optionalText(title) &&
+    optionalText(excerpt) &&
+    optionalStrings(skills) &&
+    optionalStrings(tags)
   );
 }
 
@@ -128,15 +152,20 @@ export function isCatalogResults(value: unknown): value is CatalogResults {
     !!value &&
     typeof value === 'object' &&
     'ranking' in value &&
-    (value.ranking === 'hybrid' || value.ranking === 'text') &&
+    (value.ranking === 'hybrid' || value.ranking === 'text' || value.ranking === 'tag') &&
     'matches' in value &&
     Array.isArray(value.matches) &&
     value.matches.every(isMatch)
   );
 }
 
-export async function searchCatalog(kind: Kind, query: string, signal: AbortSignal) {
-  const result: unknown = JSON.parse(await rawTool(catalogSearch, { kind, query }, signal));
+export function catalogSearchArgs(kind: Kind | '', query: string, tag: string) {
+  return { ...(kind && { kind }), ...(query && { query }), ...(tag && { tag }) };
+}
+
+export async function searchCatalog(kind: Kind, query: string, tag: string, signal: AbortSignal) {
+  const args = catalogSearchArgs(kind, query, tag);
+  const result: unknown = JSON.parse(await rawTool(catalogSearch, args, signal));
   if (!isCatalogResults(result)) throw new Error('Invalid catalog search results');
   return result;
 }
@@ -150,7 +179,7 @@ export function matchSummary({
 }) {
   const count = matches.length;
   const label = count === 1 ? '1 match' : `${count || 'No'} matches`;
-  return label + ' · ' + ranking + ' ranking';
+  return label + ' · ' + (ranking === 'tag' ? 'exact tag' : ranking + ' ranking');
 }
 
 const collection = { skill: 'skills', task: 'tasks', workflow: 'workflows' } as const;
@@ -160,7 +189,9 @@ export function records(catalog: Catalog, kind: Kind) {
 }
 
 export function description(item: Document) {
-  if ('description' in item) return item.description;
+  if (!('body' in item)) return item.description;
+  const summary = item.description?.trim();
+  if (summary) return summary;
   const [heading = ''] = item.body.trimStart().split(/[\r\n]/, 1);
   return heading.replace(/^#{1,6}\s+/, '').trimEnd();
 }

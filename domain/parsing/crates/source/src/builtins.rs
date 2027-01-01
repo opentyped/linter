@@ -70,7 +70,7 @@ impl Builtins {
             .iter()
             .filter(|(_, definition)| languages::applies(entries, definition))
             .flat_map(|(_, definition)| &definition.installed);
-        Ok(Selection::from_marks(entries, root, marks))
+        Ok(Selection::excluding_installations(entries, root, marks))
     }
 
     /// Read first-party files with the currently applicable built-in languages.

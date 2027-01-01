@@ -16,7 +16,8 @@ Tools
 - Inspect layers with arch_overview, edges with arch_dependencies and rule definitions with arch_rules. Run arch_check for findings.
 - Search guidance by meaning with docs_search and source notes with annotations_search. Search uses local embeddings when available and text otherwise.
 - Open or save a document with docs_read or docs_save. Use docs_templates_read with compare to review a template before editing it. Deleting an override restores the built-in. Manage notes with annotations_read, annotations_save and annotations_delete.
-- Find skills, tasks and workflows by purpose with catalog_search. For example, try catalog_search(kind="skill", query="REST resource"). Inspect with catalog_read and edit with catalog_save. Project definitions override built-ins with the same ID.
+- With project access, start each task by searching for the outcome and a likely failure. Try catalog_search(kind="skill", query="a job is missing after checkout"). Use catalog_search(tag="database") to list a topic or add query to rank only that topic. Read relevant skills in full with catalog_read. Blind and report-only assignments use their supplied lessons only.
+- Find tasks and workflows by purpose with catalog_search. Use catalog_save for complete definitions. A project definition overrides a built-in with the same ID.
 - Open the project dashboard with ui_start and share its URL.
 
 Running a chosen workflow

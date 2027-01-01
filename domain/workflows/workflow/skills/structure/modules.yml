@@ -1,28 +1,22 @@
+title: Use native modules to enforce package boundaries
+description: Map each owner to the smallest import boundary the build can enforce. Try one legal import and one forbidden reverse import.
+tags: [packages, architecture]
 body: |
-  # Choose a layout the language can enforce
+  # What can another package actually import?
 
-  After the blind design, read manifests, executable targets, public imports and tests.
-  Map each owner to the smallest native boundary that enforces the intended imports.
-  Keep existing conventions that pass the dependency and removal checks.
+  After independent design, inspect the manifest, entry points, exports and tests.
+  Use the language’s existing module and visibility rules. Choose an independent
+  package when a separate public contract or build boundary is needed.
 
-  - **[Rust](https://doc.rust-lang.org/cargo/guide/project-layout.html)** — Follow the Cargo
-    targets. Default to `src/main.rs` for startup, `src/lib.rs` for library exports, `src/bin/`
-    for extra executables and `tests/` for integration tests. A service can use `config.rs`,
-    `models/user.rs` with its collection and `db` module, `usecase/register.rs` and
-    `api/routes/users.rs`. Keep internals private. Use a workspace crate for an independent library.
-  - **[Go](https://go.dev/doc/modules/layout)** — Start with `go.mod` and a root package.
-    For several commands use `cmd/<name>/main.go`. Keep private packages under `internal/`.
-    Put public packages at importable paths and `*_test.go` beside the package.
-    [project-layout](https://github.com/golang-standards/project-layout) lists conventions.
-    `pkg/` is optional.
-  - **[Python](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/)** —
-    For an installable package use `pyproject.toml`, `src/<package>/` and `tests/`. Keep imports
-    free of startup effects. Use `__main__.py` for module execution or `[project.scripts]` for
-    commands. Test the installed package.
-  - **[TypeScript](https://www.typescriptlang.org/docs/handbook/project-references.html)** —
-    Check `package.json`, `tsconfig.json` and the runtime entry. Put source in `src/`.
-    Expose library entry points through [exports](https://nodejs.org/api/packages.html#package-entry-points).
-    For separate builds use workspace packages or project references. In a UI, keep pages
-    and their private components together, shared controls separate and HTTP calls under `api/`.
+  **Example.** An orders package exposes `reserve`. The entry point can import
+  that operation. The package keeps its row conversion private and has no import
+  of the HTTP router. A second worker should be able to reserve without starting
+  a web server.
 
-  Check one allowed import and one forbidden reverse import. Add directories only for roles the project has.
+  Follow the project’s native layout. Put startup in the executable, public
+  operations in the library surface and integration tests in the usual test
+  location. Add directories only for actual roles.
+
+  In a temporary fixture, compile the allowed import and try the forbidden reverse
+  import. Check the intended compiler or architecture rule rejects it. A folder
+  name alone cannot protect a private implementation.

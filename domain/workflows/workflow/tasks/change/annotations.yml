@@ -1,7 +1,7 @@
 title: Link notes to source code
 description: Attach each verified finding or reusable operation to its current source.
 when: A full discovery or extraction review has evidence to preserve.
-skills: [structure/packages, process/review]
+skills: [structure/packages, process/review, process/scope]
 instructions: |-
   1. Edit only source annotations. Check every page for the path, related groups, earlier paths and stale targets. Verify the current symbol, one-based inclusive lines and file revision.
   2. For discovery, record only confirmed findings in `review/<concept>`. Cite the obligation, trigger, observed consequence and smallest verification. Prefer exact lines. Use a file or directory only when it owns the whole problem. Keep gaps without a target in the report.

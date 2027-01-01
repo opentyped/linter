@@ -11267,6 +11267,17 @@
             "type": "string",
             "description": "The questions this vocabulary can answer."
           },
+          "display": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OntologyDisplay",
+                "description": "Optional diagram built from the same entity types and relationships as the full graph."
+              }
+            ]
+          },
           "relations": {
             "type": "array",
             "items": {
@@ -11328,6 +11339,68 @@
           }
         }
       },
+      "OntologyDisplay": {
+        "type": "object",
+        "description": "Show all instances of one type as cards. The full graph stays available.",
+        "required": [
+          "title",
+          "card"
+        ],
+        "properties": {
+          "card": {
+            "type": "string",
+            "description": "Entity type to draw once per instance."
+          },
+          "footer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Text property to print at the foot of a card."
+          },
+          "group_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OntologyGroup",
+                "description": "Group cards by a single parent when no graph container is assigned."
+              }
+            ]
+          },
+          "links": {
+            "type": "object",
+            "description": "Relationships between cards, keyed by their declared verbs.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OntologyLink"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "open_full_graph": {
+            "type": "boolean",
+            "description": "Start with every entity and relationship instead of this diagram."
+          },
+          "rows": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OntologyRows",
+                "description": "Show the targets of one relationship inside each card."
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Short diagram name, such as Schema or Packages."
+          }
+        },
+        "additionalProperties": false
+      },
       "OntologyEdit": {
         "type": "object",
         "description": "A complete definition can be designed, tried and revised before creating a graph.",
@@ -11358,6 +11431,57 @@
           "revision": {
             "type": "string",
             "description": "Revision from the last read. Use \"new\" to create a vocabulary or override a preset."
+          }
+        },
+        "additionalProperties": false
+      },
+      "OntologyGroup": {
+        "type": "object",
+        "description": "The parent is the subject of an incoming relationship to the card.",
+        "required": [
+          "type",
+          "verb"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Parent entity type."
+          },
+          "verb": {
+            "type": "string",
+            "description": "Verb from the parent to the card."
+          }
+        },
+        "additionalProperties": false
+      },
+      "OntologyLink": {
+        "type": "object",
+        "description": "Presentation of one declared card-to-card relationship.",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "badge": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Short marker on rows named by the source roles of this relationship."
+          },
+          "caption": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Text role to show on the line."
+          },
+          "dashed": {
+            "type": "boolean",
+            "description": "Use a dashed line."
+          },
+          "label": {
+            "type": "string",
+            "description": "Meaning of this line in the legend."
           }
         },
         "additionalProperties": false
@@ -11462,6 +11586,53 @@
           "verb": {
             "type": "string",
             "description": "The infinitive predicate, for example \"belong to\"."
+          }
+        },
+        "additionalProperties": false
+      },
+      "OntologyRows": {
+        "type": "object",
+        "description": "Each row represents an entity or a name in a list on its card.",
+        "required": [
+          "type",
+          "verb"
+        ],
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Text property to show beside the row name in details."
+          },
+          "implicit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Boolean property on a row excluded from the count when true."
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Primary key list on the card, selecting from the same list as `name`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Text role selecting from a list on the card. Keeps list order, including unlinked names."
+          },
+          "type": {
+            "type": "string",
+            "description": "Target entity type."
+          },
+          "verb": {
+            "type": "string",
+            "description": "Verb from card to row."
           }
         },
         "additionalProperties": false
@@ -12105,6 +12276,13 @@
             "type": "string",
             "description": "Complete Markdown."
           },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When to use the lesson and what it helps decide."
+          },
           "id": {
             "type": "string",
             "description": "group/name"
@@ -12112,6 +12290,39 @@
           "preload": {
             "type": "boolean",
             "description": "Include in project sessions and project assignments without an explicit task link."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "api",
+                "architecture",
+                "database",
+                "deployment",
+                "documentation",
+                "domain",
+                "general",
+                "knowledge-graph",
+                "packages",
+                "refactoring",
+                "reliability",
+                "requirements",
+                "review",
+                "testing",
+                "transport",
+                "ui",
+                "workers"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Short action shown when choosing a skill."
           }
         },
         "additionalProperties": false

@@ -1,8 +1,0 @@
-id: 4
-path: domain/indexing/crates/store/src/retired.sql
-scope: file
-group: review
-note: this should not exist?
-workflow_id: null
-digest: d5420f08b85441e39d3480c157574a5c13905e4d12cb7a67235585bb09d7e5f0
-generation: 2

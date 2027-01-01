@@ -112,9 +112,18 @@ export function relationships(
         from,
         to,
         claim,
+        signature: rule,
         text: label(claim, rule?.label),
         ...summary(claim, rule),
       },
     ];
   });
+}
+
+export type Relationship = ReturnType<typeof relationships>[number];
+
+/** A proposed, conditional or normative claim cannot establish containment or a stored link. */
+export function isUnconditionalClaim({ claim }: Relationship) {
+  const { mode = descriptive, negative } = claim.triple;
+  return mode === descriptive && !negative && !claim.proposal && !claim.rule;
 }

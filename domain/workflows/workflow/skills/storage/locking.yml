@@ -1,0 +1,26 @@
+title: Lock the resource competing writers share
+description: Prevent overspending with a conditional update or a lock on the shared balance.
+tags: [database, reliability]
+body: |
+  # Which orders can spend the same balance?
+
+  Two orders each need 70 from a balance of 100. Locking each order separately
+  allows overspending. Coordinate every writer by user ID.
+
+  With one row per user, use a conditional update inside a transaction.
+
+  ```sql
+  UPDATE accounts SET available = available - 70
+  WHERE user_id = 9 AND available >= 70
+  ```
+
+  Decline if no row changed. Commit the debit and order together or roll back both.
+
+  If a decision needs a prior read, use `SELECT … FOR UPDATE` on the shared
+  row or a transaction-scoped PostgreSQL advisory lock for a logical key.
+  All competing writers must use the same lock. Acquire it before reading and
+  hold it until commit or rollback.
+
+  **Concurrency check.** Start both reservations at once on separate connections. Expect one
+  success, one refusal and 30 left. Another user’s order and a market listing
+  should proceed while the first lock is held.

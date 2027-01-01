@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: 1329223fb56a47c1
+  domain/indexing/crates/index: c9431b11128d8adf
 ---
 # Code search and navigation
 
@@ -16,8 +16,11 @@ Supply a Git checkout directory, cache and request. Resolve CLI paths from the c
 ## What it gives back
 
 - Search returns text or JSON. `find` matches names case-insensitively with `*` wildcards. It defaults to 30. `about`, `like` and `explore` default to 12. Reject zero limits.
-- `explore` groups source by file in first-match order. Show each body once within 24,000 characters, with links and use counts. `show` includes callers, callees and current notes. Only a lookup miss permits indexed file or exact-line fallback.
-- Separate confirmed callers and affected tests from name matches. Pair each call site with its caller’s target. Report dependents by shortest distance.
+- `explore` reports `not_found` on a miss. List files by first displayed match and declarations in source order.
+- A parent under 60 lines covers matching members. At 60 lines or more, prefer matching members when present. Count uses for displayed matches only. Keep links to covered members.
+- Allow 24,000 characters of numbered source in rank order. If a body does not fit, mark it `cut` and try the next one.
+- `show` includes callers, callees and current notes. Only a lookup miss permits indexed file or exact-line fallback.
+- Separate confirmed uses and affected tests from name matches. Count distinct lines per caller. If `pay` starts on line 7 and calls `save` on line 8, `at` points to 8 and `target` to 7. Report dependents by shortest distance.
 - Navigation groups reusable targets by path. Resume with `next` as `offset`. Offer distinct choices on ambiguity.
 
 ## Rules

@@ -101,24 +101,27 @@ impl ProjectError {
         self
     }
 
-    /// The same kind, reason and details, its message after `context`: what
-    /// was being done. It is the cause.
+    /// Prefix the public message and keep the original error as the cause.
     #[must_use]
     pub fn context(self, context: impl fmt::Display) -> Self {
-        Self {
-            kind: self.kind,
-            message: format!("{context}: {}", self.message),
-            reason: self.reason.clone(),
-            details: self.details.clone(),
-            source: None,
-        }
-        .caused_by(self)
+        let message = format!("{context}: {}", self.message);
+        copy_without_cause(&self, message).caused_by(self)
     }
 
     /// The first `T` in its cause chain: a typed lookup.
     #[must_use]
     pub fn find<T: std::error::Error + 'static>(&self) -> Option<&T> {
         find(self)
+    }
+}
+
+fn copy_without_cause(report: &ProjectError, message: String) -> ProjectError {
+    ProjectError {
+        kind: report.kind,
+        message,
+        reason: report.reason.clone(),
+        details: report.details.clone(),
+        source: None,
     }
 }
 
@@ -247,9 +250,9 @@ impl fmt::Display for Kind {
     }
 }
 
-/// A layer's own error, as an [`ProjectError`]: what kind it is, and what a client
-/// acts on. `?` turns it into an [`ProjectError`] saying what it says, kept whole as
-/// the cause, so [`crate::is`] and [`crate::find`] see it again.
+/// Classify a domain error for callers. Converting it to [`ProjectError`] exposes
+/// its display text and keeps the original error for [`crate::find`].
+/// Convert before wrapping in [`anyhow::Error`] to retain the classification.
 pub trait Classify: std::error::Error + Send + Sync + 'static {
     /// What kind of failure it is.
     fn kind(&self) -> Kind;
@@ -280,12 +283,7 @@ impl<E: Classify> From<E> for ProjectError {
 impl From<anyhow::Error> for ProjectError {
     fn from(cause: anyhow::Error) -> Self {
         let public = match cause.downcast_ref::<Self>() {
-            Some(known) => {
-                let mut public = Self::new(known.kind, known.message.clone());
-                public.details = known.details.clone();
-                public.reason.clone_from(&known.reason);
-                public
-            }
+            Some(known) => copy_without_cause(known, known.message.clone()),
             None => Self::internal("internal error"),
         };
         // Ordinary boxing hides the outermost concrete type from std::error::Error.

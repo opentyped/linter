@@ -1,10 +1,21 @@
+title: Agree on who owns an architectural decision
+description: Use the goal and relevant skills to compare two boundaries and carry the owner’s decision into the next stage.
+tags: [architecture, requirements]
 body: |
-  # Resolve ownership with the user
+  # Which choice needs the developer?
 
-  - Ask about the outcome the user needs, who decides it and what must survive.
-    “If the PDF exporter goes away, must customers still be able to download invoices?”
-  - Show a proposed split, a competing split and one consequence of each. Use the user's
-    terms. Ask only about choices that change ownership, behavior, data or scope.
-  - Record the answer or cite the user's existing decision. Silence leaves the choice open.
-    A request to reconsider something starts an investigation. Confirm any loss of behavior
-    separately. Decide reversible implementation details within the agreed boundaries.
+  Start with the approved requirements, relevant skills and design evidence allowed
+  at this stage. Name the rule, the parts that rely on it and a plausible place
+  to enforce it. Compare another placement on the same request. Explain the cost
+  of a wrong choice in the developer’s terms.
+
+  **Example.** Both a worker and an API handler reserve seats. Putting the rule in
+  the handler would let the worker double-book. Propose that booking owns the
+  reservation and ask whether both callers must obey the same limit.
+
+  In an interactive review, confirm changes to ownership, scope, data or promises
+  before implementation. For autonomous work, follow prior authorization. Keep
+  unresolved choices separate from assumptions. Silence leaves a decision open.
+
+  Pass on the selected owner, its limits, the reason, the source of the decision
+  and open questions. Make reversible implementation choices within that scope.

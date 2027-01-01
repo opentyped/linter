@@ -1,19 +1,24 @@
+title: Produce independent designs before comparing them
+description: Have fresh designers outline concepts, files, signatures and effects from the same brief before anyone writes code.
+tags: [architecture]
 body: |
-  # Protect the independence of a blind design
+  # What must each independent proposal contain?
 
-  Ask a fresh designer to reconstruct the package from requirements. Require a concept
-  model, composition tree, acyclic dependency order, flows in pseudocode and variants.
+  Give each fresh designer the same short behavioral brief. Work separately without
+  the implementation. Save each proposed design before sharing any alternative.
 
-  - Leave all knowledge graphs, saved revisions and flows closed while preparing
-    the brief and throughout blind design.
-  - Keep evidence, internal names, tools, paths, findings and prior designs with the
-    coordinator. Supply only the behavioral brief, constraints and general principles.
-    Withhold worked examples and implementation advice.
-  - Have a separate fresh designer derive the primary concepts. Neither designer sees
-    the other's work until both proposals are fixed. Discard contaminated work.
-    Block when isolation is unavailable.
-  - Until outline review passes, apply other lessons to proposals only. Defer repository
-    inspection, builds, benchmarks and enforcement checks to discovery.
-  - A changed requirement starts another cycle with a fresh brief. Keep previous versions
-    for comparison after the new designs are sealed. A failed test under unchanged
-    requirements calls for a fix and a rerun.
+  1. Name the domains and each decision they own. Describe values, entities,
+     collections and stateless operations in familiar words. For each, say how
+     it is built, what it holds, what it guarantees and how it relates to the others.
+  2. Sketch the parts of each object. Separately order dependencies from simplest
+     to most dependent. Resolve cycles. Propose one main concept per file and the
+     public signatures a caller would need.
+  3. Trace one success, one refusal and adding or removing a variant. Show who
+     decides, what changes and how a loop ends. Keep the proposal at design level.
+
+  **Example.** In `path`, `Path.parse(text)` constructs a valid path and `join(name)`
+  returns a new path without touching disk. In `directory`, `Directory.ensure(path)`
+  creates a missing directory and succeeds if it already exists.
+
+  Read the signatures as a caller. If you cannot predict inputs, results and effects,
+  reconsider the name or owner. Compare sealed proposals against the same cases.

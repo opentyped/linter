@@ -1,7 +1,7 @@
 title: Map screens and actions
 description: Map what users see and do in the running UI before reading its implementation.
 when: The Goal, independent concept designs and public contracts are settled.
-skills: [representation/bearing, representation/interface, process/review]
+skills: [representation/interface, representation/layout, purpose/perspective]
 instructions: |-
   1. Open the product in a real browser with representative, disposable data. Follow every
      navigation branch. Record the entry path, visible state and evidence for each page.

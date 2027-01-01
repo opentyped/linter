@@ -66,6 +66,9 @@ export const Side = styled(Column)`
   border-right: 1px solid var(--line);
   @media (max-width: 760px) {
     height: 216px;
+    [data-catalog='skill'] > &:has(.MuiAutocomplete-root) {
+      height: 268px;
+    }
     [data-catalog='workflow'] > & {
       flex: 0 0 min(38dvh, 256px);
     }
@@ -170,6 +173,21 @@ export const Actions = styled.div`
   flex-wrap: wrap;
 `;
 
+export const SkillSearch = styled(Actions)`
+  align-items: flex-start;
+  > .MuiAutocomplete-root {
+    flex: 1 1 160px;
+  }
+  > div:last-child {
+    flex: 4 1 350px;
+    min-width: 0;
+    align-items: flex-start;
+    .MuiAutocomplete-root {
+      flex: 1;
+    }
+  }
+`;
+
 export const SkillPreload = styled(Actions)`
   label {
     margin: 0;
@@ -209,9 +227,9 @@ export const Fields = styled(Grid)`
     height: 100%;
     min-height: 400px;
     gap: 12px;
-    grid-template-rows: auto minmax(0, 1fr);
-    &:has(> :nth-child(3)) {
-      grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) minmax(180px, 1fr);
+    &:has(> :nth-child(6)) {
+      grid-template-rows: repeat(5, auto) minmax(180px, 1fr);
     }
     --md-fill: 100%;
     --md-pane: 1fr;

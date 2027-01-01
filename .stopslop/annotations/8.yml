@@ -1,8 +1,0 @@
-id: 8
-path: apps/stopslop/src/diagnostic.rs
-scope: file
-group: review
-note: This thing should not exist.
-workflow_id: null
-digest: 44b146295b8379a4623f24db6c835e1aa9e1ce70d09a7c6f461650a2668aeebc
-generation: 1

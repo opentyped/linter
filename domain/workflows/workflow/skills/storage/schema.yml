@@ -1,0 +1,21 @@
+title: Build a service from its database schema
+description: Turn requirements into constraints, generated models and a shared use case.
+tags: [database, domain]
+body: |
+  # How does checkout get a shipping quote?
+
+  For services that own a database, define stored data in the schema.
+
+  1. **Requirements.** A shopper needs a shipping price. The Orders package
+     owns orders and their items. Every item must belong to an order.
+  2. **Schema.** Check existing items for missing orders. Make `orders.id` the
+     primary key and `order_items.order_id` a required foreign key to it.
+  3. **Models.** Generate `Order` and `OrderItem` from the schema. After schema
+     changes, regenerate both and type-check the queries.
+  4. **Use case.** Load the order and items, sum their weights and ask the
+     carrier client for a price.
+  5. **Entry points.** Call that use case from the checkout API handler and
+     a worker refreshing expired quotes.
+
+  **Check.** In a test database, reject an item with a missing order. For items
+  weighing 300 and 700 grams, both callers must request a price for one kilogram.

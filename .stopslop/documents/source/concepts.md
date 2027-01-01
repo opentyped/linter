@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/parsing/crates/source
 reviewed:
-  domain/parsing/crates/source: 349af0396ae40633
+  domain/parsing/crates/source: 8710bfb4724246ef
 ---
 # Project files and source code
 
@@ -18,7 +18,7 @@ reviewed:
 | `Entry` | One path Git lists under a directory, either a file or a nested repository. | — |
 | `Entries` | The sorted files and nested repositories present in one directory, with untracked paths identified. | `Entry` |
 | `Installation` | An outermost directory of installed or built code and its count of listed files. | — |
-| `Selection` | The file paths to read and the entries left out, each in input order. | `Entry` |
+| `Selection` | Two ordered lists of files to read or leave out. Custom selection also lists nested repositories as exclusions. Automatic selection skips them. | `Entry` |
 | `Suite` | The caller’s test criteria plus globs based at the nearest manifest directory or project root. | — |
 | `Languages` | An ordered set of parsers and optional package readers, with the first matching language responsible for each extension. | — |
 | `Builtins` | One runtime and the built-in grammars retained from its last successful read. | — |

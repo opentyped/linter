@@ -1,13 +1,7 @@
 title: Find simpler solutions
 description: Find simpler ways to meet the same requirements.
 when: A review covers difficult operations, maintenance cost or runtime cost.
-skills:
-  - structure/auditability
-  - structure/simplicity
-  - structure/isolation
-  - representation/code
-  - process/independence
-  - structure/concepts
+skills: [structure/simplicity, structure/auditability, representation/code, process/independence]
 instructions: |-
   1. Give a separate fresh reader only the requirements for each difficult operation. Withhold tools,
      history, code and prior answers. Block if isolation is unavailable.

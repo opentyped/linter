@@ -113,7 +113,7 @@ reviewed:
   domain/knowledge/crates/knowledge/src/notes.rs: 0b2cbae1183ddf35
   domain/knowledge/crates/knowledge/src/ontologies.rs: 6204ea0642a00944
   domain/knowledge/crates/knowledge/src/project.rs: 48e362545e2bb634
-  domain/knowledge/crates/knowledge/src/references.rs: 61afa6861604bfa9
+  domain/knowledge/crates/knowledge/src/references.rs: df92189e09311e18
   domain/knowledge/crates/knowledge/src/view.rs: f11c59c205a42715
   domain/linting/crates/arch/src/arch.rs: edc2500c2ce01e22
   domain/linting/crates/arch/src/linter.rs: 7a39e16fb0032adf
@@ -130,8 +130,8 @@ reviewed:
   domain/parsing/crates/source/src/code/file.rs: ee8171dd59f62620
   domain/workflows/crates/toolbox/src/activity.rs: 812dc43a44a91049
   domain/workflows/crates/toolbox/src/registry.rs: ffaadd34e3eac9e2
-  domain/workflows/crates/toolbox/src/search.rs: aa9b22f7b8179bd7
-  domain/workflows/crates/workflow/src/catalog.rs: e35c8611cccc82cc
+  domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
+  domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
   domain/workflows/crates/workflow/src/claim.rs: 67501c1049f4bc4d
   domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
   domain/workflows/crates/workflow/src/command.rs: e70ef9f231c1058a
@@ -140,7 +140,7 @@ reviewed:
   domain/workflows/crates/workflow/src/database/lifecycle.rs: e4ffab137c9a6d75
   domain/workflows/crates/workflow/src/database/outputs.rs: 637fbab1703a6716
   domain/workflows/crates/workflow/src/integration.rs: df94007bbf5375ca
-  domain/workflows/crates/workflow/src/library.rs: 6368ef37886451a1
+  domain/workflows/crates/workflow/src/library.rs: 91b5f85a5902e299
   domain/workflows/crates/workflow/src/output.rs: cd5d1d12d4372073
   domain/workflows/crates/workflow/src/paths.rs: a0e44861c623ee17
   domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
@@ -348,3 +348,5 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 ## Checks
 
 Cancelling a run keeps its history. Only `stopslop workflow forget` removes the closed run and releases retained Git references. Log entries have no foreign key to a run and can survive the deletion. It cannot undo edits already applied to the project. Resetting local state also loses history and any unaccepted work that depends on it. Confirm which work is still in review first.
+
+A run keeps the skill text selected at startup. Edit a project skill and compare the saved brief with a new catalog read in that checkout. Only the live definition changes. The catalog validates project tags against the built-in domain list. The assignment keeps its original tags. Clearing the embedding cache leaves exact filters available.

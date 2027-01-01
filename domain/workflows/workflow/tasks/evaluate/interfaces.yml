@@ -2,18 +2,11 @@ title: Test interface clarity
 description: Check whether fresh readers can use each part and explain every exit.
 when: A public contract is under review or any part or composition is extracted or revised.
 skills:
-  - representation/examples
-  - structure/simplicity
-  - structure/auditability
-  - structure/services
-  - structure/interfaces
-  - structure/api
-  - structure/middleware
-  - process/compiler
   - structure/isolation
-  - process/independence
-  - representation/documentation
-  - process/testing
+  - structure/interfaces
+  - structure/auditability
+  - behavior/errors
+  - representation/examples
 instructions: |-
   1. Review every implemented part and the actual composition, including internal parts behind an
      unchanged public API. Use a separate fresh reader for each reading, without tools, prior context
@@ -21,7 +14,9 @@ instructions: |-
   2. For each part, show signatures alone. Record predicted purpose, result, lasting effects,
      failures and guesses. Reveal the contract, example and request. Record the caller's choices.
      Give a different reader the composition and public contracts. Record every exit and trigger.
-  3. Compare recorded predictions with requirements, callers and tests. Classify each discrepancy as
+  3. Follow a failure through the layers. Check the original cause stays private and
+     every caller receives the expected class, reason and safe details. Compare the
+     predictions with requirements, callers and tests. Classify each discrepancy as
      an ambiguous contract, missing test or behavior defect. Record what the reader misunderstood and
      the revision or test it prompted.
   4. Repeat each revised reading with a new reader. Report unavailable readers separately and block

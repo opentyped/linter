@@ -2,29 +2,21 @@ title: Define public interfaces
 description: "Define the smallest public contract that answers each caller's question."
 when: "Before source inspection, after the extension and removal checks pass."
 skills:
-  - representation/examples
-  - behavior/lifecycle
-  - structure/auditability
-  - structure/services
-  - structure/responsibility
-  - process/conventions
+  - process/guidance
   - structure/interfaces
-  - structure/api
-  - structure/middleware
-  - process/compiler
   - structure/isolation
-  - behavior/errors
-  - representation/code
-  - structure/simplicity
-  - structure/modules
   - structure/ports
-  - structure/flow
-  - process/independence
+  - behavior/errors
+  - representation/examples
+  - process/compiler
 instructions: |-
   Sketch the proposed tree without bodies. For every file list its concept, exported
   signatures, allowed imports and private decisions. Trace one real request end to end
   as calls. Specify inputs, results, side effects, failures, retries and invariants.
   Record which inputs arrive validated and which changes can invalidate them.
+  Show the same use case from a direct caller and an adapter. Trace one project
+  error up to each. Keep the original cause private and map public fields once
+  per transport. Show how the smallest shared interface handles both callers.
   Sketch a runnable public example for each std and external package. Show a second caller. Keep startup wiring separate.
   Distinguish absence, unknown results with reasons, ambiguity and outside resolution where
   relevant. List direct exports and network operations separately. For each, name the
@@ -35,7 +27,7 @@ done: |-
 example: |-
   - **Input** `src/api/routes/reservations.rs` needs one call that distinguishes a new booking, a replay and a competing claim.
   - **Action** Trace `reserve(evening, A7, K9)` twice, then change the key to K10.
-  - **Result** `Created(R4)` maps to 201, `Existing(R4)` to 200 and `Taken` to 409. All three are decided without a separate availability read.
+  - **Result** `Created(R4)` maps to 201 and `Existing(R4)` to 200. The call with K10 returns `error(AlreadyExists, "Seat taken", reason = "seat_taken")`. The shared mapping gives HTTP 409 for `AlreadyExists`. No case needs a separate availability read.
 outputs:
   contracts:
     type: data

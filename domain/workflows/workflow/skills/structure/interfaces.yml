@@ -1,10 +1,26 @@
+title: Share the smallest useful interface
+description: Identify the capability callers actually need, reuse a standard interface and test a second implementation.
+tags: [api, packages]
 body: |
-  # When implementations can share an interface
+  # What can every implementation promise?
 
-  - Compare partial results, exhaustion and errors as well as inputs. Identify caller branches
-    that would disappear.
-  - Check across levels. A service and a group of services can both write logs to the same destination.
-  - Before defining an interface, check Go's `io.Reader`, Python's iteration protocol or TypeScript's
-    `Iterable` where applicable.
-  - In Rust, check `Iterator` and `IntoIterator` for traversal, `Display` for formatting, `From`,
-    `TryFrom` and `FromStr` for conversion, and `AsRef` or `Borrow` for borrowed access.
+  Start with standard interfaces for reading bytes, iteration or formatting.
+  An obvious printable representation can support the standard formatter from
+  day one. Check what callers expect for errors, partial results and exhaustion.
+
+  For a domain interface, write the smallest operation the consumer needs.
+  Separate independent capabilities and combine them only where both are used.
+
+  **Example.** A picker lists projects, folders and documents. It needs one method.
+
+  ```text
+  Named.name() → text
+  labels(items) = items.map(item => item.name())
+  ```
+
+  A read-only folder can appear without implementing `rename`. An editor can
+  require that capability separately.
+
+  **Check.** Add a new item type. If it must return “unsupported”, implement
+  unrelated methods or force the picker to branch by type, narrow the contract.
+  Share operations only when their meanings and failure behavior agree.

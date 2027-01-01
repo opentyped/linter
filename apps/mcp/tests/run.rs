@@ -194,7 +194,7 @@ fn only_the_public_contract_is_offered() -> Result<()> {
         ("workflow_diff", "assignment limit offset run stage summary"),
         ("workflow_output", "limit offset output"),
         ("catalog_delete", "id kind"),
-        ("catalog_search", "kind query"),
+        ("catalog_search", "kind query tag"),
         ("catalog_read", "id kind"),
         ("catalog_save", "item"),
         ("docs_templates_read", "compare id"),

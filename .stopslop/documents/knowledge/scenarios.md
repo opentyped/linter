@@ -8,29 +8,35 @@ dependencies:
   - domain/knowledge/crates/knowledge/src/flows/read.rs
   - domain/knowledge/crates/knowledge/src/view.rs
   - domain/knowledge/crates/ontology/src/flow.rs
+  - domain/workflows/crates/workflow/src/cleanup.rs
   - domain/workflows/workflow/skills/behavior/procedures.yml
+  - schema.sql
 reviewed:
   domain/knowledge/crates/knowledge/src/flows.rs: b9a254aea2c72754
   domain/knowledge/crates/knowledge/src/flows/process.rs: a25a84343bb714b2
   domain/knowledge/crates/knowledge/src/flows/read.rs: fb33ead319c97778
   domain/knowledge/crates/knowledge/src/view.rs: f11c59c205a42715
   domain/knowledge/crates/ontology/src/flow.rs: 298c13593d87b652
-  domain/workflows/workflow/skills/behavior/procedures.yml: 2fec3c47e3be38ed
+  domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
+  domain/workflows/workflow/skills/behavior/procedures.yml: de7983bb8e5af9ba
+  schema.sql: 9d746c021438fdce
 ---
 # Compare a rule with a procedure
 
 ## What
 
-A maintainer can see what a decision requires and what a proposed procedure would do.
+A maintainer can compare what a rule requires with what a proposed procedure would do.
 
 ## How
 
-Check a policy against the available evidence. A missing input can leave the rule undecided.
+Use the `knowledge-graph` skills to check the rule against the evidence. Missing approval leaves the decision open. An explicit refusal settles it.
 
-Choose a scenario for a flow. Each step points to an entity in a named graph. A deletion might visit a statement in Storage and a table in Retention. The flow has its own citation, order, assignments and branches. A changed source blocks simulation until reviewed.
+Choose a flow scenario. The flow defines the order, assignments and branches. If the cited document changes, review the citation before simulation can resume.
 
-Follow the trace and compare it with real behavior. For example, delete a run in a disposable database. Check which history rows disappear and whether an existing log entry remains.
+For example, a cleanup flow could visit **Forget a run** in Code, then `workflow_run` and `log` in Database. Each step points to one entity in a named graph.
+
+Check the prediction in a disposable project. Cancelling a run keeps its history. Forgetting the closed run removes its history and retains existing log entries.
 
 ## Why
 
-The simulation predicts the result without changing any rows. A real example checks whether the implementation matches that prediction.
+Simulation predicts a result without changing rows. The real operation tests that prediction.

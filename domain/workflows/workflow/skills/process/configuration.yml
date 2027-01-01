@@ -1,21 +1,19 @@
+title: Parse and validate settings once at startup
+description: Load .env, environment variables and flags into typed settings before a server, worker or command starts work.
+tags: [deployment, general]
 body: |
-  # Parse flags and environment once at startup
+  # Which settings must be valid before work begins?
 
-  Use a maintained parser for each input source. Prefer the project's supported library or
-  a standard parser that supplies help, type conversion and useful errors. Avoid hand-parsing
-  argument arrays or scattering environment reads through business logic.
+  Load `.env` before parsing. Use the project’s configuration library or an argument
+  parser with environment support. Parse required values, types and allowed ranges
+  into one settings object. Keep documented precedence. Otherwise let an explicit
+  flag override the process environment, then `.env`, then defaults. Preserve explicit
+  zero and false values.
 
-  - **Rust** — [clap](https://docs.rs/clap/latest/clap/struct.Arg.html#method.env) with
-    typed arguments and its `env` feature.
-  - **Go** — [flag](https://pkg.go.dev/flag) or [Cobra](https://github.com/spf13/cobra)
-    for commands, [env](https://github.com/caarlos0/env) for typed settings.
-  - **Python** — [argparse](https://docs.python.org/3/library/argparse.html) and
-    [Pydantic Settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/).
-  - **TypeScript on Node** — [Commander](https://github.com/tj/commander.js) and
-    [envalid](https://github.com/af/envalid). Treat [client build settings](https://vite.dev/guide/env-and-mode.html)
-    as public.
+  Report all invalid settings by name without exposing private values. Stop before
+  opening resources, listening or claiming jobs. Pass validated settings inward.
+  Business logic should never have to read the environment again.
 
-  Preserve documented precedence. Otherwise use explicit flag → environment → default.
-  An explicit `0` or `false` counts. Reject malformed values before opening resources.
-  Name the field without printing secrets. Pass typed values inward. Test missing, conflicting,
-  invalid and explicit zero values.
+  **Example.** A worker needs `DATABASE_URL` and positive `CONCURRENCY`. With 2 in
+  `.env` and 4 in the environment, start four workers. With `--concurrency 0` or a
+  missing database URL, report the error and claim zero jobs.

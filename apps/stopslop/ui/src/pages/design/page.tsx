@@ -6,7 +6,6 @@ import Hub from '@mui/icons-material/HubOutlined';
 import Pending from '@mui/icons-material/PendingActionsOutlined';
 import Questions from '@mui/icons-material/QuestionAnswerOutlined';
 import Refresh from '@mui/icons-material/Refresh';
-import Architecture from '@mui/icons-material/SchemaOutlined';
 import { Alert, Button, IconButton, LinearProgress } from '@mui/material';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -18,7 +17,6 @@ import { GraphTabs } from '@/_components/design/tabs';
 import { Status } from '@/_components/status';
 import { graphPath, ontologyPath } from '@/api/routes';
 
-import { ArchitectureMap } from './architecture/map';
 import { ContainerMenu, useContainerEditor } from './containers/menu';
 import { Details } from './details';
 import { Diagram } from './diagram';
@@ -26,7 +24,7 @@ import { Editor } from './edit';
 import { GraphControls } from './manage';
 import { type DialogChoice, graphFile, refreshGraph, review, type View } from './model';
 import { EntityMap } from './network';
-import { SchemaMap } from './schema/map';
+import { CardDiagram } from './schema/map';
 import { GraphLinks } from './scope';
 import * as S from './styles';
 
@@ -138,12 +136,10 @@ function EmptyGraph({ view }: { view: View }) {
   );
 }
 
-function hasSchema(view: View) {
-  return (
-    view.graph.ontology === 'database' &&
-    Object.values(view.graph.entities).some((entity) => entity.type === 'Database') &&
-    Object.values(view.graph.entities).some((entity) => entity.type === 'Table')
-  );
+function diagramFor(view: View) {
+  const display = view.ontologies[view.graph.ontology]?.display;
+  if (display && Object.values(view.graph.entities).some((entity) => entity.type === display.card))
+    return display;
 }
 
 function Graph({
@@ -153,21 +149,18 @@ function Graph({
   refresh,
   editContainer,
 }: Pick<DesignPage, 'view' | 'detail' | 'depth' | 'refresh'> & Pick<Props, 'editContainer'>) {
-  const schema = hasSchema(view);
-  const code = view.graph.ontology === 'code';
-  const [mode, show] = useState(schema ? 'schema' : code ? 'trace' : 'entities');
+  const display = diagramFor(view);
+  const [selection, show] = useState<string>();
   if (!Object.keys(view.graph.entities).length) return <EmptyGraph view={view} />;
-  const projected = !!view.projection.edges.length;
-  const choices = [
-    { mode: 'trace', label: 'Domains', icon: Architecture, available: code },
-    { mode: 'schema', label: 'Schema', icon: Workflow, available: schema },
-    { mode: 'entities', label: 'Entity map', icon: Hub, available: true },
-    { mode: 'claims', label: 'Claims', icon: Claims, available: projected },
-  ];
+  const choices = [{ mode: 'entities', label: 'Full graph', icon: Hub }];
+  if (display) choices.push({ mode: 'cards', label: display.title, icon: Workflow });
+  if (view.projection.edges.length) choices.push({ mode: 'claims', label: 'Claims', icon: Claims });
+  const initial = display && !display.open_full_graph ? 'cards' : 'entities';
+  const mode = choices.find((c) => c.mode === selection)?.mode ?? initial;
   const controls = (
     <>
       {choices
-        .filter((c) => c.available && mode !== c.mode)
+        .filter((c) => mode !== c.mode)
         .map(({ mode: next, icon: Icon, label }) => (
           <Button
             key={next}
@@ -184,10 +177,9 @@ function Graph({
       <GraphLinks view={view} />
     </>
   );
-  if (code && mode === 'trace') return <ArchitectureMap {...{ view, controls }} focus={detail} />;
-  if (schema && mode === 'schema')
-    return <SchemaMap {...{ view, controls, editContainer }} focus={detail} />;
-  return projected && mode === 'claims' ? (
+  if (display && mode === 'cards')
+    return <CardDiagram {...{ view, display, controls, editContainer }} focus={detail} />;
+  return mode === 'claims' ? (
     <Diagram {...{ view, depth, refresh, controls }} focus={detail} />
   ) : (
     <EntityMap {...{ view, controls, editContainer }} focus={detail} />

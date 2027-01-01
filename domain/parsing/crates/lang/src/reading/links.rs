@@ -5,12 +5,12 @@ use crate::{
     Definition, Include,
     definition::Capture,
     text::{Text, point},
-    unit::Links,
+    unit::{Links, piece::Shape},
 };
 use position::Spans;
 
-/// What `text` links to, as `matches` capture it, in `declarations`, read as `definition` writes
-/// names; `test_code` is what is test code.
+/// For names, mask the first `@comment` in each match if the grammar marks it as an extra.
+/// File paths use the original text.
 pub(crate) fn links(
     definition: &Definition,
     text: Text,
@@ -18,9 +18,12 @@ pub(crate) fn links(
     declarations: &Declarations,
     test_code: &Spans,
 ) -> Links {
+    let comments = matches.captured(Capture::Shape(Shape::Comment));
+    let code = text.without_comments(comments.map(|(_, node)| node));
+    let masked = Text { text: &code };
     Links {
-        references: references(&definition.modules, text, matches, declarations),
-        imports: imports(definition, text, matches, declarations, test_code),
+        references: references(&definition.modules, masked, matches, declarations),
+        imports: imports(definition, masked, matches, declarations, test_code),
         includes: includes(text, matches, declarations),
     }
 }

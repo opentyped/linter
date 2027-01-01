@@ -1,0 +1,24 @@
+title: Keep the application usable under load
+description: When traffic spikes or data grows, measure latency, find the bottleneck and decide what to queue, combine or refuse.
+tags: [reliability, ui]
+body: |
+  # Where does performance start to fall?
+
+  1. Choose one user action and agree on a measurable target and test device. Record
+     the current workload. Grow one variable at a time, first to expected demand and
+     then toward ten times the baseline in a controlled test.
+  2. Measure time spent waiting and working at each stage. Track queue length and peak
+     memory. Find the first stage that misses the target before choosing a fix.
+  3. Bound the work that can wait. Say what can be combined, what must be preserved
+     and how the user learns that a request could not be accepted.
+
+  **Example.** A graph viewer must keep every node, label and link. Compare 243 nodes
+  and 869 links with 2,430 nodes and 8,690 links. Time data loading, layout, rendering
+  and painting separately. If 120 pointer moves arrive per second
+  and the viewer can paint 60 frames per second, drawing once per move adds 60
+  pending frames each second. Paint the latest pointer position on the next frame.
+  Preserve every accepted edit.
+
+  **Check.** Repeat the same interactions at both sizes. Compare time from input to
+  paint, count displayed nodes and links and verify saved edits. Stop moving the
+  pointer. Queued work should drain and the final highlight should match the pointer.

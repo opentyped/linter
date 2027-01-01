@@ -2,10 +2,10 @@ title: Model the core concepts
 description: "Derive the primary model from requirements and confirmed ownership."
 when: "After agreeing on domain responsibilities, before comparing proposals or reading implementation."
 skills:
-  - process/blind
-  - structure/responsibility
+  - process/guidance
   - structure/concepts
-  - representation/naming
+  - representation/code
+  - structure/responsibility
   - process/independence
 instructions: |-
   Give a separate fresh designer the brief and the user's domain decisions. Keep the

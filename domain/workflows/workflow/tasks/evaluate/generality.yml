@@ -1,13 +1,18 @@
 title: Identify reusable operations
 description: Decide who owns every signature and the operations inside it.
 when: A package review covers the whole project or a refactor covers a defined set of files.
-skills: [representation/examples, structure/simplicity, structure/packages, structure/architecture, process/review, representation/naming]
+skills: [structure/packages, structure/isolation, representation/examples, process/selection]
 instructions: |-
-  1. Work through every inventoried signature in the requested scope. For a package review include every domain and package. Trace actual inputs, results, errors, side effects, dependencies and callers. Check existing shared packages for product decisions too.
+  1. Start with the signature inventory. If a refactor supplies only paths, first list
+     each scoped symbol and line range, including callbacks and overloads. For package
+     review cover every domain and package. Trace inputs, results, errors, side effects,
+     dependencies and callers. Check shared packages for product decisions too.
   2. Separate operations with different owners. For file access or third-party calls, distinguish reusable mechanics, field rules, product decisions and transport. Test each proposed boundary with a second product.
   3. Record one verdict per signature. Give each misplaced `std` or `external` operation its own span, containing symbol, concept and proposed package or domain. If two operations share a line, distinguish their expressions and exclusions. Keep single uses visible. Leave unresolved ownership explicit.
      For a package review copy each inventory `symbol` and `range` exactly. For each candidate give a `group` such as `std/io` or `external/shipping` and a unique `span` inside the signature, for example `src/quote.rs:9-12`. Use one-based inclusive lines. Append a distinct label such as `#read` to distinguish operations on identical lines. Leave operations empty when nothing can move.
-  4. Locate a runnable example for each std and external package. Flag any missing or private-only examples.
+  4. Read each Standard and External package's runnable example as an outside caller.
+     Can you tell what the package does, construct a value and predict its result
+     without reading internals? Flag missing, private-only or product-dependent examples.
   5. Reconcile each package's signature count against the inventory. Count candidate spans separately. Leave source and annotations unchanged.
 done: |-
   - **Deliverable** A signature ledger with current owner, layer, proposed owner, caller evidence and local policy. Mark mixed signatures with their separate operations.

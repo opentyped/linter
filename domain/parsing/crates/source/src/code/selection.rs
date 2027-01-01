@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::Installation;
+use super::installation::InstalledFolders;
 use crate::{Entry, Languages, Root};
 
 /// The paths of the code, split into the files that are read and what is left out, each in the
@@ -30,24 +30,28 @@ impl Selection {
         selection
     }
 
-    /// The files of `entries` that were written here: code installed under `root`, as
-    /// `languages` mark it, is left out, and a repository inside is dropped, as none of its files
-    /// is of the code.
+    /// Keep project files in `read` and installed files in `left_out`, in input order.
+    /// Unlike `split`, this skips nested repositories entirely.
     #[must_use]
     pub fn written(entries: &[Entry], root: &Root, languages: &Languages) -> Self {
-        Self::from_marks(entries, &root.directory, languages.marks())
+        Self::excluding_installations(entries, &root.directory, languages.marks())
     }
 
-    pub(crate) fn from_marks<'a>(
+    pub(crate) fn excluding_installations<'a>(
         entries: &[Entry],
         root: &Path,
         marks: impl Iterator<Item = &'a String>,
     ) -> Self {
-        let files: Vec<String> =
-            entries.iter().filter_map(Entry::file).map(str::to_owned).collect();
-        let installed = Installation::from_marks(root, &files, marks);
-        let (left_out, read): (Vec<String>, _) =
-            files.into_iter().partition(|path| installed.iter().any(|one| one.holds(path)));
-        Self { read, left_out: left_out.into_iter().map(Entry::File).collect() }
+        let files = entries.iter().filter_map(Entry::file);
+        let installed = InstalledFolders::detect(root, files.clone(), marks);
+        let mut selection = Self::default();
+        for path in files {
+            if installed.containing(path).next().is_some() {
+                selection.left_out.push(Entry::File(path.to_owned()));
+            } else {
+                selection.read.push(path.to_owned());
+            }
+        }
+        selection
     }
 }

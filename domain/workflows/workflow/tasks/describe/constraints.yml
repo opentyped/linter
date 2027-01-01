@@ -1,10 +1,13 @@
 title: Identify design constraints
 description: Identify binding limits and where they apply.
 when: Policy, compatibility or operating conditions may restrict a design.
-skills: [purpose/requirements, process/review, process/asking, process/compliance]
+skills: [purpose/requirements, purpose/reliability, process/asking, process/blind]
 instructions: |-
   1. Compare the brief with the agreed goal, architecture, supported versions and deployment rules. For a new project, use the request and flag missing decisions.
-  2. Trace data needs, external services, compatibility promises and cost limits to their sources. State who or what each limit covers. Leave solution choices open.
+  2. Trace data needs, external services, compatibility promises and cost limits to
+     their sources. For a reliability promise, identify the action, eligible attempts,
+     success criteria and measurement window. Mark unconfirmed targets as open.
+     Leave solution choices open.
   3. Keep evidence and internal restrictions with the coordinator. Only unavoidable external constraints belong in the sanitized blind brief.
 done: |-
   - **Deliverable** One row per case and limit. Distinguish binding limits from assumptions and open decisions.

@@ -1,7 +1,7 @@
 title: Choose what to expand
 description: Identify the missing connections that prevent someone new from understanding a feature.
 when: Coverage has chosen the graph and ontology after comparing both readings.
-skills: [representation/overview, representation/knowledge]
+skills: [representation/overview, representation/knowledge, representation/ontology]
 instructions: |-
   1. Stay read-only. State the question and expected outcome. Use the chosen
      `graph` and `ontology` names. Compare `choices` and both readings with the

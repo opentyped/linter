@@ -1,0 +1,26 @@
+title: Recover when a write succeeds but the reply is lost
+description: Decide when a caller can safely retry a timed-out request or a worker can process a message again.
+tags: [reliability, workers, transport]
+body: |
+  # Did the change already happen?
+
+  Identify the point where the change becomes durable. Retry after a confirmed rollback
+  only if no external action took effect. After a timeout, look up the result by
+  request ID or check the operation history. A workflow start can save a run before
+  its caller receives an error. Check for the run before starting another. If the
+  outcome is still uncertain and repeating the action could cause harm, stop and
+  report the uncertainty.
+
+  **Example.** A client starts an import. The server saves job 81 but the reply never
+  arrives. Use the request ID as an idempotency key to make retries safe.
+
+  - The client creates one request ID per intended import and reuses it on retries.
+  - Create the job and save the caller, request ID, input fingerprint and job ID
+    in one transaction. Enforce uniqueness on caller and request ID so concurrent
+    attempts share one job.
+  - For the same caller, ID and input, return job 81. Reject different input under that ID.
+    A deliberate second import gets a fresh ID. Keep the record for the agreed retry window.
+
+  **Check.** Interrupt before commit, lose the reply after commit and submit two copies
+  concurrently. Expect one job per intended import. If the worker calls another service,
+  check that effect separately. A local transaction cannot undo a remote action.

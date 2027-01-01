@@ -1,8 +1,8 @@
 //! What was kept is found again, by several at once.
 
 use std::{
-    fs::{create_dir_all, read_dir, remove_dir_all},
-    path::{Path, PathBuf},
+    fs::{create_dir_all, read_dir},
+    path::Path,
 };
 
 use anyhow::Result;
@@ -10,6 +10,7 @@ use graph::{DeclarationId, File, FileId, Graph, Kind, Mention, Name, Reference, 
 use position::{Line, Lines};
 use rusqlite::Connection;
 use store::{Declaration, Directory, Document, Encoder, Fingerprint, Schema, Snapshot, Store};
+use tempfile::TempDir;
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters([char; 2]);
@@ -89,14 +90,10 @@ fn snapshot<'a>(
     Snapshot { fingerprint, graph, documents, mentions: &[] }
 }
 
-fn store(name: &str) -> Result<(PathBuf, Store)> {
-    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    if place.exists() {
-        remove_dir_all(&place)?;
-    }
-    create_dir_all(&place)?;
-    let store = Store::open(&place.join("a.db"))?;
-    Ok((place, store))
+fn temporary_store() -> Result<(TempDir, Store)> {
+    let directory = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
+    let store = Store::open(&directory.path().join("a.db"))?;
+    Ok((directory, store))
 }
 
 fn add_log(place: &Path, note: &str) -> Result<()> {
@@ -109,13 +106,14 @@ fn add_log(place: &Path, note: &str) -> Result<()> {
     Ok(())
 }
 
-fn log_message(path: &Path) -> Result<String> {
-    Ok(Connection::open(path)?.query_row("SELECT message FROM log", [], |row| row.get(0))?)
+fn only_log_message(path: &Path) -> Result<String> {
+    Ok(Connection::open(path)?.query_one("SELECT message FROM log", [], |row| row.get(0))?)
 }
 
 #[test]
 fn code_is_found_again() -> Result<()> {
-    let (place, store) = store("code")?;
+    let (directory, store) = temporary_store()?;
+    let place = directory.path();
     let (graph, texts) = code();
     assert!(!store.is_of(&fingerprint("first"))?);
     store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&LETTERS))?;
@@ -142,18 +140,18 @@ fn code_is_found_again() -> Result<()> {
     assert_eq!(names(store.about("who is keeping what?", None::<&Letters>, 9)?), ["save"]);
     assert_eq!(names(store.about("b", Some(&LETTERS), 1)?), ["pay"]);
     // What was read before is gone, and what was said is not.
-    add_log(&place, "slow")?;
+    add_log(place, "slow")?;
     store.keep(&snapshot(&fingerprint("second"), &Graph::default(), &[]), Some(&LETTERS))?;
     assert!(
         store.declarations().get_named("save").is_err()
             && store.about("keeping", Some(&LETTERS), 9)?.is_empty()
     );
-    assert_eq!(log_message(&place.join("a.db"))?, "slow");
-    assert_empty_index(&place)?;
+    assert_eq!(only_log_message(&place.join("a.db"))?, "slow");
+    assert_empty_index(place)?;
     // Who closes it last leaves one file.
     drop(Store::open(&place.join("a.db"))?);
     drop(store);
-    assert_eq!(read_dir(&place)?.count(), 1);
+    assert_eq!(read_dir(place)?.count(), 1);
     Ok(())
 }
 
@@ -161,7 +159,8 @@ fn code_is_found_again() -> Result<()> {
 #[test]
 fn what_was_said_outlives_the_tables() -> Result<()> {
     type Embedding = (Vec<u8>, String, Vec<u8>);
-    let (place, store) = store("outlived")?;
+    let (directory, store) = temporary_store()?;
+    let place = directory.path();
     let (graph, texts) = code();
     store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&LETTERS))?;
     drop(store);
@@ -232,7 +231,7 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
 /// Each question has its answer, of the code as it was kept and of a copy of it.
 #[test]
 fn what_is_asked_is_answered() -> Result<()> {
-    let (place, store) = store("asked")?;
+    let (directory, store) = temporary_store()?;
     let (mut graph, texts) = code();
     // `bank.x` is of tests, and `save` calls something called `pay` that nobody says the type of.
     graph.files[0].test = true;
@@ -279,7 +278,7 @@ fn what_is_asked_is_answered() -> Result<()> {
     assert_eq!(dependents.find_tests(&["bank.x".to_owned()])?, ["bank.x"]);
     assert!(dependents.find_tests(&["shop.x".to_owned()])?.is_empty());
     assert_eq!(dependents.find_tests_mentioning(&["shop.x".to_owned()])?, ["bank.x"]);
-    let copy = place.join("b.db");
+    let copy = directory.path().join("b.db");
     store.copy(&copy)?;
     assert_eq!(Store::open(&copy)?.declarations().get_named("save")?, save);
     Ok(())
@@ -287,8 +286,8 @@ fn what_is_asked_is_answered() -> Result<()> {
 
 #[test]
 fn replacing_declarations_uses_indexed_foreign_keys() -> Result<()> {
-    let (place, _store) = store("foreign_keys")?;
-    let on = Connection::open(place.join("a.db"))?;
+    let (directory, _store) = temporary_store()?;
+    let on = Connection::open(directory.path().join("a.db"))?;
     on.pragma_update(None, "foreign_keys", true)?;
     let mut plan = on.prepare("explain query plan delete from code_declaration")?;
     for detail in plan.query_map([], |row| row.get::<_, String>(3))? {
@@ -301,11 +300,8 @@ fn replacing_declarations_uses_indexed_foreign_keys() -> Result<()> {
     Ok(())
 }
 
-fn rejected_replacement(
-    name: &str,
-    invalidate: impl FnOnce(&mut Graph, &mut [Document]),
-) -> Result<()> {
-    let (place, store) = store(name)?;
+fn rejected_replacement(invalidate: impl FnOnce(&mut Graph, &mut [Document])) -> Result<()> {
+    let (directory, store) = temporary_store()?;
     let (mut graph, mut texts) = code();
     let first = fingerprint("first");
     store.keep(&snapshot(&first, &graph, &texts), None::<&Letters>)?;
@@ -323,7 +319,7 @@ fn rejected_replacement(
     assert_eq!(store.references().find_of(&save)?, users);
     assert_eq!(store.about("keeping", None::<&Letters>, 9)?, [save]);
     // Search joins postings to declarations, hiding any orphan.
-    let on = Connection::open(place.join("a.db"))?;
+    let on = Connection::open(directory.path().join("a.db"))?;
     let orphan = "select exists(select 1 from code_posting
                  where rowid not in (select id from code_declaration))";
     assert!(!on.query_row(orphan, [], |row| row.get::<_, bool>(0))?);
@@ -332,14 +328,14 @@ fn rejected_replacement(
 
 #[test]
 fn rejects_missing_declaration_parent() -> Result<()> {
-    rejected_replacement("missing_parent", |graph, _| {
+    rejected_replacement(|graph, _| {
         graph.declarations[1].syntax.parent = Some(99.into());
     })
 }
 
 #[test]
 fn rejects_missing_reference_declaration() -> Result<()> {
-    rejected_replacement("missing_reference_declaration", |graph, _| {
+    rejected_replacement(|graph, _| {
         graph.references[0].target =
             Target::Declaration { id: 99.into(), file: FileId::from(0), origins: Vec::new() };
     })
@@ -347,7 +343,7 @@ fn rejects_missing_reference_declaration() -> Result<()> {
 
 #[test]
 fn rejects_missing_reference_file() -> Result<()> {
-    rejected_replacement("missing_reference_file", |graph, _| {
+    rejected_replacement(|graph, _| {
         graph.references[0].target =
             Target::Declaration { id: 1.into(), file: FileId::from(99), origins: Vec::new() };
     })
@@ -355,14 +351,14 @@ fn rejects_missing_reference_file() -> Result<()> {
 
 #[test]
 fn rejects_orphaned_posting_when_digest_has_no_declaration() -> Result<()> {
-    rejected_replacement("missing_digest_declaration", |_, texts| {
+    rejected_replacement(|_, texts| {
         texts[1].declaration = 99.into();
     })
 }
 
 #[test]
 fn rejects_cyclic_parent() -> Result<()> {
-    rejected_replacement("cyclic_parent", |graph, _| {
+    rejected_replacement(|graph, _| {
         graph.declarations[1].syntax.parent = Some(1.into());
     })
 }
@@ -386,26 +382,29 @@ fn assert_empty_index(place: &Path) -> Result<()> {
 
 #[test]
 fn corrupt_cache_does_not_preempt_a_retry() -> Result<()> {
-    let (place, original) = store("retry_cache")?;
+    let (directory, original) = temporary_store()?;
+    let place = directory.path();
     let cache = place.join("cache");
     let local = place.join("local");
     create_dir_all(&cache)?;
     create_dir_all(&local)?;
     let cached = cache.join(Store::FILE);
     std::fs::write(&cached, "not a database")?;
-    assert!(Store::open_in(&local, Some(&cache)).is_err());
+    let failure = Store::open_in(&local, Some(&cache)).map(drop).unwrap_err();
+    assert_eq!(error::Error::from(failure).kind, error::Kind::FailedPrecondition);
     assert!(!local.join(Store::FILE).exists());
     std::fs::remove_file(&cached)?;
-    add_log(&place, "cached")?;
+    add_log(place, "cached")?;
     original.copy(&cached)?;
     Store::open_in(&local, Some(&cache))?;
-    assert_eq!(log_message(&local.join(Store::FILE))?, "cached");
+    assert_eq!(only_log_message(&local.join(Store::FILE))?, "cached");
     Ok(())
 }
 
 #[test]
 fn foreign_database_survives_index_open() -> Result<()> {
-    let (place, _) = store("foreign-storage")?;
+    let (directory, _) = temporary_store()?;
+    let place = directory.path();
     create_dir_all(place.join(store::local::LOCAL))?;
     let path = place.join(store::local::LOCAL).join(Store::FILE);
     Connection::open(&path)?.execute_batch(
@@ -416,7 +415,7 @@ fn foreign_database_survives_index_open() -> Result<()> {
          PRAGMA user_version = 1;",
     )?;
     let original = std::fs::read(&path)?;
-    let attempts = [Store::open(&path).map(drop), store::init(&place, None)];
+    let attempts = [Store::open(&path).map(drop), store::init(place, None)];
     for attempt in attempts {
         let failure = error::Error::from(attempt.unwrap_err());
         assert_eq!(failure.kind, error::Kind::FailedPrecondition);
@@ -427,46 +426,49 @@ fn foreign_database_survives_index_open() -> Result<()> {
 
 #[test]
 fn failed_cache_import_preserves_project_files_and_can_retry() -> Result<()> {
-    let (place, original) = store("retry_init")?;
+    let (directory, original) = temporary_store()?;
+    let place = directory.path();
     let base = place.join("cache");
-    let cache = store::local::cached(&place, &base);
+    let cache = store::local::cached(place, &base);
     create_dir_all(&cache)?;
     let cached = cache.join(Store::FILE);
     let ignore = place.join(".gitignore");
     std::fs::write(&ignore, "out/")?;
     std::fs::write(&cached, "invalid")?;
-    let error = store::init(&place, Some(&base)).unwrap_err();
+    let error = store::init(place, Some(&base)).unwrap_err();
     assert_eq!(error::Error::from(error).kind, error::Kind::FailedPrecondition);
     assert_eq!(std::fs::read(&ignore)?, b"out/");
     assert!(!place.join(store::local::LOCAL).join(Store::FILE).exists());
     std::fs::remove_file(&cached)?;
-    add_log(&place, "retry")?;
+    add_log(place, "retry")?;
     original.copy(&cached)?;
     let ui = place.join(store::local::PROJECT).join("ui.json");
     std::fs::write(&ui, "{}")?;
-    store::init(&place, Some(&base))?;
+    store::init(place, Some(&base))?;
     assert_eq!(std::fs::read(&ui)?, b"{}");
-    assert_eq!(log_message(&place.join(store::local::LOCAL).join(Store::FILE))?, "retry");
+    assert_eq!(only_log_message(&place.join(store::local::LOCAL).join(Store::FILE))?, "retry");
     assert_eq!(std::fs::read(&ignore)?, b"out/");
     Ok(())
 }
 
 #[test]
 fn copy_never_overwrites_even_an_empty_destination() -> Result<()> {
-    let (place, original) = store("copy_collision")?;
+    let (directory, original) = temporary_store()?;
+    let place = directory.path();
     let destination = place.join("existing.db");
     std::fs::write(&destination, [])?;
-    let count = read_dir(&place)?.count();
+    let count = read_dir(place)?.count();
     let failure = original.copy(&destination).unwrap_err();
     assert_eq!(error::Error::from(failure).kind, error::Kind::AlreadyExists);
     assert_eq!(std::fs::metadata(destination)?.len(), 0);
-    assert_eq!(read_dir(&place)?.count(), count);
+    assert_eq!(read_dir(place)?.count(), count);
     Ok(())
 }
 
 #[test]
 fn embedding_cache_prunes_offline_and_reuses_shared_text() -> Result<()> {
-    let (place, store) = store("offline-vectors")?;
+    let (directory, store) = temporary_store()?;
+    let place = directory.path();
     let (graph, mut texts) = code();
     store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&LETTERS))?;
     let on = Connection::open(place.join("a.db"))?;
@@ -482,7 +484,7 @@ fn embedding_cache_prunes_offline_and_reuses_shared_text() -> Result<()> {
     store.keep(&snapshot(&fingerprint("restored"), &graph, &texts), Some(&Limited(1)))?;
     assert_eq!(count()?, 2);
     store.keep(&snapshot(&fingerprint("empty"), &Graph::default(), &[]), None::<&Letters>)?;
-    assert_empty_index(&place)
+    assert_empty_index(place)
 }
 
 struct Limited(usize);
@@ -499,7 +501,7 @@ impl Encoder for Limited {
 
 #[test]
 fn embedding_failure_rolls_back_pruning_and_fingerprint() -> Result<()> {
-    let (_place, store) = store("incomplete-vectors")?;
+    let (_directory, store) = temporary_store()?;
     let (graph, mut texts) = code();
     let first = fingerprint("original");
     store.keep(&snapshot(&first, &graph, &texts), Some(&LETTERS))?;
@@ -520,7 +522,7 @@ fn embedding_failure_rolls_back_pruning_and_fingerprint() -> Result<()> {
 
 #[test]
 fn embedding_rejects_two_texts_for_one_declaration() -> Result<()> {
-    rejected_replacement("duplicate-document", |_, texts| {
+    rejected_replacement(|_, texts| {
         texts[1].declaration = texts[0].declaration;
     })
 }
@@ -534,7 +536,8 @@ fn shared_search_and_clusters_follow_live_origins() -> Result<()> {
         ranking::{Query, Ranker, Record},
     };
 
-    let (place, store) = store("shared-semantic-cache")?;
+    let (directory, store) = temporary_store()?;
+    let place = directory.path();
     let (graph, mut texts) = code();
     texts[1].text = texts[0].text.clone();
     store.keep(&snapshot(&fingerprint("shared"), &graph, &texts), Some(&LETTERS))?;
@@ -587,7 +590,7 @@ fn shared_search_and_clusters_follow_live_origins() -> Result<()> {
     assert_eq!(origins()?, [note]);
     reconcile::<()>(&db, "annotation", &[], None)?;
     assert!(cluster(&db, 2)?.is_empty());
-    assert_empty_index(&place)
+    assert_empty_index(place)
 }
 
 fn assert_two_directions(groups: &[store::embedding::Cluster]) {

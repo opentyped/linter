@@ -1,19 +1,15 @@
 title: Plan the order of changes
 description: "Order the smallest independently verifiable edits."
 when: "The structure is agreed and an implementation plan is needed."
-skills:
-  - structure/simplicity
-  - structure/auditability
-  - process/refactoring
-  - process/asking
-  - structure/architecture
-  - structure/extension
-  - process/testing
+skills: [structure/flow, structure/extension, representation/examples, process/testing]
 instructions: |-
   Start from the selected owners and dependency order. Name the files, prerequisite, change
   and observable check for each step. Include callers, migration, tests and removal.
-  For a split, plan a runnable example per part and the combined flow. Schedule fresh
-  independent readings after each revision. Keep behavior changes separate from moves.
+  If a contract changes, place regeneration before the affected builds and identify
+  the last reader that still needs the old version.
+  For a split, plan a runnable example for each Standard or External package.
+  Trace the combined flow through a public call. Keep internal steps private.
+  Schedule fresh readings after each revision. Keep behavior changes separate from moves.
   Leave the files untouched.
 done: |-
   - **Deliverable** An ordered list of edits with prerequisites, checks and the condition for retiring each old path.

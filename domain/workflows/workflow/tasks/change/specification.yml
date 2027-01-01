@@ -1,7 +1,7 @@
 title: Apply the approved rules
 description: Apply the authorized policy or verify that the current policy and lock already match.
 when: A run needs to install an approved policy or verify that the current one covers the work.
-skills: [process/compliance]
+skills: [process/conventions, process/compliance, process/scope]
 instructions: |-
   1. Compare `.stopslop/stopslop.spec` and `.stopslop/stopslop.lock` with this run's
      baseline and proposal. Stop on any unexpected difference.
@@ -12,7 +12,8 @@ instructions: |-
      the approval stage unchanged, continue without asking for another decision.
   4. In either case verify the saved lock against the complete policy and all remote
      module pins. Record the checks active and missing in each intended layer and
-     verify that a fresh checkout can use the versioned files.
+     verify that a fresh checkout can use the versioned files. In an isolated copy
+     try a valid sibling and a forbidden dependency. Check which rule caught it.
 done: |-
   - **Deliverable** A policy patch or a reason for omitting it, verified lock agreement, coverage by layer and the clean checkout result.
   - **Check** Every changed byte belongs to the approved policy and lock. Report missing checks even when the policy stays unchanged.

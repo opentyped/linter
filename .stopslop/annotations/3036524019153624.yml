@@ -1,8 +1,0 @@
-id: 3036524019153624
-path: domain/workflows/workflow/tasks/describe/alternatives.yml
-scope: file
-group: backlog/workflows
-note: "Future workflow: review each package for hand-written operations a maintained library already provides. Compare the same cases and side effects. Report which code to replace or keep, with file paths, evidence and remaining costs. Do not rewrite code during the audit."
-workflow_id: null
-digest: afbf6555fffb8a2d43419e23438014f218ea80403ef3954060250ca39229a51c
-generation: 1

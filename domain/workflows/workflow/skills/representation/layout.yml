@@ -1,12 +1,18 @@
+title: Keep key actions reachable at every screen size
+description: Check layout and accessibility on phones, laptops and wide screens with the same selection, long text and keyboard focus.
+tags: [ui, testing]
 body: |
-  # Spacing and responsive layout
+  # What gets lost when the viewport changes?
 
-  - Use one spacing scale. Align headings, rows, fields and actions to the same edges.
-    Give related controls less space between them than unrelated groups.
-  - Spend extra width on useful comparisons or detail. Cap prose at a readable line length.
-    For every gap, name the groups it separates or remove it.
-  - On a phone, keep the same priority order. Stack panes or open one detail at a time.
-    Keep Back, the selected item and the primary action reachable.
-  - Compare the same state on a phone, laptop and wide display. Try long paths, large text,
-    keyboard focus, touch, loading, empty and failed states. Record the first clipped,
-    hidden or ambiguous action and the width where it fails.
+  Align headings, fields and actions to common edges. Use one spacing scale and
+  smaller gaps inside related groups. Spend extra width on useful comparisons.
+  Keep prose narrow enough to follow.
+
+  **Example.** On a laptop show a result list next to the selected record. On
+  a phone show one pane at a time. Back should restore the selected row and
+  the filter. On a wide screen use spare space for relevant details.
+
+  Check one real case at all three widths. Try long paths, large text, touch and
+  keyboard focus. Repeat during loading and with empty and failed results.
+  Record the first clipped control or ambiguous action and its width. Confirm
+  the primary action and a way back remain reachable after the fix.

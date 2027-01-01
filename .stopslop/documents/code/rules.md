@@ -113,17 +113,17 @@ reviewed:
   domain/linting/rules/architecture/flow/Cargo.toml: dde05530a73b43e2
   domain/linting/rules/architecture/flow/lib.rs: e3c968140d940cf1
   domain/linting/rules/architecture/inherit/Cargo.toml: d7b27061493f6784
-  domain/linting/rules/architecture/inherit/lib.rs: 3b41b35340841f75
+  domain/linting/rules/architecture/inherit/lib.rs: 124daf3bb472e727
   domain/linting/rules/architecture/opens/Cargo.toml: a0b031199755263d
   domain/linting/rules/architecture/opens/lib.rs: 42c929d0f2daad6c
   domain/linting/rules/architecture/origins/Cargo.toml: e208f24e2bb51deb
-  domain/linting/rules/architecture/origins/lib.rs: f54ebc598946594d
+  domain/linting/rules/architecture/origins/lib.rs: c38eb5cbbd990092
   domain/linting/rules/architecture/owned/Cargo.toml: 74fa564699c7990a
   domain/linting/rules/architecture/owned/lib.rs: 53b7ac6995ec3db7
   domain/linting/rules/architecture/resolved/Cargo.toml: 59e3f213231b5ec1
   domain/linting/rules/architecture/resolved/lib.rs: 56c59abeddaeceac
   domain/linting/rules/architecture/unused/Cargo.toml: fb0f3936543ae317
-  domain/linting/rules/architecture/unused/lib.rs: df419af3bc6766b2
+  domain/linting/rules/architecture/unused/lib.rs: 260dab2b0556c282
   domain/linting/rules/architecture/uses/Cargo.toml: e9c14fec4d940a3c
   domain/linting/rules/architecture/uses/lib.rs: 5bccb9dc6901b0bd
   domain/linting/rules/architecture/versions/Cargo.toml: 513bd87cc3dc1b7c
@@ -221,12 +221,12 @@ The `sdk` crate defines the guest bindings for `domain/linting/rule.wit`. Each p
 | `rule-files` | Check required and permitted directory contents. | Yes |
 | `rule-flow` | Check that more general code stays independent of more specific code. | Yes |
 | `rule-free` | Find free functions that belong on their input type. | Yes |
-| `rule-inherit` | Check that workspace dependencies use shared declarations. | Yes |
+| `rule-inherit` | Flag repeated workspace dependencies and shared declarations no package inherits. | Yes |
 | `rule-markdown` | Check Markdown locations and size limits. | Yes |
 | `rule-nesting` | Limit nested code depth. | Yes |
 | `rule-once` | Locate literals repeated across files. | Yes |
 | `rule-opens` | Detect imports that bring every name into scope. | Yes |
-| `rule-origins` | Check the allowed sources of external packages. | Yes |
+| `rule-origins` | Check where dependencies and replacements come from, including local paths. | Yes |
 | `rule-owned` | Find source files left outside the layer definitions. | Yes |
 | `rule-pair` | Check that each matching file has its counterpart. | No |
 | `rule-prettier` | Report formatting differences from Prettier. | Yes |
@@ -242,7 +242,7 @@ The `sdk` crate defines the guest bindings for `domain/linting/rule.wit`. Each p
 | `rule-unique` | Find repeated names within a package. | Yes |
 | `rule-unsaid` | Reject forbidden terms in code. | Yes |
 | `rule-untracked` | Report untracked files over the configured limit. | Yes |
-| `rule-unused` | Find declared dependencies with no matching use. | Yes |
+| `rule-unused` | Find dependencies the package never names outside tests. | Yes |
 | `rule-uses` | Compare actual dependencies with permitted layer directions. | Yes |
 | `rule-vague` | Flag names that conceal responsibility. | Yes |
 | `rule-versions` | Check for incompatible versions of the same package. | Yes |

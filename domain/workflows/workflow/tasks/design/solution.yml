@@ -2,19 +2,17 @@ title: Choose an adaptable design
 description: "Choose a structure that survives an addition and its removal."
 when: "After the primary design and independent proposal have been compared."
 skills:
-  - purpose/perspective
+  - process/guidance
   - structure/extension
-  - structure/simplicity
-  - process/conventions
   - process/asking
   - process/independence
+  - structure/simplicity
 instructions: |-
-  Answer “Can we add and remove a sibling without modifying existing implementations?”
-  Compare all saved proposals against the current cases. Choose one set of owners, paths and
-  allowed dependencies. Record each existing file that would change and why. Separate
-  registration and generated output from edits to business behavior.
-  If a sibling needs a policy exception or edits to another implementation, revise and retry.
-  Resolve material disagreements with the user. Freeze the passing version before outlining signatures.
+  Use the comparison verdicts to choose the owners, paths and allowed dependencies.
+  Cite the case that rules out each rejected design. Record the file changes needed
+  to add and remove the selected sibling. Separate registration and generated output
+  from changes to business behavior. If a candidate changes, repeat the comparison.
+  Send disputed decisions to the user. Freeze the choice before detailing the API.
 done: |-
   - **Deliverable** The selected rules, reasons for rejecting alternatives, and the exact add/remove file list.
   - **Check** Both directions pass the same examples. Existing implementations and the rules remain unchanged. Block unresolved tradeoffs. Recording the decision grants no permission to edit policy.

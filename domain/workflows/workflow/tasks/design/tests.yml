@@ -1,26 +1,31 @@
 title: Plan test scenarios
-description: "Plan the deepest public scenario that proves each changed outcome."
+description: Choose the fewest scenarios that prove the changed outcomes and their lasting effects.
 when: "A feature, correction, migration or refactor needs verification."
 skills:
-  - representation/examples
-  - structure/auditability
-  - purpose/requirements
   - process/testing
-  - process/refactoring
+  - purpose/requirements
+  - behavior/reliability
+  - behavior/retry
   - structure/extension
-  - structure/transactions
+  - behavior/capacity
 instructions: |-
   Trace a real request through the entry point, use case, models, packages and external
   effects. Find existing scenarios covering these paths. Extend the fewest that distinguish
   the changed outcomes. Include a refusal and a retry or failed write where relevant.
 
+  For competing writers, try distinct requests as well as a repeated one. Two
+  withdrawals of 70 against 100 must leave 30 after one success and one refusal.
+  For load-sensitive actions, compare normal and tenfold demand in isolation.
+  Check the wait limit, an unrelated read and recovery after the backlog drains.
+
   Specify isolated storage per test, fixture queries, external services, response, persisted
   effects and teardown on failure. Check whether every connection shares the rollback.
-  For a structural change include a sibling addition and removal. Plan temporary probes
-  separately. Keep a unit test only with explicit user agreement. Plan only.
+  For a structural change include a sibling addition and removal. Separate temporary
+  probes from lasting coverage. For a complex branch, name the failure a focused
+  test would catch that the wider scenario misses. Plan only.
 done: |-
   - **Deliverable** A scenario per uncovered guarantee, with fixture, entry point, expected effects, failure caught, cleanup and reason to keep it.
-  - **Check** Each retained case crosses real boundaries and adds coverage. Reordering tests cannot change their inputs. Focused diagnostics are temporary unless the user approves keeping them.
+  - **Check** Each retained case catches a distinct failure worth its CI and maintenance cost. Reordering tests cannot change their inputs.
 example: |-
   - **Input** `tests/reservations.rs` checks only the first reservation of A7. Replaying a request could write a second booking.
   - **Action** Plan two requests with key K9 through the router. Seed show 4 and A7 on a dedicated test database. Read back the bookings, then discard the database.

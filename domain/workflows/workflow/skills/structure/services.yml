@@ -1,49 +1,23 @@
+title: Decide whether a domain needs its own service
+description: Separate ownership, independent releases and extra running instances before choosing a deployment boundary.
+tags: [architecture, deployment, workers]
 body: |
-  # Domains, microservices and public APIs
+  # What needs to ship independently?
 
-  - A **domain** owns business decisions. Orders decides whether an order can be created.
-  - A **service** owns supported operations and the right to change its data. It runs one or
-    more binaries and may serve several domains. A library can implement a domain on its own.
-  - A **monorepo** groups code. Prefer one with explicit dependencies, shared tooling and
-    checks for affected callers. It can hold one application or many services.
+  A domain owns decisions. A service owns supported operations and the right to
+  change its data. A repository can contain several of either. Start with one
+  application unless the requirements already demand independent delivery.
 
-  ## Decide what to deploy
+  **Example.** Orders runs two HTTP instances and eight workers. Both call the
+  same order operation and resume from durable order state. Increasing worker
+  capacity needs more instances. Different hardware or privileges may justify
+  a second executable. Neither change alone requires a new service.
 
-  - Start with one application. Treat each `apps/*` entry as a potential service. Name its
-    callers and writes. Split out a microservice only when a team needs independent releases
-    and accepts responsibility for compatibility, deployment and failures.
-  - A **binary** selects the work. An **instance** is one running copy. Add copies for capacity.
-    Use modes of one binary when they share dependencies. Split binaries when they need
-    different builds, privileges or hardware.
-  - Orders runs two HTTP instances and eight worker instances from two binaries. Both belong
-    to one service. Workers resume from durable order state. Scaling either pool leaves the
-    business rules and contract unchanged.
+  Before splitting, name the team that will own releases, data, failure recovery
+  and compatibility. List callers, writes, versioned operations and the condition
+  for retiring an old contract. Draw calls and imports separately. Include callbacks
+  and queued messages when checking for cycles.
 
-  ## Define the API surface
-
-  A public surface is what a caller can invoke and rely on. Specify inputs, results, errors,
-  permissions and retry effects. Expose one use case through the entry points callers need.
-
-  | Path under `domain/orders/` | Responsibility |
-  | --- | --- |
-  | `model/order.rs` | Enforce order invariants. |
-  | `usecase/orders.rs` | `create(order)` checks authority, handles retries and writes once. |
-  | `lib.rs` | Export `create_order` for direct Rust callers. Keep internals private. |
-  | `api/http/routes/orders.rs` | Decode `POST /orders`, call `create`, encode the HTTP result. |
-  | `api/grpc/orders.rs` | Translate `CreateOrder` to the same call and map its reply. |
-
-  Adapters belong to the entry layer even when colocated with a domain. Startup registers
-  them. The use case never imports them. If direct callers need a stable facade, re-export
-  `api/direct` from `lib.rs`. Version breaking changes on each surface. Publish a replacement
-  and retirement condition before deprecating an operation.
-
-  ## Prove the boundary
-
-  - Draw calls separately from imports. `Identity → Orders → Notifications` and
-    `Identity → Notifications` are acyclic. A queued callback to Identity still closes the
-    cycle. Pass the recipient data in the notification request instead.
-  - Add gRPC through its schema, adapter, registration, client and checks. Preserve HTTP and
-    direct callers. Verify the same refusal and one stored order across retries.
-  - After callers migrate, remove the HTTP route, registration, wire types, OpenAPI operation,
-    generated call and route tests. If HTTP ends, remove its listener, configuration and
-    exclusive dependencies. Direct calls, gRPC, workers and stored orders must still work.
+  **Check.** Can one side deploy while the other still uses yesterday’s contract?
+  Can it recover when the other side is down? If the split adds coordination
+  without an independent release need, keep the domain inside the application.

@@ -1,12 +1,20 @@
 title: Record current behavior
 description: Check the requirements against a repeatable behavior baseline.
 when: Blind design and concept work are complete and existing behavior needs verification.
-skills: [process/refactoring, purpose/requirements, process/independence, representation/knowledge]
+skills:
+  - purpose/requirements
+  - structure/auditability
+  - process/testing
+  - representation/knowledge
+  - process/blind
 instructions: |-
   1. Compare the brief with actual callers, dependency inputs, outside systems, tests, explanatory comments and reachable branches. Preserve public promises even without local callers.
      If a relevant graph exists, trace affected files and declarations to linked claims and neighboring concepts. Find independent flows that visit those nodes. Check quotes against current documents and links against current code. Cite each graph or flow by its own name and revision. Leave both unchanged.
   2. Compare typical, boundary and failing cases at each affected entrypoint. For a narrow fix, use the failure and nearby cases. In a review, use available evidence only. Leave the project unchanged.
-  3. Record repeatable steps, conditions, inputs, outputs, side effects, existing failures and variable values. Classify each case as required, observed only, a requested change or unreachable. Cite evidence and flag conflicts or limits on comparison.
+  3. Record repeatable steps, conditions, inputs, outputs, side effects, existing failures
+     and variable values. Include the error class and what the caller does next.
+     Classify each case as required, observed only, a requested change or unreachable.
+     Cite evidence and flag conflicts or limits on comparison.
   4. If the brief missed a material case, stop and resolve it. Give fresh readers the revised sanitized brief and repeat blind design and concept work separately. Keep evidence with the coordinator.
 done: |-
   - **Deliverable** A baseline by case with supporting evidence, discrepancies and any gaps in reproduction.

@@ -1,7 +1,11 @@
 title: Review documentation edits
 description: Find safe cuts and verify that revised documents preserve meaning.
 when: Project documents need review or a rewrite needs verification.
-skills: [representation/requirements, representation/examples, structure/simplicity, representation/documentation]
+skills:
+  - representation/documentation
+  - representation/requirements
+  - representation/examples
+  - representation/bearing
 instructions: |-
   1. Inventory all documents and revisions, including fresh ones, unless the request narrows scope.
      Read one document at a time with its template rules and examples.

@@ -4,30 +4,34 @@ when: "A program reads configuration, opens resources or selects a driver or wra
 skills:
   - structure/ports
   - process/configuration
-  - process/selection
-  - behavior/reliability
-  - structure/ownership
-  - process/review
-  - structure/packages
-  - structure/architecture
+  - storage/engine
   - structure/transactions
+  - behavior/observability
+  - process/selection
+  - behavior/availability
 instructions: |-
   Trace each external read or write to its caller. Include flags, environment, clocks, files,
   network, storage and wrappers. Compare existing libraries against the required operations,
   driver support and failure cases. Keep working implementations that meet the contract.
-  Check whether a model's storage functions are enough. Reject a repository that only
-  forwards calls. For grouped writes identify the transaction owner, nested behavior,
-  concurrent updates and the result if the second write fails.
-  Select configuration and drivers at startup. Specify precedence, validation, wrapper order,
-  resource lifetime, access restrictions and the test strategy. Trace a driver substitution
-  and the removal of one wrapper. Keep product rules with their owner.
+  For storage, compare local and shared writers, required queries and effects that
+  must commit together. Use a model's storage operations when they suffice. Show
+  how a nested write reuses the active transaction and who rolls back on failure.
+  If a write enqueues work, consult the `workers` guidance before choosing a broker.
+  For a stalled dependency, use the caller's deadline to decide when to stop waiting.
+  Record which actions block, which can degrade and which still run independently.
+
+  Plan startup in order. Load `.env`, parse environment and flags, validate settings
+  and initialize drivers. For a connection pool plan a startup query, trace ID and
+  slow-query warning. Name wrapper order, access restrictions and cleanup on failure.
+  Trace a driver substitution and the removal of one wrapper. Keep product rules
+  with their owner.
 done: |-
   - **Deliverable** One row per external capability with owner, callers, contract and substitution check. Include startup choices and failures where applicable.
   - **Check** Each external dependency has one owner. Bad configuration stops before opening resources. Replacing a driver preserves domain calls and results.
 example: |-
   - **Input** `src/config.rs` selects a chart store. Both the environment and an explicit flag supply the port.
   - **Action** Set the environment to 9000 and the flag to 0. Trace a missing chart on disk and in a bucket. Repeat with an invalid port.
-  - **Result** Startup keeps the explicit zero. Both stores return `Missing` for the absent chart. An invalid port stops startup before either store opens.
+  - **Result** Startup keeps the explicit zero. For the absent chart, both adapters return a project error of kind `NotFound`. An invalid port stops startup before either store opens.
 outputs:
   resources:
     type: data

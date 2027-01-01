@@ -1,60 +1,31 @@
+title: Define a vocabulary that distinguishes real cases
+description: Choose a reusable ontology, specify entity properties and relationship roles, and verify the display against a documented exception.
+tags: [knowledge-graph, domain]
 body: |
-  # Choose one vocabulary for a graph
+  # What must the graph distinguish?
 
-  Each named graph answers one question with a connected set of typed entities.
-  It uses one ontology. Many graphs can share that vocabulary. Inspect the catalog
-  and read a candidate's definition, matching graphs and revision before choosing.
+  Each graph uses one ontology. Many graphs may share it. Read the available
+  definitions, revisions and dependent graphs before inventing a type. Put the
+  question in `description`. In `construction` explain where to start, what to
+  reuse and how to tell similar cases apart.
 
-  **What survives deleting a workflow run?**
+  **Example.** What survives deleting a workflow run? The database ontology
+  models `Table` with a purpose and ordered columns. Include a primary key when
+  present. Compare the schema and the actual queries.
 
-  The built-in `database` vocabulary distinguishes two uses of `run_id`.
-  Start a sketch of the `runs` graph at `workflow_run` in `schema.sql`.
-  Each `Table` needs a text `purpose` and a `columns` list of strings in
-  definition order. Include the optional `primary_key` list in key order.
-  For `workflow_run` the properties are
-  `{"purpose":"Store one workflow run and its status","columns":["id","workflow","request","definition","baseline","status","started_at","ended_at"],"primary_key":["id"]}`.
+  - `workflow_stage → reference → workflow_run` is a declared foreign key. Its
+    roles pair `run_id` with `id` and record `on_delete = CASCADE`.
+  - `log → match → workflow_run` describes an application join. The log survives.
+    A matching column name alone proves neither relationship.
+  - Link a stored model with `represent` and a creating statement with `insert into`.
+    Verify the mapped columns against the declaration and SQL.
 
-  - `Table → reference → Table` follows a foreign key from child to parent.
-    In `schema.sql` line 18, `workflow_stage.run_id` references `workflow_run.id`.
-    Give `workflow_stage → reference → workflow_run` the `triple.roles` values
-    `{"columns":["run_id"],"target":["id"],"on_delete":"CASCADE","on_update":"NO ACTION"}`.
-    Deleting the run deletes its stages. The omitted update action defaults to NO ACTION.
-  - `Table → match → Table` records a logical join. Line 73 declares `log.run_id`
-    without a foreign key. See the join in `domain/indexing/crates/store/tests/ownership.rs`.
-    Give `log → match → workflow_run` only `{"columns":["run_id"],"target":["id"]}`.
-    Deleting the run leaves the log row. For both links, check the names against
-    each table and pair columns in order. A shared name alone proves neither link.
-  - `Model → represent → Table` connects `Run → represent → workflow_run`.
-    For the run identity and status, use `{"columns":["id","status"]}`.
-    Check the mapping in `domain/workflows/crates/workflow/src/database/history.rs`.
-    Link the model to `{"path":"domain/workflows/crates/workflow/src/run.rs","declaration":"Run"}`
-    and the table to `{"path":"schema.sql","line":5,"end_line":14}`.
-  - `Statement → insert into → Table` connects `begin → insert into → workflow_run`.
-    The statement's `purpose` is to start an active run. Use the inserted columns
-    `{"columns":["id","workflow","request","definition","baseline","status","started_at"]}`.
-    Link the statement to `{"path":"domain/workflows/crates/workflow/src/database/lifecycle.rs","declaration":"begin"}`.
-    Verify the SQL inside the function. Keep code links separate from the
-    Markdown quote supporting each claim.
+  Use nouns for types and directed verbs for relations. Define property and role
+  types, required values and choices. Supply link values in `triple.roles`.
+  Specify cards, rows, groups and links in the ontology’s display rules where
+  supported. Keep table relationships separate from the order of workflow steps.
 
-  **Apply the same checks in any domain**
-
-  1. Reuse a fitting definition. For a new vocabulary, state the question in
-     `description`. In `construction`, explain where to start, which named entity
-     to reuse and how to distinguish similar cases.
-  2. Connect types with directed verbs in the infinitive. Describe an
-     entity in `entity.properties`. Define the fields of a link in `relation.roles`
-     using the same rules as entity properties. Specify text, integer, boolean
-     or list of strings, required fields and allowed text choices. Supply the
-     actual values by name in `triple.roles`. Keep decision thresholds in rules.
-  3. Check WordNet senses and parent paths. A table of rows and columns fits
-     the array sense. Leave the sense unset if the full term has no match.
-     Test a documented case, a near miss and another valid case. Remove
-     redundant types and verbs. Recheck every affected graph after a change.
-  4. Save an authorized project vocabulary independently in
-     `.stopslop/ontologies/<name>.yaml` with `ontology`, `definition` and its own
-     `revision` (`new` on creation). Read it back. Extend a graph with the right
-     purpose or create one with the agreed name, purpose and ontology.
-
-  A flow has no ontology. Each step references only an existing node, for example
-  `{"node":{"graph":"runs","entity":"workflow_run"}}`. Steps can visit graphs
-  with different ontologies. Find affected flows through the nodes they visit.
+  Check the full term and its WordNet parents before choosing a sense. Try a
+  documented case, a near miss and a new valid case. Remove unnecessary distinctions.
+  Save an authorized definition at its own revision, read it back and recheck all
+  affected graphs and any flows that visit changed nodes.

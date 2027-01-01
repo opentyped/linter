@@ -2,43 +2,28 @@ title: Implement the approved change
 description: Implement one authorized change and compare it with the baseline.
 when: A planned increment requires a source or configuration change.
 skills:
-  - representation/examples
-  - structure/simplicity
+  - structure/extension
   - behavior/lifecycle
-  - structure/auditability
-  - purpose/value
-  - structure/services
   - structure/responsibility
-  - process/conventions
-  - process/compliance
-  - process/migrations
-  - structure/removal
-  - structure/isolation
-  - structure/api
-  - structure/middleware
-  - process/compiler
-  - structure/patterns
-  - representation/code
-  - representation/naming
   - behavior/errors
-  - process/refactoring
-  - structure/modules
-  - structure/models
-  - process/configuration
-  - process/selection
-  - structure/ports
-  - structure/transactions
-  - structure/flow
+  - representation/examples
   - process/testing
 instructions: |-
-  Check each new branch, option and dependency against a named current use case or failure. Reuse established guarantees. Keep setup and repair in their designated operations.
-
-  1. Before editing, verify a recorded independent structure decision and permission to implement this increment. Stop if either is missing. Check owners, paths, allowed imports and the evidence that a sibling can be added and removed.
-  2. For each affected type, check its responsibility against a concrete call. Record missing boundaries in the decision and assign outside operations to their owners. Resolve conflicting sibling conventions before adding a variant.
-  3. Check the alternatives already compared. For uncovered operations, check existing libraries before writing custom code. Preserve unrelated behavior and policy. For a split, build the simplest parts first with executable public examples. Compose them and map each original exit to the new flow.
-  4. Add or update a runnable public example for each affected std or external package. Run it and check the result.
-  5. Remove temporary diagnostics. Retain only deep public scenarios and unit tests explicitly approved by the user. Preserve existing tests.
-  6. Replay real inputs against the baseline. Build affected targets and rerun relevant tests, including cases from `change/tests`. Record unexpected differences. Stop on a changed requirement and restart from the revised brief before making further changes. Capture a reproducer for each new defect and keep fixes separate.
+  1. Check permission for this increment and the independent design decision. Stop if either
+     is missing. Check owners, paths, imports and the sibling addition and removal.
+  2. Search for the behavior you are changing and its likely failure. Use the relevant
+     tags, for example `database` for a failed second write, `workers` for a lost reply,
+     `ui` for page state or `api` for a changed response field. Read the matching skills.
+  3. Trace each affected type through a concrete call. Reuse existing guarantees and
+     libraries. Add a branch, setting or dependency only for a named requirement.
+     Resolve conflicting conventions before adding a variant. Keep policy unchanged.
+  4. For a split, build the simplest parts first. Map each old exit to the new calls.
+     Run a public example for each affected Standard or External package.
+  5. Build affected targets and replay real inputs against the baseline. Run relevant
+     tests, including those from `change/tests`. Remove your one-off probes. Keep checks
+     for distinct user outcomes or complex branches and preserve existing tests.
+  6. Explain each difference. Record a reproducer for each new defect and keep its fix
+     separate. If the requirement changes, stop and restart from the revised brief.
 done: |-
   - **Deliverable** Link the decision to file rows, operations, examples and replay results. Scope each new defect separately.
   - **Check** Permission and the independent decision preceded edits. Each extracted part's example passes, the composition covers every original exit and baseline differences are accounted for.

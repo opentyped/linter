@@ -2,24 +2,20 @@ title: Review the existing architecture
 description: Test each owner and dependency against a requirement.
 when: Existing code needs an architecture review during setup or development.
 skills:
-  - structure/auditability
-  - structure/services
   - structure/architecture
-  - structure/modules
-  - structure/packages
-  - structure/ports
-  - structure/removal
-  - process/configuration
-  - process/review
-  - process/compliance
   - structure/flow
   - structure/domains
+  - structure/services
+  - process/configuration
+  - structure/extension
 instructions: |-
   1. Require both designs, domain decisions and the reviewed outline before inspecting source.
      Compare actual paths, calls and imports against the candidate. A discrepancy needs proof.
   2. Treat inherited structure as unproven. For each owner and dependency, cite a required outcome
      and caller. Trace startup, transport, use cases, models, collections and storage. Check that
-     startup parses flags and environment values once and passes typed settings inward.
+     startup loads `.env`, parses flags and environment values once and passes typed
+     settings inward. Follow the same decision through two entry points where possible.
+     If a worker bypasses a rule enforced by a handler, identify the shared owner.
   3. Check language boundaries and import directions across layers, packages, modules and types.
      Trace cycles, upward imports, private access, misplaced external calls, dependencies callers
      could supply and reusable work buried in a domain.

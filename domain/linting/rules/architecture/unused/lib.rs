@@ -14,62 +14,70 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Area, Context, Finding, Path, Reference, Repository, Verdict, code::Shape};
+use sdk::{Context, Finding, Path, Reference, Repository, Verdict, code::Shape};
+
+#[derive(Default)]
+struct PackageUsage<'a> {
+    targets: BTreeSet<String>,
+    sources: Vec<&'a Path>,
+}
 
 fn check(ctx: &Context) -> Verdict {
     let Context { area, repository, .. } = ctx;
-    let mut used: BTreeMap<Path, BTreeSet<String>> = BTreeMap::new();
+    let mut by_manifest: BTreeMap<Path, PackageUsage<'_>> = BTreeMap::new();
     for path in &area.sources {
         let Some(package) = repository.file(path).package else { continue };
-        let names = repository.code(path).references().into_iter();
-        let names = names.flat_map(|named| what(repository, &named));
-        used.entry(package.manifest).or_default().extend(names);
+        let usage = by_manifest.entry(package.manifest).or_default();
+        usage.sources.push(path);
+        for reference in repository.code(path).references() {
+            usage.targets.extend(target_package_keys(repository, &reference));
+        }
     }
+    let empty = PackageUsage::default();
     let mut found = Vec::new();
     for path in &area.files {
-        let own = repository.file(path).package;
-        let own = own.filter(|own| own.says_import_names && own.manifest == *path);
-        if own.is_none() {
+        let Some(package) = repository.file(path).package else { continue };
+        if !package.says_import_names || package.manifest != *path {
             continue;
         }
-        let none = BTreeSet::new();
-        let used = used.get(path).unwrap_or(&none);
-        let unused = repository
+        let usage = by_manifest.get(path).unwrap_or(&empty);
+        let candidates: Vec<_> = repository
             .code(path)
             .references()
             .into_iter()
-            .filter(|stated| what(repository, stated).iter().any(|what| !used.contains(what)));
-        let unused: Vec<Reference> = unused.collect();
-        if unused.is_empty() {
+            .filter(|dependency| {
+                target_package_keys(repository, dependency)
+                    .iter()
+                    .any(|key| !usage.targets.contains(key))
+            })
+            .collect();
+        if candidates.is_empty() {
             continue;
         }
-        let texts = written(area, repository, path);
-        // A text names the package, or something in it: `left/preset` is of `left`.
-        let named =
-            |one: &&Reference| texts.iter().any(|said| text::starts(said, one.name.text(), "/"));
-        let left = unused.iter().filter(|one| !named(one));
-        found.extend(left.map(|stated| {
-            let message =
-                format!("needs `{}`, which no code here names, tests aside", stated.name.text());
-            Finding::at(path, stated.line, message)
-                .hint("remove it, need it for tests alone, or by the name code uses")
-        }));
+        let literals = package_literals(repository, &usage.sources);
+        for dependency in candidates {
+            let name = dependency.name.text();
+            let mentioned = literals.iter().any(|text| text::starts(text, name, "/"));
+            if mentioned {
+                continue;
+            }
+            let message = format!("needs `{name}`, which no code here names, tests aside");
+            let finding = Finding::at(path, dependency.line, message);
+            found
+                .push(finding.hint("remove it, need it for tests alone, or by the name code uses"));
+        }
     }
     Ok(found)
 }
 
-/// The texts in the code of the package with this `manifest`, without what is around them.
-fn written(area: &Area, repository: &Repository, manifest: &Path) -> Vec<String> {
-    let of =
-        |path: &&Path| repository.file(path).package.is_some_and(|it| it.manifest == *manifest);
-    let pieces = area.sources.iter().filter(of).flat_map(|path| repository.code(path).pieces());
+fn package_literals(repository: &Repository, sources: &[&Path]) -> Vec<String> {
+    let pieces = sources.iter().flat_map(|path| repository.code(path).pieces());
     let literals = pieces.filter(|piece| piece.shape == Shape::Literal);
     literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
 }
 
-/// The package that is named: one from outside by its name, one of the project by its manifest. Of
-/// what is in several, each may be meant.
-fn what(repository: &Repository, reference: &Reference) -> Vec<String> {
+/// External packages use their name. Each possible local target uses its manifest path.
+fn target_package_keys(repository: &Repository, reference: &Reference) -> Vec<String> {
     if let Some(name) = reference.target.package() {
         return vec![name.to_owned()];
     }

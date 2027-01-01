@@ -1,26 +1,21 @@
+title: Review a change for unnecessary complexity
+description: Trace each edit to a required outcome and compare the smallest alternative that keeps the same behavior.
+tags: [refactoring, review]
 body: |
-  # Could the same change be simpler?
+  # What would break if this edit disappeared?
 
-  Compare the whole diff with the Goal. Include a short review in the task results.
+  Compare the diff with the approved request. Include changed public signatures,
+  configuration, tests and dependencies. For each, name the behavior it protects
+  and what the caller would lose. Preserve unrelated work.
 
-  - List the changed paths and signatures before and after, including additions and
-    removals. For each change, name the need it serves and what breaks if omitted.
-    Account for changes without signatures, including configuration and comments.
-  - Give a fresh reader only the signatures. Record their predicted responsibility,
-    result and effects. Then show the calls. Mark every assumption they had to supply.
-  - Try the shortest clear name in its namespace and in another project. Check actual
-    name collisions. Compare two callers’ inputs, guarantees and failures. Reuse a
-    concept only when the same rules decide both outcomes.
-  - Challenge extra modes, repeated setup, speculative abstractions and unrelated
-    formatting. Keep comments that explain a constraint a reader cannot infer.
-    Remove restated code and volatile inventories. Keep someone else’s work separate.
-  - Record keep, simplify, separate or remove with evidence. Recheck the revised diff
-    and repeat the outside reading for changed contracts.
+  **Example.** A queue needs a payload, due time and retry count. Try an email
+  and an invoice against the same job type. If every job requires recipient
+  consent and a delivery channel, `NotificationJob` describes it better. A future
+  use alone cannot justify a general scheduler.
 
-  **Queue.** If the queue needs only a payload, due time and retry count, try
-  `queue.Job<T>` with email and invoice examples. If every job requires recipient
-  consent and a delivery channel, `NotificationJob` says more. A hypothetical second
-  use alone cannot justify building a generic scheduler.
+  Challenge repeated checks, one-use modes, speculative wrappers and unrelated
+  formatting. Keep comments that explain a decision callers cannot infer. Compare
+  any proposed cache, pool or parallel path with the same inputs and conditions.
 
-  **Cost.** Require measurements before keeping a cache, pool or parallel path.
-  Compare identical outcomes, inputs and cache conditions.
+  Record what to keep, simplify, separate or remove and why. Replay the same user
+  action and have another reader predict the behavior of any changed contract.

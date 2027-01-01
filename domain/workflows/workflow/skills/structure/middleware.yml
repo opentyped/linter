@@ -1,25 +1,22 @@
+title: Separate session checks from endpoint permissions
+description: Verify credentials once in middleware. Let each endpoint declare its session and authorization requirements.
+tags: [transport, api]
 body: |
-  # HTTP middleware · parse supplied values, let endpoints require them
+  # What may the handler trust?
 
-  ## Where each check belongs
+  Use the framework’s decoder once. Keep header parsing separate from identity
+  lookup. Middleware verifies credentials and current session validity before it
+  attaches an identity to the request. The endpoint declares whether the session
+  is optional and which permission it needs. Keep resource decisions in the use case.
 
-  - Use the framework’s built-in HTTP decoders and encoders first. Keep custom adapters
-    in the app until independent callers or several related operations justify a package
-    such as `packages/httpio/`. A bearer extractor needs no knowledge of users.
-  - `packages/crypto/` can wrap a JWT library for signing and verification. Keep HTTP
-    headers, status codes and session lookups out of it.
-  - `api/middleware/` owns application policy. Split session lookup, renewal, request
-    tracing and error logging into separate modules. Wire their order in the API router.
-  - `api/extract` reads typed values from the request. A handler asks for `Session`,
-    `Option<Session>` or neither. The endpoint declares its required scope.
+  **Example.** A public catalog permits an absent session. Editing a listing
+  requires a valid session and edit access.
 
-  ## Follow one bearer token
+  - With no credentials, permit the public read and reject the edit with 401.
+  - With invalid supplied credentials, reject the request with 401 even on the
+    optional route.
+  - With a valid session but no edit scope, refuse the edit with 403.
 
-  1. Parse the header once. If absent, continue without a session. If supplied but
-     malformed, reject it even on routes with optional authentication.
-  2. Verify the token and check session validity before attaching a trusted session
-     to the request. Never treat decoded claims alone as proof of identity.
-  3. Missing session on a protected route or invalid credentials → 401.
-     Valid session without the required scope → 403. Check access before body validation.
-  4. Renew only an eligible, verified session. Wrap the chain with tracing and error
-     handling so early rejections are recorded without logging credentials.
+  Use the shared error mapper and check access before returning input details.
+  Verify that denied requests leave the listing unchanged. Trace the outcome
+  without logging credentials. Only renew an eligible verified session.

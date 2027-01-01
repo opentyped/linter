@@ -1,0 +1,23 @@
+title: Keep shell scripts short and predictable
+description: Use shell to run a few commands in order. Move argument parsing, data processing and complex decisions into the project’s language.
+tags: [general, deployment]
+body: |
+  # Can a reader predict every command?
+
+  Use shell for a short sequence of existing tools. Make inputs and destinations
+  explicit. Quote paths and make sure failure stops dependent commands.
+
+  **Example.** A build script can run these two commands.
+
+  ```sh
+  docker build -t "service:$version" . &&
+    docker save -o "$archive" "service:$version"
+  ```
+
+  If the script grows subcommands, parses JSON or manages a retry loop for several
+  hosts, use the project’s argument parser, data types and error handling instead.
+  Keep the shell entry point only when it still helps the caller.
+
+  **Check.** Try an archive path with spaces and a failed build in a disposable
+  directory. The path must stay intact. A failed build must never export an older
+  image under the new release name.

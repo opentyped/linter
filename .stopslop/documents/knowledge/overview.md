@@ -15,21 +15,19 @@ dependencies:
   - domain/knowledge/crates/knowledge/src/view.rs
   - domain/knowledge/crates/ontology/src/graph.rs
   directories:
-  - apps/stopslop/ui/src/pages/design/architecture
   - apps/stopslop/ui/src/pages/design/containers
   - apps/stopslop/ui/src/pages/design/schema
 reviewed:
-  apps/stopslop/ui/src/_components/design/relationships.ts: a40b1774093670dc
+  apps/stopslop/ui/src/_components/design/relationships.ts: 43b0594f8c12767c
   apps/stopslop/ui/src/_components/design/tabs.tsx: 8795f55d4365064f
-  apps/stopslop/ui/src/pages/design/architecture: d9082d613b94a565
   apps/stopslop/ui/src/pages/design/arrow.tsx: cc4154b23cf260e3
-  apps/stopslop/ui/src/pages/design/containers: 3596c254d96ac171
-  apps/stopslop/ui/src/pages/design/details.tsx: 7d81a385412003b5
+  apps/stopslop/ui/src/pages/design/containers: a10ea06aaa7e06c0
+  apps/stopslop/ui/src/pages/design/details.tsx: a9787b1a77aad966
   apps/stopslop/ui/src/pages/design/entities.tsx: 2c12ff9c583d3b1b
-  apps/stopslop/ui/src/pages/design/layout.ts: 46afae7cf7bb0bff
-  apps/stopslop/ui/src/pages/design/network.tsx: 00a65c578c94d4c9
-  apps/stopslop/ui/src/pages/design/page.tsx: c154466254e8c791
-  apps/stopslop/ui/src/pages/design/schema: 1b0a20a02e8f6a94
+  apps/stopslop/ui/src/pages/design/layout.ts: 378c2bd5f0deb12f
+  apps/stopslop/ui/src/pages/design/network.tsx: ebd02b9dbf8b8cd7
+  apps/stopslop/ui/src/pages/design/page.tsx: b4bd3777e072c5ca
+  apps/stopslop/ui/src/pages/design/schema: cd35c94a1f6730c3
   apps/stopslop/ui/src/pages/design/scope.tsx: 513c7358136787fb
   domain/knowledge/crates/knowledge/src/view.rs: f11c59c205a42715
   domain/knowledge/crates/ontology/src/graph.rs: e7ffeec121b2cc8b
@@ -42,7 +40,7 @@ Choose the graph that answers your question. Select a relationship for its evide
 
 ## How
 
-In [Code](#/graph?graph=Code), choose a group for its work or a package for its callers. Solid arrows point to runtime dependencies. Dashed arrows point to data the group uses. Select an arrow for evidence. Select an operation to trace callers and effects. Use the arrows beside a count for more connections.
+[Code](#/graph?graph=Code) opens on the full graph. Point to an operation to highlight its connections. Select it to see its callers and effects. Choose **Packages** for dependencies grouped by domain. **Full graph** brings all entities back.
 
 In [Database](#/graph?graph=Database), select a table for its keys, constraints, models and SQL. Solid lines mark foreign keys. Dashed lines mark joins. Select a line for its columns.
 

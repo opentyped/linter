@@ -1,13 +1,27 @@
+title: Find relevant project guidance before each task
+description: Search by behavior and tag, read the matching skills in full and repeat when the work changes.
 preload: true
+tags: [general]
 body: |
-  # Find the project's guidance first
+  # Which conventions apply to this task?
 
-  Before planning or changing anything, search skills by the intended behavior.
-  Read the relevant matches. For an endpoint, try “REST resource”, “service
-  boundary” and “request validation”. A filename alone can miss all three.
+  Start every task by reading the assigned skills. For a blind or report-only
+  assignment, use only the supplied brief and lessons. Keep project resources closed.
 
-  State which constraint affects the work. Search again when the task crosses
-  a boundary. If nothing fits, say so and use the Goal and requirements.
+  With project access, search the skill catalog before planning or editing.
+  Describe the outcome and a failure that would change the design. Narrow the
+  results by domain. Read each relevant match in full. Say which decision
+  it changes. Repeat for each new task or responsibility.
 
-  When a correction recurs, propose a skill or a check with a passing example
-  and a counterexample. Wait for the owner's approval before changing guidance.
+  **Example.** For a worker saving an order, search for “save order and schedule
+  fulfillment together”. Browse the `database` tag and try `workers` with “lost reply”.
+  Read the transaction, queue and retry guidance before choosing a storage design.
+
+  Search uses local embeddings and text when the model is installed. If ranking is
+  text only, say so and try concrete words and tags. If nothing fits, use the Goal
+  and confirmed requirements.
+
+  Before writing guidance, compare related examples. Combine duplicate decisions
+  and keep a distinct example for each meaningful exception. Choose tags from the
+  fixed domains in `catalog_search`. For example, use `database` for row locking
+  and keep `SELECT FOR UPDATE` in the example. Each domain needs at least two skills.
