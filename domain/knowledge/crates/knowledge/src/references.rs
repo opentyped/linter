@@ -133,18 +133,50 @@ pub fn inspect(root: &Path, anchors: &[Anchor]) -> Result<Vec<Status>> {
     Ok(result)
 }
 
-type Group<'a> = Vec<(&'a Anchor, &'a mut Status)>;
-
-fn by_path<'a>(anchors: &'a [Anchor], result: &'a mut [Status]) -> BTreeMap<&'a str, Group<'a>> {
-    let mut groups = BTreeMap::<_, Vec<_>>::new();
-    for (anchor, slot) in anchors.iter().zip(result) {
-        groups.entry(anchor.location.path.as_str()).or_default().push((anchor, slot));
-    }
-    groups
+#[derive(Default)]
+struct AnchorChecks<'a> {
+    pairs: Vec<(&'a Anchor, &'a mut Status)>,
+    needs_parser: bool,
+    needs_lines: bool,
 }
 
-fn needs_parser(group: &Group<'_>) -> bool {
-    group.iter().any(|(anchor, _)| anchor.location.declaration.is_some())
+impl<'a> AnchorChecks<'a> {
+    fn push(&mut self, anchor: &'a Anchor, slot: &'a mut Status) {
+        self.needs_parser |= anchor.location.declaration.is_some();
+        self.needs_lines |= anchor.location.end_line.is_some();
+        self.pairs.push((anchor, slot));
+    }
+
+    fn check_file(
+        self,
+        contents: Result<Vec<u8>>,
+        parse: impl FnOnce(&[u8]) -> Result<Vec<Symbol>>,
+    ) {
+        let bytes = contents.map_err(Error::from);
+        let readable = bytes.as_deref().ok();
+        // Parser failures affect declaration anchors alone. The file is still readable.
+        let symbols = readable.filter(|_| self.needs_parser).and_then(|text| parse(text).ok());
+        let lines =
+            readable.filter(|_| self.needs_lines).and_then(|text| range::Lines::read(text).ok());
+        let digest = bytes.as_ref().map(|source| Revision::of(source).to_string());
+        for (anchor, slot) in self.pairs {
+            *slot = match (&lines, anchor.location.end_line) {
+                (Some(source), Some(_)) => source.inspect(anchor),
+                _ => anchor.status(digest.as_deref().map_err(|e| *e), symbols.as_deref()),
+            };
+        }
+    }
+}
+
+fn by_path<'a>(
+    anchors: &'a [Anchor],
+    result: &'a mut [Status],
+) -> BTreeMap<&'a str, AnchorChecks<'a>> {
+    let mut groups = BTreeMap::<_, AnchorChecks<'_>>::new();
+    for (anchor, slot) in anchors.iter().zip(result) {
+        groups.entry(anchor.location.path.as_str()).or_default().push(anchor, slot);
+    }
+    groups
 }
 
 // Each parser loads its own grammars. Only large sets of declarations
@@ -159,18 +191,18 @@ fn parser_pool(files: usize) -> Option<rayon::ThreadPool> {
     rayon::ThreadPoolBuilder::new().num_threads(workers).build().ok()
 }
 
-fn inspect_files(root: &Path, repository: Repository, groups: BTreeMap<&str, Group<'_>>) {
+fn inspect_files(root: &Path, repository: Repository, groups: BTreeMap<&str, AnchorChecks<'_>>) {
     use std::sync::{Mutex, PoisonError};
 
-    let pool = parser_pool(groups.values().filter(|group| needs_parser(group)).count());
+    let pool = parser_pool(groups.values().filter(|checks| checks.needs_parser).count());
     let repository = Mutex::new(repository);
-    let inspect = |files: Vec<(&str, Group<'_>)>| {
+    let inspect = |files: Vec<(&str, AnchorChecks<'_>)>| {
         let mut parse = syntax::declarations();
-        for (path, group) in files {
+        for (path, checks) in files {
             // Release the shared Git handle before parsing the file.
             let contents =
                 read(root, &repository.lock().unwrap_or_else(PoisonError::into_inner), path);
-            observe(group, contents, |bytes| parse(path, bytes));
+            checks.check_file(contents, |bytes| parse(path, bytes));
         }
     };
     let files: Vec<_> = groups.into_iter().collect();
@@ -179,27 +211,6 @@ fn inspect_files(root: &Path, repository: Repository, groups: BTreeMap<&str, Gro
         pool.install(|| files.into_par_iter().chunks(size).for_each(inspect));
     } else {
         inspect(files);
-    }
-}
-
-fn observe(
-    group: Group<'_>,
-    contents: Result<Vec<u8>>,
-    parse: impl FnOnce(&[u8]) -> Result<Vec<Symbol>>,
-) {
-    let bytes = contents.map_err(Error::from);
-    let needed = needs_parser(&group);
-    // Parser failures affect declaration anchors alone. The file is still readable.
-    let symbols = bytes.as_deref().ok().filter(|_| needed).and_then(|text| parse(text).ok());
-    let ranges = group.iter().any(|(a, _)| a.location.end_line.is_some());
-    let lines =
-        bytes.as_deref().ok().filter(|_| ranges).and_then(|text| range::Lines::read(text).ok());
-    let digest = bytes.as_ref().map(|source| Revision::of(source).to_string());
-    for (anchor, slot) in group {
-        *slot = match (&lines, anchor.location.end_line) {
-            (Some(source), Some(_)) => source.inspect(anchor),
-            _ => anchor.status(digest.as_deref().map_err(|e| *e), symbols.as_deref()),
-        };
     }
 }
 

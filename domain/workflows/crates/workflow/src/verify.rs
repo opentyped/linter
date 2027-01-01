@@ -2,6 +2,7 @@
 mod approval;
 mod checks;
 mod citations;
+mod graph;
 mod packages;
 mod resources;
 
@@ -11,7 +12,9 @@ pub(crate) use resources::apply;
 use crate::{
     Artifact, Assignment, Check, Group, Kind, Output, Project, Run, StageState, Task,
     brief::Inputs,
+    catalog::execution,
     cleanup::CheckoutLease,
+    embedded::{Role, SetupKind},
     run::{Evidence, Frozen},
 };
 use anyhow::{Context as _, Result, ensure};
@@ -20,6 +23,7 @@ use serde_json::{Value, json};
 use snapshots::Repository;
 use spec::{Lock, Spec, Stored as _};
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
@@ -52,7 +56,7 @@ impl<'a> Attempt<'a> {
 
     // Writers can build and test in parallel. Only publication takes the project lock.
     pub(crate) fn exclusive(&self) -> Result<Option<CheckoutLease>> {
-        if !self.item.writable(self.stage, self.frozen)? {
+        if !self.item.needs_private_checkout(self.stage, self.frozen)? {
             return Ok(None);
         }
         let dir = self.dir()?;
@@ -73,7 +77,7 @@ impl<'a> Attempt<'a> {
     }
 
     pub(crate) fn propose(&self) -> Result<Evidence> {
-        let proposal = if self.item.writable(self.stage, self.frozen)? {
+        let proposal = if self.item.needs_private_checkout(self.stage, self.frozen)? {
             let label = format!("task/{}/{}", self.item.id, store::resources::random_id()?);
             Some(self.git.worktree(self.dir()?).propose(&self.run.header.id.to_string(), &label)?)
         } else {
@@ -119,12 +123,9 @@ impl<'a> Attempt<'a> {
                         resources::documents(self.dir()?, self.frozen, &self.git, baseline, value)?;
                     declared.extend(reviewed);
                 }
-                let edits_design = output.verify.contains(&Check::Knowledge);
-                if edits_design || output.verify.contains(&Check::KnowledgeReview) {
-                    let mut proof = value.clone();
-                    graph_input(self, name, &mut proof)?;
-                    let paths = resources::graph(self.dir()?, &proof)?;
-                    if edits_design {
+                if let Some(check) = output.graph_check() {
+                    let paths = graph_paths(self, name, value)?;
+                    if check == Check::Knowledge {
                         declared.extend(paths);
                     }
                 }
@@ -146,13 +147,13 @@ impl<'a> Attempt<'a> {
     }
 
     pub(crate) fn policy_unchanged(&self, evidence: &Evidence) -> Result<bool> {
-        use crate::builtin::{POLICY_OUTPUT, PROPOSAL};
+        let proposal_task = execution()?.task(Role::ProposePolicy)?;
         let snapshot = &evidence.snapshot;
         // A direct proposal advances the stage before its outputs are persisted.
-        let proposal = if self.item.pending()?.task == PROPOSAL {
-            evidence.artifacts.iter().find(|output| output.name == POLICY_OUTPUT)
+        let proposal = if self.item.pending()?.task == proposal_task {
+            evidence.artifacts.iter().find(|output| output.name == approval::POLICY_OUTPUT)
         } else {
-            resources::latest(self.run, PROPOSAL, POLICY_OUTPUT)
+            self.run.latest_output(proposal_task, approval::POLICY_OUTPUT)
         }
         .context(Error::failed_precondition(
             "a policy decision needs the proposed specification",
@@ -161,22 +162,22 @@ impl<'a> Attempt<'a> {
         approval::Policy::unchanged(&self.git, snapshot, &data)
     }
 
+    /// Return the approved project paths for this submission. Other tasks authorize no paths.
+    /// A failed check leaves publication and retry history to the caller.
     pub(crate) fn verify_task(
         &self,
-        task: &Task,
+        id: &str,
         outputs: &BTreeMap<String, Value>,
     ) -> Result<BTreeSet<String>> {
-        use crate::builtin::{
-            ANNOTATIONS, APPLY, EXTRACTION, GENERALITY, GOAL, INVENTORY, PACKAGES,
-        };
-        match task.id.as_str() {
-            GOAL | APPLY => return approval::check(&self.review()?, task, outputs),
-            INVENTORY | GENERALITY | ANNOTATIONS | EXTRACTION
-                if self.run.header.name == PACKAGES =>
-            {
-                packages::check(&self.review()?, task, outputs)?;
-            }
-            _ => {}
+        let rules = execution()?;
+        if rules.has(Role::SaveGoal, id) {
+            return self.review()?.goal(outputs);
+        }
+        if rules.has(Role::ApplyPolicy, id) {
+            return self.review()?.policy();
+        }
+        if rules.policy(&self.run.header.name).package_evidence {
+            packages::check(id, outputs, || self.review())?;
         }
         Ok(BTreeSet::new())
     }
@@ -219,11 +220,11 @@ impl<'a> Attempt<'a> {
             let report = match check {
                 Check::Architecture => checks::architecture(self.dir()?)?,
                 Check::Tests | Check::Build => {
-                    checks::program(&self.project.root, snapshot, check)?
+                    checks::Program::load(check)?.run(&self.project.root, snapshot)?
                 }
                 Check::Review if self.stage.direct() => continue,
                 Check::Review => json!({"check":"review","required":crate::stage::COORDINATOR}),
-                Check::Source | Check::Coverage => continue,
+                _ if check.path_field().is_some() => continue,
                 _ => json!({"check":check}),
             };
             passed.push(report);
@@ -232,34 +233,35 @@ impl<'a> Attempt<'a> {
     }
 }
 
-// Each handoff carries forward the evidence the next stage must preserve.
-fn graph_input(attempt: &Attempt<'_>, output: &str, proof: &mut Value) -> Result<()> {
-    if attempt.run.header.name != "knowledge" {
-        return Ok(());
+fn graph_paths(attempt: &Attempt<'_>, output: &str, value: &Value) -> Result<BTreeSet<String>> {
+    let dir = attempt.dir()?;
+    let mut proof = Cow::Borrowed(value);
+    let workflow = &attempt.run.header.name;
+    if let Some(report) = graph::Report::find(workflow, &attempt.stage.name, output)? {
+        graph::model(&attempt.project.root, attempt.run, dir, value)?;
+        if let Some(source) = report.input {
+            inherit(attempt, source, &mut proof)?;
+        }
     }
-    let previous = match (attempt.stage.name.as_str(), output) {
-        ("claims", "graph") => None,
-        ("flows", "behavior") => Some(("claims.graph.change/claims.graph", "overview")),
-        ("review", "review") => Some(("flows.behavior.change/flows.behavior", "outcomes")),
-        _ => return Ok(()),
-    };
-    resources::model(&attempt.project.root, attempt.run, attempt.dir()?, proof)?;
-    if let Some(from) = previous {
-        inherit(attempt, from, proof)?;
-    }
-    Ok(())
+    graph::verify(dir, &proof)
 }
 
-fn inherit(attempt: &Attempt<'_>, (key, field): (&str, &str), proof: &mut Value) -> Result<()> {
-    let inputs = Inputs::collect(attempt.run, attempt.frozen, attempt.stage, attempt.item)?;
-    let Some(input) = inputs.artifacts.get(key) else {
+fn inherit(
+    attempt: &Attempt<'_>,
+    (key, field): (String, &str),
+    proof: &mut Cow<'_, Value>,
+) -> Result<()> {
+    // A read-only review can separate two edits. Resolve only the declared proof
+    // under the same publication and visibility rules as an explicit lookup.
+    let inputs = Inputs::available(attempt.run, attempt.frozen, attempt.stage, attempt.item)?;
+    let Some(input) = inputs.artifacts.get(&key) else {
         // A project override may omit this handoff.
         return Ok(());
     };
     let mut report = input.read_json(&attempt.project.root)?;
-    resources::graph_baseline(&attempt.git, &attempt.stage.baseline, proof, &report)?;
+    graph::verify_baseline(&attempt.git, &attempt.stage.baseline, proof, &report)?;
     if let Some(evidence) = report.get_mut(field) {
-        proof[field] = evidence.take();
+        proof.to_mut()[field] = evidence.take();
     }
     Ok(())
 }
@@ -281,7 +283,7 @@ impl<'a> Delivery<'a> {
         let result = attempt.propose()?;
         let changed = attempt.git.changes(attempt.prior(), &result.snapshot)?.changed()?;
         Ok(Self {
-            group: attempt.frozen.group(attempt.stage, attempt.item)?,
+            group: attempt.item.definition(attempt.stage, attempt.frozen)?,
             attempt,
             values,
             result,
@@ -312,7 +314,7 @@ impl<'a> Delivery<'a> {
     fn schedule(&mut self, name: &str, checks: &[Check]) -> Result<()> {
         let a = self.attempt;
         for &check in checks {
-            if matches!(check, Check::Source | Check::Coverage) {
+            if check.path_field().is_some() {
                 let files = a.git.files(&a.stage.baseline)?;
                 let input = &self.values[name];
                 self.passed.push(checks::coverage(files, self.group, check, input)?);
@@ -325,15 +327,15 @@ impl<'a> Delivery<'a> {
 
     fn authorize(&mut self, task: &Task) -> Result<()> {
         let patch = self.result.artifacts.iter().any(|a| a.kind == "patch");
-        let owner = self.attempt.verify_task(task, self.values)?;
-        let policy = task.id == crate::builtin::APPLY;
+        let owner = self.attempt.verify_task(&task.id, self.values)?;
+        let policy = execution()?.has(Role::ApplyPolicy, &task.id);
         ensure!(
             !policy || patch != self.changed.is_empty(),
             Error::failed_precondition("submit changes to the policy and lock as a patch")
         );
         for path in &self.changed {
-            let protected =
-                matches!(path.as_str(), Spec::FILE | Lock::FILE | crate::builtin::GOAL_FILE);
+            let protected = matches!(path.as_str(), Spec::FILE | Lock::FILE)
+                || path == &store::docs::path("goal");
             ensure!(
                 !(policy || protected) || owner.contains(path),
                 Error::failed_precondition(format!("no owner approval for {path} in {}", task.id))
@@ -346,10 +348,10 @@ impl<'a> Delivery<'a> {
 
     fn verify_paths(&self, patch: bool) -> Result<()> {
         let group = self.group;
-        let allowed = group.paths()?;
+        let in_scope = group.matcher()?;
         for path in &self.changed {
             ensure!(
-                group.scope.is_empty() || allowed.is_match(path),
+                in_scope(path),
                 Error::failed_precondition(format!(
                     "{path} is outside the scope of {}",
                     group.name
@@ -373,10 +375,12 @@ impl<'a> Delivery<'a> {
         task: &Task,
         omitted: &BTreeMap<String, String>,
     ) -> Result<Evidence> {
-        if task.id == "evaluate/compliance" && self.queued.remove(&Check::Architecture) {
+        if execution()?.has(Role::Compliance, &task.id) && self.queued.remove(&Check::Architecture)
+        {
             let report = self.values.get("enforcement").context("missing enforcement report")?;
             let a = self.attempt;
-            let existing = a.run.header.name == crate::builtin::EXISTING;
+            let existing =
+                execution()?.policy(&a.run.header.name).setup == Some(SetupKind::Existing);
             let edits = a.git.changes(&a.run.baseline, &self.result.snapshot)?.changed()?;
             self.passed.push(checks::compliance(a.dir()?, report, existing.then_some(&edits))?);
         }

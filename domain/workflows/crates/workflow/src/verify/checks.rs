@@ -5,7 +5,11 @@ use error::Error;
 use serde::Deserialize as _;
 use serde_json::{Value, json};
 use snapshots::Repository;
-use std::{collections::BTreeSet, path::Path, process::Stdio};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    path::Path,
+    process::Stdio,
+};
 
 pub(crate) const UNAVAILABLE: &str = "verification_unavailable";
 
@@ -15,39 +19,27 @@ pub(super) fn coverage(
     check: Check,
     data: &Value,
 ) -> Result<Value> {
-    let supplied = listed_paths(data, check)?;
-    let missing = unlisted(files, group, supplied)?;
+    let field = check
+        .path_field()
+        .context(Error::invalid_argument("expected a source or coverage check"))?;
+    let supplied = data[field].as_array().with_context(|| {
+        Error::invalid_argument(format!("expected {field} as a list of repository paths"))
+    })?;
+    let in_scope = group.matcher()?;
+    let mut missing: BTreeSet<_> = files.into_iter().filter(|p| in_scope(p)).collect();
+    for path in supplied {
+        let path =
+            path.as_str().with_context(|| Error::invalid_argument("expected a file path"))?;
+        ensure!(
+            missing.remove(path),
+            Error::invalid_argument(format!("unknown, repeated or out-of-scope file {path}"))
+        );
+    }
     if let (Check::Coverage, Some(path)) = (check, missing.first()) {
         let message = format!("{} files missing from coverage, including {path}", missing.len());
         bail!(Error::invalid_argument(message));
     }
     Ok(json!({"check":check, "verified":supplied.len()}))
-}
-
-fn listed_paths(data: &Value, check: Check) -> Result<&[Value]> {
-    let field = match check {
-        Check::Coverage => "files",
-        Check::Source => "paths",
-        _ => bail!(Error::invalid_argument("expected a source or coverage check")),
-    };
-    data[field].as_array().map(Vec::as_slice).with_context(|| {
-        Error::invalid_argument(format!("expected {field} as a list of repository paths"))
-    })
-}
-
-fn unlisted(files: Vec<String>, group: &Group, supplied: &[Value]) -> Result<BTreeSet<String>> {
-    let globs = group.paths()?;
-    let in_scope = |path: &String| group.scope.is_empty() || globs.is_match(path);
-    let mut remaining: BTreeSet<_> = files.into_iter().filter(in_scope).collect();
-    for path in supplied {
-        let path =
-            path.as_str().with_context(|| Error::invalid_argument("expected a file path"))?;
-        ensure!(
-            remaining.remove(path),
-            Error::invalid_argument(format!("unknown, repeated or out-of-scope file {path}"))
-        );
-    }
-    Ok(remaining)
 }
 
 pub(super) fn architecture(root: &Path) -> Result<Value> {
@@ -139,43 +131,53 @@ fn reconcile(mut baseline: Vec<Finding<'_>>, reported: &Value) -> Result<()> {
     Ok(())
 }
 
-// Only the launching user selects a program. Parse literal argv without a shell.
-fn configured_command(check: Check) -> Result<(&'static str, String)> {
-    let key = match check {
-        Check::Build => "STOPSLOP_BUILD",
-        Check::Tests => "STOPSLOP_TESTS",
-        _ => bail!(Error::invalid_argument("expected a build or test check")),
-    };
-    let configured = std::env::var(key).with_context(|| {
-        Error::failed_precondition(format!(
-            "no trusted {check:?} command. Set {key} to a JSON argument array in the launching environment"
-        ))
-        .with_reason(UNAVAILABLE)
-    })?;
-    Ok((key, configured))
+/// A literal argument list, validated before opening a scratch checkout.
+pub(super) struct Program {
+    check: Check,
+    key: &'static str,
+    binary: String,
+    args: VecDeque<String>,
 }
 
-fn arguments(key: &str, configured: &str) -> Result<(String, impl Iterator<Item = String>)> {
-    let invalid = || Error::invalid_argument(format!("invalid {key} arguments"));
-    let args: Vec<String> = serde_json::from_str(configured).with_context(invalid)?;
-    ensure!(!args.iter().any(|arg| arg.contains('\0')), invalid());
-    let mut flags = args.into_iter();
-    let binary = flags
-        .next()
-        .filter(|s| !s.trim().is_empty())
-        .context(Error::invalid_argument("empty verification command"))?;
-    Ok((binary, flags))
-}
+impl Program {
+    pub(super) fn load(check: Check) -> Result<Self> {
+        let key = match check {
+            Check::Build => "STOPSLOP_BUILD",
+            Check::Tests => "STOPSLOP_TESTS",
+            _ => bail!(Error::invalid_argument("expected a build or test check")),
+        };
+        let configured = std::env::var(key).with_context(|| {
+            Error::failed_precondition(format!(
+                "no trusted {check:?} command. Set {key} to a JSON argument array in the launching environment"
+            ))
+            .with_reason(UNAVAILABLE)
+        })?;
+        Self::parse(check, key, &configured)
+    }
 
-pub(super) fn program(root: &Path, snapshot: &str, check: Check) -> Result<Value> {
-    let (key, configured) = configured_command(check)?;
-    let (binary, flags) = arguments(key, &configured)?;
-    let scratch = Repository::open(root)?.scratch(snapshot)?;
-    let mut command = scratch.command(&binary);
-    command.args(flags).stdout(Stdio::null()).stderr(Stdio::null());
-    let result = command.status().with_context(|| {
-        Error::failed_precondition(format!("could not run {key}")).with_reason(UNAVAILABLE)
-    })?;
-    ensure!(result.success(), Error::failed_precondition(format!("{key} failed ({result})")));
-    Ok(json!({"check":check,"program":binary,"exit":result.code()}))
+    fn parse(check: Check, key: &'static str, configured: &str) -> Result<Self> {
+        let invalid = || Error::invalid_argument(format!("invalid {key} arguments"));
+        let mut args: VecDeque<String> = serde_json::from_str(configured).with_context(invalid)?;
+        ensure!(!args.iter().any(|arg| arg.contains('\0')), invalid());
+        let binary = args
+            .pop_front()
+            .filter(|s| !s.trim().is_empty())
+            .context(Error::invalid_argument("empty verification command"))?;
+        Ok(Self { check, key, binary, args })
+    }
+
+    pub(super) fn run(self, root: &Path, snapshot: &str) -> Result<Value> {
+        let scratch = Repository::open(root)?.scratch(snapshot)?;
+        let mut command = scratch.command(&self.binary);
+        command.args(self.args).stdout(Stdio::null()).stderr(Stdio::null());
+        let result = command.status().with_context(|| {
+            Error::failed_precondition(format!("could not run {}", self.key))
+                .with_reason(UNAVAILABLE)
+        })?;
+        ensure!(
+            result.success(),
+            Error::failed_precondition(format!("{} failed ({result})", self.key))
+        );
+        Ok(json!({"check":self.check,"program":self.binary,"exit":result.code()}))
+    }
 }

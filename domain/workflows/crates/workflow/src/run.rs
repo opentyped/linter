@@ -1,68 +1,17 @@
 //! Read models for a run. Large bodies stay behind output references.
-use crate::{
-    Artifact, Catalog, Consolidation, Context, StageHeading, TaskState, Workflow, builtin,
-    stage::{COORDINATOR, ReviewPolicy},
-};
+use crate::Artifact;
 use anyhow::{Context as _, Result};
 use error::Error;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
-use std::collections::BTreeSet;
+
+mod frozen;
+mod stage;
+
+pub(crate) use frozen::Frozen;
+pub use stage::{Assignment, Checkpoint, Mandate, StageState};
 
 pub(crate) const SUPERSEDED: &str = "superseded";
-
-/// Frozen, reachable definitions. Local edits affect subsequent runs only.
-#[derive(Serialize, Deserialize)]
-pub(crate) struct Frozen {
-    #[serde(default)]
-    pub review: ReviewPolicy,
-    pub catalog: Catalog,
-    pub mode: String,
-    pub previous_run: Option<i64>,
-    pub templates: Value,
-}
-
-impl Frozen {
-    pub(crate) fn new(
-        mut catalog: Catalog,
-        flow: Workflow,
-        mode: String,
-        previous_run: Option<i64>,
-        templates: Value,
-    ) -> Self {
-        let mut tasks = flow.stages.iter().flat_map(crate::Stage::tasks).collect::<BTreeSet<_>>();
-        let review = ReviewPolicy::ParallelGroups;
-        if flow.stages.iter().any(|stage| review.required(stage)) {
-            tasks.insert(builtin::CONSOLIDATE);
-        }
-        catalog.tasks.retain(|task| tasks.contains(task.id.as_str()));
-        let skills: BTreeSet<_> =
-            catalog.tasks.iter().flat_map(|task| task.skills.iter()).collect();
-        catalog.skills.retain(|skill| skill.preload || skills.contains(&skill.id));
-        catalog.workflows = vec![flow];
-        catalog.origins.clear();
-        Self { review, catalog, mode, previous_run, templates }
-    }
-
-    pub(crate) fn template(&self, id: &str) -> Result<&Value> {
-        self.templates
-            .as_array()
-            .and_then(|list| list.iter().find(|t| t["id"] == id))
-            .context("missing frozen template")
-    }
-
-    pub(crate) fn group(&self, stage: &StageState, item: &Assignment) -> Result<&crate::Group> {
-        self.flow()?
-            .stages
-            .get(stage.position - 1)
-            .and_then(|s| s.groups.iter().find(|g| g.name == item.name))
-            .context("missing group in frozen workflow")
-    }
-
-    pub(crate) fn flow(&self) -> Result<&Workflow> {
-        self.catalog.workflows.first().context("missing frozen workflow")
-    }
-}
 
 /// The same run identity and state appear in both the history and its detail view.
 #[derive(Serialize, Debug, utoipa::ToSchema)]
@@ -159,6 +108,29 @@ impl Run {
         Ok((&stage.baseline, result))
     }
 
+    /// One checkout can serve several readers. Preserve assignment order
+    /// so the first outstanding claim determines the expected revision.
+    pub(crate) fn checkouts(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.stages.iter().flat_map(|stage| {
+            stage.assignments.iter().filter_map(|item| {
+                let dir = item.worktree.as_deref()?;
+                let head = item.checkpoint.snapshot.as_deref().unwrap_or(&stage.baseline);
+                Some((dir, head))
+            })
+        })
+    }
+
+    /// Only accepted outputs from selected groups contribute to a later decision.
+    pub(crate) fn latest_output(&self, id: &str, name: &str) -> Option<&Artifact> {
+        self.stages
+            .iter()
+            .rev()
+            .flat_map(|stage| stage.contributions().rev())
+            .flat_map(|group| group.tasks.iter().rev())
+            .filter(|task| task.task == id)
+            .find_map(|task| task.accepted()?.outputs.iter().find(|a| a.name == name))
+    }
+
     pub(crate) fn can_restart(&self) -> Result<()> {
         anyhow::ensure!(
             self.header.status != SUPERSEDED,
@@ -180,174 +152,9 @@ impl Run {
     }
 }
 
-/// The common input and the sole integrated output of a stage.
-#[derive(Serialize, Debug, utoipa::ToSchema)]
-pub struct StageState {
-    /// One-based stage number.
-    pub position: usize,
-    /// Stable name.
-    pub name: String,
-    /// Display text when the run started.
-    #[serde(flatten)]
-    pub heading: StageHeading,
-    /// Queued, active, complete or unchanged when the policy needed no approval.
-    pub status: String,
-    /// Expected method of reconciliation.
-    pub consolidation: Consolidation,
-    /// Common starting snapshot.
-    pub baseline: String,
-    /// Accepted output snapshot.
-    pub snapshot: Option<String>,
-    /// Ordered groups followed by the lead's review for parallel work.
-    pub assignments: Vec<Assignment>,
-    #[serde(skip)]
-    pub(crate) id: i64,
-}
-
-impl StageState {
-    pub(crate) fn direct(&self) -> bool {
-        self.assignments.len() == 1
-    }
-
-    pub(crate) fn owner_consent(&self) -> Option<(&Assignment, &Artifact)> {
-        self.contributions().find_map(|owner| {
-            let task = owner.tasks.first().filter(|task| task.task == builtin::APPROVAL)?;
-            let consent = task.accepted()?.outputs.iter().find(|a| a.name == "consent")?;
-            Some((owner, consent))
-        })
-    }
-
-    pub(crate) fn visible_to<'a>(
-        &'a self,
-        reader: &'a Assignment,
-    ) -> impl Iterator<Item = &'a Assignment> {
-        let own_stage = self.assignments.iter().any(|g| g.id == reader.id);
-        self.assignments.iter().filter(move |g| {
-            if own_stage { reader.coordinator() || g.id == reader.id } else { self.includes(g) }
-        })
-    }
-
-    pub(crate) fn includes(&self, group: &Assignment) -> bool {
-        let selection = self
-            .assignments
-            .iter()
-            .find(|a| a.coordinator())
-            .and_then(|a| a.checkpoint.selected.as_ref());
-        group.coordinator() || selection.is_none_or(|name| name == &group.name)
-    }
-
-    pub(crate) fn contributions(&self) -> impl DoubleEndedIterator<Item = &Assignment> {
-        self.assignments.iter().filter(|group| !group.coordinator() && self.includes(group))
-    }
-
-    pub(crate) fn assignment(&self, id: &str) -> Result<&Assignment> {
-        self.assignments
-            .iter()
-            .find(|a| a.id == id)
-            .context(Error::not_found("unknown assignment in current stage"))
-    }
-}
-
-/// Work assigned to the delegate, frozen when the run starts.
-#[derive(Serialize, Debug, utoipa::ToSchema)]
-pub struct Mandate {
-    /// What this assignment contributes.
-    pub objective: String,
-    /// Available context.
-    pub context: Context,
-    /// Allowed changes.
-    pub scope: Vec<String>,
-}
-
-/// Immutable snapshot and the progress of a merge or selection.
-#[derive(Serialize, Debug, utoipa::ToSchema)]
-pub struct Checkpoint {
-    /// Last retained checkpoint.
-    pub snapshot: Option<String>,
-    /// Alternative selected for comparison.
-    pub selected: Option<String>,
-    #[serde(skip)]
-    pub(crate) integrated: usize,
-}
-
-/// A single agent's ordered tasks.
-#[derive(Serialize, Debug, utoipa::ToSchema)]
-pub struct Assignment {
-    /// Unique assignment key.
-    pub id: String,
-    /// Local group name.
-    pub name: String,
-    /// Group or coordinator.
-    pub role: String,
-    /// What the frozen definition permits.
-    #[serde(flatten)]
-    pub mandate: Mandate,
-    /// Assigned agent, if claimed.
-    pub agent: Option<String>,
-    /// Waiting, ready, active, blocked, conflict or complete.
-    pub status: String,
-    /// The latest accepted state of work.
-    #[serde(flatten)]
-    pub checkpoint: Checkpoint,
-    /// Path to a live checkout, when this group needs one.
-    pub worktree: Option<String>,
-    /// Task evidence and attempts, in order.
-    pub tasks: Vec<TaskState>,
-}
-
-impl Assignment {
-    pub(crate) fn coordinator(&self) -> bool {
-        self.name == COORDINATOR
-    }
-    pub(crate) fn pending(&self) -> Result<&TaskState> {
-        self.tasks
-            .iter()
-            .find(|task| !task.passed())
-            .context(Error::failed_precondition("all tasks in this assignment are complete"))
-    }
-}
-
 pub(crate) struct Evidence {
     pub artifacts: Vec<Artifact>,
     pub verification: Value,
     pub snapshot: String,
     pub proposal: Option<snapshots::Proposal>,
-}
-
-impl StageState {
-    pub(crate) fn checkout_id<'a>(
-        &'a self,
-        item: &'a Assignment,
-        frozen: &Frozen,
-    ) -> Result<Option<&'a str>> {
-        if item.writable(self, frozen)? {
-            return Ok(Some(&item.id));
-        }
-        if item.mandate.context != Context::Project {
-            return Ok(None);
-        }
-        self.first_reader(frozen).map(Some)
-    }
-
-    fn first_reader(&self, frozen: &Frozen) -> Result<&str> {
-        for reader in self.assignments.iter().filter(|a| a.mandate.context == Context::Project) {
-            if !reader.writable(self, frozen)? {
-                return Ok(&reader.id);
-            }
-        }
-        anyhow::bail!("missing reader for a shared checkout")
-    }
-}
-
-impl Assignment {
-    pub(crate) fn writable(&self, current: &StageState, frozen: &Frozen) -> Result<bool> {
-        if self.coordinator() {
-            return Ok(current.assignments.iter().any(|a| {
-                !a.coordinator()
-                    && a.checkpoint.snapshot.as_ref().is_some_and(|s| s != &current.baseline)
-            }));
-        }
-        let group = frozen.group(current, self)?;
-        Ok(group.writable(&frozen.catalog.tasks))
-    }
 }

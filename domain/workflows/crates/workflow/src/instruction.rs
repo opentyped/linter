@@ -1,5 +1,7 @@
 //! Definition previews use the same tasks and skills selected for execution.
-use crate::{Catalog, Group, Skill, Task, Workflow, stage::ReviewPolicy};
+use crate::{
+    Catalog, Group, Skill, Task, Workflow, catalog::execution, embedded::Role, stage::ReviewPolicy,
+};
 use anyhow::Result;
 use serde::Serialize;
 
@@ -39,8 +41,8 @@ impl StagePreview {
     /// # Errors
     /// The stage is unknown, the mode is invalid or a resource is missing.
     pub fn preview(catalog: &Catalog, flow: &Workflow, stage: &str, mode: &str) -> Result<Self> {
-        flow.validate(&catalog.tasks)?;
-        let flow = flow.schedule(&catalog.tasks, mode)?;
+        flow.validate(&catalog.tasks, &Catalog::builtin()?.workflows, execution()?)?;
+        let flow = flow.schedule(&catalog.tasks, mode, execution()?)?;
         Self::frozen(catalog, &flow, stage, mode, ReviewPolicy::ParallelGroups)
     }
 
@@ -59,7 +61,11 @@ impl StagePreview {
         };
         let mut preview =
             Self { scope: format!("{} · {mode}", flow.description), assignments: Vec::new() };
-        let lead = review.required(stage).then(|| stage.lead_review());
+        let lead = if review.required(stage) {
+            Some(stage.lead_review(execution()?.task(Role::LeadReview)?))
+        } else {
+            None
+        };
         for group in stage.groups.iter().chain(&lead) {
             preview.add_group(catalog, group)?;
         }

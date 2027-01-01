@@ -1,3 +1,4 @@
+execution: [verify]
 title: Verify behavior after changes
 description: Verify changed behavior and preserved guarantees.
 when: Part or all of a change is ready to test.

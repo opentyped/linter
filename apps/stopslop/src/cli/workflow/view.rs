@@ -1,5 +1,6 @@
 //! Run history, instructions and snapshot inspection.
 use super::show;
+use crate::cli::render::Render;
 use anyhow::Result;
 use clap::{Args, Subcommand};
 use toolbox::activity::Target;
@@ -57,14 +58,14 @@ impl View {
     pub(super) fn display(self, project: &Project, json: bool, link: &mut Target) -> Result<()> {
         match self {
             Self::List => show::list(&project.library().catalog()?, json),
-            Self::Runs => show::display(project.runs()?.as_slice(), json, show::runs),
+            Self::Runs => project.runs()?.as_slice().display(json),
             Self::Status { run } => {
                 link.run = run;
-                show::display(&project.status(run)?, json, show::run)
+                project.status(run)?.display(json)
             }
             Self::Preview { run, stage } => {
                 link.run = Some(run);
-                show::display(&project.preview_run(run, &stage)?, json, show::preview)
+                project.preview_run(run, &stage)?.display(json)
             }
             Self::Brief { assignment } => {
                 link.assignment = assignment.parse().ok();

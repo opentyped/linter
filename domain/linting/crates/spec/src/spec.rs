@@ -118,16 +118,16 @@ impl Spec {
     }
 }
 
-/// Reads `nodes`, inside the layers of `around`, the innermost of which that says one is as general as
-/// `level`; gives the layers among them, beside each other.
-fn read_nodes(
+/// Read one block in order. Settings accumulate on the whole spec, but layer names
+/// must only be unique among siblings.
+fn read_nodes<'a>(
     spec: &mut Spec,
-    nodes: &[Node],
+    nodes: impl Iterator<Item = Node<'a>>,
     around: &Chain,
     level: Option<Level>,
 ) -> Result<Vec<Layer>, Mistake> {
     let mut layers: Vec<Layer> = Vec::new();
-    for &node in nodes {
+    for node in nodes {
         match node.keyword() {
             Some(Keyword::Model) => {
                 return Err(node.refuse(
@@ -140,11 +140,11 @@ fn read_nodes(
             Some(Keyword::Layer) => {
                 let layer = Layer::read(node, level)?;
                 let inner =
-                    read_nodes(spec, &node.inside(), &around.plus(layer.name()), layer.level())?;
-                add_layer(&mut layers, node, layer.holding(inner))?;
+                    read_nodes(spec, node.inside(), &around.plus(layer.name()), layer.level())?;
+                layer.add_to(&mut layers, inner)?;
             }
-            Some(Keyword::Language) => add_address(&mut spec.languages, node)?,
-            Some(Keyword::Architect) => add_address(&mut spec.architects, node)?,
+            Some(Keyword::Language) => Address::add(&mut spec.languages, node)?,
+            Some(Keyword::Architect) => Address::add(&mut spec.architects, node)?,
             Some(Keyword::Rule) => spec.rules.add(Rule::read(node)?)?,
             Some(Keyword::Ignore) => spec.ignores.push(Scope::justified(node)?),
             Some(Keyword::Tests) => spec.tests.push(Scope::read(node)?),
@@ -158,35 +158,16 @@ fn read_nodes(
     Ok(layers)
 }
 
-/// Adds the address that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
-fn add_address(all: &mut Vec<Address>, node: Node) -> Result<(), Mistake> {
-    let address = Address::read(node)?;
-    if all.iter().any(|known| known.as_str() == address.as_str()) {
-        return Err(node.refuse(format!("{} `{address}` is given twice", node.word())));
-    }
-    all.push(address);
-    Ok(())
-}
-
-/// Adds `layer`, which `node` declares, to `layers`, those beside it, where none is called as it is.
-fn add_layer(layers: &mut Vec<Layer>, node: Node, layer: Layer) -> Result<(), Mistake> {
-    if layers.iter().any(|known| known.name() == layer.name()) {
-        return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
-    }
-    layers.push(layer);
-    Ok(())
-}
-
 /// A spec is read from its text.
 impl FromStr for Spec {
     type Err = Mistake;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        parse(&Document::read(text)?.nodes())
+        parse(Document::read(text)?.nodes())
     }
 }
 
-fn parse(nodes: &[Node]) -> Result<Spec, Mistake> {
+fn parse<'a>(nodes: impl Iterator<Item = Node<'a>>) -> Result<Spec, Mistake> {
     let mut spec = Spec::default();
     spec.layers = read_nodes(&mut spec, nodes, &Chain::default(), None)?;
     Ok(spec)
@@ -202,8 +183,7 @@ pub fn replace(
     addresses: &BTreeMap<String, String>,
 ) -> Result<(String, usize), Mistake> {
     let document = Document::read(text)?;
-    let nodes = document.nodes();
-    let before = parse(&nodes)?;
+    let before = parse(document.nodes())?;
     let edit = |node: Node<'_>| {
         let ((Keyword::Language, [entry]) | (Keyword::Rule, [_, entry])) =
             (node.keyword()?, node.kdl.entries())
@@ -218,7 +198,7 @@ pub fn replace(
     let mut result = text.to_owned();
     let mut changed = 0;
     // Work backwards so every span still refers to the original bytes.
-    for (range, value) in nodes.into_iter().rev().filter_map(edit) {
+    for (range, value) in document.nodes().rev().filter_map(edit) {
         result.replace_range(range, &value.to_string());
         changed += 1;
     }
@@ -228,7 +208,7 @@ pub fn replace(
         .map(Module::address)
         .map(|from| addresses.get(from).map_or(from, String::as_str));
     if after.modules().map(Module::address).ne(expected) {
-        return Err(Mistake::new(Line::at(text, 0), "module addresses differ after replacement"));
+        return Err(Mistake::new(Line(1.into()), "module addresses differ after replacement"));
     }
     Ok((result, changed))
 }

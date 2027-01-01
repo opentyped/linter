@@ -3,9 +3,9 @@ template: concepts
 directory: packages/text
 dependencies:
   directories:
-    - packages/text
+  - packages/text
 reviewed:
-  packages/text: f7a5e06e4fceee88
+  packages/text: 5ed21cd6c40300d4
 ---
 # Identifier spelling
 
@@ -13,4 +13,4 @@ reviewed:
 
 | Entity | Definition | Parts |
 | --- | --- | --- |
-| `Case` | An identifier’s capitalization and separator rules. | — |
+| `Case` | Rules for spelling an identifier. `holds` checks existing text. `write` splits and formats it. | — |

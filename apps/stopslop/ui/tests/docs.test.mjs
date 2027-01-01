@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runnerImport } from 'vite';
+import { installRequest } from './request.mjs';
 
 const base = {
   id: 'api/auth',
@@ -22,15 +23,7 @@ const conflict = {
 
 async function editor(t, ...responses) {
   const requests = [];
-  const original = globalThis.Request;
-  globalThis.Request = class extends original {
-    constructor(input, options) {
-      super(typeof input === 'string' ? new URL(input, 'http://localhost') : input, options);
-    }
-  };
-  t.after(() => {
-    globalThis.Request = original;
-  });
+  t.after(installRequest());
   t.mock.method(globalThis, 'fetch', async (request) => {
     requests.push([
       request.method,

@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/linting/crates/host
 reviewed:
-  domain/linting/crates/host: c2fd73e996864bf9
+  domain/linting/crates/host: 3b3a0dd0f8aab6e0
   domain/linting/rule.wit: 269218b3923e6f7c
 ---
 # Rule execution and exceptions
@@ -38,11 +38,13 @@ Apply exceptions before filtering. `narrow` keeps selected paths, ancestors, des
 
 `inspect_rules` also keeps shared module stems and incoming violations at caller locations. Prefer `check-with-targets` for scoped checks. List rules whose outside findings lack evidence in `untraced`. Empty evidence means local only.
 
-Validate every zero-based position against the finding file’s non-test references, including imports, even on direct matches. Any target under the selection qualifies.
+Validate every zero-based position against the finding file’s non-test references, including imports, even on direct matches. Any candidate file under the selection qualifies, including a second file in a layer instance where the rule sees only the first.
 
 **Repository queries**
 
-Include descendants across occupied instances. Mark production sources and untracked files independently. Ignored files remain present but supply no checks or directives. Exclude test sites and remap syntax parents. Preserve defining files and re-export origins.
+Include descendants across occupied instances. Mark production sources and untracked files independently. Ignored files remain present but supply no checks or directives. Exclude test sites. Remap syntax piece parents after filtering, preserving declaration IDs.
+
+For a multi-file target, return the first file in each innermost layer instance and the first unplaced file, in encounter order. Keep the reached path separate from the defining path and preserve re-export origins. Keep implemented targets in order, including unresolved entries.
 
 Resolve runtime calls separately from imports. Each endpoint lacking indexed production code yields a firm finding on the declaration.
 

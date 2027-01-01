@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { runnerImport } from 'vite';
+import { installRequest } from './request.mjs';
 
 const config = { resolve: { alias: { '@': process.cwd() + '/src' } } };
 const {
@@ -15,15 +16,7 @@ const {
 } = await runnerImport('./src/pages/overview/page.tsx', config);
 
 async function checks(t) {
-  const original = globalThis.Request;
-  globalThis.Request = class extends original {
-    constructor(input, options) {
-      super(typeof input === 'string' ? new URL(input, 'http://localhost') : input, options);
-    }
-  };
-  t.after(() => {
-    globalThis.Request = original;
-  });
+  t.after(installRequest());
   let report;
   t.mock.method(globalThis, 'fetch', async () => Response.json(report));
   const {

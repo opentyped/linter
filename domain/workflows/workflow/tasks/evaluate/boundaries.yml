@@ -1,3 +1,4 @@
+execution: [verify]
 title: Check agreed boundaries
 description: "Verify the finished feature against the agreed boundaries and current requirements."
 when: "After behavior checks and before reporting a feature, fix or refactor complete."

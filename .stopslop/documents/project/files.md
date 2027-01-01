@@ -15,7 +15,7 @@ reviewed:
   domain/knowledge/crates/knowledge/src/flows.rs: b9a254aea2c72754
   domain/knowledge/crates/knowledge/src/ontologies.rs: 6204ea0642a00944
   domain/knowledge/ontologies/database.yaml: bf7d4039d10bbd8f
-  domain/workflows/crates/workflow/src/library.rs: 5b0da1d4de9243b1
+  domain/workflows/crates/workflow/src/library.rs: 29b0ac983922b55f
 ---
 # What another checkout receives
 
@@ -30,7 +30,7 @@ A maintainer commits the reviewed project changes. Another developer checks out 
 - `.stopslop/kg/` holds one YAML file per graph. A graph names one ontology and contains entities, relationships, questions, notes and code references. A named revision preserves the graph and its ontology in `kg/<graph>/<revision>.yaml.gz`.
 - `.stopslop/flows/` holds one YAML file per process, including its notes and code links. Each step names a graph and an entity. Steps may visit different graphs.
 - The specification defines layers and rules. The lock pins the specification and remote modules.
-- Stopslop supplies built-in skills, tasks, templates and workflows, even in a checkout with no local database. A project can add a definition or replace one by ID. Removing an override restores the built-in definition. Skill tags travel with their YAML. The local search index can be rebuilt.
+- Stopslop supplies built-in skills, tasks, templates and workflows, even in a checkout with no local database. A project can add a definition or replace one by ID. Removing an override restores the built-in definition. Only bundled YAML may assign execution roles. A copied task that still names a retired skill uses its replacement unless the project supplies the old ID. Skill tags travel with their YAML. The local search index can be rebuilt.
 
 ## Rules
 

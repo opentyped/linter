@@ -1,47 +1,40 @@
-//! What is imported and not found where it is, by how often: `serde (4)`.
+//! Count missing imports and references that resolve only to a package manifest.
 
 use std::collections::BTreeSet;
 
-use graph::{File, Graph, Reference, Target};
+use graph::{File, Graph, Target};
 
-use super::counts::CountMap;
+use super::{counts::CountMap, section::Section};
 
-/// What is imported and is neither here nor in a manifest, each by its head.
-pub(super) fn unresolved(graph: &Graph) -> Vec<String> {
-    let lost = imports(graph).filter(|(_, reference)| reference.target == Target::Unknown);
-    let names: CountMap<&str> =
-        lost.map(|(file, reference)| head(reference.name.module(), file)).collect();
-    names.lines().collect()
+pub(super) fn sections(graph: &Graph) -> [Section; 2] {
+    let manifests: BTreeSet<_> = graph.packages.iter().map(|p| p.path.as_str()).collect();
+    let mut unresolved = CountMap::default();
+    let mut unlocated = CountMap::default();
+    for file in graph.files.iter().filter(|file| file.language.is_some()) {
+        for reference in graph.references_of(file).iter().filter(|r| r.imported) {
+            let name = reference.name.module();
+            if reference.target == Target::Unknown {
+                unresolved.add(head(name, file));
+            } else if let Some(target) = reference.target.file()
+                && manifests.contains(graph.files[target.index()].path.as_str())
+            {
+                unlocated.add(name);
+            }
+        }
+    }
+    [
+        Section::new(
+            "imported, and by that name neither here nor in a manifest",
+            unresolved.lines(),
+        ),
+        Section::new(
+            "of a package here, and which file of it is not known: only its package is",
+            unlocated.lines(),
+        ),
+    ]
 }
 
-/// What is imported of a package here and leads to its manifest: which file of it is not known, as before it is
-/// built.
-pub(super) fn unlocated(graph: &Graph) -> Vec<String> {
-    let manifests: BTreeSet<&str> =
-        graph.packages.iter().map(|package| package.path.as_str()).collect();
-    let of_manifest = |reference: &Reference| {
-        let to = reference.target.file();
-        to.is_some_and(|to| manifests.contains(graph.files[to.index()].path.as_str()))
-    };
-    let names: CountMap<&str> = imports(graph)
-        .filter(|(_, reference)| of_manifest(reference))
-        .map(|(_, reference)| reference.name.module())
-        .collect();
-    names.lines().collect()
-}
-
-/// Each import of a file of `graph` that a language reads, with that file.
-fn imports(graph: &Graph) -> impl Iterator<Item = (&File, &Reference)> {
-    let read = graph.files.iter().filter(|file| file.language.is_some());
-    read.flat_map(move |file| {
-        let imported = graph.references_of(file).iter().filter(|reference| reference.imported);
-        imported.map(move |reference| (file, reference))
-    })
-}
-
-/// What `name`, imported in `file`, is told by: what is of one package by the first part of its name, `serde` of
-/// `serde::de::Error`, unless that is where its language begins from the package or the file itself, as
-/// `crate::x`: then by all of it.
+/// Count `serde::de::Error` under `serde`. Keep `crate::x` intact because `crate` is a language root.
 fn head<'a>(name: &'a str, file: &File) -> &'a str {
     let Some(language) = &file.language else { return name };
     let imports = &language.definition.modules;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { act, createElement, createRef } from 'react';
 import {
+  bindings,
   api,
   button,
   change,
@@ -49,6 +50,7 @@ const task = {
 };
 const group = { name: 'keyboard', objective: 'Check focus', tasks: [task.id] };
 const catalog = {
+  bindings,
   skills: [],
   tasks: [task],
   origins: { 'task/ui/check': 'project', 'workflow/alpha': 'project', 'workflow/beta': 'project' },
@@ -140,6 +142,7 @@ async function mount(t, tool, resources = {}) {
   });
   await render({ router });
   await ready('button');
+  state.writes = () => state.calls.filter(([method]) => method !== 'GET');
   state.leave = () => act(async () => router.navigate('/tools/arch_check'));
   return state;
 }
@@ -583,8 +586,7 @@ test('a document draft survives a stale save and uses the reviewed revision only
   assert.equal(find('.docs-markdown .cm-content').textContent, body);
   assert.equal(button('Save document').disabled, true);
   await click('Keep editing my draft');
-  const writes = () => state.calls.filter(([method]) => method !== 'GET');
-  assert.equal(writes().length, 1);
+  assert.equal(state.writes().length, 1);
   assert.equal(unload(), true);
   state.write = () => ({ ...base, body, revision: 'three' });
   await click('Save document');
@@ -592,7 +594,7 @@ test('a document draft survives a stale save and uses the reviewed revision only
   assert.equal(button('Save document').disabled, true);
   const { id, template, location, files, folders, workflow_id } = base;
   assert.deepEqual(
-    writes(),
+    state.writes(),
     ['one', 'two'].map((revision) => [
       'PUT',
       path,
@@ -625,8 +627,7 @@ test('editing a built-in template creates a full override and reset uses the new
   await until(() => button('Reset to built-in'));
   assert.equal(unload(), false);
   assert.match(find('.docs-work').textContent, /Compare with built-in/);
-  const writes = () => state.calls.filter(([method]) => method !== 'GET');
-  assert.deepEqual(writes(), [['PUT', path, { revision: 'one', template }]]);
+  assert.deepEqual(state.writes(), [['PUT', path, { revision: 'one', template }]]);
   await click('Edit template');
   const next = { ...template, description: 'My local edit' };
   await change(find('textarea[name=purpose]'), next.description);
@@ -649,7 +650,7 @@ test('editing a built-in template creates a full override and reset uses the new
   assert.match(find('dialog[open] [role=alert]').textContent, /latest version/);
   assert.equal(find('textarea[name=purpose]').value, next.description);
   assert.equal(unload(), true);
-  assert.deepEqual(writes().slice(1), [['PUT', path, { revision: 'two', template: next }]]);
+  assert.deepEqual(state.writes().slice(1), [['PUT', path, { revision: 'two', template: next }]]);
   await click('Cancel');
   assert.ok(find('dialog[open]'));
   state.discard = true;
@@ -658,14 +659,14 @@ test('editing a built-in template creates a full override and reset uses the new
   assert.equal(unload(), false);
   state.discard = false;
   await click('Reset to built-in');
-  assert.equal(writes().length, 2);
+  assert.equal(state.writes().length, 2);
   state.discard = true;
   state.reads[path] = builtin;
   state.write = () => ({ id: note.id });
   await click('Reset to built-in');
   await until(() => button('Edit template') && !button('Reset to built-in'));
   assert.equal(state.prompts, 4);
-  assert.deepEqual(writes().slice(2), [['DELETE', path, { revision: 'three' }]]);
+  assert.deepEqual(state.writes().slice(2), [['DELETE', path, { revision: 'three' }]]);
   assert.ok(find('.docs-work').textContent.includes(note.description));
   assert.doesNotMatch(find('.docs-work').textContent, /Compare with built-in/);
 });

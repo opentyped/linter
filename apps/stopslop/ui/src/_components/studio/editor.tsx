@@ -40,7 +40,7 @@ function validate({ kind, original, catalog }: Props, value: Document) {
   if (!original && records(catalog, kind).some((item) => item.id === value.id))
     return 'Name already in use.';
   if (isTask(value)) return taskIssue(value);
-  if ('stages' in value) return stageIssue(value, catalog.tasks);
+  if ('stages' in value) return stageIssue(value, catalog);
   return value.body.trim() ? '' : 'Add skill instructions.';
 }
 
@@ -186,7 +186,7 @@ export function Editor(props: Props) {
         <Sequence
           key={resetVersion}
           workflow={value}
-          tasks={catalog.tasks}
+          catalog={catalog}
           creating={!original}
           change={(stages) => {
             change({ stages });

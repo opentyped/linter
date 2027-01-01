@@ -10,14 +10,14 @@ pub struct Address {
 }
 
 impl Address {
-    /// What `node`, a `language` or `architect` line, names.
-    ///
-    /// # Errors
-    ///
-    /// When it is not one text, and nothing else.
-    pub(crate) fn read(node: Node) -> Result<Self, Mistake> {
-        let text = node.read(|setting| setting.argument().map_err(|it| node.refuse(it)))?;
-        Ok(Self::new(text, node.line()))
+    /// Read a language or architect address and refuse a duplicate in the same list.
+    pub(crate) fn add(all: &mut Vec<Self>, node: Node) -> Result<(), Mistake> {
+        let text: String = node.read(|setting| setting.argument().map_err(|it| node.refuse(it)))?;
+        if all.iter().any(|known| known.text == text) {
+            return Err(node.refuse(format!("{} `{text}` is given twice", node.word())));
+        }
+        all.push(Self::new(text, node.line()));
+        Ok(())
     }
 
     /// `text`, written at `line`.

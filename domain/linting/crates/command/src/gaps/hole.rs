@@ -10,7 +10,7 @@ use spec::{
     layer::{Chain, Instance},
 };
 
-use super::{fold::Fold, section::Section};
+use super::{directories::Directories, section::Section};
 
 /// Where the spec has no layer for a file: outside all layers, or in a layer that has layers inside it, but in
 /// none of them.
@@ -35,7 +35,7 @@ impl Hole {
     pub(super) fn sections(
         layers: Layers,
         files: &[(&File, &[Instance])],
-        all: &[&str],
+        all: &[File],
     ) -> Vec<Section> {
         let mut holes: BTreeMap<Self, Vec<&str>> = BTreeMap::new();
         for (file, places) in files {
@@ -43,9 +43,14 @@ impl Hole {
                 holes.entry(hole).or_default().push(&file.path);
             }
         }
+        if holes.is_empty() {
+            return Vec::new();
+        }
+        // Include the spec and lock here so an uncovered note cannot stand for all of .stopslop.
+        let directories = Directories::count(all.iter().map(|file| file.path.as_str()));
         holes
             .into_iter()
-            .map(|(hole, chosen)| Section::new(hole.to_string(), Fold::all(&chosen, all)))
+            .map(|(hole, chosen)| Section::new(hole.to_string(), directories.fold(&chosen)))
             .collect()
     }
 }

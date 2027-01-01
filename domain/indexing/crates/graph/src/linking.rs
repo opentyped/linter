@@ -47,7 +47,7 @@ pub(crate) fn link(
     let linked: Vec<_> = files
         .map(|file| {
             let found = Found::resolve(&env, file);
-            let mut types = types(&env, file, &found);
+            let mut types = found.types(&env, file);
             receivers.canonicalize(&mut types);
             (found, types)
         })
@@ -63,7 +63,7 @@ pub(crate) fn link(
             {
                 found.receiver_methods(&env, language, &types, &methods);
             }
-            (references(&env, FileId::from(at as u32), found), types)
+            (found.references(&env, FileId::from(at as u32)), types)
         })
         .collect()
 }
@@ -160,25 +160,6 @@ fn instantiates(callee: &str, name: &str, [open, close]: [char; 2]) -> bool {
         && text::parts(rest, close, &[(open, close)]).next() == Some(arguments)
 }
 
-/// What the file at `at` names: `found` of its imports and paths, and the files it names by
-/// path, or a manifest's dependencies.
-fn references(env: &Environment, at: FileId, found: Found) -> Vec<Reference> {
-    let file = &env.units.files[at.index()];
-    if file.language.is_none() {
-        return dependencies(env, file);
-    }
-    let names = found
-        .entries
-        .into_iter()
-        .filter_map(|(occurrence, reference)| Some((occurrence.location().span.start, reference?)));
-    let files = env.units.links[at.index()]
-        .includes
-        .iter()
-        .sorted_by_key(|one| one.point.byte)
-        .map(|one| (one.point.byte, beside_file(env, file, one)));
-    names.merge_by(files, |a, b| a.0 <= b.0).map(|(_, reference)| reference).collect()
-}
-
 /// A manifest names its direct dependencies by the names used in code when available.
 fn dependencies(env: &Environment, file: &File) -> Vec<Reference> {
     let Some(package) = env.borders.get_by_path(&file.path) else { return Vec::new() };
@@ -245,48 +226,6 @@ struct Found<'a> {
     entries: Vec<(Occurrence<'a>, Option<Reference>)>,
 }
 
-/// The types of the file's declarations, in declaration order.
-fn types(env: &Environment, at: FileId, found: &Found) -> Vec<Types> {
-    let units = env.units;
-    let file = &units.files[at.index()];
-    let declarations = units.declarations_of(file);
-    let mut all: Vec<Types> = Vec::with_capacity(declarations.len());
-    for declaration in declarations {
-        let (id, syntax) = (declaration.id, &declaration.syntax);
-        let parent = syntax.parent.map(|node| units.declaration(node));
-        let owner = match parent {
-            _ if syntax.kind == Kind::Impl => type_named(env, id, &syntax.name),
-            Some(parent) if parent.syntax.kind.is_type() => Some(parent.id),
-            // Parents precede their children. Both impl members and fields declared by
-            // a method inherit the parent's owner from this file's completed prefix.
-            Some(parent) if parent.syntax.kind == Kind::Impl || syntax.kind == Kind::Field => {
-                all[parent.id.index() - file.declarations.start as usize].owner
-            }
-            _ => syntax.signature.owner.as_ref().and_then(|of| type_named(env, id, of)),
-        };
-        let params = syntax.signature.params.iter();
-        let params = params.map(|param| self::param(env, declaration, param, found)).collect();
-        let makes = syntax.signature.makes.as_ref().and_then(|name| type_named(env, id, name));
-        let (receiver, implemented) = implementing(env, declaration, parent);
-        all.push(Types { makes, owner, params, receiver, implemented });
-    }
-    all
-}
-
-/// What the type of `param` of `declaration` is: nothing of the project, where all its written type
-/// names is known to be from outside; else the type of the project it names, when it is one.
-fn param(env: &Environment, declaration: &Declaration, param: &Param, found: &Found) -> ParamType {
-    let language = env.units.file(declaration.id).language.as_deref();
-    let span = param.written.as_ref().and_then(|written| written.span);
-    if let (Some(language), Some(span)) = (language, span)
-        && found.outside(language, span)
-    {
-        return ParamType::Outside;
-    }
-    let of = param.of.as_ref().and_then(|of| type_named(env, declaration.id, of));
-    of.map_or(ParamType::Unknown, ParamType::Of)
-}
-
 /// Resolve the receiver and implemented types written on an impl, or the receiver
 /// written on a method outside its type.
 fn implementing(
@@ -330,6 +269,47 @@ impl<'a> Found<'a> {
         Self { entries }
     }
 
+    /// The types of the file's declarations, in declaration order.
+    fn types(&self, env: &Environment, at: FileId) -> Vec<Types> {
+        let units = env.units;
+        let file = &units.files[at.index()];
+        let declarations = units.declarations_of(file);
+        let mut all: Vec<Types> = Vec::with_capacity(declarations.len());
+        for declaration in declarations {
+            let (id, syntax) = (declaration.id, &declaration.syntax);
+            let parent = syntax.parent.map(|node| units.declaration(node));
+            let owner = match parent {
+                _ if syntax.kind == Kind::Impl => type_named(env, id, &syntax.name),
+                Some(parent) if parent.syntax.kind.is_type() => Some(parent.id),
+                // Parents precede their children. Both impl members and fields declared by
+                // a method inherit the parent's owner from this file's completed prefix.
+                Some(parent) if parent.syntax.kind == Kind::Impl || syntax.kind == Kind::Field => {
+                    all[parent.id.index() - file.declarations.start as usize].owner
+                }
+                _ => syntax.signature.owner.as_ref().and_then(|of| type_named(env, id, of)),
+            };
+            let params = syntax.signature.params.iter();
+            let params = params.map(|param| self.param(env, declaration, param)).collect();
+            let makes = syntax.signature.makes.as_ref().and_then(|name| type_named(env, id, name));
+            let (receiver, implemented) = implementing(env, declaration, parent);
+            all.push(Types { makes, owner, params, receiver, implemented });
+        }
+        all
+    }
+
+    /// A written type with only external evidence cannot name a project type.
+    fn param(&self, env: &Environment, declaration: &Declaration, param: &Param) -> ParamType {
+        let language = env.units.file(declaration.id).language.as_deref();
+        let span = param.written.as_ref().and_then(|written| written.span);
+        if let (Some(language), Some(span)) = (language, span)
+            && self.outside(language, span)
+        {
+            return ParamType::Outside;
+        }
+        let of = param.of.as_ref().and_then(|of| type_named(env, declaration.id, of));
+        of.map_or(ParamType::Unknown, ParamType::Of)
+    }
+
     /// Parameter and self calls share the project-wide method set.
     fn receiver_methods(
         &mut self,
@@ -369,5 +349,22 @@ impl<'a> Found<'a> {
                 !parts.first().is_some_and(|first| system.roots.contains_key(first))
             }
         })
+    }
+
+    /// Merge resolved names with includes in source order, or list a manifest's dependencies.
+    fn references(self, env: &Environment, at: FileId) -> Vec<Reference> {
+        let file = &env.units.files[at.index()];
+        if file.language.is_none() {
+            return dependencies(env, file);
+        }
+        let names = self.entries.into_iter().filter_map(|(occurrence, reference)| {
+            Some((occurrence.location().span.start, reference?))
+        });
+        let files = env.units.links[at.index()]
+            .includes
+            .iter()
+            .sorted_by_key(|one| one.point.byte)
+            .map(|one| (one.point.byte, beside_file(env, file, one)));
+        names.merge_by(files, |a, b| a.0 <= b.0).map(|(_, reference)| reference).collect()
     }
 }

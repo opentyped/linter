@@ -3,9 +3,9 @@ template: concepts
 directory: packages/position
 dependencies:
   directories:
-    - packages/position
+  - packages/position
 reviewed:
-  packages/position: 751d6198356b90a7
+  packages/position: 7ecb4e6ee8fc1f9b
 ---
 # Source coordinates
 
@@ -15,6 +15,7 @@ reviewed:
 | --- | --- | --- |
 | `Line` | A one-based line number. | — |
 | `Lines` | An inclusive line range. | `Line` |
+| `LineIndex` | Byte offsets just after line feeds, plus the length of the original text. | `Line`, `Lines` |
 | `Point` | A line and absolute byte offset. | `Line` |
 | `Span` | A half-open byte range. | — |
 | `Spans` | Byte ranges ordered by start. | `Span` |

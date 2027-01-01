@@ -80,6 +80,43 @@ test('run history filters by ID, request, mode and status without losing the ope
   assert.deepEqual(calls, [list, detail, briefRead, ['GET', '/api/runs/6', null]]);
 });
 
+test('reclaim moves a resolved pause into history and keeps a rejection actionable', async (t) => {
+  const resumed = reviewRun();
+  const rejected = reviewRun(6);
+  for (const fixture of [resumed, rejected]) {
+    const { group, run } = fixture;
+    group.tasks[1].attempts.push({
+      id: 12,
+      at: run.started_at + 1,
+      verdict: 'blocked',
+      verification: { reason: 'Missing database' },
+      outputs: [],
+    });
+  }
+  rejected.group.tasks[1].attempts.push({
+    id: 13,
+    at: rejected.run.started_at + 2,
+    verdict: 'rejected',
+    verification: { reason: 'No focus assertion' },
+    outputs: [],
+  });
+  await mount(t, resumed, undefined, [rejected]);
+  await until(() => button('Agent instructions'));
+  assert.equal(document.querySelector('[data-live=true] [role=alert]')?.textContent, undefined);
+  assert.doesNotMatch(document.body.textContent, /Missing database/);
+  await click('Tasks and results');
+  const past = [...document.querySelectorAll('summary')].find(
+    (item) => item.textContent === 'Previous attempts (1)',
+  );
+  assert.ok(past);
+  assert.match(past.closest('details').textContent, /Missing database/);
+  await click(entries()[1]);
+  await until(() => document.querySelector('[data-live=true] [role=alert]'));
+  const alert = document.querySelector('[data-live=true] [role=alert]');
+  assert.match(alert.textContent, /Last attempt rejected.*No focus assertion/);
+  assert.doesNotMatch(alert.textContent, /Missing database/);
+});
+
 test('long runs open on the current task and keep the blocker above collapsed history', async (t) => {
   const fixture = reviewRun();
   const { run, stage, group } = fixture;

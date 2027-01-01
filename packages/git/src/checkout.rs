@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
 
-use super::command::{Git, INCLUDE_SUBMODULES, LS_FILES, NUL, QUIET, as_path, git};
-use super::snapshot::{self, Trees};
+use super::command::{Git, INCLUDE_SUBMODULES, LS_FILES, NUL, QUIET, UPDATE_REFS, as_path, git};
+use super::snapshot::Trees;
 
 const OWNER: &str = "stopslop-worktree";
 
@@ -74,7 +74,7 @@ impl Checkout {
     pub(super) fn advance(&self, id: &str) -> Result<()> {
         // A busy index would make the mixed reset fail after advancing HEAD.
         ensure!(!self.admin.join("index.lock").try_exists()?, "worktree index is locked");
-        snapshot::advance(&self.dir, &self.head, id)?;
+        git(&self.dir).args(UPDATE_REFS).args(["HEAD", id, &self.head]).run()?;
         git(&self.dir).args(["reset", "--mixed", QUIET, id]).run()?;
         Ok(())
     }

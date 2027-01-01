@@ -3,6 +3,7 @@ import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { runnerImport } from 'vite';
+import { installRequest } from './request.mjs';
 
 const window = new Window();
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
@@ -18,11 +19,7 @@ for (const key of [
   'cancelAnimationFrame',
 ])
   globalThis[key] = window[key];
-globalThis.Request = class extends Request {
-  constructor(input, options) {
-    super(typeof input === 'string' ? new URL(input, 'http://localhost') : input, options);
-  }
-};
+after(installRequest());
 after(() => window.happyDOM.close());
 const { createRoot } = await import('react-dom/client');
 const button = (label) =>

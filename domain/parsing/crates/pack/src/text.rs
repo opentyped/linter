@@ -1,11 +1,10 @@
-use position::Line;
+use position::{Line, LineIndex};
 
 /// The content of a file, without the mark some editors start one with: it is no part of what is
 /// said, and would put every place in it one off.
 pub struct Text {
     content: String,
-    /// Where each line starts, the first at 0.
-    starts: Vec<usize>,
+    lines: LineIndex,
 }
 
 impl Text {
@@ -15,19 +14,25 @@ impl Text {
         &self.content
     }
 
-    /// The line a byte `place` of the content is on: one past the end is on the last.
-    pub(crate) fn line_of(&self, place: usize) -> Line {
-        let place = place.min(self.content.len());
-        Line::from(self.starts.partition_point(|start| *start <= place) as u32)
+    /// The one-based line at a byte offset in [`Self::content`]. An offset past the
+    /// end stays at EOF. A final newline puts EOF on the next line.
+    ///
+    /// ```
+    /// let text = pack::Text::from("\u{feff}α\nitem");
+    /// let offset = text.content().find("item").unwrap();
+    /// assert_eq!(u32::from(text.line_of(offset)), 2);
+    /// ```
+    #[must_use]
+    pub fn line_of(&self, offset: usize) -> Line {
+        self.lines.line_at(offset)
     }
 }
 
 impl From<&str> for Text {
     fn from(text: &str) -> Self {
         let content = text.strip_prefix('\u{feff}').unwrap_or(text).to_owned();
-        let after = content.match_indices('\n').map(|(at, _)| at + 1);
-        let starts = std::iter::once(0).chain(after).collect();
-        Self { content, starts }
+        let lines = LineIndex::from(content.as_str());
+        Self { content, lines }
     }
 }
 

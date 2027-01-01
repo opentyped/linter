@@ -1,3 +1,4 @@
+execution: [edit]
 title: Update affected callers
 description: Connect a changed contract to its callers and verify each path.
 when: A caller, adapter, entrypoint or data path must adopt a changed contract.

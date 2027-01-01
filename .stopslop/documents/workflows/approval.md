@@ -6,12 +6,14 @@ dependencies:
   - domain/workflows/crates/workflow/src/start.rs
   - domain/workflows/crates/workflow/src/submission.rs
   - domain/workflows/crates/workflow/src/verify/approval.rs
+  - domain/workflows/crates/workflow/src/verify/graph.rs
   - domain/workflows/crates/workflow/src/verify/resources.rs
 reviewed:
-  domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
-  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
-  domain/workflows/crates/workflow/src/verify/approval.rs: 7dfe4efd829c815e
-  domain/workflows/crates/workflow/src/verify/resources.rs: 00737158e71d49de
+  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
+  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
+  domain/workflows/crates/workflow/src/verify/approval.rs: 7ecea32e4300ebe2
+  domain/workflows/crates/workflow/src/verify/graph.rs: 278fa1583b58bcf9
+  domain/workflows/crates/workflow/src/verify/resources.rs: 3d7b789e625e0933
 ---
 # Approve a project boundary
 
@@ -21,9 +23,9 @@ The project owner decides which rules become policy.
 
 ## How
 
-Review the Goal, examples, specification and lock. Approve that version in the UI or terminal. A stale digest blocks approval. Skip conditional review only when policy and pins stay unchanged. A restart needs fresh approval.
+Review the Goal, examples, specification and lock. Approve that version in the UI or terminal. A stale digest blocks approval. Skip the review stage only if policy and pins match the baseline. A restart needs fresh approval.
 
-The agent reproduces the approved text. Inspect the final diff. For a design change, check the reported graph name and revision against the working YAML. Each later stage must start from the last reported graph revision. Check the agreed ontology and every flow that visits the graph. Its cited documents and code must still match when applied. If local edits alter the reviewed Goal, specification or lock, application stops. Review those edits before retrying.
+Reproduce the approved text. Submit each use case once with its saved revision. Inspect the diff. For design changes, match the graph name and revision to the working YAML. Start each later stage from the last reported graph revision. Check the agreed ontology and every flow that visits the graph. Its cited documents and code must still match when applied. If local edits alter the reviewed Goal, specification or lock, application stops. Review edits before retrying.
 
 ## Why
 

@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/graph
 reviewed:
-  domain/indexing/crates/graph: 9f01c0260fc8f567
+  domain/indexing/crates/graph: 33e1a2c38ba8bf34
 ---
 # Project reference resolution
 
@@ -25,10 +25,14 @@ References retain the enclosing declaration, line, expanded name, test status, c
 
 - Record direct manifest dependencies with their code names and package identities. Exclude development and indirect entries. Missing local targets stay unknown.
 - For bare paths try local lookup, aliases then packages. Explicit relative paths cannot fall back to packages. Respect workspace visibility and whole-component boundaries. Follow visible re-exports and stop cycles.
+- When a scope binds `save`, consider all bindings in that scope before looking outside it. A wildcard import that excludes `save` cannot supply it. Preserve the order of imports when several refer to the same target.
 - Prefer the longest module prefix and implementations over declarations. An ambiguous overload retains file evidence. Only a miss permits a shorter value path.
 
 **Calls and types**
 
+- Show fields and enum members in source order under their direct parent. A method declared elsewhere belongs in the type’s member list, outside the signature. Two definitions can start on the same line.
+
+- Preserve repeated uses and the order of calls and includes on a single line. At the same byte, imports precede ordinary references, which precede includes.
 - Respect lexical shadowing, visibility and generic arity. Resolve aliases and bases where declared. Require full type matches. Body imports cannot change signature types.
 - Link a typed parameter’s method only when one eligible instance method remains. Account for receiver borrows and competing trait methods in Rust. Exclude tests before judging production uniqueness. Distinguish field reads from calls.
 - Resolve a Java argument type separately from the method it is passed to. In `pick(new alpha.Option())`, `alpha.Option` can be known even when `pick` is ambiguous.

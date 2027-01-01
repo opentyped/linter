@@ -35,34 +35,27 @@ impl Filter {
     }
 }
 
-/// That `glob` takes none of `paths`, when so: where it would take some in every directory, that is what was
-/// meant.
+/// Suggest a recursive search only when a bare pattern matches a file farther down.
 fn unmatched(glob: &Glob, paths: &[Path]) -> Option<Finding> {
-    if paths.iter().any(|path| glob.matches(path.text())) {
+    let matches = |pattern: &Glob| paths.iter().any(|path| pattern.matches(path.text()));
+    if matches(glob) {
         return None;
     }
-    let found = Finding::unmatched(&glob.to_string());
-    let anywhere =
-        anywhere(glob).filter(|anywhere| paths.iter().any(|path| anywhere.matches(path.text())));
-    Some(match anywhere {
-        Some(anywhere) => found.hint(format!("`{anywhere}` is in every directory")),
-        None => found,
-    })
-}
-
-/// `glob` in every directory, `**/` before it, when it is one in no directory of its own.
-fn anywhere(glob: &Glob) -> Option<Glob> {
     let text = glob.as_str();
-    if text.contains('/') {
-        return None;
+    let found = Finding::unmatched(text);
+    if !text.contains('/')
+        && let Ok(recursive) = format!("**/{text}").parse::<Glob>()
+        && matches(&recursive)
+    {
+        return Some(found.hint(format!("`{recursive}` is in every directory")));
     }
-    format!("**/{text}").parse().ok()
+    Some(found)
 }
 
 /// Its globs, each trimmed; none takes all.
 impl From<Option<String>> for Filter {
     fn from(globs: Option<String>) -> Self {
-        let read = |text: &str| crate::path::read(text).map_err(Finding::of_spec);
+        let read = |text: &str| crate::path::parse_glob(text).map_err(Finding::of_spec);
         Self(globs.map(|globs| globs.split('|').map(str::trim).map(read).collect()))
     }
 }
@@ -79,7 +72,9 @@ mod tests {
         assert_eq!(filter.select(&paths).collect::<Vec<_>>(), [&paths[0]]);
         let anywhere = Finding::unmatched("lib.rs").hint("`**/lib.rs` is in every directory");
         let faults = filter.faults(&paths);
-        assert_eq!((faults.len(), &faults[0]), (2, &anywhere));
+        let parse_error = "[".parse::<path::Glob>().unwrap_err();
+        let invalid = Finding::of_spec(format!("`[` is no path: {parse_error}"));
+        assert_eq!(faults, [anywhere, invalid]);
         assert_eq!(Filter::from(None).select(&paths).count(), 2);
     }
 }

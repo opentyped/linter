@@ -76,7 +76,7 @@ impl Input {
         if let Some(location) = &self.location {
             folders::validate(location).map_err(|error| Error::from(error).at("location"))?;
         }
-        self.validate_folder(template)?;
+        self.normalize_folders(template)?;
         template.validate(&self.id, self.distinct_files().len(), &self.body)
     }
 
@@ -104,7 +104,7 @@ impl Input {
         self.files.iter().collect()
     }
 
-    fn validate_folder(&mut self, template: &Template) -> Result<()> {
+    fn normalize_folders(&mut self, template: &Template) -> Result<()> {
         ensure!(self.folders.len() <= 100, Kind::InvalidArgument.message("too many folders"));
         self.folders.sort();
         self.folders.dedup();

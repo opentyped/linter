@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/linting/crates/arch
 reviewed:
-  domain/linting/crates/arch: 02b9d2d7011bb372
+  domain/linting/crates/arch: ba0e8b2e36d222ca
 ---
 # Project checks, architecture units and release catalog
 
@@ -18,7 +18,8 @@ reviewed:
 | `PinPolicy` | The choice to preserve or refresh pins. | — |
 | `SpecWriter` | Exclusive access to the project specification and its pins. | — |
 | `Draft` | A replacement spec or lock and the file version it may replace. | — |
-| `Linter` | A checker bound to a spec and pins. | `Arch` |
+| `Modules` | Rules and language definitions loaded for one project with the pins read from one lock. Local files can also be read before locking. | `Arch` |
+| `Linter` | Runs rules against the project’s parsed specification and modules. For example, a layer rule checks an import against the package that the workspace selected. | `Modules` |
 | `ModuleDescription` | Module documentation with a digest for rules. | — |
 | `checks::Inputs` | Project, file and module identities. | — |
 | `checks::Checked` | A timed, reusable rule report. | `checks::Inputs` |

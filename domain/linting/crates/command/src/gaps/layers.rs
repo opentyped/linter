@@ -1,38 +1,44 @@
-//! What the spec leaves unsaid of its layers, a line each: `api (stopslop.spec:18)`.
+//! List missing descriptions, unchecked layers and unused paths in source order.
+
+use std::collections::HashSet;
 
 use spec::{
-    Layer, Spec,
-    layer::{Chain, Places, Vacancy},
+    Spec,
+    layer::{Places, Vacancy},
 };
 
-/// Each layer of `spec` that does not `describe` what it is, or of which neither it nor one around it says how
-/// general it is.
-pub(super) fn undescribed(spec: &Spec) -> Vec<String> {
-    select(spec, |layer, _| layer.description().is_none() || layer.level().is_none())
+use super::section::Section;
+
+pub(super) fn sections(spec: &Spec, places: &Places) -> [Section; 3] {
+    // A check in a nested layer also counts for each of its enclosing layers.
+    let mut checked = HashSet::new();
+    for check in spec.checks() {
+        let names = check.chain().names();
+        checked.extend((1..=names.len()).map(|n| &names[..n]));
+    }
+    let mut undescribed = Vec::new();
+    let mut unchecked = Vec::new();
+    for (chain, layer) in spec.layers().all() {
+        let line = || format!("{chain} ({})", layer.line());
+        if layer.description().is_none() || layer.level().is_none() {
+            undescribed.push(line());
+        }
+        if !checked.contains(chain.names()) {
+            unchecked.push(line());
+        }
+    }
+    [
+        Section::new("layers that do not `describe` what they are, or how general", undescribed),
+        Section::new("layers with no rule of their own", unchecked),
+        Section::new("layers where no file is", vacancies(spec, places)),
+    ]
 }
 
-/// Each layer of `spec` with no check written in it, nor in a layer inside it.
-pub(super) fn unchecked(spec: &Spec) -> Vec<String> {
-    let checked = |chain: &Chain| {
-        spec.checks().iter().any(|check| check.chain().names().starts_with(chain.names()))
-    };
-    select(spec, |_, chain| !checked(chain))
-}
-
-/// Each path of a layer of `spec` that no file of `places` is in: `idle nowhere/* (stopslop.spec:23)`.
-pub(super) fn vacancies(spec: &Spec, places: &Places) -> Vec<String> {
+fn vacancies(spec: &Spec, places: &Places) -> Vec<String> {
     let layers = spec.layers();
     let line = |Vacancy { layer, glob }: Vacancy| {
         let layer = layers.get(&layer)?;
         Some(format!("{} {glob} ({})", layer.name(), layer.line()))
     };
     layers.vacancies(places.files()).into_iter().filter_map(line).collect()
-}
-
-/// Each layer of `spec` that `holds`, outermost first, as its chain names it, with its line.
-fn select(spec: &Spec, holds: impl Fn(&Layer, &Chain) -> bool) -> Vec<String> {
-    let line = |(chain, layer): (Chain, &Layer)| {
-        holds(layer, &chain).then(|| format!("{chain} ({})", layer.line()))
-    };
-    spec.layers().all().into_iter().filter_map(line).collect()
 }

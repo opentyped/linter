@@ -122,6 +122,15 @@ impl Output {
         Ok(())
     }
 
+    pub(crate) fn graph_check(&self) -> Option<Check> {
+        [Check::Knowledge, Check::KnowledgeReview].into_iter().find(|c| self.verify.contains(c))
+    }
+
+    pub(crate) fn graph_evidence(&self) -> Option<&'static str> {
+        let fields = self.schema.as_ref()?.pointer("/properties")?.as_object()?;
+        ["overview", "outcomes"].into_iter().find(|name| fields.contains_key(*name))
+    }
+
     pub(crate) fn writes(&self) -> bool {
         self.kind != Kind::Data
             || self.verify.iter().any(|c| matches!(c, Check::Documents | Check::Knowledge))
@@ -198,6 +207,20 @@ impl Output {
 }
 
 impl Check {
+    /// Path lists are verified against the stage baseline when their output arrives.
+    pub(crate) fn path_field(self) -> Option<&'static str> {
+        match self {
+            Self::Source => Some("paths"),
+            Self::Coverage => Some("files"),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn needs_checkout(self) -> bool {
+        self.path_field().is_some()
+            || matches!(self, Self::Tests | Self::Build | Self::Architecture)
+    }
+
     fn applies_to(self, output: &Output) -> Result<()> {
         match self {
             Self::Source

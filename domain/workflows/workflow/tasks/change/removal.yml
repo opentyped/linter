@@ -1,3 +1,4 @@
+execution: [edit]
 title: Remove the retired feature
 description: Remove a retired feature and its exclusive dependencies.
 when: Removal is authorized or a verified replacement makes an old path obsolete.

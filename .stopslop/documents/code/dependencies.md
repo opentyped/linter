@@ -33,7 +33,7 @@ dependencies:
   - domain/workflows/crates/toolbox/Cargo.toml
   - domain/workflows/crates/workflow/Cargo.toml
 reviewed:
-  Cargo.toml: 8e283f1a24691f13
+  Cargo.toml: ebfd93d842bb0418
   apps/mcp/Cargo.toml: 7754bbb1a68cbec3
   apps/stopslop/Cargo.toml: 137e2865031ca406
   domain/indexing/crates/graph/Cargo.toml: 2eeca92a8efecc4e
@@ -104,4 +104,4 @@ Find the consumer in the left column. Its manifest declares the packages on the 
 
 Regenerate the workspace inventory with `cargo metadata --no-deps --format-version 1`. Examine the relevant import before treating a declared dependency as a live call. VS Code invokes the CLI through a subprocess and the browser accesses HTTP. Neither interaction needs a Cargo dependency.
 
-The table covers workspace packages. For example, `knowledge` uses `source` to read a file and Rayon to share declaration checks across workers. Only `source` has its own row here.
+The table lists workspace packages only. They share the version in the root `Cargo.toml`. A release bump changes their lockfile entries together. For example, `knowledge` uses `source` to read a file and Rayon to share declaration checks across workers. Only `source` has its own row here.

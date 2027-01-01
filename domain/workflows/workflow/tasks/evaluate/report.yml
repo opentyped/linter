@@ -1,3 +1,4 @@
+execution: [report, baseline]
 title: Report results and risks
 description: Report verified outcomes, remaining risks and the first repair.
 when: A review, plan, setup or implementation reaches its reporting point.

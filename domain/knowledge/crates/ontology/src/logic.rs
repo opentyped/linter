@@ -1,74 +1,66 @@
 //! Evaluate policies in the selected scope, including disputed claims and prerequisites.
 use crate::{
-    Graph, Triple, norm,
-    rule::{Outcome, combine, evaluate},
+    Assertion, Graph, Triple,
+    rule::{Outcome, combine},
+    scenario::Scenario,
 };
 use serde_json::{Value, json};
 
-fn in_scope(triple: &Triple, scenario: &Value) -> bool {
-    let terms = [
-        ("subject", &triple.subject),
-        ("predicate", &triple.predicate),
-        ("object", &triple.object),
-    ];
-    terms.into_iter().all(|(role, term)| {
-        scenario
-            .get("scope")
-            .and_then(|scope| scope.get(role))
-            .is_none_or(|value| value.as_str().is_some_and(|name| norm(name) == norm(term)))
-    })
+struct Simulation<'a> {
+    graph: &'a Graph,
+    scenario: Scenario<'a>,
 }
 
-fn prerequisite(graph: &Graph, id: &str, scenario: &Value) -> Option<bool> {
-    let claim = graph.assertions.get(id).filter(|claim| claim.proposal.is_none())?;
-    match evaluate(claim.rule.as_ref()?, scenario) {
-        Outcome::Violation => Some(false),
-        Outcome::Satisfied | Outcome::NotApplicable => Some(true),
-        _ => None,
-    }
-}
-
-// Only explicitly linked requirements gate this action. Their scope can differ
-// from the permission's, so use the action name while checking each rule.
-fn permission(graph: &Graph, id: &str, scenario: &Value) -> Outcome {
-    let Some(checks) = graph.prerequisites.get(id) else { return Outcome::Permitted };
-    let mut scenario = scenario.clone();
-    let Some(fields) = scenario.as_object_mut() else { return Outcome::Unknown };
-    let action = graph.assertions[id].triple.predicate.replace(' ', "_");
-    fields.insert("action".into(), Value::String(action));
-    let results = checks.iter().map(|check| prerequisite(graph, check, &scenario));
-    match combine(results, true) {
-        _ if checks.iter().any(|check| graph.disputed(check)) => Outcome::Conflict,
-        Some(false) => Outcome::Blocked,
-        Some(true) => Outcome::Permitted,
-        None => Outcome::Unknown,
-    }
-}
-
-fn outcome(graph: &Graph, id: &str, scenario: &Value) -> Option<Outcome> {
-    let claim = &graph.assertions[id];
-    let rule = claim.rule.as_ref()?;
-    Some(if !in_scope(&claim.triple, scenario) {
-        Outcome::NotApplicable
-    } else if graph.disputed(id) {
-        Outcome::Conflict
-    } else {
-        match evaluate(rule, scenario) {
-            Outcome::Permitted => permission(graph, id, scenario),
-            state => state,
+impl Simulation<'_> {
+    fn prerequisite(&self, id: &str) -> Option<bool> {
+        let claim = self.graph.assertions.get(id).filter(|claim| claim.proposal.is_none())?;
+        match claim.rule.as_ref()?.evaluate(&self.scenario) {
+            Outcome::Violation => Some(false),
+            Outcome::Satisfied | Outcome::NotApplicable => Some(true),
+            _ => None,
         }
-    })
+    }
+
+    // Only linked requirements gate this action. Their scope can differ from the
+    // permission's, so evaluate each one with the permission's action in effect.
+    fn permission(&self, id: &str, triple: &Triple) -> Outcome {
+        let Some(checks) = self.graph.prerequisites.get(id) else { return Outcome::Permitted };
+        let Some(scenario) = self.scenario.for_action(triple) else { return Outcome::Unknown };
+        let scoped = Self { graph: self.graph, scenario };
+        let results = checks.iter().map(|check| scoped.prerequisite(check));
+        match combine(results, true) {
+            _ if checks.iter().any(|check| self.graph.disputed(check)) => Outcome::Conflict,
+            Some(false) => Outcome::Blocked,
+            Some(true) => Outcome::Permitted,
+            None => Outcome::Unknown,
+        }
+    }
+
+    fn outcome(&self, id: &str, claim: &Assertion) -> Option<Outcome> {
+        let rule = claim.rule.as_ref()?;
+        if !self.scenario.includes(&claim.triple) {
+            return Some(Outcome::NotApplicable);
+        }
+        if self.graph.disputed(id) {
+            return Some(Outcome::Conflict);
+        }
+        Some(match rule.evaluate(&self.scenario) {
+            Outcome::Permitted => self.permission(id, &claim.triple),
+            state => state,
+        })
+    }
 }
 
 /// Return a result with its assertion key, scope, rule and evidence for each active policy.
 #[must_use]
 pub fn simulate(graph: &Graph, scenario: &Value) -> Value {
+    let simulation = Simulation { graph, scenario: Scenario::new(scenario) };
     let mut results = Vec::new();
     for (id, claim) in &graph.assertions {
         if claim.proposal.is_some() {
             continue;
         }
-        let Some(state) = outcome(graph, id, scenario) else { continue };
+        let Some(state) = simulation.outcome(id, claim) else { continue };
         results.push(json!({
             "id": id, "state": state, "scope": claim.triple,
             "rule": claim.rule, "evidence": claim.evidence,

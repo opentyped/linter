@@ -1,3 +1,4 @@
+execution: [baseline]
 title: Test usability in the browser
 description: Verify that a new user can finish each important job in a browser without coaching.
 when: Establishing the baseline or verifying a UI change before reporting.

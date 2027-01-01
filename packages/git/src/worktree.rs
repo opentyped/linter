@@ -57,8 +57,9 @@ impl<'a> Worktree<'a> {
         self.propose(run, label)?.accept(*self)
     }
 
-    /// Retain the current staged and visible versions without changing HEAD or the index.
-    /// Drop the proposal if its contents fail verification.
+    /// Retain the visible files without changing HEAD or the index. Save a separate
+    /// staged snapshot only when the index differs from both HEAD and the visible files.
+    /// Drop the proposal if verification fails. Run cleanup releases the retained refs.
     ///
     /// # Errors
     /// The checkout is foreign, contains a conflict or the label already exists.
@@ -194,7 +195,8 @@ impl Proposal {
     ///
     /// # Errors
     /// The checkout differs from the one reviewed, its index is locked or the
-    /// snapshot was discarded.
+    /// snapshot was discarded. If the mixed reset fails after HEAD advances,
+    /// inspect HEAD and the index before retrying. No automatic rollback occurs.
     pub fn accept(self, checkout: Worktree<'_>) -> Result<String> {
         let dir = checkout.dir;
         ensure!(

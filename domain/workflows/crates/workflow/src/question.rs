@@ -181,17 +181,12 @@ impl Question {
                 groups.insert(group.id.clone());
             }
         }
-        let writable = if item.coordinator() {
-            item.writable(stage, &frozen)?
-        } else {
-            crate::Task::find(&frozen.catalog.tasks, &item.pending()?.task)?.writes()
-        };
         Ok(Delegate {
             project,
             id,
             run: run.header.id,
             groups,
-            writable,
+            writable: item.task_writable(stage, &frozen)?,
             checkout: item.worktree.is_some(),
         })
     }

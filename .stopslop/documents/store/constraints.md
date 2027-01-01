@@ -19,6 +19,8 @@ Deleting a run removes its stages, assignments, task instructions, attempts and 
 
 ## Rules
 
+In workflow_instruction, assignment_id and position form the primary key. Positions start at 1. Each row requires the Markdown for that task.
+
 The unique workflow_stage_coordinator index permits one lead review per stage. A new stage with one group has none. Parallel groups share one. workflow_submission.verdict records passed, rejected or blocked. Only a passing attempt can publish an output.
 
 A unique file path identifies one code_file. The parent of a code_declaration is optional. A code_reference can keep the calling declaration even when the target is unresolved. The text column of code_fingerprint identifies the inputs of the current code index.

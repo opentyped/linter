@@ -8,7 +8,42 @@ use rusqlite::Connection;
 
 use crate::Schema;
 
-type Definitions = BTreeMap<String, String>;
+/// Table and view names with the SQL that created them.
+struct Definitions {
+    tables: BTreeMap<String, String>,
+}
+
+impl Definitions {
+    fn read(db: &Connection) -> Result<Self> {
+        let sql = "SELECT name, sql FROM main.sqlite_schema
+         WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*' AND name IN (
+            SELECT name FROM pragma_table_list WHERE schema = 'main' AND type IN ('table', 'virtual', 'view')
+         )";
+        let mut statement = db.prepare(sql)?;
+        let tables = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        Ok(Self { tables })
+    }
+
+    /// An extension can add tables. Every required definition must still match.
+    fn covers(&self, expected: &Self) -> bool {
+        expected.tables.iter().all(|(name, sql)| self.tables.get(name) == Some(sql))
+    }
+
+    /// An incomplete index can be rebuilt. A different table using a reserved name cannot.
+    fn rebuild_targets(self, expected: &Self) -> Result<Vec<String>> {
+        let mut owned = Vec::new();
+        for (name, sql) in self.tables {
+            if expected.tables.get(&name) == Some(&sql) {
+                owned.push(name);
+            } else {
+                ensure!(!expected.tables.contains_key(&name.to_ascii_lowercase()), conflict());
+            }
+        }
+        Ok(owned)
+    }
+}
 
 /// Let `SQLite` normalize the root schema exactly as it normalizes a project database.
 /// Virtual tables own their shadow tables. `SQLite` manages those with their parent.
@@ -21,20 +56,13 @@ fn expected(
     }
     let empty = Connection::open_in_memory()?;
     empty.execute_batch(section.sql()?)?;
-    let definitions = definitions(&empty)?;
+    let definitions = Definitions::read(&empty)?;
     Ok(cache.get_or_init(|| definitions))
 }
 
-static INDEX: OnceLock<Definitions> = OnceLock::new();
-
-fn definitions(db: &Connection) -> Result<Definitions> {
-    let mut statement = db.prepare(
-        "SELECT name, sql FROM main.sqlite_schema
-         WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*' AND name IN (
-            SELECT name FROM pragma_table_list WHERE schema = 'main' AND type IN ('table', 'virtual', 'view')
-         )",
-    )?;
-    Ok(statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<Result<_, _>>()?)
+fn index() -> Result<&'static Definitions> {
+    static INDEX: OnceLock<Definitions> = OnceLock::new();
+    expected(Schema::Index, &INDEX)
 }
 
 fn conflict() -> Error {
@@ -47,10 +75,8 @@ fn conflict() -> Error {
 pub(crate) fn check_logs(db: &Connection) -> Result<()> {
     static LOGS: OnceLock<Definitions> = OnceLock::new();
     let expected = expected(Schema::Logs, &LOGS)?;
-    let actual = definitions(db)?;
     ensure!(
-        expected.iter().all(|(name, sql)| actual.get(name) == Some(sql))
-            && independent(db, |name| expected.contains_key(name))?,
+        writable(db, expected)?,
         Error::failed_precondition(
             "Cannot update the activity log without affecting unrelated data."
         )
@@ -60,31 +86,28 @@ pub(crate) fn check_logs(db: &Connection) -> Result<()> {
 
 /// A matching version does not prove that the entire index is still present.
 pub(super) fn has_index(db: &Connection) -> Result<bool> {
-    let expected = expected(Schema::Index, &INDEX)?;
-    let actual = definitions(db)?;
-    Ok(expected.iter().all(|(name, sql)| actual.get(name) == Some(sql)))
+    let expected = index()?;
+    Ok(Definitions::read(db)?.covers(expected))
 }
 
 /// A second connection can change ownership between opening the project and refreshing it.
 pub(super) fn check_refresh(db: &Connection) -> Result<()> {
-    let expected = expected(Schema::Index, &INDEX)?;
-    ensure!(has_index(db)? && independent(db, |name| expected.contains_key(name))?, conflict());
+    let expected = index()?;
+    ensure!(writable(db, expected)?, conflict());
     Ok(())
 }
 
 /// Rebuilds can start with an empty database or with old index tables.
 pub(super) fn rebuild(db: &Connection) -> Result<Vec<String>> {
-    let expected = expected(Schema::Index, &INDEX)?;
-    let mut owned = Vec::new();
-    for (name, sql) in definitions(db)? {
-        if expected.get(&name) == Some(&sql) {
-            owned.push(name);
-        } else {
-            ensure!(!expected.contains_key(&name.to_ascii_lowercase()), conflict());
-        }
-    }
+    let expected = index()?;
+    let owned = Definitions::read(db)?.rebuild_targets(expected)?;
     ensure!(independent(db, |name| owned.iter().any(|entry| entry == name))?, conflict());
     Ok(owned)
+}
+
+fn writable(db: &Connection, expected: &Definitions) -> Result<bool> {
+    Ok(Definitions::read(db)?.covers(expected)
+        && independent(db, |name| expected.tables.contains_key(name))?)
 }
 
 /// A foreign key can cascade a delete or silently follow a recycled row ID.

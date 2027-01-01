@@ -31,7 +31,7 @@ reviewed:
   domain/knowledge/crates/knowledge/src/ontologies.rs: 6204ea0642a00944
   domain/knowledge/crates/knowledge/src/project.rs: 48e362545e2bb634
   domain/knowledge/crates/knowledge/src/questions.rs: 07ab394addc24389
-  domain/knowledge/crates/knowledge/src/references.rs: acc9dac44742535d
+  domain/knowledge/crates/knowledge/src/references.rs: ad5552131aa81968
   domain/knowledge/crates/knowledge/src/view.rs: f11c59c205a42715
   domain/knowledge/crates/ontology/Cargo.toml: 3cf988e6bc76e681
 ---
@@ -73,3 +73,5 @@ Read the ontology, identify one operation and inspect the source of each relatio
 An ontology controls which claims are valid. A graph holds the claims. A flow describes a particular process using graph nodes. A successful simulation only checks the submitted model.
 
 Link one claim to two declarations. Rename one and reopen the graph. The original link reports a missing declaration. The other link still opens the current code.
+
+Link a declaration and a range in the same file. Introduce a syntax error below the range. The declaration becomes unavailable. The unchanged range still reports its current line. Fix the syntax and check both links again.

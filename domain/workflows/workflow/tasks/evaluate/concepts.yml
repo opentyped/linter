@@ -1,3 +1,4 @@
+execution: [assess]
 title: Compare code with the model
 description: Decide which types, traits and modules represent one clear concept.
 when: Existing types and modules need comparison with the model derived from requirements.

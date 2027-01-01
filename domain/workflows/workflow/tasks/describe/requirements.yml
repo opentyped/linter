@@ -1,3 +1,4 @@
+execution: [brief]
 title: Confirm user requirements
 description: Write the requirements for a blind design.
 when: A project or change needs a brief before blind design and concept work.

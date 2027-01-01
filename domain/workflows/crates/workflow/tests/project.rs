@@ -20,8 +20,35 @@ fn previews_add_a_coordinator_only_for_parallel_groups() -> Result<()> {
     let parallel = StagePreview::preview(catalog, flow, "blind", "full")?;
     let (lead, groups) = parallel.assignments.split_last().context("missing blind assignments")?;
     assert_eq!(lead.group, "coordinator");
-    assert_eq!(lead.task.id, "evaluate/consolidation");
+    assert_eq!(lead.task.id, workflow::CatalogBindings::load()?.lead_review);
     assert!(groups.iter().all(|step| step.group != "coordinator"));
+    Ok(())
+}
+
+#[test]
+fn the_release_controls_execution_even_when_the_project_supplies_the_content() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = Project::init(dir.path())?;
+    let project = Project::open(&root)?;
+    let catalog = project.library().catalog()?;
+    let bindings = workflow::CatalogBindings::load()?;
+    let tasks = root.join(".stopslop/tasks/custom");
+    std::fs::create_dir_all(&tasks)?;
+    let item = catalog.inspect(Some("task"), Some(&bindings.independent))?;
+    let mut fields = item.as_object().context("missing task")?.clone();
+    assert!(fields.remove("execution").is_none());
+    fields.remove("id");
+    let file = tasks.join("proposal.yml");
+    std::fs::write(&file, serde_saphyr::to_string(&fields)?)?;
+    assert_eq!(
+        project.library().catalog()?.source("task", "custom/proposal")?.0,
+        workflow::Origin::Project
+    );
+
+    fields.insert("execution".into(), json!(["consent"]));
+    std::fs::write(file, serde_saphyr::to_string(&fields)?)?;
+    let rejected = project.library().catalog().err().context("project claimed a trusted role")?;
+    assert!(format!("{rejected:#}").contains("execution"));
     Ok(())
 }
 

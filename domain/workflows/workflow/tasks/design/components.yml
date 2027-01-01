@@ -1,3 +1,4 @@
+execution: [baseline]
 title: Design reusable components
 description: Assign each repeated interaction and visual rule to its smallest useful owner.
 when: Page jobs and navigation are settled, before editing UI code.

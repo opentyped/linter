@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/parsing/crates/source
 reviewed:
-  domain/parsing/crates/source: 8710bfb4724246ef
+  domain/parsing/crates/source: bec47ce9f7c5a6ed
 ---
 # Project files and source code
 
@@ -20,8 +20,8 @@ reviewed:
 | `Installation` | An outermost directory of installed or built code and its count of listed files. | — |
 | `Selection` | Two ordered lists of files to read or leave out. Custom selection also lists nested repositories as exclusions. Automatic selection skips them. | `Entry` |
 | `Suite` | The caller’s test criteria plus globs based at the nearest manifest directory or project root. | — |
-| `Languages` | An ordered set of parsers and optional package readers, with the first matching language responsible for each extension. | — |
-| `Builtins` | One runtime and the built-in grammars retained from its last successful read. | — |
+| `Languages` | Ordered parsers with optional package readers. The first matching language handles a file. Offline parsing loads only grammars. | — |
+| `Builtins` | One runtime and the grammars from its last successful read. Each read loads the active package readers again. | — |
 | `Excerpt` | Consecutive lines from one file with the number of the first line. | — |
 | `File` | One selected path with its test status and syntax, plus a revision when parsed. | — |
 | `Code` | One project’s files in selection order, together with package data and excluded entries. | `File`, `Entry` |

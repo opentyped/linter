@@ -20,7 +20,7 @@ pub(crate) struct Ancestry {
 
 impl Ancestry {
     /// What the manifest at `path`, of `manifests`, inherits from of `workspaces`.
-    pub(crate) fn of(path: &str, manifests: &ManifestMap, workspaces: &Workspaces) -> Self {
+    fn of(path: &str, manifests: &ManifestMap, workspaces: &Workspaces) -> Self {
         let above = manifests.above(path);
         let last = above.last().copied().unwrap_or(path);
         let parent = manifests.get(last).and_then(|one| one.inherits.as_ref());
@@ -35,24 +35,29 @@ impl Ancestry {
             None => true,
         };
         // What a manifest offers as a workspace it inherits itself.
-        let own = iter::once(path).chain(above).flat_map(|manifest| {
-            workspaces.ids().filter(move |at| workspaces[*at].path == manifest)
-        });
+        let own = iter::once(path)
+            .chain(above)
+            .flat_map(|manifest| workspaces.ids_at(manifest).iter().copied());
         let found: Vec<WorkspaceId> = own.chain(nearest).collect();
         let whole = followed && found.iter().all(|at| workspaces[*at].offers.is_whole());
         Self { workspaces: found, whole }
     }
 
-    /// The same, filled in with what `manifest` does not say itself of what it takes.
-    pub(crate) fn inherit(
-        &self,
-        mut manifest: contract::manifests::Manifest,
-        workspaces: &Workspaces,
-    ) -> contract::manifests::Manifest {
+    /// Compute the lineage before filling terms. The two passes use the same path order.
+    pub(crate) fn apply(manifests: &mut ManifestMap, workspaces: &Workspaces) -> Vec<Self> {
+        let parents =
+            (&*manifests).into_iter().map(|(path, _)| Self::of(path, manifests, workspaces));
+        let parents: Vec<_> = parents.collect();
+        for (one, lineage) in manifests.values_mut().zip(&parents) {
+            lineage.inherit(one, workspaces);
+        }
+        parents
+    }
+
+    fn inherit(&self, manifest: &mut contract::manifests::Manifest, workspaces: &Workspaces) {
         let offers: Vec<&Offer> =
             self.workspaces.iter().flat_map(|at| &workspaces[*at].offers).collect();
         manifest.stated().for_each(|one| self.fill(one, &offers));
-        manifest
     }
 
     /// Fills in what `one` does not say itself from `offers`, the nearer first.

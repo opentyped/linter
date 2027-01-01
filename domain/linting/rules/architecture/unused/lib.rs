@@ -22,16 +22,39 @@ struct PackageUsage<'a> {
     sources: Vec<&'a Path>,
 }
 
+impl<'a> PackageUsage<'a> {
+    fn record(&mut self, repository: &Repository, path: &'a Path) {
+        self.sources.push(path);
+        for reference in repository.code(path).references() {
+            self.targets.extend(target_package_keys(repository, &reference));
+        }
+    }
+
+    fn unused(&self, repository: &Repository, manifest: &Path) -> Vec<Reference> {
+        let mut candidates = repository.code(manifest).references();
+        candidates.retain(|dependency| {
+            target_package_keys(repository, dependency).any(|key| !self.targets.contains(&key))
+        });
+        if !candidates.is_empty() {
+            let literals = self.literals(repository);
+            candidates.retain(|dependency| !mentioned(&literals, dependency.name.text()));
+        }
+        candidates
+    }
+
+    fn literals(&self, repository: &Repository) -> BTreeSet<String> {
+        let pieces = self.sources.iter().flat_map(|path| repository.code(path).pieces());
+        let literals = pieces.filter(|piece| piece.shape == Shape::Literal);
+        literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
+    }
+}
+
 fn check(ctx: &Context) -> Verdict {
     let Context { area, repository, .. } = ctx;
     let mut by_manifest: BTreeMap<Path, PackageUsage<'_>> = BTreeMap::new();
     for path in &area.sources {
         let Some(package) = repository.file(path).package else { continue };
-        let usage = by_manifest.entry(package.manifest).or_default();
-        usage.sources.push(path);
-        for reference in repository.code(path).references() {
-            usage.targets.extend(target_package_keys(repository, &reference));
-        }
+        by_manifest.entry(package.manifest).or_default().record(repository, path);
     }
     let empty = PackageUsage::default();
     let mut found = Vec::new();
@@ -41,26 +64,8 @@ fn check(ctx: &Context) -> Verdict {
             continue;
         }
         let usage = by_manifest.get(path).unwrap_or(&empty);
-        let candidates: Vec<_> = repository
-            .code(path)
-            .references()
-            .into_iter()
-            .filter(|dependency| {
-                target_package_keys(repository, dependency)
-                    .iter()
-                    .any(|key| !usage.targets.contains(key))
-            })
-            .collect();
-        if candidates.is_empty() {
-            continue;
-        }
-        let literals = package_literals(repository, &usage.sources);
-        for dependency in candidates {
+        for dependency in usage.unused(repository, path) {
             let name = dependency.name.text();
-            let mentioned = literals.iter().any(|text| text::starts(text, name, "/"));
-            if mentioned {
-                continue;
-            }
             let message = format!("needs `{name}`, which no code here names, tests aside");
             let finding = Finding::at(path, dependency.line, message);
             found
@@ -70,19 +75,27 @@ fn check(ctx: &Context) -> Verdict {
     Ok(found)
 }
 
-fn package_literals(repository: &Repository, sources: &[&Path]) -> Vec<String> {
-    let pieces = sources.iter().flat_map(|path| repository.code(path).pieces());
-    let literals = pieces.filter(|piece| piece.shape == Shape::Literal);
-    literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
+/// The first literal at or after `name/` is the only subpath candidate we need to test.
+fn mentioned(literals: &BTreeSet<String>, name: &str) -> bool {
+    if name.is_empty() || literals.is_empty() {
+        return false;
+    }
+    literals.contains(name)
+        || literals
+            .range(format!("{name}/")..)
+            .next()
+            .is_some_and(|text| text::starts(text, name, "/"))
 }
 
 /// External packages use their name. Each possible local target uses its manifest path.
-fn target_package_keys(repository: &Repository, reference: &Reference) -> Vec<String> {
-    if let Some(name) = reference.target.package() {
-        return vec![name.to_owned()];
-    }
+fn target_package_keys(
+    repository: &Repository,
+    reference: &Reference,
+) -> impl Iterator<Item = String> {
+    let external = reference.target.package().map(str::to_owned);
     let files = reference.target.files().iter();
-    files.filter_map(|path| Some(repository.file(path).package?.manifest.to_string())).collect()
+    let local = files.filter_map(|path| Some(repository.file(path).package?.manifest.to_string()));
+    external.into_iter().chain(local)
 }
 
 sdk::rule!(check);

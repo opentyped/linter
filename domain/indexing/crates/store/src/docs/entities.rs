@@ -1,6 +1,6 @@
 //! A concepts table defines local code entities before the entities they compose.
+use super::outline::body_error;
 use anyhow::{Result, ensure};
-use error::Error;
 use std::collections::BTreeSet;
 
 pub(super) const RULES: &[&str] = &[
@@ -39,14 +39,11 @@ pub(super) fn validate(body: &str) -> Result<()> {
     header(&mut lines)?;
     let mut earlier = BTreeSet::new();
     for (number, line) in lines {
-        row(line, &mut earlier).map_err(|why| invalid(&format!("Line {} · {why}", number + 1)))?;
+        row(line, &mut earlier)
+            .map_err(|why| body_error(&format!("Line {} · {why}", number + 1)))?;
     }
-    ensure!(!earlier.is_empty(), invalid("Add at least one entity row."));
+    ensure!(!earlier.is_empty(), body_error("Add at least one entity row."));
     Ok(())
-}
-
-fn invalid(message: &str) -> Error {
-    Error::invalid_argument(message).at("body")
 }
 
 fn header(lines: &mut Lines<'_>) -> Result<()> {
@@ -54,12 +51,12 @@ fn header(lines: &mut Lines<'_>) -> Result<()> {
     let columns = cells(next_text(lines));
     ensure!(
         columns == Some(["Entity", "Definition", "Parts"]),
-        invalid("Start the table with | Entity | Definition | Parts |.")
+        body_error("Start the table with | Entity | Definition | Parts |.")
     );
     let divider = lines.next().and_then(|(_, line)| cells(line));
     ensure!(
         divider == Some(["---"; 3]),
-        invalid("Put | --- | --- | --- | directly below the table header.")
+        body_error("Put | --- | --- | --- | directly below the table header.")
     );
     Ok(())
 }
@@ -69,11 +66,11 @@ fn headings(lines: &mut Lines<'_>) -> Result<()> {
     ensure!(
         title.strip_prefix('#').is_some_and(|text| text.starts_with([' ', '\t'])
             && text.contains(|c: char| !c.is_whitespace() && c != '#')),
-        invalid("Start with # followed by a meaningful title.")
+        body_error("Start with # followed by a meaningful title.")
     );
     ensure!(
         next_text(lines) == "## Entities",
-        invalid("Put ## Entities directly after the title.")
+        body_error("Put ## Entities directly after the title.")
     );
     Ok(())
 }

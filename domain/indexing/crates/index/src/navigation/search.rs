@@ -115,16 +115,11 @@ fn path_matches(files: &[File], lower: &str) -> Vec<(u8, Item)> {
     files
         .iter()
         .filter_map(|file| {
-            let path = file.path.to_lowercase();
-            if !path.contains(lower) {
-                return None;
-            }
-            let rank = if path == lower {
-                0
-            } else if path.ends_with(&suffix) {
-                1
-            } else {
-                3
+            let rank = match file.path.to_lowercase() {
+                path if path == lower => 0,
+                path if path.ends_with(&suffix) => 1,
+                path if path.contains(lower) => 3,
+                _ => return None,
             };
             Some((rank, Item::file(&file.path, "file")))
         })

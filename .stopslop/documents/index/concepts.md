@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: a7be57bd1925b372
+  domain/indexing/crates/index: 648e0520e47f02db
 ---
 # Code search and navigation
 
@@ -19,9 +19,11 @@ reviewed:
 | `Inputs` | A working tree inventory with model availability and fingerprint. | — |
 | `Index` | A project’s searchable snapshot and database connection. | `Storage`, `Identity`, `Embeddings` |
 | `Navigator` | A handle to the last index opened for navigation. | `Index` |
-| `Watcher` | A live index that follows source edits and storage replacements. | `Index` |
+| `Source` | A native subscription or polling timer with the channel that receives edits. | — |
+| `Watcher` | A live index that follows source edits and storage replacements. | `Index`, `Source` |
 | `Navigation` | A code search, outline, expansion or impact request that can resume at a page offset. | — |
 | `Item` | One target with a role and optional source. | — |
+| `Selection` | Distinct targets in request order and their matching graph roots, with no root required for a literal line. | `Item` |
 | `Group` | Navigation items for one path. | `Item` |
 | `CodePage` | Navigation results grouped by path, with an optional offset for the next page and a notice when results are limited. | `Group` |
 | `Query` | A command-line request with caller-relative paths. | — |
@@ -32,7 +34,7 @@ reviewed:
 | `Suite` | An affected test file. | — |
 | `Consumers<Caller>` | Call sites grouped by certainty. | `Caller` |
 | `Consumers<Suite>` | Test files grouped by certainty. | `Suite` |
-| `Detail` | A selection with source revision, notes and dependencies. | `Declaration`, `Consumers<Caller>`, `Callee` |
+| `Detail` | A declaration, file or single line with its whole-file revision and notes. Declarations also show dependencies. | `Declaration`, `Consumers<Caller>`, `Callee` |
 | `Code` | An explored body or the reason for omission. | — |
 | `Piece` | A displayed match with notes and counts of confirmed and possible uses. | `Declaration`, `Code` |
 | `File` | One file’s matches in source order. | `Piece` |

@@ -20,50 +20,30 @@ const POLL: Duration = Duration::from_secs(2);
 pub struct Watcher {
     index: Index,
     source: Source,
-    changes: Receiver<Instant>,
 }
 
 enum Source {
-    Native { _system: RecommendedWatcher },
-    Timer { _sender: SyncSender<Instant> },
+    Native { _system: RecommendedWatcher, changes: Receiver<Instant> },
+    Timer { _sender: SyncSender<Instant>, changes: Receiver<Instant> },
 }
 
 impl Watcher {
     /// Register before the first snapshot so an edit during startup wakes the watcher.
     ///
+    /// If native registration fails while the root exists, poll every two seconds.
+    ///
     /// # Errors
     ///
-    /// When the repository directory is no longer accessible.
+    /// Returns an error if the repository cannot be opened, indexed or changes roots.
     pub fn new(directory: &Path, cache: &Cache) -> Result<Self> {
         let root = Root::repository(directory, Storage::has_arch)?.directory;
-        let (sender, changes) = sync_channel(1);
-        let metadata = Repository::open(&root)?.membership_files(&root);
-        let report = notifications(root.clone(), metadata.clone(), sender.clone());
-        let native = recommended_watcher(report).and_then(|mut watcher| {
-            watcher.watch(&root, RecursiveMode::Recursive)?;
-            // Watch parent directories so replacing the index or exclude file stays observable.
-            let outside = metadata
-                .iter()
-                .filter_map(|path| path.parent())
-                .filter(|dir| !dir.starts_with(&root));
-            for parent in outside {
-                watcher.watch(parent, RecursiveMode::NonRecursive)?;
-            }
-            Ok(watcher)
-        });
-        let source = match native {
-            Ok(watcher) => Source::Native { _system: watcher },
-            Err(error) => {
-                ensure!(root.is_dir(), error);
-                Source::Timer { _sender: sender }
-            }
-        };
+        let source = Source::subscribe(&root)?;
         let index = Index::open(directory, cache)?;
         ensure!(
             index.root() == root,
             error::Error::aborted("The watched project moved during startup")
         );
-        Ok(Self { index, source, changes })
+        Ok(Self { index, source })
     }
 
     /// The indexed project under observation.
@@ -73,17 +53,18 @@ impl Watcher {
     }
 
     /// Notify `listener` after each published snapshot until it returns false or the watch closes.
+    /// The initial snapshot does not call the listener. Return false to stop watching.
     /// An aborted refresh retries after settling, even when no further events arrive.
     ///
     /// # Errors
     ///
     /// When the code cannot be read, or `listener` fails.
     pub fn run(self, mut listener: impl FnMut() -> Result<bool>) -> Result<()> {
-        let Self { index, source, changes } = self;
+        let Self { index, source } = self;
         let directory = index.root.here.clone();
         let cache = index.cache.clone();
         let mut recent = Some(Arc::new(index));
-        let mut pending = source.wait(&changes);
+        let mut pending = source.wait();
         while pending {
             pending = match Index::open_or_refresh(&directory, &cache, recent.take()) {
                 Ok((index, published)) => {
@@ -91,9 +72,9 @@ impl Watcher {
                     if published && !listener()? {
                         return Ok(());
                     }
-                    source.wait(&changes)
+                    source.wait()
                 }
-                Err(error) if interrupted(&error) => retry(&changes),
+                Err(error) if interrupted(&error) => source.retry(),
                 Err(error) => return Err(error),
             };
         }
@@ -102,19 +83,54 @@ impl Watcher {
 }
 
 impl Source {
-    fn wait(&self, changes: &Receiver<Instant>) -> bool {
+    fn subscribe(root: &Path) -> Result<Self> {
+        let (sender, changes) = sync_channel(1);
+        let metadata = Repository::open(root)?.membership_files(root);
+        // A watch can queue an edit before a later registration fails. Keep the same channel.
+        match Self::native(root, &metadata, sender.clone()) {
+            Ok(watcher) => Ok(Self::Native { _system: watcher, changes }),
+            Err(error) => {
+                ensure!(root.is_dir(), error);
+                Ok(Self::Timer { _sender: sender, changes })
+            }
+        }
+    }
+
+    fn native(
+        root: &Path,
+        metadata: &[PathBuf],
+        sender: SyncSender<Instant>,
+    ) -> notify::Result<RecommendedWatcher> {
+        let report = notifications(root.to_owned(), metadata.to_vec(), sender);
+        let mut watcher = recommended_watcher(report)?;
+        watcher.watch(root, RecursiveMode::Recursive)?;
+        // A Git index or exclude file may be replaced outside the checkout.
+        let outside =
+            metadata.iter().filter_map(|path| path.parent()).filter(|dir| !dir.starts_with(root));
+        for parent in outside {
+            watcher.watch(parent, RecursiveMode::NonRecursive)?;
+        }
+        Ok(watcher)
+    }
+
+    fn retry(&self) -> bool {
+        let changes = match self {
+            Self::Native { changes, .. } | Self::Timer { changes, .. } => changes,
+        };
+        let first = changes.try_recv().unwrap_or_else(|_| Instant::now());
+        settle(changes, first)
+    }
+
+    fn wait(&self) -> bool {
         match self {
-            Self::Native { .. } => changes.recv().is_ok_and(|first| settle(changes, first)),
-            Self::Timer { .. } => {
+            Self::Native { changes, .. } => {
+                changes.recv().is_ok_and(|first| settle(changes, first))
+            }
+            Self::Timer { changes, .. } => {
                 !matches!(changes.recv_timeout(POLL), Err(RecvTimeoutError::Disconnected))
             }
         }
     }
-}
-
-fn retry(changes: &Receiver<Instant>) -> bool {
-    let first = changes.try_recv().unwrap_or_else(|_| Instant::now());
-    settle(changes, first)
 }
 
 fn notifications(
@@ -216,60 +232,43 @@ mod tests {
         assert!(relevant(root, &[], &opened.set_flag(Flag::Rescan)));
     }
 
-    fn project(case: &str) -> Result<PathBuf> {
-        let root = std::env::temp_dir().join(format!("stopslop-{case}-{}", std::process::id()));
-        std::fs::create_dir(&root)?;
-        let storage = Storage::arch(&root);
-        storage.prepare(&root)?;
-        std::fs::write(root.join(store::local::PROJECT).join(store::local::SPEC), "")?;
-        Ok(root)
-    }
-
     #[test]
-    fn runtime_neighbors() -> Result<()> {
-        let root = project("neighbors")?;
-        let changed = |file| relevant(&root, &[], &Event::default().add_path(root.join(file)));
+    fn runtime_neighbors() {
+        let root = Path::new("repo");
+        let changed = |file| relevant(root, &[], &Event::default().add_path(root.join(file)));
         assert!(changed(".stopslop/documents/overview.md"));
         assert!(!changed(".stopslop/local/worktrees/id/src/main.rs"));
         assert!(changed("src/stopslop/ui.json"));
         assert!(!changed(".stopslop/local/ui.json"));
         assert!(!changed(".stopslop/local/stopslop.db.apply"));
         assert!(!changed(".stopslop/local/stopslop.db.proposal.53.tmp"));
-        std::fs::remove_dir_all(root)?;
-        Ok(())
     }
 
     #[test]
-    fn database_replacement() -> Result<()> {
+    fn database_replacement() {
         use notify::{
             EventKind,
             event::{ModifyKind, RenameMode},
         };
-        let root = project("replacement")?;
+        let root = Path::new("repo");
         let renamed = Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::To)));
         let modified = Event::new(EventKind::Modify(ModifyKind::Any));
         assert!(relevant(
-            &root,
+            root,
             &[],
             &renamed.clone().add_path(root.join(".stopslop/local/stopslop.db"))
         ));
         assert!(!relevant(
-            &root,
+            root,
             &[],
             &renamed.add_path(root.join(".stopslop/local/stopslop.db-wal"))
         ));
-        assert!(!relevant(
-            &root,
-            &[],
-            &modified.add_path(root.join(".stopslop/local/stopslop.db"))
-        ));
-        std::fs::remove_dir_all(root)?;
-        Ok(())
+        assert!(!relevant(root, &[], &modified.add_path(root.join(".stopslop/local/stopslop.db"))));
     }
 
     #[test]
     fn coalesced_edits() -> Result<()> {
-        let root = project("burst")?;
+        let root = PathBuf::from("repo");
         let (sender, changes) = sync_channel(1);
         let report = notifications(root.clone(), vec![], sender);
         let ignored = Event::default()
@@ -286,7 +285,6 @@ mod tests {
         changes.try_recv()?;
         report(Err(notify::Error::generic("watch interrupted")));
         changes.try_recv()?;
-        std::fs::remove_dir_all(root)?;
         Ok(())
     }
 

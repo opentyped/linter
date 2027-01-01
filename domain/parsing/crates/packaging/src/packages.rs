@@ -2,10 +2,14 @@
 
 use std::{ops::Deref, slice};
 
+use anyhow::Result;
 use relative_path::RelativePath;
 use text::starts;
 
-use crate::Package;
+use crate::{
+    Pack, Package, Workspaces, inheritance::Ancestry, manifests::ManifestMap,
+    membership::Membership, resolution::Resolver,
+};
 
 /// The packages of a project, one for each manifest of each family of languages, each filled in
 /// with what others say of it.
@@ -13,6 +17,25 @@ use crate::Package;
 pub struct Packages(Vec<Package>);
 
 impl Packages {
+    /// Resolve each package against the same inherited declarations. A replacement
+    /// resolved in one package must not change the choices for the next one.
+    pub(crate) fn extend_family(
+        &mut self,
+        mut manifests: ManifestMap,
+        workspaces: &Workspaces,
+        pack: &Pack,
+    ) -> Result<()> {
+        let parents = Ancestry::apply(&mut manifests, workspaces);
+        let membership = Membership::of(&manifests, workspaces);
+        let resolver = Resolver::new(&manifests, &membership, pack);
+        for ((path, manifest), ancestry) in manifests.into_iter().zip(parents) {
+            let mut current = manifest.clone();
+            resolver.resolve(path, &mut current)?;
+            self.0.push(Package::new(&pack.language, path, current, ancestry, &membership));
+        }
+        Ok(())
+    }
+
     /// The one whose manifest is at `path`.
     #[must_use]
     pub fn get_by_path(&self, path: &str) -> Option<&Package> {

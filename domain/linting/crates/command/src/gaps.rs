@@ -2,8 +2,8 @@
 //! What Git or the spec ignores is no part of it.
 
 mod counts;
+mod directories;
 mod extension;
-mod fold;
 mod hole;
 mod imports;
 mod languages;
@@ -38,31 +38,14 @@ impl Gaps {
         let described = graph.files.iter().filter_map(|file| Some((file, places.get(&file.path)?)));
         let described: Vec<(&File, &[Instance])> =
             described.filter(|(file, _)| !own.contains(&&*file.path)).collect();
-        // A directory stands for its files only where it holds nothing else, the spec's own files too.
-        let all: Vec<&str> = graph.files.iter().map(|file| file.path.as_str()).collect();
-        let mut sections = Hole::sections(spec.layers(), &described, &all);
-        sections.extend([
-            Section::new(
-                "layers that do not `describe` what they are, or how general",
-                layers::undescribed(&spec),
-            ),
-            Section::new("layers with no rule of their own", layers::unchecked(&spec)),
-            Section::new("layers where no file is", layers::vacancies(&spec, &places)),
-            Section::new(
-                "in no language of stopslop.spec",
-                languages::missing(described.iter().map(|(file, _)| *file)),
-            ),
-            Section::new(
-                "imported, and by that name neither here nor in a manifest",
-                imports::unresolved(&graph),
-            ),
-            Section::new(
-                "of a package here, and which file of it is not known: only its package is",
-                imports::unlocated(&graph),
-            ),
-        ]);
-        sections.retain(|section| !section.is_empty());
-        Ok(Self(sections.into_iter().map(|section| section.cut(max)).collect()))
+        let mut sections = Hole::sections(spec.layers(), &described, &graph.files);
+        sections.extend(layers::sections(&spec, &places));
+        sections.push(Section::new(
+            "in no language of stopslop.spec",
+            languages::missing(described.into_iter().map(|(file, _)| file)),
+        ));
+        sections.extend(imports::sections(&graph));
+        Ok(Self(sections.into_iter().filter_map(|s| s.cut(max)).collect()))
     }
 }
 

@@ -44,7 +44,7 @@ impl<'a> Update<'a> {
             }
         }
         for path in added {
-            check_target(root, path, &removed)?;
+            update.check_target(path, &removed)?;
         }
         for dir in directories {
             let path = root.join(dir);
@@ -57,6 +57,28 @@ impl<'a> Update<'a> {
             }
         }
         Ok(update)
+    }
+
+    fn check_target(&self, path: &Path, removed: &BTreeSet<PathBuf>) -> Result<()> {
+        let target = self.root.join(path);
+        let mut entry = self.root.to_path_buf();
+        for component in path {
+            entry.push(component);
+            let metadata = match entry.symlink_metadata() {
+                Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+                result => result?,
+            };
+            if !metadata.is_dir() {
+                let moved = metadata.is_file() && removed.contains(&entry.canonicalize()?);
+                ensure!(
+                    removed.contains(&entry) || moved,
+                    "local file blocks {}",
+                    target.display()
+                );
+                return Ok(());
+            }
+        }
+        check_directory(&target, removed)
     }
 
     // Git stores only the executable bit. Retain private permissions on content edits.
@@ -78,24 +100,6 @@ impl<'a> Update<'a> {
         }
         Ok(())
     }
-}
-
-fn check_target(root: &Path, path: &Path, removed: &BTreeSet<PathBuf>) -> Result<()> {
-    let target = root.join(path);
-    let mut entry = root.to_path_buf();
-    for component in path {
-        entry.push(component);
-        let metadata = match entry.symlink_metadata() {
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
-            result => result?,
-        };
-        if !metadata.is_dir() {
-            let moved = metadata.is_file() && removed.contains(&entry.canonicalize()?);
-            ensure!(removed.contains(&entry) || moved, "local file blocks {}", target.display());
-            return Ok(());
-        }
-    }
-    check_directory(&target, removed)
 }
 
 fn check_directory(dir: &Path, removed: &BTreeSet<PathBuf>) -> Result<()> {

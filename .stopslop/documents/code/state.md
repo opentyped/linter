@@ -69,6 +69,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/library.rs
   - domain/workflows/crates/workflow/src/output.rs
   - domain/workflows/crates/workflow/src/paths.rs
+  - domain/workflows/crates/workflow/src/run.rs
   - domain/workflows/crates/workflow/src/start.rs
   - domain/workflows/crates/workflow/src/submission.rs
   - domain/workflows/crates/workflow/src/verify.rs
@@ -79,26 +80,26 @@ dependencies:
 reviewed:
   .stopslop/stopslop.lock: 87b2f2cc22433099
   .stopslop/stopslop.spec: 70995cf826a53ec7
-  Cargo.toml: 8e283f1a24691f13
+  Cargo.toml: ebfd93d842bb0418
   apps/stopslop/src/api/routes/architecture.rs: 1c647c0c3f1a4fa5
   apps/stopslop/src/api/routes/map.rs: 6057e5d4d84ee4a6
-  apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
+  apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   apps/stopslop/vscode/src/cli.ts: 8ffd6bea3d92d446
   apps/stopslop/vscode/src/extension.ts: 03bd052d4ead1795
-  domain/indexing/crates/graph/src/graph.rs: c5b04e42428790d2
-  domain/indexing/crates/graph/src/linking.rs: 0a1a3bb26fa294b0
+  domain/indexing/crates/graph/src/graph.rs: c1fabbcee1be2953
+  domain/indexing/crates/graph/src/linking.rs: 06f49678b0de9939
   domain/indexing/crates/index/src/embedding.rs: 0690355dc88c8f3a
   domain/indexing/crates/index/src/index.rs: 327e2ae025332bf2
   domain/indexing/crates/index/src/navigation.rs: 1bfed5a007353d35
-  domain/indexing/crates/index/src/search.rs: b98aff9ab75a6153
+  domain/indexing/crates/index/src/search.rs: eaa09c81852d7215
   domain/indexing/crates/index/src/search/status.rs: 02c5a759b2202533
-  domain/indexing/crates/index/src/watcher.rs: edde5ba263f44164
+  domain/indexing/crates/index/src/watcher.rs: 25e7961d4b438878
   domain/indexing/crates/store/src/annotations.rs: c1b64ca9531bb24b
   domain/indexing/crates/store/src/annotations/storage.rs: 24aa53efe880ebfb
   domain/indexing/crates/store/src/database/path.rs: 140cd5ea4c54b084
-  domain/indexing/crates/store/src/docs.rs: 8fea2e1e4a4b0cb5
-  domain/indexing/crates/store/src/docs/catalog.rs: bc8a0213e6a77e97
-  domain/indexing/crates/store/src/docs/input.rs: ffc5977b4dc95522
+  domain/indexing/crates/store/src/docs.rs: e3d7571d6acbd557
+  domain/indexing/crates/store/src/docs/catalog.rs: 5c95ce8208d0fd84
+  domain/indexing/crates/store/src/docs/input.rs: 1b94157cf10540ce
   domain/indexing/crates/store/src/logs/capture.rs: 90a58fc656eeab68
   domain/indexing/crates/store/src/logs/entry.rs: 25787b37efb0576c
   domain/indexing/crates/store/src/logs/query.rs: aaf3df82abb6dbe3
@@ -113,14 +114,14 @@ reviewed:
   domain/knowledge/crates/knowledge/src/notes.rs: 0b2cbae1183ddf35
   domain/knowledge/crates/knowledge/src/ontologies.rs: 6204ea0642a00944
   domain/knowledge/crates/knowledge/src/project.rs: 48e362545e2bb634
-  domain/knowledge/crates/knowledge/src/references.rs: acc9dac44742535d
+  domain/knowledge/crates/knowledge/src/references.rs: ad5552131aa81968
   domain/knowledge/crates/knowledge/src/view.rs: f11c59c205a42715
-  domain/linting/crates/arch/src/arch.rs: edc2500c2ce01e22
-  domain/linting/crates/arch/src/linter.rs: 7a39e16fb0032adf
+  domain/linting/crates/arch/src/arch.rs: 92fc627ae3402089
+  domain/linting/crates/arch/src/linter.rs: a237f2c11fe0e01f
   domain/linting/crates/command/src/add.rs: e4186b9a780a4520
   domain/linting/crates/command/src/dependencies.rs: ee68e42119ff217f
   domain/linting/crates/command/src/format.rs: 46b2e16754458dde
-  domain/linting/crates/command/src/gaps.rs: 458e0e6d542a8eb1
+  domain/linting/crates/command/src/gaps.rs: a934abae7818771b
   domain/linting/crates/command/src/overview.rs: f930a0259d290786
   domain/linting/crates/command/src/place.rs: 9bcadf6f3d988415
   domain/linting/crates/command/src/upgrade.rs: ef1c1c7b1ad46cc5
@@ -131,24 +132,25 @@ reviewed:
   domain/workflows/crates/toolbox/src/activity.rs: bd58104f54840c74
   domain/workflows/crates/toolbox/src/registry.rs: 4b417ecca9c63a68
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
-  domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
-  domain/workflows/crates/workflow/src/claim.rs: 369ad403fadce6a8
-  domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
+  domain/workflows/crates/workflow/src/catalog.rs: 719ab653997f032d
+  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
+  domain/workflows/crates/workflow/src/cleanup.rs: af240cffeac64f07
   domain/workflows/crates/workflow/src/command.rs: 4227d5b210bf67f6
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/database.rs: 75d5552bc529df49
+  domain/workflows/crates/workflow/src/database.rs: 97069b51fe973017
   domain/workflows/crates/workflow/src/database/lifecycle.rs: 7fe48941d9f8adf6
   domain/workflows/crates/workflow/src/database/outputs.rs: 637fbab1703a6716
-  domain/workflows/crates/workflow/src/integration.rs: ad230ca7196da80b
-  domain/workflows/crates/workflow/src/library.rs: 5b0da1d4de9243b1
+  domain/workflows/crates/workflow/src/integration.rs: 8fae5b80bcff90f1
+  domain/workflows/crates/workflow/src/library.rs: 29b0ac983922b55f
   domain/workflows/crates/workflow/src/output.rs: 4f84180afcb5c1ae
   domain/workflows/crates/workflow/src/paths.rs: a0e44861c623ee17
-  domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
-  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
-  domain/workflows/crates/workflow/src/verify.rs: 1479f16c9b148fa6
+  domain/workflows/crates/workflow/src/run.rs: 3b49ec841046e0f8
+  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
+  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
+  domain/workflows/crates/workflow/src/verify.rs: be56b5d744b7174b
   packages/git/src/repository.rs: 9e21f08cf9030611
-  packages/git/src/snapshot.rs: b555fa0295011486
-  packages/git/src/worktree.rs: f9971d84f2be3a8d
+  packages/git/src/snapshot.rs: 5758d07b302a8d5a
+  packages/git/src/worktree.rs: fc10a0a0be13d6b9
   schema.sql: e399f0eac1267fdf
 ---
 # What survives a change?
@@ -166,7 +168,7 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Module lock | The expected digests of the policy and pinned remote modules. | `.stopslop/stopslop.lock` | Persists with the project when committed. |
 | Project documents | Goals, requirements, explanatory material and their review fingerprints. | `.stopslop/documents/` | Persists with the project when committed. |
 | Review annotations | Feedback tied to files, folders or declarations. | `.stopslop/annotations/` | Persists with the project when committed. |
-| Document templates | Project templates that define expected document sections. | `.stopslop/templates/` | Persists with the project when committed. |
+| Document templates | Project templates define sections and writing rules. A matching ID overrides the built-in template. | `.stopslop/templates/` | Persists with the project when committed. |
 | Project definitions | Project additions and full overrides of the built-in catalog. | `.stopslop/{skills,tasks,workflows}/` | Persists with the project when committed. |
 | Ontology definitions | Project vocabularies and the constraints that graphs must obey. | `.stopslop/ontologies/` | Persists with the project when committed. |
 | Graph documents | Typed facts with evidence, notes, code links and saved graph revisions. | `.stopslop/kg/` | Persists with the project when committed. |
@@ -205,8 +207,8 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Isolate changes | reads | Run snapshots | — |
 | Isolate changes | creates | Assignment checkout | — |
 | Release a checkout | releases | Assignment checkout | Only after checking that no unexpected edits would be lost. |
-| Claim an assignment | writes | Run history | Keep the scoped Markdown for the claimed task position. A new claim can update conflict instructions. |
-| Submit task evidence | writes | Run history | Save the verdict, outputs and any transition together. A single group advances after its last verified task. |
+| Claim an assignment | writes | Run history | Keep the claimed task’s Markdown. After each merge, record how many groups finished so a retry continues from the first unfinished group. |
+| Submit task evidence | writes | Run history | Save the verdict, outputs and transition together. A single group advances on its last verified task. Later checks use the latest accepted output from a selected group. |
 | Record approval | writes | Run history | — |
 | Consolidate a stage | writes | Run history | — |
 | Cancel a run | writes | Run history | — |
@@ -240,13 +242,13 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Explain the architecture | reads | Architecture policy | — |
 | Explain file placement | reads | Architecture policy | — |
 | Inspect dependencies | reads | Architecture policy | — |
-| Find gaps in coverage | reads | Architecture policy | — |
+| Find gaps in coverage | reads | Architecture policy | The spec and lock count toward directory totals but never appear as unplaced files. |
 | Build the layer map | reads | Architecture policy | — |
 | Pin the specification | reads | Architecture policy | — |
 | Format the specification | writes | Architecture policy | — |
 | Update catalog URLs | writes | Architecture policy | — |
 | Add catalog entries | writes | Architecture policy | — |
-| Check the project | reads | Module lock | — |
+| Check the project | reads | Module lock | Require the exact specification and all remote module digests before using a cached result. |
 | Inspect project setup | reads | Module lock | — |
 | Pin the specification | writes | Module lock | — |
 | Format the specification | writes | Module lock | — |
@@ -306,10 +308,10 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Check the project | uses | Read project files | Read the source selected by the project policy. |
 | Check the project | uses | Resolve references | For checks that inspect the repository graph. |
 | Check the project | uses | Evaluate a rule | Only for configured rules permitted by the caller. |
-| Watch the project | uses | Refresh the index | When relevant inputs change, refresh the searchable state. |
+| Watch the project | uses | Refresh the index | Batch edits before refreshing. An interrupted refresh retries without waiting for another edit. |
 | Inspect a diff | uses | Read run status | Resolve the requested group or stage to a snapshot range. |
 | Inspect the index | reads | Code index | — |
-| Query the local index | reads | Code index | — |
+| Query the local index | reads | Code index | Resolve a file and its declarations in one snapshot. Read source bytes for the displayed revision. |
 | Find code | reads | Code index | — |
 | Trace a change | reads | Code index | — |
 | Group search results | reads | Code index | — |
@@ -323,7 +325,7 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Index project knowledge | reads | Project definitions | — |
 | Index project knowledge | writes | Search embeddings | When a local encoder is available. |
 | Initialize code search | reads | Embedding model | — |
-| Group search results | reads | Search embeddings | — |
+| Group search results | reads | Search embeddings | Refresh the index with the installed model before grouping. Show representatives in the terminal and all members in JSON. |
 | Search documents | reads | Search embeddings | When semantic matches are available alongside text ranking. |
 | Search annotations | reads | Search embeddings | When semantic matches are available alongside text ranking. |
 | Find guidance | reads | Search embeddings | When semantic matches are available alongside text ranking. |
@@ -347,8 +349,20 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 
 ## Checks
 
+After a rejected submission, inspect the attempt history. It records the reason without output references. A successful retry keeps the rejection. A failure to create the next stage rolls back publication.
+
+To check a baseline, compare the visible files with the index. The baseline records the visible files. A separate `staged/baseline` reference preserves the index only when it differs from the visible tree and Git reports staged changes. Capturing the baseline leaves the original HEAD and index untouched.
+
+For a detached assignment checkout, accepting a proposal advances HEAD before resetting the index. A failed mixed reset can leave HEAD ahead of the index. Inspect both before retrying.
+
 Cancelling a run keeps its history. Only `stopslop workflow forget` removes the closed run and releases retained Git references. Log entries have no foreign key to a run and can survive the deletion. It cannot undo edits already applied to the project. Resetting local state also loses history and any unaccepted work that depends on it. Confirm which work is still in review first.
 
 A run keeps the skill text selected at startup. Edit a project skill and compare the saved brief with a new catalog read in that checkout. Only the live definition changes. The catalog validates project tags against the built-in domain list. The assignment keeps its original tags. Clearing the embedding cache leaves exact filters available.
 
 Open a project that has no local database. Checking which setup to offer leaves storage untouched. If several setup runs are active or awaiting review, the newest wins. Equal start times favor the last inserted row.
+
+After an index refresh, check the exact path when opening plain text. An indexed `notes/fees.txt` can have no declarations. Its presence does not make `notes` an indexed file.
+
+After a task passes, compare its position with the next pending task. The run uses its frozen task definitions even if a project override has since renamed a skill.
+
+Open a graph and note a code link’s ID and line. Insert a blank line above the linked declaration and reopen the graph. The line moves while the link ID and graph revision stay the same. Restore the source to recover the original view.

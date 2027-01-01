@@ -15,6 +15,7 @@ pub(super) const LS_FILES: &str = "ls-files";
 pub(super) const QUIET: &str = "--quiet";
 pub(super) const DIFF: &str = "diff";
 pub(super) const INDEX_FILE: &str = "GIT_INDEX_FILE";
+pub(super) const UPDATE_REFS: [&str; 2] = ["update-ref", "--no-deref"];
 pub(super) const FOR_EACH_REF: &str = "for-each-ref";
 pub(super) const NO_EXT_DIFF: &str = "--no-ext-diff";
 pub(super) const NO_RENAMES: &str = "--no-renames";
@@ -56,15 +57,6 @@ pub(super) fn git(dir: &Path) -> Command {
         .args([CONFIG, "core.hooksPath=/dev/null", CONFIG, "maintenance.auto=false"])
         .args([CONFIG, "core.fsmonitor=false", CONFIG, "submodule.recurse=false"]);
     command
-}
-
-pub(super) fn difference(root: &Path, from: &str, to: &str, options: &[&str]) -> Command {
-    let mut cmd = git(root);
-    cmd.args([DIFF, NO_EXT_DIFF, "--no-textconv", "--no-color", "--no-relative"])
-        .args(["--src-prefix=a/", "--dst-prefix=b/", INCLUDE_SUBMODULES])
-        .args(options)
-        .args([from, to, END_OPTIONS]);
-    cmd
 }
 
 pub(super) trait Git {

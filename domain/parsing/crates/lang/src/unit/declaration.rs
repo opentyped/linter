@@ -54,6 +54,20 @@ pub struct Source {
 }
 
 impl Declaration {
+    /// Only adjacent siblings with the same kind, name and arity can share a declaration.
+    pub(crate) fn matches_clause(&self, later: &Self) -> bool {
+        let supports_clauses = matches!(later.kind, Kind::Function | Kind::Method | Kind::Macro);
+        let same_arity = self.signature.params.len() == later.signature.params.len();
+        supports_clauses && same_arity && self.kind == later.kind && self.name == later.name
+    }
+
+    /// Append attributes and extend the range while retaining the first signature.
+    pub(crate) fn join_clause(&mut self, mut later: Self) {
+        self.lines.last = later.lines.last;
+        self.attributes.append(&mut later.attributes);
+        self.source.span.end = later.source.span.end;
+    }
+
     /// Whether an external consumer can name it.
     #[must_use]
     pub const fn is_public(&self) -> bool {

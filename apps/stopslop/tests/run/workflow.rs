@@ -303,6 +303,26 @@ fn contracts(api: &Api<'_>) -> Result<()> {
         assert_eq!(error["details"]["fields"][0]["message"], "expected string");
         assert!(!error.to_string().contains("private"));
     }
+    // Each body is valid on its own. Assignment IDs must match as text, even with leading zeros.
+    let handoff = json!({"decision":"accept","action":"reviewed","next":"finish"});
+    for (route, field, body) in [
+        ("runs/17/diffs", "run", json!({"run":18})),
+        ("runs/17/applications", "run", json!({"run":18,"snapshot":"original"})),
+        ("outputs/17/pages", "output", json!({"output":18})),
+        ("assignments/017/claims", "assignment", json!({"assignment":"17","agent":"reader"})),
+        ("assignments/017/submissions", "assignment", json!({"assignment":"17","position":1})),
+        (
+            "assignments/017/consolidations",
+            "assignment",
+            json!({"assignment":"17","reviews":{},"handoff":handoff}),
+        ),
+        ("assignments/017/approvals", "assignment", json!({"assignment":"17","digest":"review"})),
+    ] {
+        let error = api.ask("POST", route, &body, 400)?;
+        invalid_field(&error, field);
+        assert_eq!(error["message"], format!("{field} does not match path"), "{route}");
+        assert_eq!(error["details"]["fields"][0]["message"], "must match the path", "{route}");
+    }
     empty_history(api)
 }
 

@@ -21,6 +21,13 @@ pub enum Mode {
     Prohibited,
 }
 
+impl Triple {
+    /// The action named by a prerequisite's `before` field.
+    pub(crate) fn action(&self) -> String {
+        self.predicate.replace(' ', "_")
+    }
+}
+
 /// A directed subject, predicate and object with optional named participants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]

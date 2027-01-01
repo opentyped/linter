@@ -87,7 +87,7 @@ impl Arch {
         let directory = Root::resolve(directory)?;
         ensure_new(&directory)?;
         let Entries { all, .. } = entries(&directory)?;
-        let text = beginning(&all, catalog)?;
+        let text = catalog.initial_spec(&all)?;
         let root = Root { directory: directory.clone(), here: directory };
         let arch = Self { root, text, cache: cache.clone() };
         let lock = arch.pin(&catalog.digests())?;
@@ -190,7 +190,7 @@ fn additions<'c>(
     names: &[impl AsRef<str>],
     lock: Option<&Lock>,
 ) -> Result<(String, Vec<&'c Entry>, Spec)> {
-    let pins = pins(lock.into_iter().flat_map(Lock::digests))?;
+    let modules = Modules::new(arch, lock)?;
     let (mut text, mut added) = (arch.text.clone(), Vec::new());
     for name in names {
         let entry = catalog.get(name.as_ref())?;
@@ -201,8 +201,7 @@ fn additions<'c>(
     }
     let spec = text.parse::<Spec>().map_err(invalid_spec)?;
     if added.iter().any(|entry| matches!(entry.kind, EntryKind::Language(_))) {
-        let load = |url: &str| definition(module(arch, &pins, url)?, url);
-        catalog.validate_languages(spec.languages(), lock, load)?;
+        catalog.validate_languages(spec.languages(), lock, |url| modules.language(url))?;
     }
     Ok((text, added, spec))
 }
@@ -279,43 +278,60 @@ pub(crate) fn entries(directory: &Path) -> Result<Entries> {
         .map_err(directory_error)
 }
 
-/// Load local files directly. For a pinned URL, reuse byte-identical embedded TOML first.
-///
-/// # Errors
-///
-/// Reject missing pins, unreadable modules and digest mismatches.
-pub(crate) fn module(arch: &Arch, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
-    let pin = pins.pin(Location::from(location)).map_err(|e| {
-        classify(e, Kind::FailedPrecondition, "module is not locked: run `stopslop lock`")
-    })?;
-    if let Pin::Address { sha256, .. } = &pin
-        && let Some(bytes) = Languages::embedded(*sha256)
-    {
-        return Ok(bytes.to_vec());
-    }
-    arch.root
-        .load_module(&pin, &arch.cache)
-        .map_err(|e| classify(e, Kind::Unavailable, "cannot load a module named in stopslop.spec"))
+/// The modules a project can read with one set of pins.
+pub(super) struct Modules<'a> {
+    pub(super) arch: &'a Arch,
+    pins: PinMap,
 }
 
-/// What the modules a spec names at an address must be, as `digests` of its lock say.
-///
-/// # Errors
-///
-/// When one of them is no address, or no SHA-256.
-pub(crate) fn pins<'a>(
-    digests: impl IntoIterator<Item = (&'a String, &'a Sha256)>,
-) -> Result<PinMap> {
-    let pin = |(url, digest): (&String, &Sha256)| {
-        Ok((
-            url.parse().context(
-                Kind::FailedPrecondition
-                    .message("invalid module address in stopslop.lock: run `stopslop lock`"),
-            )?,
-            *digest,
-        ))
-    };
-    digests.into_iter().map(pin).collect()
+impl<'a> Modules<'a> {
+    pub(super) fn new(arch: &'a Arch, lock: Option<&Lock>) -> Result<Self> {
+        let digests = lock.into_iter().flat_map(Lock::digests);
+        let pins = digests
+            .map(|(url, digest)| {
+                let address = url.parse().context(
+                    Kind::FailedPrecondition
+                        .message("invalid module address in stopslop.lock: run `stopslop lock`"),
+                )?;
+                Ok((address, *digest))
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self { arch, pins })
+    }
+
+    pub(super) fn pin(&self, location: &str) -> Result<Pin> {
+        self.pins.pin(Location::from(location)).map_err(|e| {
+            classify(e, Kind::FailedPrecondition, "module is not locked: run `stopslop lock`")
+        })
+    }
+
+    /// Reuse an embedded definition only when its bytes match the pinned release.
+    pub(super) fn load(&self, location: &str) -> Result<Vec<u8>> {
+        let pin = self.pin(location)?;
+        if let Pin::Address { sha256, .. } = &pin
+            && let Some(bytes) = Languages::embedded(*sha256)
+        {
+            return Ok(bytes.to_vec());
+        }
+        self.arch.root.load_module(&pin, &self.arch.cache).map_err(|e| {
+            classify(e, Kind::Unavailable, "cannot load a module named in stopslop.spec")
+        })
+    }
+
+    fn language(&self, location: &str) -> Result<Definition> {
+        definition(self.load(location)?, location)
+    }
+
+    /// Stop at the consumer's first match or error. Later addresses may require downloads.
+    pub(super) fn definitions<'s>(
+        &self,
+        spec: &'s Spec,
+    ) -> impl Iterator<Item = Result<(&'s str, Definition)>> {
+        spec.languages().iter().map(|language| {
+            let location = language.as_str();
+            Ok((location, self.language(location)?))
+        })
+    }
 }
 
 /// The language whose definition is `bytes`, which a spec names at `location`.
@@ -329,42 +345,4 @@ pub(crate) fn definition(bytes: Vec<u8>, location: &str) -> Result<Definition> {
     text.parse()
         .with_context(|| location.to_owned())
         .map_err(|e| classify(e, Kind::InvalidArgument, invalid))
-}
-
-/// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
-const RULES: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
-
-/// What a person does next, as comments below what holds already.
-const STEPS: &str = "\
-// Layers come next, after `stopslop add uses`: the most generic first, and each says what it may use.
-//
-//     layer \"packages\" \"packages/*\" { uses }
-//     layer \"apps\" \"apps/*\" { uses \"packages\" }
-//
-// `stopslop catalog` lists what else can be held, and `stopslop add <name>` takes it in. `stopslop lock` after a change.
-//
-// Run `stopslop check` to see current findings. For a justified exception, name the rule and reason in
-// a `stopslop:allow <rule> -- <why>` comment or use `except` in the check. Firm findings must be fixed.
-";
-
-/// The text of a spec to begin with, where Git lists `files`: the languages of `catalog` they are in, the rules that
-/// hold in any repository with their checks, and what a person does next.
-fn beginning(files: &[source::Entry], catalog: &Catalog) -> Result<String> {
-    let files: Vec<&str> = files.iter().filter_map(source::Entry::file).collect();
-    let spoken = |entry: &&Entry| match &entry.kind {
-        EntryKind::Language(definition) => files.iter().any(|file| definition.reads(file)),
-        EntryKind::Rule { .. } => false,
-    };
-    let languages = catalog.entries.iter().filter(spoken);
-    let languages: Vec<String> = languages.map(|entry| entry.module().to_string()).collect();
-    ensure!(
-        !languages.is_empty(),
-        Kind::FailedPrecondition
-            .message(format!("no file here is in a language of {}", catalog.version))
-    );
-    let rule = |(name, _): &(&str, &str)| catalog.get(name).map(|entry| entry.module().to_string());
-    let rules = RULES.iter().map(rule).collect::<Result<Vec<_>>>()?;
-    let checks = RULES.map(|(_, check)| check).join("\n");
-    let (languages, rules) = (languages.join("\n"), rules.join("\n"));
-    Ok(format!("{languages}\n\n{rules}\n\n{checks}\n\n{STEPS}"))
 }

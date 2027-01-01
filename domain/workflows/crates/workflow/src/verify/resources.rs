@@ -1,5 +1,5 @@
 //! Verify live files and their reviewed evidence before referencing a work product.
-use crate::{Artifact, Output, Run, builtin, run::Frozen};
+use crate::{Output, Run, catalog::execution, run::Frozen};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde::Deserialize;
@@ -21,12 +21,12 @@ pub(crate) fn apply(
 ) -> Result<()> {
     let patch = git.changes(&run.baseline, result)?;
     let paths = project_files(patch.changed()?);
-    if paths.is_empty() && run.header.name != "knowledge" {
+    if paths.is_empty() && super::graph::Report::latest_change(run)?.is_none() {
         return patch.apply();
     }
     let files: BTreeSet<_> = git.files(result)?.into_iter().collect();
     patch.apply_checked(|dir| {
-        verify_design(git.root(), run, dir)?;
+        super::graph::verify_design(git.root(), run, dir)?;
         for path in paths.intersection(&files) {
             ensure!(
                 source::read_source(dir, path)?.as_deref()
@@ -47,22 +47,6 @@ fn project_files(changed: Vec<String>) -> BTreeSet<String> {
         paths.extend([Spec::FILE.to_owned(), Lock::FILE.to_owned()]);
     }
     paths
-}
-
-// A merge may change a flow's source or its graph even when the procedure itself is untouched.
-fn verify_design(root: &Path, run: &Run, dir: &Path) -> Result<()> {
-    if run.header.name != "knowledge" {
-        return Ok(());
-    }
-    let Some(output) =
-        latest(run, "change/flows", "behavior").or_else(|| latest(run, "change/claims", "graph"))
-    else {
-        return Ok(());
-    };
-    let report = output.read_json(root)?;
-    model(root, run, dir, &report)?;
-    graph(dir, &report)?;
-    Ok(())
 }
 
 fn review(dir: &Path, frozen: &Frozen, path: &str) -> Result<()> {
@@ -95,83 +79,6 @@ pub(super) fn verify_definition(dir: &Path, path: &str) -> Result<()> {
             knowledge::verify_flow(dir, name)?;
         }
     }
-    Ok(())
-}
-
-fn graph_name(value: &Value) -> Result<&str> {
-    value["graph"].as_str().context(Error::invalid_argument("provide the graph name"))
-}
-
-/// A report identifies one working graph. Copies can have identical revisions and IDs.
-pub(super) fn graph(dir: &Path, value: &Value) -> Result<BTreeSet<String>> {
-    let name = graph_name(value)?;
-    let mut paths = BTreeSet::from([knowledge::path(name)?]);
-    knowledge::verify(dir, name, Some(value))?;
-    // A replayed outcome proves both the flow's identity and its use of this graph.
-    if let Some(rows) = value["outcomes"].as_array() {
-        for row in rows {
-            let flow = row["flow"].as_str().context("missing verified flow name")?;
-            paths.insert(format!("{}/{flow}.yaml", knowledge::FLOWS));
-        }
-    } else if value.get("overview").is_some() {
-        let ontology = knowledge::graph_ontology(dir, name)?;
-        paths.insert(format!("{}/{ontology}.yaml", knowledge::ONTOLOGIES));
-    }
-    Ok(paths)
-}
-
-#[derive(Deserialize)]
-struct Selection {
-    graph: String,
-    ontology: String,
-}
-
-impl Selection {
-    fn verify(self, dir: &Path, reported: &str) -> Result<()> {
-        let Self { graph, ontology } = self;
-        ensure!(
-            reported == graph,
-            Error::failed_precondition(format!("report the graph chosen in coverage ({graph})"))
-        );
-        let actual = knowledge::graph_ontology(dir, &graph)?;
-        ensure!(
-            actual == ontology,
-            Error::failed_precondition(format!(
-                "use the ontology chosen in coverage ({ontology}) for graph {graph}, found {actual}"
-            ))
-        );
-        Ok(())
-    }
-}
-
-/// Editing code links can advance the graph revision. Its identity and ontology stay fixed.
-pub(super) fn model(root: &Path, run: &Run, dir: &Path, report: &Value) -> Result<()> {
-    let Some(output) = latest(run, "design/ontology", "ontology") else {
-        return Ok(());
-    };
-    let selection = Selection::deserialize(output.read_json(root)?)?;
-    selection.verify(dir, graph_name(report)?)
-}
-
-/// A writer can legitimately change the graph after receiving the previous report.
-pub(super) fn graph_baseline(
-    git: &snapshots::Repository,
-    base: &str,
-    value: &Value,
-    report: &Value,
-) -> Result<()> {
-    let graph = graph_name(report)?;
-    ensure!(
-        graph_name(value)? == graph,
-        Error::failed_precondition(format!("continue the previously reported graph {graph}"))
-    );
-    let baseline = git.file(base, &knowledge::path(graph)?)?;
-    ensure!(
-        report["revision"] == hash::Sha256::of(&baseline).to_string(),
-        Error::failed_precondition(format!(
-            "graph {graph} at stage start does not match the previous report"
-        ))
-    );
     Ok(())
 }
 
@@ -291,33 +198,23 @@ pub(super) fn annotations(
 }
 
 fn check_group(workflow: &str, group: &str) -> Result<()> {
-    let layers: &[&str] = match workflow {
-        builtin::PACKAGES => &["std", "external"],
-        builtin::DISCOVERY => &["review"],
-        _ => return Ok(()),
-    };
+    let layers = &execution()?.policy(workflow).annotation_layers;
+    if layers.is_empty() {
+        return Ok(());
+    }
     let (layer, concept) =
         group.split_once('/').context(Error::invalid_argument("annotations need layer/concept"))?;
     crate::paths::identifier("concept", concept, 1)?;
     ensure!(
-        layers.contains(&layer),
+        layers.iter().any(|name| name == layer),
         Error::invalid_argument(format!("unexpected group {group} in {workflow}"))
     );
     Ok(())
 }
 
-pub(crate) fn latest<'a>(run: &'a Run, id: &str, name: &str) -> Option<&'a Artifact> {
-    run.stages
-        .iter()
-        .rev()
-        .flat_map(|stage| stage.contributions().rev())
-        .flat_map(|group| group.tasks.iter().rev())
-        .filter(|task| task.task == id)
-        .find_map(|task| task.accepted()?.outputs.iter().find(|a| a.name == name))
-}
-
 #[test]
 fn copied_graph_reports() -> Result<()> {
+    use super::graph::verify as graph;
     use knowledge::{Edit, FlowEdit, GraphRequest, OntologyEdit};
     use serde_json::json;
     use store::resources::Resource;

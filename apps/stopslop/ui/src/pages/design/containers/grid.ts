@@ -17,7 +17,7 @@ function groups({ entities, links }: { entities: Node[]; links: Connection[] }) 
   }
   return Array.from(members, ([name, items]) => ({
     name,
-    items: items.toSorted(
+    items: items.sort(
       (a, b) =>
         (a.order ?? 0) - (b.order ?? 0) ||
         (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) ||
@@ -29,10 +29,19 @@ function groups({ entities, links }: { entities: Node[]; links: Connection[] }) 
 // Use the same column boundaries across bands so even long wires have a clear lane.
 function pack(groups: Group[], rows: number, columns: number, row: number) {
   const bands: { used: number; groups: Group[] }[] = [];
+  let cursor = 0;
+  let previous = 0;
   for (const group of groups) {
     const size = Math.ceil(group.items.length / rows);
-    const band = bands.find((b) => b.used + size <= columns) ?? { used: 0, groups: [] };
-    if (!band.used) bands.push(band);
+    // Earlier bands still lack space for another group of this size.
+    if (size !== previous) cursor = 0;
+    previous = size;
+    let band = bands[cursor];
+    while (band && band.used + size > columns) band = bands[++cursor];
+    if (!band) {
+      band = { used: 0, groups: [] };
+      bands.push(band);
+    }
     band.groups.push(group);
     band.used += size;
   }
@@ -120,32 +129,44 @@ export function gridLayout<N extends Node, L extends Connection>(
   records: Records<N, L>,
   height = 38,
 ) {
-  const render = (aspect: number) => grid(records, aspect, height);
-  const sizes = new Map<number, ReturnType<typeof render>>();
+  const source = {
+    entities: records.entities,
+    groups: groups(records),
+    pairs: Array.from(
+      Map.groupBy(records.links, (edge) => JSON.stringify([edge.from, edge.to])).values(),
+    ),
+  };
+  const render = (aspect: number) => grid(source, aspect, height);
+  type Plan = ReturnType<typeof render>;
+  // Keep the displayed plan through repaints. Other sizes may be reclaimed after a resize.
+  const sizes = new Map<number, WeakRef<Plan>>();
+  let active: { aspect: number; plan: Plan } | undefined;
   return (width: number, viewHeight: number) => {
     const aspect =
       width && viewHeight
         ? Math.max(0.5, Math.min(3, Math.round((4 * width) / viewHeight) / 4))
         : 1.75;
-    const plan = sizes.get(aspect) ?? render(aspect);
-    sizes.set(aspect, plan);
+    if (active?.aspect === aspect) return active.plan;
+    const cached = sizes.get(aspect)?.deref();
+    const plan = cached ?? render(aspect);
+    if (!cached) sizes.set(aspect, new WeakRef(plan));
+    active = { aspect, plan };
     return plan;
   };
 }
 
 function grid<N extends Node, L extends Connection>(
-  records: Records<N, L>,
+  { entities, groups, pairs }: { entities: N[]; groups: Group[]; pairs: L[][] },
   aspect: number,
   height: number,
 ) {
-  const plan = fit(groups(records), records.entities.length, aspect, height + 18);
+  const plan = fit(groups, entities.length, aspect, height + 18);
   const { frames, boxes } = position(plan);
-  const nodes = records.entities.flatMap((item) => {
+  const nodes = entities.flatMap((item) => {
     const point = boxes.get(item.id);
     return point ? [{ ...item, box: { x: point.x, y: point.y, width, height } }] : [];
   });
-  const pairs = Map.groupBy(records.links, (link) => JSON.stringify([link.from, link.to]));
-  const edges = Array.from(pairs.values()).flatMap((links, index) => {
+  const edges = pairs.flatMap((links, index) => {
     const [first] = links;
     if (!first) return [];
     const a = boxes.get(first.from);

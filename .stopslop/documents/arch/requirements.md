@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/linting/crates/arch
 reviewed:
-  domain/linting/crates/arch: 02b9d2d7011bb372
+  domain/linting/crates/arch: ba0e8b2e36d222ca
 ---
 # Project discovery, locks, checks and architecture maps
 
@@ -33,13 +33,15 @@ Verify `.stopslop/stopslop.lock` offline against the SHA-256 of exact spec bytes
 
 Pin each HTTPS URL once. Prefer previous pins, then release digests. Fetch unknowns or refresh all on request. Verify remote bytes. Load local modules using the checkout rules in `source/requirements`.
 
-Serialize writes. Reject unsafe paths and intervening edits. Prepare pins before replacing the spec. Discard unpublished drafts. If lock installation fails, restore or remove the spec when safe and report rollback failures.
+Hold the same project guard from the first pin decision through publication. A second writer can wait or receive an unavailable error. Recheck the file identity after waiting. Reject unsafe paths and intervening edits. Prepare pins before replacing the spec. Discard unpublished drafts. If lock installation fails, restore or remove the spec when safe and report rollback failures.
 
-Placement and description accept previous pins. Stop at the first language match or error. Rule descriptions take precedence and include the component digest.
+Placement and description accept previous pins. Reuse an embedded language definition only for a matching digest. Stop at the first language match or error, even if a later definition cannot load. Rule descriptions take precedence and include the component digest.
 
 **Checks**
 
 Apply exclusions and test scopes to tracked and addable untracked files. Reject included nested repositories and installed or built trees. Without trust, skip and name rules with program permissions.
+
+Check package boundaries against the resolved dependency. For example, `app` may import `archive` but cannot import `live`. Both provide `shared`. If the workspace selects `live/module`, report the forbidden dependency in the manifest and the import in the source file, even when `archive` sorts first.
 
 `lint` reports firm findings by document ID and changed or missing linked path. Each linked directory has one 16-character review digest covering sorted Git-visible paths and full file hashes. Renames flag the directory once. Report template failures independently at `.stopslop/documents/<id>.md`.
 

@@ -7,8 +7,8 @@ dependencies:
   directories:
   - domain/workflows/workflow/skills
 reviewed:
-  domain/workflows/crates/workflow/src/definition.rs: b76250f4c4dc37ad
-  domain/workflows/workflow/skills: ae12df8468b2c80f
+  domain/workflows/crates/workflow/src/definition.rs: fb98384149209874
+  domain/workflows/workflow/skills: c64af6e97ee6a021
 workflow_id: 4498595951097633
 ---
 # Skill review notes
@@ -17,7 +17,7 @@ workflow_id: 4498595951097633
 
 ### Batch 1 — applied for review
 
-Each numbered note links to the current catalog. The [local review](../../../.stopslop/local/reviews/skills/batch-1/review.md) includes one patch per skill and task, search results and workflow coverage.
+Each numbered note links to the current catalog. When merging skills, list retired IDs in `domain/workflows/workflow/aliases.yml` so copied tasks can still resolve them. Keep project definitions of those IDs intact. The [local review](../../../.stopslop/local/reviews/skills/batch-1/review.md) includes one patch per skill and task, search results and workflow coverage.
 
 For the next batch, collect instructions first. Wait for the owner to request processing before delegating, reviewing or editing. Keep each change separately reviewable.
 
@@ -177,7 +177,7 @@ Verify each check with a valid addition, its removal and a deliberate violation.
 
 [`preload/main`](../../../domain/workflows/workflow/skills/preload/main.yml) and [`preload/subagent`](../../../domain/workflows/workflow/skills/preload/subagent.yml), section “Finding guidance”
 
-**Always preload this skill.** Keep it in every agent's context, including subagents working on workflow tasks and agents working outside workflows.
+**Always preload this skill.** Keep it in every agent's context, including subagents working on workflow tasks and agents working outside workflows. A project session starts with `preload/main`. A project delegate reads `preload/subagent` after claiming its assignment. Blind designers use only the brief and lessons the assignment supplies.
 
 Before each task, search the project's skills by meaning using embeddings. Describe the work and the parts of the application involved. Select the relevant matches, read their full instructions into context and then begin the task. Repeat the search when the task changes.
 

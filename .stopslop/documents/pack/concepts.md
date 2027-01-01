@@ -3,11 +3,11 @@ template: concepts
 directory: domain/parsing/crates/pack
 dependencies:
   files:
-    - domain/parsing/package.wit
+  - domain/parsing/package.wit
   directories:
-    - domain/parsing/crates/pack
+  - domain/parsing/crates/pack
 reviewed:
-  domain/parsing/crates/pack: 1236b48b44cba852
+  domain/parsing/crates/pack: d80c9e710d275e60
   domain/parsing/package.wit: c25c4c54c31d083d
 ---
 # Package readers and manifest declarations
@@ -16,7 +16,7 @@ reviewed:
 
 | Entity | Definition | Parts |
 | --- | --- | --- |
-| `Text` | One package file’s text with byte offsets counted after any leading byte order mark. | — |
+| `Text` | One package file’s text and line index. `line_of` takes a byte offset after the leading byte order mark and returns a one-based line. | — |
 | `Pack` | One package manager’s manifest, workspace and alias readers with its version comparison function. | — |
 | `Version` | A stated, omitted or unknown package or replacement-target version. | — |
 | `Requirement` | The versions a dependency accepts, with distinct states for omitted and unknown constraints. | — |

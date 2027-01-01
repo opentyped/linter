@@ -23,7 +23,7 @@ impl Check {
         let is_except = |inner: Node| inner.word() == "except";
         // The `except` lines are the spec's, and not the rule's: those inside the others are.
         let setting = node.setting(&|inner| !is_except(inner))?;
-        let excepts = node.inside().into_iter().filter(|inner| is_except(*inner));
+        let excepts = node.inside().filter(|inner| is_except(*inner));
         let excepts = excepts.map(Scope::justified).collect::<Result<_, _>>()?;
         let (rule, text) = (Name::from(node.word()), node.written().to_owned());
         Ok(Self { rule, setting, chain: chain.clone(), text, excepts, line: node.line() })

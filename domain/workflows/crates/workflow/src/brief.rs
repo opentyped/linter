@@ -1,7 +1,7 @@
 //! Task instructions and output references for a single delegate.
 use crate::{
-    Artifact, Assignment, Consolidation, Context, Run, Skill, StageState, Task, builtin,
-    run::Frozen, stage::ReviewPolicy,
+    Artifact, Assignment, Consolidation, Context, Run, Skill, StageState, Task, catalog::execution,
+    embedded::Role, run::Frozen, stage::ReviewPolicy,
 };
 use anyhow::{Context as _, Result};
 use error::Error;
@@ -313,7 +313,7 @@ impl Inputs {
         let mut inputs = Self::available(run, frozen, current, item)?;
         // Old consent digests include the full set of published inputs.
         if matches!(frozen.review, ReviewPolicy::EveryStage)
-            && item.tasks.iter().any(|task| task.task == builtin::APPROVAL)
+            && item.tasks.iter().any(|task| task.approval)
         {
             return Ok(inputs);
         }
@@ -337,7 +337,7 @@ impl Inputs {
         item: &Assignment,
     ) -> Result<Self> {
         // Consent never contributes to its own proposal.
-        let consent = item.tasks.iter().any(|t| t.task == builtin::APPROVAL);
+        let consent = item.tasks.iter().any(|t| t.approval);
         let last = current.position - usize::from(consent);
         let mut inputs = Self::default();
         for stage in run.stages.iter().take(last) {
@@ -345,10 +345,10 @@ impl Inputs {
                 let publish = if stage.position == current.position || group.coordinator() {
                     None
                 } else {
-                    frozen.group(stage, group)?.publish.as_deref()
+                    group.definition(stage, frozen)?.publish.as_deref()
                 };
                 let blind = item.mandate.context == Context::Blind && group.id != item.id;
-                inputs.append(&stage.name, group, blind, publish);
+                inputs.append(&stage.name, group, blind, publish)?;
             }
         }
         Ok(inputs)
@@ -367,19 +367,27 @@ impl Inputs {
         json!({"inputs":page, "next": (next < matches.len()).then_some(next)})
     }
 
-    fn append(&mut self, stage: &str, group: &Assignment, blind: bool, allowed: Option<&[String]>) {
+    fn append(
+        &mut self,
+        stage: &str,
+        group: &Assignment,
+        blind: bool,
+        allowed: Option<&[String]>,
+    ) -> Result<()> {
+        let brief_id = execution()?.task(Role::Brief)?;
         let accepted = group.tasks.iter().filter_map(|task| Some((task, task.accepted()?)));
         for (task, result) in accepted {
             for artifact in &result.outputs {
                 let reference = format!("{}.{}", task.alias, artifact.name);
                 let published = allowed.is_none_or(|names| names.contains(&reference));
-                let brief = task.task == builtin::REQUIREMENTS && artifact.name == "brief";
+                let brief = task.task == brief_id && artifact.name == "brief";
                 if published && (!blind || brief) {
                     let key = format!("{stage}.{}.{reference}", group.name);
                     self.include(key, artifact, blind);
                 }
             }
         }
+        Ok(())
     }
 
     fn include(&mut self, key: String, artifact: &Artifact, blind: bool) {

@@ -1,3 +1,4 @@
+execution: [lead_review]
 title: Review group results
 description: Turn one stage’s evidence into a decision and a verified next step.
 when: Every assignment in this stage has a result or a justified skip.

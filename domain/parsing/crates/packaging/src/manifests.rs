@@ -97,29 +97,19 @@ impl ManifestMap {
         workspace.language.definition.family() == self.language.definition.family()
     }
 
-    /// Those in `directory`.
-    pub(crate) fn in_directory<'a>(
-        &'a self,
-        directory: &'a str,
-    ) -> impl Iterator<Item = (&'a String, &'a contract::manifests::Manifest)> {
-        self.map.iter().filter(move |(path, _)| path::directory(path) == directory)
+    /// The workspaces of other language families cannot include these manifests.
+    pub(crate) fn members(&self, workspace: &Workspace) -> Vec<&str> {
+        if !self.is_of_family(workspace) {
+            return Vec::new();
+        }
+        self.map.keys().map(String::as_str).filter(|path| workspace.takes(path)).collect()
     }
 
-    /// Those that `name` is what other manifests call.
-    pub(crate) fn find_by_name<'a>(
-        &'a self,
-        name: &'a str,
-    ) -> impl Iterator<Item = (&'a String, &'a contract::manifests::Manifest)> {
-        self.map.iter().filter(move |(_, one)| one.name.as_deref() == Some(name))
-    }
-
-    /// Each, with what `change` makes of it.
-    pub(crate) fn map(
-        &self,
-        change: impl Fn(&str, contract::manifests::Manifest) -> contract::manifests::Manifest,
-    ) -> Self {
-        let map = self.map.iter().map(|(path, one)| (path.clone(), change(path, one.clone())));
-        Self { language: Arc::clone(&self.language), map: map.collect() }
+    /// Allow inherited terms to be filled in without changing the order or keys.
+    pub(crate) fn values_mut(
+        &mut self,
+    ) -> impl Iterator<Item = &mut contract::manifests::Manifest> {
+        self.map.values_mut()
     }
 }
 

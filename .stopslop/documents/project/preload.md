@@ -7,13 +7,13 @@ dependencies:
   - apps/mcp/src/guide.txt
   - domain/workflows/crates/workflow/src/brief.rs
   - domain/workflows/crates/workflow/src/catalog.rs
-  - domain/workflows/crates/workflow/src/run.rs
+  - domain/workflows/crates/workflow/src/run/frozen.rs
 reviewed:
   apps/mcp/src/guide.rs: 94c125cfbcc5b33b
   apps/mcp/src/guide.txt: 987b5c427e4ab889
-  domain/workflows/crates/workflow/src/brief.rs: e8e8ee4fbb74812a
-  domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
-  domain/workflows/crates/workflow/src/run.rs: 9f8331932661e013
+  domain/workflows/crates/workflow/src/brief.rs: a2d7d2334b746cc1
+  domain/workflows/crates/workflow/src/catalog.rs: 719ab653997f032d
+  domain/workflows/crates/workflow/src/run/frozen.rs: 7a4f10b98ac74b5f
 ---
 # Give a fresh agent the right skills
 
@@ -23,9 +23,9 @@ An owner can give every project assignment the same starting instructions and ke
 
 ## How
 
-A lead reads `preload/main` on connection. In **Skills**, mark a convention for **Preload** before starting the next run.
+A lead reads `preload/main` on connection. In **Skills**, mark **Preload** before the run freezes its catalog.
 
-A run freezes its lessons at the start. Project assignments show preloaded skills inline. For a listed skill, call `workflow_brief` with the assignment and skill ID. Search the current catalog for additional guidance. Blind and report groups receive only the lessons their tasks name.
+Edit a preloaded lesson mid-run. Claim the next task and check for the frozen text. Project assignments show preloaded skills inline. For a listed skill, call `workflow_brief` with the assignment and skill ID. Search the current catalog for additional guidance. Blind and report groups receive only the lessons their tasks name.
 
 ## Why
 

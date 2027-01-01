@@ -278,7 +278,28 @@ fn matching_revisions_need_no_rewrite_or_lock_refresh() -> Result<()> {
     fs::write(root.join(Lock::FILE), &pins)?;
     let run = start(&project, &json!({"text":SPEC}))?;
     let writer = claim(&project, &run, 0)?;
-    documents(&writer, &goal, &case)?.execute(&project)?;
+    let current = json!({"id":"desk/seat","revision":case});
+    let stale = json!({"id":"desk/seat","revision":"stale"});
+    for (rows, reason) in [
+        (json!([current, stale]), "unapproved or duplicate use case desk/seat"),
+        (json!([stale, current]), "check the full approved text and revision of desk/seat"),
+    ] {
+        let mut repeated = documents(&writer, &goal, &case)?;
+        repeated.outputs.get_mut("revisions").context("revisions")?["cases"] = rows;
+        let error = error::Error::from(repeated.execute(&project).unwrap_err());
+        assert_eq!(error.kind, error::Kind::FailedPrecondition);
+        assert_eq!(error.message, reason);
+        let pending = project.status(Some(run.header.id))?;
+        let attempts = &pending.stages[2].assignments[0].tasks[0].attempts;
+        let rejected = attempts.last().context("missing rejection")?;
+        assert_eq!(rejected.verdict, "rejected");
+        assert_eq!(rejected.verification["reason"], reason);
+        assert!(rejected.outputs.is_empty());
+    }
+    let accepted = documents(&writer, &goal, &case)?.execute(&project)?;
+    let history = &accepted.stages[2].assignments[0].tasks[0].attempts;
+    assert_eq!(history.len(), 3);
+    assert_eq!(history[2].verdict, "passed");
     let mut input = policy(&project.brief(&writer.assignment)?)?;
     let dir = checkout(&writer)?;
     fs::write(dir.join(Lock::FILE), lock.to_string())?;

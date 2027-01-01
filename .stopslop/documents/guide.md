@@ -17,12 +17,12 @@ reviewed:
   apps/mcp/src/guide.txt: 987b5c427e4ab889
   apps/mcp/src/server.rs: da3f0172b4a151f0
   apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
-  apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
+  apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: a027f1f6e516c8c0
+  apps/stopslop/ui/openapi.json: ab8361581bb79d64
   apps/stopslop/ui/src/_components/studio/runs.tsx: 1d0152c2ee0df3b3
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
-  domain/linting/crates/arch/src/checks.rs: 39866dca709737ee
+  domain/linting/crates/arch/src/checks.rs: 2d05b5a7bf0881c8
   install.sh: add5319325f8a020
 ---
 # Using Stopslop
@@ -40,7 +40,7 @@ stopslop init
 stopslop ui
 ```
 
-`init` creates `.stopslop/`. Built-in workflows, skills, tasks and templates are available immediately. Commit project additions, full overrides, documents, annotations, project ontologies, graphs, saved revisions, flows, the spec and its lock. Only `.stopslop/local/` is disposable. Finish or cancel active assignments before removing local state.
+`init` creates `.stopslop/`. Built-in workflows, skills, tasks and templates ship with the binary. Open **Workflows** to preview a task. Its review options come from the installed catalog. Commit project additions, full overrides, documents, annotations, project ontologies, graphs, saved revisions, flows, the spec and its lock. Only `.stopslop/local/` is disposable. Finish or cancel active assignments before removing local state.
 
 `ui` prints the local URL and reuses a running server. To give an agent project access, start `mcp -C /path/to/checkout` over stdio.
 
@@ -83,11 +83,11 @@ Location groups documents. **Depends on** invalidates them. A note tracks one fi
 
 VS Code uses the nearest folder containing `.stopslop` or `.git`. In a trusted workspace, select code and press Alt+A (⌥A on Mac), or use Explorer on a file or folder. Choose a preset or type feedback. Delete from the hover or editor menu.
 
-`stopslop --json annotations read --group review` lists feedback. Lines are one-based and inclusive. Files and folders omit line numbers. Use `.` for root. Preserve attribution. Get the current note revision before editing or deleting. Recheck a moved target against source and supply the reviewed revision.
+`stopslop --json annotations read --group review` lists feedback. If `next` is present, repeat the same filters with `--offset` set to that value. Restart at the first page after edits. Lines are one-based and inclusive. Files and folders omit line numbers. Use `.` for root. Preserve attribution. Get the current note revision before editing or deleting. Recheck a moved target against source and supply the reviewed revision.
 
 ## Checks
 
-- Run `stopslop check` and `stopslop gaps`. On unfamiliar projects use `--no-run` to skip external programs. Automatic UI checks skip them too. Unchanged rule inputs can reuse results for one minute. Document checks stay live.
+- Run `stopslop check` and `stopslop gaps`. On unfamiliar projects use `--no-run` to skip external programs. Automatic UI checks skip them too. Explicit checks rerun the rules. Automatic checks can reuse a report less than a minute old when the files, spec and modules still match. They always recheck the lock, documents and formatting.
 - Open an issue for source context. The activity feed records operation names, timing, outcome and related runs. It can miss events under contention.
 - A trailing `stopslop:allow single -- preserves an audit breakpoint` covers its line. Immediately above a construct it covers the construct. `stopslop:allow-file` covers a file. Firm findings require correction.
 - Findings and search failures exit 1. Other operation failures exit 2. MCP reports tool errors in text. For CLI JSON, check the error `kind` first. Use `reason` when present. See [HTTP error details](#/docs/documents/code/http-contract) for validation fields. Recheck stale links and template violations before finishing a full run.

@@ -1,3 +1,4 @@
+execution: {sequence: ordered}
 description: Review every feature and package against the business goal. Propose cuts and update approved guidance.
 stages:
   - name: interview

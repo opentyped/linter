@@ -43,7 +43,7 @@ fn used(
     let given = matches.captures().filter(|(_, capture, _)| matches!(capture, Capture::Local(_)));
     let given: HashSet<usize> = given.map(|(.., node)| node.id()).collect();
     let imports = matches.spans(Capture::Import);
-    let callees = callees(text, matches);
+    let callees = Callees::of(text, matches);
     let receivers = matches.spans(Capture::Receiver);
     // A return type can contain several names. None see imports in the function body.
     let returns = matches.captured(Capture::Returns).filter(|_| modules.has_file_modules());
@@ -67,10 +67,9 @@ fn used(
         let bytes = one.bytes(node);
         let start = start(role, bytes, &outside, &receivers);
         // Some queries capture the entire invocation as the reference.
-        let name_span = arguments
-            .and_then(|args| before_arguments(text, bytes, callee_end(args)))
-            .unwrap_or(bytes);
-        let called = is_callee(&callees, name_span, role);
+        let name_span =
+            arguments.and_then(|args| text.callee_span(bytes, callee_end(args))).unwrap_or(bytes);
+        let called = callees.contains(name_span, role);
         let location = Location { line: point(node).line, span: name_span };
         let declaration = declarations.around(node);
         Reference { declaration, location, name, called, role, start, arity }
@@ -81,40 +80,40 @@ fn used(
     used.map(reference).collect()
 }
 
-/// Index callee ranges by their end so a member can match without its receiver.
-/// Calls without a captured name or argument boundary provide no evidence.
-fn callees(text: Text, matches: &Matches) -> HashMap<usize, usize> {
-    let calls = matches.captured(Capture::Shape(Shape::Call));
-    calls
-        .filter_map(|(one, node)| {
-            let span = match one.get(Capture::Name) {
-                Some(name) => name.byte_range().into(),
-                None => before_arguments(
-                    text,
-                    one.bytes(node),
-                    callee_end(one.get(Capture::Arguments)?),
-                )?,
-            };
-            Some((span.end, span.start))
-        })
-        .collect()
+/// Callee spans captured in one file, before name resolution.
+struct Callees {
+    start_by_end: HashMap<usize, usize>,
 }
 
-/// The callee ends before the argument list, ignoring intervening whitespace.
-fn before_arguments(text: Text, bytes: Span, arguments: usize) -> Option<Span> {
-    if !bytes.holds(arguments) {
-        return None;
+impl Callees {
+    /// An explicit name wins. An unnamed call needs a usable argument boundary.
+    fn of(text: Text, matches: &Matches) -> Self {
+        let calls = matches.captured(Capture::Shape(Shape::Call));
+        calls
+            .filter_map(|(one, node)| {
+                if let Some(name) = one.get(Capture::Name) {
+                    return Some(name.byte_range().into());
+                }
+                let arguments = one.get(Capture::Arguments)?;
+                text.callee_span(one.bytes(node), callee_end(arguments))
+            })
+            .collect()
     }
-    let start = bytes.start;
-    let end = start + text.text[start..arguments].trim_end().len();
-    (start < end).then_some(Span { start, end })
+
+    /// Only a member can omit the receiver and match just the end of `self.run`.
+    fn contains(&self, bytes: Span, role: Role) -> bool {
+        self.start_by_end.get(&bytes.end).is_some_and(|&start| {
+            start == bytes.start || (role == Role::Member && start < bytes.start)
+        })
+    }
 }
 
-/// A member reference can capture only the final name of `self.method`.
-fn is_callee(callees: &HashMap<usize, usize>, bytes: Span, role: Role) -> bool {
-    callees
-        .get(&bytes.end)
-        .is_some_and(|&start| start == bytes.start || (role == Role::Member && start < bytes.start))
+impl FromIterator<Span> for Callees {
+    fn from_iter<T: IntoIterator<Item = Span>>(iter: T) -> Self {
+        // For calls ending at the same byte, the last capture decides the start.
+        let start_by_end = iter.into_iter().map(|span| (span.end, span.start)).collect();
+        Self { start_by_end }
+    }
 }
 
 /// Names in `outside` start lookup around their declaration. A receiver takes
@@ -211,26 +210,19 @@ fn argument_count(arguments: Node) -> usize {
 mod tests {
     use std::ops::Range;
 
-    use super::{HashMap, Role, Text, before_arguments, is_callee};
+    use super::{Callees, Role, Span, Text};
 
-    fn call_ranges(
-        text: Text,
-        calls: impl IntoIterator<Item = (Range<usize>, usize)>,
-    ) -> HashMap<usize, usize> {
-        calls
-            .into_iter()
-            .filter_map(|(range, args)| before_arguments(text, range.into(), args))
-            .map(|span| (span.end, span.start))
-            .collect()
+    fn call_ranges(text: Text, calls: impl IntoIterator<Item = (Range<usize>, usize)>) -> Callees {
+        calls.into_iter().filter_map(|(range, args)| text.callee_span(range.into(), args)).collect()
     }
 
     #[test]
     fn callback_and_nested_call_on_the_same_line() {
         let text = Text { text: "send(work, work ())" };
         let callees = call_ranges(text, [(0..19, 4), (11..18, 16)]);
-        assert!(is_callee(&callees, (0..4).into(), Role::Value));
-        assert!(!is_callee(&callees, (5..9).into(), Role::Value));
-        assert!(is_callee(&callees, (11..15).into(), Role::Value));
+        assert!(callees.contains((0..4).into(), Role::Value));
+        assert!(!callees.contains((5..9).into(), Role::Value));
+        assert!(callees.contains((11..15).into(), Role::Value));
     }
 
     #[test]
@@ -238,32 +230,51 @@ mod tests {
         let text = Text { text: "api.run(this.run, this.run())" };
         let callees = call_ranges(text, [(0..29, 7), (18..28, 26)]);
         // The whole api.run is a value. Only this.run captures run as a member.
-        assert!(is_callee(&callees, (0..7).into(), Role::Value));
-        assert!(!is_callee(&callees, (4..7).into(), Role::Value));
-        assert!(!is_callee(&callees, (13..16).into(), Role::Member));
-        assert!(is_callee(&callees, (23..26).into(), Role::Member));
+        assert!(callees.contains((0..7).into(), Role::Value));
+        assert!(!callees.contains((4..7).into(), Role::Value));
+        assert!(!callees.contains((13..16).into(), Role::Member));
+        assert!(callees.contains((23..26).into(), Role::Member));
     }
 
     #[test]
     fn rust_scoped_paths_can_be_callees_even_with_the_type_role() {
         let text = Text { text: "crate::run(crate::run, crate::run::<u8>())" };
-        let mut callees = call_ranges(text, [(0..42, 10), (23..41, 39)]);
         // Rust also captures the generic function's @name without the turbofish.
-        callees.insert(33, 23);
-        assert!(is_callee(&callees, (0..10).into(), Role::Type));
-        assert!(!is_callee(&callees, (11..21).into(), Role::Type));
-        assert!(is_callee(&callees, (23..33).into(), Role::Type));
-        assert!(!is_callee(&callees, (36..38).into(), Role::Type));
+        let callees = call_ranges(text, [(0..42, 10), (23..41, 39), (23..41, 33)]);
+        assert!(callees.contains((0..10).into(), Role::Type));
+        assert!(!callees.contains((11..21).into(), Role::Type));
+        assert!(callees.contains((23..33).into(), Role::Type));
+        assert!(!callees.contains((36..38).into(), Role::Type));
     }
 
     #[test]
     fn member_or_qualified_callee_excludes_the_receiver() {
         let text = Text { text: "self.run()" };
-        let callees = HashMap::from([(8, 0)]);
-        assert!(is_callee(&callees, (5..8).into(), Role::Member));
-        assert!(!is_callee(&callees, (0..4).into(), Role::Value));
-        let whole = before_arguments(text, (0..10).into(), 8);
-        assert!(whole.is_some_and(|span| is_callee(&callees, span, Role::Value)));
-        assert!(!is_callee(&HashMap::new(), (0..8).into(), Role::Value));
+        let callees = Callees::from_iter([(0..8).into()]);
+        assert!(callees.contains((5..8).into(), Role::Member));
+        assert!(!callees.contains((0..4).into(), Role::Value));
+        let whole = text.callee_span((0..10).into(), 8);
+        assert!(whole.is_some_and(|span| callees.contains(span, Role::Value)));
+        assert!(!Callees::from_iter([]).contains((0..8).into(), Role::Value));
+    }
+
+    #[test]
+    fn last_start_wins() {
+        let whole = Span::from(0..8);
+        let member = Span::from(5..8);
+        let short = Callees::from_iter([whole, member]);
+        assert!(short.contains(member, Role::Value));
+        assert!(!short.contains(whole, Role::Member));
+        let long = Callees::from_iter([member, whole]);
+        assert!(!long.contains(member, Role::Value));
+        assert!(long.contains(member, Role::Member));
+    }
+
+    #[test]
+    fn empty_callee_span() {
+        let text = Text { text: "self.run  ()" };
+        for (bytes, boundary) in [(0..12, 0), (8..12, 10), (0..8, 8), (5..8, 4), (0..8, 9)] {
+            assert_eq!(text.callee_span(bytes.into(), boundary), None);
+        }
     }
 }

@@ -32,13 +32,14 @@ fn check(ctx: &Context) -> Verdict {
     let grain = Grain::read(setting, area)?;
     let files: Vec<File> = area.sources.iter().map(|path| repository.file(path)).collect();
     let mut uses = Uses::new();
+    let mut has_declarations = BTreeMap::new();
     for file in &files {
         let Some(from) = grain.of(file) else { continue };
         let to = repository
             .code(&file.path)
             .references()
             .into_iter()
-            .filter_map(|named| declares(repository, named));
+            .filter_map(|named| declares(repository, named, &mut has_declarations));
         let to = to.filter_map(|to| grain.of(&repository.file(&to))).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
@@ -58,12 +59,20 @@ fn check(ctx: &Context) -> Verdict {
     Ok(found)
 }
 
-/// The file that declares what is named. Of one that declares nothing, and so only passes on
-/// what others do, it is not known which.
-fn declares(repository: &Repository, reference: Reference) -> Option<Path> {
+/// Prefer the original declaration through re-exports. When that is unknown,
+/// check once per target whether it declares anything beyond the file itself.
+fn declares(
+    repository: &Repository,
+    reference: Reference,
+    known: &mut BTreeMap<Path, bool>,
+) -> Option<Path> {
     let Target::File(target) = reference.target else { return None };
-    let says = |path: &Path| repository.code(path).declarations().len() > 1;
-    reference.declared.or_else(|| Some(target).filter(says))
+    reference.declared.or_else(|| {
+        let says = known
+            .entry(target.clone())
+            .or_insert_with(|| repository.code(&target).declarations().len() > 1);
+        says.then_some(target)
+    })
 }
 
 /// A shortest circle through each name that is in one. Letting one of them off says nothing of

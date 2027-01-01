@@ -37,8 +37,7 @@ impl Rule {
                 None => Ok(texts),
             }
         })?;
-        let permissions =
-            node.inside().into_iter().map(Self::read_run).collect::<Result<Vec<_>, _>>()?;
+        let permissions = node.inside().map(Self::read_run).collect::<Result<Vec<_>, _>>()?;
         let (name, address) = (Name::from(name.as_str()), Address::new(address, node.line()));
         Ok(Self { name, address, permissions: permissions.concat() })
     }

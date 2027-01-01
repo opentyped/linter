@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use graph::{DeclarationId, FileId, Graph, ParamType};
+use graph::{DeclarationId, FileId, Graph, ParamType, Target as To};
 use spec::layer::Places;
 
 use crate::{
@@ -32,7 +32,7 @@ impl Code {
             |name: &graph::Name| Name { text: name.text.clone(), parts: name.cuts(language) };
         let origin = |origin: &graph::Origin| Origin {
             name: name(&origin.name),
-            target: target(graph, &self.places, &origin.outside.clone().into()),
+            target: self.target(&origin.outside.clone().into()),
         };
         let declared = graph
             .defining_file(&reference.target)
@@ -42,7 +42,7 @@ impl Code {
             line: reference.line.into(),
             name: name(&reference.name),
             origins: reference.target.origins().iter().map(origin).collect(),
-            target: target(graph, &self.places, &reference.target),
+            target: self.target(&reference.target),
             imported: reference.imported,
             declared,
         }
@@ -64,6 +64,10 @@ impl Code {
             },
             outside: *found == ParamType::Outside,
         };
+        let resolution = |to: &To| {
+            let declared = to.declaration().map(|at| declared(graph, at));
+            Resolution { target: self.target(to), declared }
+        };
         Declaration {
             id: node.id.into(),
             parent: node.syntax.parent.map(u32::from),
@@ -79,18 +83,29 @@ impl Code {
             of: signature.owner.clone(),
             owner: node.types.owner.map(u32::from),
             implements: signature.implements.clone(),
-            receiver: node.types.receiver.as_ref().map(|to| self.resolution(to)),
-            implemented: node.types.implemented.iter().map(|to| self.resolution(to)).collect(),
+            receiver: node.types.receiver.as_ref().map(resolution),
+            implemented: node.types.implemented.iter().map(resolution).collect(),
             attributes: node.syntax.attributes.clone(),
             scope,
         }
     }
 
-    /// What a name a declaration says of itself resolves to, at `to`, as rules are told.
-    fn resolution(&self, to: &graph::Target) -> Resolution {
-        let graph = &self.repository.graph;
-        let declared = to.declaration().map(|at| declared(graph, at));
-        Resolution { target: target(graph, &self.places, to), declared }
+    /// Where a name leads for a rule. For several files, keep the first in each
+    /// innermost layer instance and the first outside all layers.
+    fn target(&self, to: &To) -> Target {
+        let path = |file: &FileId| &self.repository.graph.files[file.index()].path;
+        match to {
+            To::Declaration { file, .. } | To::File { file, .. } => Target::File(path(file).into()),
+            To::Several(files) => {
+                let mut seen = HashSet::new();
+                let innermost = |path: &str| Some(&self.places.get(path)?.last()?.path);
+                let one_each = files.iter().map(path).filter(|path| seen.insert(innermost(path)));
+                Target::Several(one_each.cloned().collect())
+            }
+            To::External(name) => Target::External(name.clone()),
+            To::Library(name) => Target::Library(name.clone()),
+            To::Unknown => Target::Unknown,
+        }
     }
 }
 
@@ -172,26 +187,6 @@ impl Host for Code {
     fn is_spoken(&mut self, kind: Kind) -> bool {
         let word = graph::Kind::from(kind).into();
         self.repository.graph.languages.iter().any(|language| !language.definition.lacks(word))
-    }
-}
-
-/// Where a name leads, as rules are told: of what several files write together, the first file
-/// of `graph` in each innermost instance of a layer it is in by `places`, and the first in none.
-fn target(graph: &Graph, places: &Places, target: &graph::Target) -> Target {
-    let path = |file: &FileId| graph.files[file.index()].path.as_str();
-    match target {
-        graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
-            Target::File(path(file).to_owned())
-        }
-        graph::Target::Several(files) => {
-            let mut seen = HashSet::new();
-            let innermost = |file: &FileId| Some(&places.get(path(file))?.last()?.path);
-            let one_each = files.iter().filter(|file| seen.insert(innermost(file)));
-            Target::Several(one_each.map(|file| path(file).to_owned()).collect())
-        }
-        graph::Target::External(name) => Target::External(name.clone()),
-        graph::Target::Library(name) => Target::Library(name.clone()),
-        graph::Target::Unknown => Target::Unknown,
     }
 }
 

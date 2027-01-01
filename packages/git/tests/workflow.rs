@@ -325,6 +325,7 @@ fn application_merges_distant_edits_and_rejects_untracked_collisions() -> Result
     assert_eq!(fs::read_to_string(root.join("draft"))?, live);
     assert!(!root.join("new").exists());
     fs::remove_file(root.join("target/local.cache"))?;
+    check_empty_directory(&root, changes)?;
     changes.apply()?;
     assert_eq!(fs::read_to_string(root.join("draft"))?, live.replace("start", "accepted"));
     assert_eq!(fs::read_to_string(root.join("new"))?, "accepted");
@@ -332,5 +333,19 @@ fn application_merges_distant_edits_and_rejects_untracked_collisions() -> Result
     assert!(!root.join(".git/index").exists());
     repo.worktree(&worker).release(&result)?;
     repo.cleanup("run")?;
+    Ok(())
+}
+
+fn check_empty_directory(root: &Path, changes: Changes<'_>) -> Result<()> {
+    let empty = root.join("target/empty");
+    fs::create_dir(&empty)?;
+    let error = changes
+        .apply_checked(|_| anyhow::bail!("unexpected review"))
+        .err()
+        .context("replaced an empty directory")?;
+    assert!(error.to_string().contains("untracked directory blocks"));
+    assert_eq!(fs::read(root.join("target/in"))?, b"old");
+    assert!(!root.join("new").exists());
+    fs::remove_dir(empty)?;
     Ok(())
 }

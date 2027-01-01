@@ -1,5 +1,5 @@
 //! Allocate only active work. A stage shares one clean checkout between its readers.
-use crate::database::assignments;
+use crate::database::assignments::{self, Progress};
 use crate::{Assignment, Brief, Consolidation, Project, Run, StageState, run::Frozen};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
@@ -8,8 +8,6 @@ use store::resources::random_id;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-const WRITERS: usize = 3;
 
 /// Claim or resume an assignment. The checkout is allocated only when needed.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
@@ -31,30 +29,33 @@ impl Claim {
     pub fn execute(&self, project: &Project) -> Result<Brief> {
         let _guard = project.lock()?;
         let (run, frozen) = project.locate(&self.assignment)?;
-        let stage = run.current()?;
-        let item = stage.assignment(&self.assignment)?;
-        self.validate(&run, item)?;
-        self.assign(project, stage, item, &frozen)?;
-        if item.coordinator() && item.writable(stage, &frozen)? {
-            combine(project, &run, item)?;
+        let (stage, item) = self.validate(&run)?;
+        let progress = self.assign(project, stage, item, &frozen)?;
+        let review = item.coordinator() && item.needs_private_checkout(stage, &frozen)?;
+        if review && stage.consolidation != Consolidation::Compare {
+            let git = project.git()?;
+            let dir = crate::paths::checkout(&project.root, &item.id)?;
+            let tree = git.worktree(&dir);
+            Merge { tree, run_id: run.header.id, progress }.resume(stage)?;
         }
         tracing::info!(run_id=run.header.id,assignment_id=%item.id,agent=%self.agent,"Claimed assignment");
         project.brief(&item.id)
     }
 
-    fn validate(&self, run: &Run, item: &Assignment) -> Result<()> {
+    fn validate<'a>(&self, run: &'a Run) -> Result<(&'a StageState, &'a Assignment)> {
+        let stage = run.current()?;
+        let item = stage.assignment(&self.assignment)?;
         ensure!(
             !self.agent.trim().is_empty() && self.agent.len() <= 128,
             Error::invalid_argument("provide a short delegate name")
         );
         ensure!(
-            run.header.status == "active"
-                && matches!(item.status.as_str(), "ready" | "active" | "blocked" | "conflict"),
+            run.header.status == "active" && (item.status == "ready" || item.in_progress()),
             Error::failed_precondition("assignment is not ready to claim")
         );
-        let stage = run.current()?;
         self.check_delegate(stage, item)?;
-        self.check_selection(stage, item)
+        self.check_selection(stage, item)?;
+        Ok((stage, item))
     }
 
     fn check_delegate(&self, stage: &StageState, item: &Assignment) -> Result<()> {
@@ -92,27 +93,21 @@ impl Claim {
         Ok(())
     }
 
-    fn assign(
+    fn assign<'a>(
         &self,
-        project: &Project,
+        project: &'a Project,
         stage: &StageState,
-        item: &Assignment,
+        item: &'a Assignment,
         frozen: &Frozen,
-    ) -> Result<()> {
+    ) -> Result<Progress<'a>> {
+        let progress = Progress::new(&project.db, item);
         if item.status == "ready" {
             let base = self.allocate(project, stage, item, frozen)?;
-            let id = &self.assignment;
-            assignments::claim(
-                &project.db,
-                id,
-                &self.agent,
-                self.select.as_deref(),
-                base.as_deref(),
-            )?;
+            progress.claim(&self.agent, self.select.as_deref(), base.as_deref())?;
         } else if item.status == "blocked" {
-            assignments::resume(&project.db, &self.assignment)?;
+            progress.resume()?;
         }
-        Ok(())
+        Ok(progress)
     }
 
     fn allocate(
@@ -122,18 +117,12 @@ impl Claim {
         item: &Assignment,
         frozen: &Frozen,
     ) -> Result<Option<String>> {
-        let Some(id) = stage.checkout_id(item, frozen)? else { return Ok(None) };
-        let path = crate::paths::checkout(&project.root, id)?;
+        let Some(checkout) = stage.checkout(item, frozen)? else { return Ok(None) };
+        let path = crate::paths::checkout(&project.root, checkout.owner)?;
         let git = project.git()?;
         let tree = git.worktree(&path);
-        let writer = item.writable(stage, frozen)?;
-        if writer {
-            ensure!(
-                assignments::writers(&project.db)? < WRITERS,
-                Error::resource_exhausted(
-                    "three writable checkouts are active. Finish one before claiming more"
-                )
-            );
+        if checkout.private {
+            assignments::require_writer_slot(&project.db)?;
         }
         let base = self.baseline(stage)?;
         if path.exists() {
@@ -141,7 +130,7 @@ impl Claim {
         } else {
             tree.allocate(base)?;
         }
-        Ok(writer.then(|| base.to_owned()))
+        Ok(checkout.private.then(|| base.to_owned()))
     }
 
     fn baseline<'a>(&self, stage: &'a StageState) -> Result<&'a str> {
@@ -158,27 +147,13 @@ impl Claim {
 // Capture each successful merge. A retry resumes at the first unmerged group.
 struct Merge<'a> {
     tree: Worktree<'a>,
-    project: &'a Project,
-    run: &'a Run,
-    item: &'a Assignment,
-    finished: usize,
-}
-
-fn combine(project: &Project, run: &Run, item: &Assignment) -> Result<()> {
-    let stage = run.current()?;
-    if stage.consolidation == Consolidation::Compare {
-        return Ok(());
-    }
-    let git = project.git()?;
-    let dir = crate::paths::checkout(&project.root, &item.id)?;
-    let tree = git.worktree(&dir);
-    let mut merge = Merge { tree, project, run, item, finished: item.checkpoint.integrated };
-    merge.resume(stage)
+    run_id: i64,
+    progress: Progress<'a>,
 }
 
 impl Merge<'_> {
     fn resume(&mut self, stage: &StageState) -> Result<()> {
-        if self.item.status == "conflict" {
+        if self.progress.item.status == "conflict" {
             if !self.tree.conflicts()?.is_empty() {
                 return Ok(());
             }
@@ -188,7 +163,7 @@ impl Merge<'_> {
     }
 
     fn merge_remaining(&mut self, stage: &StageState) -> Result<()> {
-        for sibling in stage.contributions().skip(self.finished) {
+        for sibling in stage.contributions().skip(self.progress.integrated) {
             let next = sibling.checkpoint.snapshot.as_deref().context("missing group snapshot")?;
             if !self.integrate(&stage.baseline, next)? {
                 break;
@@ -199,21 +174,19 @@ impl Merge<'_> {
 
     fn integrate(&mut self, base: &str, next: &str) -> Result<bool> {
         if next == base {
-            self.finished += 1;
-            assignments::integrated(&self.project.db, &self.item.id, None, self.finished)?;
+            self.progress.advance(None)?;
         } else if self.tree.integrate(base, next)?.is_empty() {
             self.checkpoint()?;
         } else {
-            assignments::conflict(&self.project.db, &self.item.id)?;
+            self.progress.conflict()?;
             return Ok(false);
         }
         Ok(true)
     }
 
     fn checkpoint(&mut self) -> Result<()> {
-        let label = format!("merge/{}/{}", self.item.id, random_id()?);
-        let id = self.tree.capture(&self.run.header.id.to_string(), &label)?;
-        self.finished += 1;
-        assignments::integrated(&self.project.db, &self.item.id, Some(&id), self.finished)
+        let label = format!("merge/{}/{}", self.progress.item.id, random_id()?);
+        let id = self.tree.capture(&self.run_id.to_string(), &label)?;
+        self.progress.advance(Some(&id))
     }
 }

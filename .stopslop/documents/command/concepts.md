@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/linting/crates/command
 reviewed:
-  domain/linting/crates/command: "9887451418087004"
+  domain/linting/crates/command: 417eb0c093465b3c
 ---
 # Architecture commands and reports
 
@@ -30,7 +30,8 @@ reviewed:
 | `Counts` | Reference totals and earliest caller line. | — |
 | `Edges` | Dependencies by layer and file pair. | `Endpoint`, `Counts` |
 | `Rows` | Sibling units and ambiguous names. | — |
-| `Section` | One coverage gap category. | — |
+| `Directories` | File totals shared across the report. A folder stands for its files when all share the same gap. | — |
+| `Section` | Lines for one kind of gap and the number omitted by the display limit. | — |
 | `Gaps` | Nonempty coverage sections. | `Section` |
 | `Asset` | A release file by root, tag and filename. | — |
 | `Output` | A command message or report. | `Overview`, `Gaps`, `Placement`, `Lines`, `Descriptions`, `Addition` |

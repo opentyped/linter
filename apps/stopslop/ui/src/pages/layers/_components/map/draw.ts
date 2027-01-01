@@ -17,22 +17,48 @@ export type Scene = Picked & {
 };
 
 type Arrow = { from: Rect; to: Rect; count: number; color: keyof Omit<Theme, 'layers'> };
-type Focus = { near: Set<File> | null; arrows: Arrow[] };
+type Stroke = Pick<Arrow, 'count' | 'color'> & ReturnType<typeof curve>;
 
 const paint = (color: Color, alpha = 255) => `rgba(${color.join(',')},${alpha / 255})`;
-const cached = new WeakMap<Layout, Picked & Focus>();
 
-// Zoom, hovering and panning never change the endpoints of a selection.
-function focus({ layout, file, box }: Scene): Focus {
-  const last = cached.get(layout);
-  if (last?.file === file && last.box === box) return last;
-  const subject = file ?? box;
-  const result = subject ? selected(layout, subject) : overview(layout);
-  cached.set(layout, { ...result, file, box });
-  return result;
+// Selection determines endpoints. Zoom changes arrowheads, while panning only translates the canvas.
+class Focus {
+  private static readonly cache = new WeakMap<Layout, Focus>();
+  private readonly arrows: Arrow[];
+  private geometry?: { scale: number; strokes: Stroke[] };
+  readonly near: Set<File> | null;
+
+  static for({ layout, file, box }: Scene) {
+    const subject = file ?? box;
+    const active = this.cache.get(layout);
+    if (active?.subject === subject) return active;
+    const next = new Focus(layout, subject);
+    this.cache.set(layout, next);
+    return next;
+  }
+
+  private constructor(
+    layout: Layout,
+    private readonly subject: File | Box | null,
+  ) {
+    const { near, arrows } = subject ? selected(layout, subject) : overview(layout);
+    this.near = near;
+    this.arrows = arrows.slice(0, 3000).reverse();
+  }
+
+  strokes(scale: number) {
+    if (this.geometry?.scale === scale) return this.geometry.strokes;
+    const strokes = this.arrows.map(({ from, to, count, color }) => ({
+      ...curve(from, to, scale),
+      count,
+      color,
+    }));
+    this.geometry = { scale, strokes };
+    return strokes;
+  }
 }
 
-function overview(layout: Layout): Focus {
+function overview(layout: Layout) {
   const arrows: Arrow[] = [];
   for (const flow of layout.flows) {
     if (layout.up.has(flow)) arrows.push({ ...flow, color: 'critical' });
@@ -42,7 +68,7 @@ function overview(layout: Layout): Focus {
   return { near: null, arrows };
 }
 
-function selected(layout: Layout, subject: File | Box): Focus {
+function selected(layout: Layout, subject: File | Box) {
   const file = 'path' in subject;
   const self = file ? layout.cells.get(subject) : subject;
   if (!self) return { near: null, arrows: [] };
@@ -85,22 +111,22 @@ class Frame {
   private readonly boxes: Box[];
   private readonly cells: Cell[] = [];
   private readonly selection: Focus;
+  private readonly visible: (bounds: Rect) => boolean;
 
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
     private readonly scene: Scene,
   ) {
     const { layout, scale } = scene;
-    this.selection = focus(scene);
+    this.selection = Focus.for(scene);
     const { a, d, e, f } = ctx.getTransform();
     const left = -e / a - 16 / scale,
       right = (ctx.canvas.width - e) / a + 16 / scale;
     const top = -f / d - 16 / scale,
       bottom = (ctx.canvas.height - f) / d + 16 / scale;
-    const visible = ({ x, y, w, h }: Rect) =>
-      x + w >= left && x <= right && y + h >= top && y <= bottom;
-    this.boxes = layout.boxes.filter(visible);
-    for (const cell of layout.cells.values()) if (visible(cell)) this.cells.push(cell);
+    this.visible = ({ x, y, w, h }) => x + w >= left && x <= right && y + h >= top && y <= bottom;
+    this.boxes = layout.boxes.filter(this.visible);
+    for (const cell of layout.cells.values()) if (this.visible(cell)) this.cells.push(cell);
   }
 
   draw() {
@@ -164,9 +190,10 @@ class Frame {
   private arrows() {
     const { ctx } = this;
     const { scale, theme } = this.scene;
-    const { arrows, near } = this.selection;
-    for (const { from, to, count, color } of arrows.slice(0, 3000).reverse()) {
-      const { path, head } = curve(from, to, scale);
+    const { near } = this.selection;
+    for (const stroke of this.selection.strokes(scale)) {
+      if (!this.visible(stroke)) continue;
+      const { path, head, count, color } = stroke;
       const strong = near !== null || color === 'critical';
       ctx.lineWidth = Math.min(strong ? 3.2 : 2, 1 + Math.sqrt(count) / 4) / scale;
       ctx.strokeStyle = paint(theme[color], strong ? 206 : 130);
@@ -193,7 +220,7 @@ class Frame {
       const x = box.x * scale + 16;
       const y = box.y * scale + height / 2;
       ctx.fillStyle = ink;
-      const text = label(ctx, box.name, room);
+      const text = this.boxLabel(box.name, room);
       if (text) ctx.fillText(text, x, y);
       if (room < 110) continue;
       const width = ctx.measureText(text).width;
@@ -216,19 +243,26 @@ class Frame {
     for (const { file, x, y, w, h } of cells) {
       const room = w * scale - Math.min(8, 8 * scale);
       if (h * scale < 16 || room < 16) continue;
-      const name = file.path.slice(file.path.lastIndexOf('/') + 1);
-      const text = ctx.measureText(name).width <= room ? name : name.split('.')[0];
-      if (!text || ctx.measureText(text).width > room) continue;
+      const text = this.fileLabel(file.path, room);
+      if (!text) continue;
       ctx.fillStyle = near && !near.has(file) ? soft : ink;
       ctx.fillText(text, x * scale + 4, y * scale + Math.min(12, (h * scale) / 2));
     }
   }
-}
 
-function label(ctx: CanvasRenderingContext2D, name: string, room: number) {
-  if (ctx.measureText(name).width <= room) return name;
-  let text = name.slice(name.lastIndexOf('/') + 1);
-  if (ctx.measureText(text).width <= room) return text;
-  while (text && ctx.measureText(text + '…').width > room) text = text.slice(0, -1);
-  return text ? text + '…' : '';
+  private fileLabel(path: string, room: number) {
+    const name = path.slice(path.lastIndexOf('/') + 1);
+    if (this.ctx.measureText(name).width <= room) return name;
+    const [stem] = name.split('.');
+    return stem && this.ctx.measureText(stem).width <= room ? stem : undefined;
+  }
+
+  private boxLabel(name: string, room: number) {
+    const { ctx } = this;
+    if (ctx.measureText(name).width <= room) return name;
+    let text = name.slice(name.lastIndexOf('/') + 1);
+    if (ctx.measureText(text).width <= room) return text;
+    while (text && ctx.measureText(text + '…').width > room) text = text.slice(0, -1);
+    return text ? text + '…' : '';
+  }
 }

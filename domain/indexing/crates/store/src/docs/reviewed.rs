@@ -38,7 +38,7 @@ pub(super) struct Candidate {
 
 impl Candidate {
     pub(super) fn record(doc: ReviewedDoc) -> Record<Self> {
-        let title = doc.preview().title;
+        let title = super::evidence::title(&doc.body).to_owned();
         let metadata = Self {
             title: title.clone(),
             header: doc.header,
@@ -59,7 +59,7 @@ impl Candidate {
     }
 
     fn review(self, sources: &mut Sources<'_>) -> Reviewed<DocumentMatch> {
-        let stale = self.violation || sources.observe(&self.evidence) != self.evidence.hashes;
+        let stale = self.violation || sources.observe(&self.evidence.links) != self.evidence.hashes;
         self.reviewed(stale)
     }
 
@@ -120,7 +120,7 @@ impl ReviewedDoc {
         Ok(Summary {
             header: self.header.clone(),
             workflow_id: self.workflow_id,
-            preview: self.preview(),
+            preview: DocPreview::from_body(&self.body),
             links: self.evidence.links.clone(),
             stale: !changed.is_empty() || self.template_violation.is_some(),
             template_violation: self.template_violation.clone(),
@@ -129,11 +129,13 @@ impl ReviewedDoc {
         })
     }
 
-    pub(super) fn preview(&self) -> DocPreview {
-        DocPreview::from_body(&self.body)
+    // A missing definition makes the document stale but leaves it readable.
+    pub(super) fn check_catalog(&mut self, templates: &[Template]) {
+        let template = templates.iter().find(|t| t.id == self.header.template);
+        self.check_template(template);
     }
 
-    pub(super) fn check_template(&mut self, template: Option<&Template>) {
+    fn check_template(&mut self, template: Option<&Template>) {
         let links = &self.evidence.links;
         self.template_violation = match template {
             None => Some("Document template is missing.".into()),
@@ -166,7 +168,7 @@ impl ReviewedDoc {
     fn require_current(&self, sources: &mut Sources<'_>) -> Result<()> {
         ensure!(
             self.template_violation.is_none()
-                && sources.observe(&self.evidence) == self.evidence.hashes,
+                && sources.observe(&self.evidence.links) == self.evidence.hashes,
             Error::failed_precondition(format!(
                 "document {} is stale, review it before appending",
                 self.header.id
@@ -183,7 +185,7 @@ impl ReviewedDoc {
         sources: &mut Sources<'_>,
     ) -> Result<Self> {
         if let Some(doc) = previous {
-            doc.review(&input, &sources.observe(&doc.evidence))?;
+            doc.review(&input, &sources.observe(&doc.evidence.links))?;
         } else {
             ensure!(input.revision.is_none(), Rejection::UnexpectedRevision.document(&input.id));
         }

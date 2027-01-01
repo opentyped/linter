@@ -4,12 +4,10 @@ import { Button, IconButton, MenuItem, TextField } from '@mui/material';
 import { useEffect, useRef } from 'react';
 
 import { GroupEditor } from './group';
-import type { Stage, Task } from './model';
+import { type Catalog, type Stage, workflowsLink } from './model';
 import { Order, rearrange } from './order';
 import * as S from './styles';
-import { approvalTask, consolidation } from './task';
 import {
-  consolidationLink,
   coordinator,
   coordinatorPosition,
   policyChanged,
@@ -18,7 +16,15 @@ import {
   taskId,
 } from './workflow';
 
-function StageFields({ stage, update }: { stage: Stage; update: (stage: Stage) => void }) {
+function StageFields({
+  stage,
+  update,
+  consent,
+}: {
+  consent: string;
+  stage: Stage;
+  update: (stage: Stage) => void;
+}) {
   return (
     <>
       <TextField
@@ -67,7 +73,7 @@ function StageFields({ stage, update }: { stage: Stage; update: (stage: Stage) =
         )}
       </S.Actions>
       {(stage.when === policyChanged ||
-        stage.groups.some((g) => g.tasks.some((ref) => taskId(ref) === approvalTask))) && (
+        stage.groups.some((g) => g.tasks.some((ref) => taskId(ref) === consent))) && (
         <TextField
           select
           label="Request approval"
@@ -92,7 +98,7 @@ type Props = {
   index: number;
   group: number;
   stages: Stage[];
-  tasks: Task[];
+  catalog: Catalog;
   change: (stages: Stage[]) => void;
   edit: (stage: number, group: number) => void;
   insert: (index: number) => void;
@@ -101,7 +107,8 @@ type Props = {
 };
 
 export function StageEditor(props: Props) {
-  const { stages, index, group, tasks, change, edit, preview, close } = props;
+  const { stages, index, group, catalog, change, edit, preview, close } = props;
+  const { lead_review: lead, consent } = catalog.bindings;
   const stage = stages[index];
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -124,11 +131,11 @@ export function StageEditor(props: Props) {
     >
       <StageTools {...props} stage={stage} />
       <Details>
-        <StageFields stage={stage} update={update} />
+        <StageFields consent={consent} stage={stage} update={update} />
         <GroupEditor
           key={index}
           stage={stage}
-          tasks={tasks}
+          tasks={catalog.tasks.filter((task) => task.id !== lead)}
           index={group}
           update={update}
           preview={preview}
@@ -150,8 +157,8 @@ export function StageEditor(props: Props) {
               >
                 Preview lead review
               </Button>
-              <a href={consolidationLink} target="_blank" rel="noreferrer">
-                {consolidation} ↗
+              <a href={workflowsLink + '/tasks/' + lead} target="_blank" rel="noreferrer">
+                {lead} ↗
               </a>
             </S.Actions>
           </Review>

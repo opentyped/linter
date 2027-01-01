@@ -10,16 +10,22 @@ import { assignmentInstructions, previewStage, type Schema } from '@/api/http';
 import { useResource } from '@/store/app';
 
 import * as S from './instruction-styles';
-import { taskInstructions, type Workflow } from './model';
-import { agentLabel, changedAssignment, ownerApproval, requiresApproval } from './task';
+import type { Workflow } from './model';
+import {
+  agentLabel,
+  changedAssignment,
+  ownerApproval,
+  requiresApproval,
+  taskInstructions,
+} from './task';
 import { coordinator, readableName, taskTitle } from './workflow';
 
 export type Selection = { stage: string; index: number; task: number };
-type Props = { workflow: Workflow; selection: Selection; close: () => void };
+type Props = { review: boolean; workflow: Workflow; selection: Selection; close: () => void };
 type Stage = Schema['WorkflowPreviewResponse'];
 type Assignment = Stage['assignments'][number];
 
-function markdown(
+function previewMarkdown(
   { task, lessons, group, position, objective, output_guide }: Assignment,
   scope: string,
 ) {
@@ -38,7 +44,7 @@ function markdown(
   return sections.join('\n\n');
 }
 
-export function Instructions({ workflow, selection, close }: Props) {
+export function Instructions({ review, workflow, selection, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { stage, index, task } = selection;
   const [mode, setMode] = useState('full');
@@ -69,7 +75,7 @@ export function Instructions({ workflow, selection, close }: Props) {
         >
           <option value="full">Full</option>
           <option value="plan">Plan</option>
-          {workflow.id === 'refactor' && <option value="review">Review</option>}
+          {review && <option value="review">Review</option>}
         </select>
         <IconButton
           aria-label="Close instructions"
@@ -200,7 +206,7 @@ function SavedTask({
 }) {
   const [raw, showSource] = useState(false);
   const subtitle = mode ? groupLabel(active.group) : active.markdown ? agentLabel : 'Task preview';
-  const text = active.markdown ?? markdown(active, data.scope);
+  const text = active.markdown ?? previewMarkdown(active, data.scope);
   return (
     <S.Detail>
       <S.Toolbar>
@@ -265,7 +271,7 @@ export function AgentInstructions({ assignment, position, task, children }: Agen
         <Copy text={data.markdown} />
       </S.Toolbar>
       <S.Scroll role="region" aria-label={agentLabel} tabIndex={0}>
-        {raw ? <pre>{data.markdown}</pre> : <MarkdownPreview value={data.markdown} />}
+        <Content text={data.markdown} raw={raw} />
         {children}
       </S.Scroll>
     </S.Detail>

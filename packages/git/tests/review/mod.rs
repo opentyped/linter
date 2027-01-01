@@ -152,3 +152,31 @@ fn overlapping_reviews_preserve_pending_work_and_stream_large_changes() -> Resul
     assert_eq!(fs::read(root.join("sibling"))?, b"ready");
     repo.cleanup("parallel")
 }
+
+#[test]
+fn acceptance_rechecks_the_index_even_when_visible_bytes_match() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().join("project");
+    let worker = temp.path().join("worker");
+    let repo = init(&root)?;
+    fs::write(root.join("file"), "initial")?;
+    let base = repo.baseline("review")?;
+    let checkout = repo.worktree(&worker);
+    checkout.allocate(&base)?;
+    let file = worker.join("file");
+    fs::write(&file, "draft")?;
+    let proposal = checkout.propose("review", "unstaged")?;
+    git(&worker, &["add", "file"])?;
+    let error = proposal.accept(checkout).unwrap_err();
+    assert_eq!(error.to_string(), "checkout changed during verification");
+    assert_eq!(git(&worker, &["rev-parse", "HEAD"])?, base);
+    assert_eq!(git(&worker, &["show", ":file"])?, "draft");
+    assert_eq!(fs::read(&file)?, b"draft");
+    let retry = checkout.propose("review", "retry")?;
+    let backups = git(&root, &["for-each-ref", "refs/stopslop/runs/review/staged/"])?;
+    assert!(backups.is_empty());
+    let accepted = retry.accept(checkout)?;
+    checkout.verify(&accepted)?;
+    checkout.release(&accepted)?;
+    repo.cleanup("review")
+}

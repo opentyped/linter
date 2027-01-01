@@ -1,8 +1,8 @@
 //! Effective catalog for a single checkout, including project overrides.
+use crate::embedded::Execution;
 use crate::{Definition, Skill, Task, Workflow, paths::identifier};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
-use include_dir::{Dir, include_dir};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -72,7 +72,7 @@ impl Catalog {
         self.origins.get(&format!("{kind}/{id}")).copied()
     }
 
-    pub(crate) fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self, defaults: &Self, rules: &Execution) -> Result<()> {
         let skills: BTreeSet<_> = self.skills.iter().map(|s| s.id.as_str()).collect();
         for skill in &self.skills {
             skill.validate()?;
@@ -86,19 +86,16 @@ impl Catalog {
             );
         }
         for task in &self.tasks {
-            task.validate(&skills)?;
+            task.validate(&skills, rules)?;
         }
         for workflow in &self.workflows {
-            workflow.validate(&self.tasks)?;
+            workflow.validate(&self.tasks, &defaults.workflows, rules)?;
         }
         Ok(())
     }
 
     pub(crate) fn workflow(&self, id: &str) -> Result<&Workflow> {
-        self.workflows
-            .iter()
-            .find(|flow| flow.id == id)
-            .with_context(|| Error::not_found(format!("unknown workflow {id}")))
+        Workflow::find(&self.workflows, id)
     }
 
     pub(crate) fn insert(&mut self, definition: Definition, origin: Origin) {
@@ -312,8 +309,6 @@ fn searchable(kind: &str, id: &str, title: &str, body: String, skills: &[String]
     Record { id: id.to_owned(), title, body, metadata }
 }
 
-static SOURCE: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../workflow");
-
 pub(super) fn missing(kind: &str, id: &str) -> Error {
     Error::not_found(format!("unknown {kind} {id}"))
 }
@@ -324,18 +319,23 @@ pub(crate) fn path(kind: &str, id: &str) -> Result<String> {
     Ok(format!(".stopslop/{kind}s/{id}.yml"))
 }
 
-fn bundled(dir: &Dir<'_>, catalog: &mut Catalog) -> Result<()> {
-    for sub in dir.dirs() {
-        bundled(sub, catalog)?;
+// Parse the release once. Validation may consult the immutable execution settings.
+fn bundled() -> Result<&'static (Catalog, Execution)> {
+    static DATA: OnceLock<(Catalog, Execution)> = OnceLock::new();
+    if let Some(data) = DATA.get() {
+        return Ok(data);
     }
-    for file in dir.files() {
-        let path = file.path().to_str().context("invalid bundled path")?;
-        if let Some(yaml) = path.strip_suffix(".yml") {
-            let text = file.contents_utf8().context("invalid bundled text")?;
-            catalog.insert(Definition::bundled(yaml, text)?, Origin::Builtin);
-        }
-    }
-    Ok(())
+    let mut catalog = Catalog::default();
+    let rules = Execution::load(|kind, id, data| {
+        catalog.insert(Definition::decode(kind, id, data)?, Origin::Builtin);
+        Ok(())
+    })?;
+    catalog.validate(&catalog, &rules)?;
+    Ok(DATA.get_or_init(|| (catalog, rules)))
+}
+
+pub(crate) fn execution() -> Result<&'static Execution> {
+    Ok(&bundled()?.1)
 }
 
 impl Catalog {
@@ -344,14 +344,7 @@ impl Catalog {
     /// # Errors
     /// An embedded definition or reference is invalid.
     pub fn builtin() -> Result<&'static Self> {
-        static DEFAULTS: OnceLock<Catalog> = OnceLock::new();
-        if let Some(catalog) = DEFAULTS.get() {
-            return Ok(catalog);
-        }
-        let mut catalog = Self::default();
-        bundled(&SOURCE, &mut catalog)?;
-        catalog.validate()?;
-        Ok(DEFAULTS.get_or_init(|| catalog))
+        Ok(&bundled()?.0)
     }
 
     pub(crate) fn lessons(&self, task: &Task, context: crate::Context) -> Result<Vec<Skill>> {

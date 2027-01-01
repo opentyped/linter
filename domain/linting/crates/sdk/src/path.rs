@@ -46,7 +46,7 @@ impl Path {
 }
 
 /// The glob of paths `text` writes, or that it is no path, and why: one sentence of the spec.
-pub(crate) fn read(text: &str) -> Result<Glob, String> {
+pub(crate) fn parse_glob(text: &str) -> Result<Glob, String> {
     text.parse().map_err(|why| format!("`{text}` is no path: {why}"))
 }
 

@@ -36,7 +36,8 @@ pub(super) fn counts(row: &Row<'_>) -> Result<(usize, usize)> {
 
 pub(super) fn read(db: &Connection, run: i64, frozen: &Frozen) -> Result<Vec<StageState>> {
     let schedule = &frozen.flow()?.stages;
-    let mut states: Vec<_> = schedule.iter().enumerate().map(|(i, s)| queued(i + 1, s)).collect();
+    let mut states: Vec<_> =
+        schedule.iter().enumerate().map(|(i, s)| StageState::queued(i + 1, s)).collect();
     let mut query = db.prepare_cached(PROGRESS)?;
     let mut rows = query.query([run.to_string()])?;
     while let Some(row) = rows.next()? {
@@ -47,49 +48,18 @@ pub(super) fn read(db: &Connection, run: i64, frozen: &Frozen) -> Result<Vec<Sta
     }
     let last = states.iter().rposition(|s| s.id != 0).context("stored run has no stages")?;
     for (state, stage) in states[..=last].iter().zip(schedule) {
-        validate(state, stage.groups.len() + usize::from(frozen.review.required(stage)))?;
+        state.validate_progress(stage.groups.len() + usize::from(frozen.review.required(stage)))?;
     }
     Ok(states)
-}
-
-fn queued(position: usize, stage: &Stage) -> StageState {
-    StageState {
-        id: 0,
-        position,
-        name: stage.name.clone(),
-        heading: stage.heading.clone(),
-        status: "queued".into(),
-        consolidation: stage.consolidation,
-        baseline: String::new(),
-        snapshot: None,
-        assignments: Vec::new(),
-    }
-}
-
-fn validate(stage: &StageState, expected: usize) -> Result<()> {
-    ensure!(stage.id > 0, "gap in workflow stages");
-    if stage.status == "unchanged" {
-        ensure!(stage.assignments.is_empty(), "assignments on an unchanged stage");
-        return Ok(());
-    }
-    ensure!(
-        stage.assignments.len() == expected,
-        "stage assignments differ from the frozen schedule"
-    );
-    for item in &stage.assignments {
-        let passed = item.tasks.iter().all(TaskState::passed);
-        ensure!(passed == (item.status == "complete"), "inconsistent assignment {}", item.id);
-    }
-    Ok(())
 }
 
 pub(super) fn checkouts(stage: &mut StageState, root: &Path, frozen: &Frozen) -> Result<()> {
     for i in 0..stage.assignments.len() {
         let item = &stage.assignments[i];
-        if matches!(item.status.as_str(), "active" | "blocked" | "conflict")
-            && let Some(id) = stage.checkout_id(item, frozen)?
+        if item.in_progress()
+            && let Some(checkout) = stage.checkout(item, frozen)?
         {
-            let path = crate::paths::checkout(root, id)?;
+            let path = crate::paths::checkout(root, checkout.owner)?;
             if path.is_dir() {
                 stage.assignments[i].worktree = Some(path.display().to_string());
             }
@@ -152,7 +122,8 @@ impl ProgressRow for Row<'_> {
             group
         } else {
             ensure!(role == COORDINATOR && name == COORDINATOR, "expected stage coordinator");
-            review = stage.lead_review();
+            review = stage
+                .lead_review(crate::catalog::execution()?.task(crate::embedded::Role::LeadReview)?);
             &review
         };
         let mandate = Mandate {
@@ -182,7 +153,7 @@ impl ProgressRow for Row<'_> {
     }
 
     fn add_submission(&self, item: &mut Assignment, id: i64) -> Result<()> {
-        let task = task_at(item, self.index("task_position")?)?;
+        let task = item.task_for_submission(self.index("task_position")?)?;
         if task.attempts.last().is_none_or(|a| a.id != id) {
             ensure!(!task.passed(), "submission after a passed task");
             task.attempts.push(self.submission(id)?);
@@ -214,16 +185,6 @@ impl ProgressRow for Row<'_> {
             size: unsigned(self, "size")?,
         })
     }
-}
-
-fn task_at(item: &mut Assignment, index: usize) -> Result<&mut TaskState> {
-    let (task, prior) = item
-        .tasks
-        .get_mut(..=index)
-        .and_then(<[_]>::split_last_mut)
-        .context("unknown task position")?;
-    ensure!(prior.last().is_none_or(TaskState::passed), "submission before prior task passed");
-    Ok(task)
 }
 
 fn occurrences(tasks: &[TaskRef]) -> Vec<TaskState> {

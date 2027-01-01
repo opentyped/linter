@@ -145,6 +145,10 @@ fn built_in_stage_previews_keep_every_task_readable() -> Result<()> {
                         && text.contains("## Done when")
                 );
                 assert!(!text.contains("additionalProperties") && !text.contains("null ·"));
+                for lesson in &entry.lessons {
+                    assert!(text.contains(&lesson.id), "{}", lesson.id);
+                    assert_eq!(text.contains(lesson.body.trim()), lesson.preload, "{}", lesson.id);
+                }
                 let lines = text.lines().count();
                 assert!(
                     lines <= 100 && text.len() <= 8192,
@@ -295,13 +299,45 @@ fn assignments_can_be_completed_using_only_the_text_replies() -> Result<()> {
     assert!(brief.contains("Trace each call") && brief.contains("minimum=1"), "{brief}");
     assert!(brief.contains("required: count") && brief.contains("no extra fields"));
     let position = after(&brief, "position ")?.parse::<usize>()?;
+    let status_input = json!({"run":run});
+    let pause = json!({"assignment":id,"position":position,"blocked":"Check the settlement date."});
+    let paused = client.reply("workflow_submit", &pause)?;
+    assert!(paused.contains("Check the settlement date."), "{paused}");
+    let status = client.reply("workflow_status", &status_input)?;
+    assert!(
+        status.contains("blocked · assignment") && status.contains("Check the settlement date."),
+        "{status}"
+    );
+    assert_eq!(status.matches("Resolve the blocker").count(), 1, "{status}");
+    client.reply("workflow_claim", &claim)?;
+    let resumed = client.reply("workflow_status", &status_input)?;
+    assert!(
+        resumed.contains("active · assignment") && !resumed.contains("Check the settlement date."),
+        "{resumed}"
+    );
+    let wrong = json!({"assignment":id,"position":position,"outputs":{"review":{"count":0}}});
+    let (_, failed) = client.call("workflow_submit", &wrong)?;
+    assert!(failed);
+    let status = client.reply("workflow_status", &status_input)?;
+    assert!(
+        status.contains("Rejected · correct and retry this step: ") && status.contains("count"),
+        "{status}"
+    );
     let submit = json!({"assignment":id,"position":position,"outputs":{"review":{"count":2}}});
     let progress = client.reply("workflow_submit", &submit)?;
     assert!(
         progress.contains("complete") && !progress.contains("ready · assignment"),
         "{progress}"
     );
+    check_audit_result(&mut client, run)
+}
+
+fn check_audit_result(client: &mut Client, run: i64) -> Result<()> {
     let status = client.reply("workflow_status", &json!({"run":run}))?;
+    assert!(
+        !status.contains("Rejected") && !status.contains("Check the settlement date."),
+        "{status}"
+    );
     assert!(status.contains("complete") && !status.contains("coordinator"), "{status}");
     let output = after(&status, "review #")?.parse::<i64>()?;
     let content = client.reply("workflow_output", &json!({"output":output}))?;
@@ -347,7 +383,12 @@ fn a_merge_conflict_keeps_the_coordinator_and_recovery_visible_to_the_lead() -> 
     assert!(brief.contains("Resolve conflicts: bank.py"), "{brief}");
     let status = lead.reply("workflow_status", &json!({"run":run["id"]}))?;
     assert_eq!(after(&status, "conflict · assignment ")?, groups[2]["id"]);
-    assert!(status.contains("merger") && status.contains("workflow_claim"), "{status}");
+    assert!(
+        status.contains("merger")
+            && status.contains("workflow_claim")
+            && status.contains("stage them in the review checkout"),
+        "{status}"
+    );
     assert_eq!(lead.reply("workflow_brief", &json!({"assignment":groups[2]["id"]}))?, brief);
     Ok(())
 }

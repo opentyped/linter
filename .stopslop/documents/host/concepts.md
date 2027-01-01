@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/linting/crates/host
 reviewed:
-  domain/linting/crates/host: c2fd73e996864bf9
+  domain/linting/crates/host: 3b3a0dd0f8aab6e0
   domain/linting/rule.wit: 269218b3923e6f7c
 ---
 # Rule checks, exceptions and findings
@@ -19,7 +19,8 @@ reviewed:
 | `Repository` | The checked snapshot and spec revision. | — |
 | `Module` | A rule component and program permissions. | — |
 | `ModuleMap` | Loaded components by rule name. | `Module` |
-| `Guest` | One check’s sandbox. | — |
+| `guest::code::Code` | A rule’s view of declarations, references and their targets in the checked repository. | `Repository` |
+| `Guest` | One check’s sandbox. | `guest::code::Code` |
 | `contract::Request` | Settings and files across layer instances. | — |
 | `contract::Finding` | A violation reported by a rule. | — |
 | `contract::Attribution` | A finding with optional reference positions. | `contract::Finding` |

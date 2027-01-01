@@ -1,36 +1,38 @@
-// The clusters the files fall into, each named after a package, and the files in another cluster
-// than most of their package.
-
 import type { File, Repo } from '@/api';
 
-/**
- * A file of a package whose files do not all belong together: most do, this one belongs with
- * others.
- */
+import { PackageCounts } from './counts';
+
+/** A file outside the cluster containing most of its package’s lines. */
 export type Split = { name: string; file: File; with: string };
 
-/** The package each cluster is around: the one whose files the others name most. */
+/** Name each cluster after the package with the most incoming references. */
 export function clusters(files: File[]): string[] {
-  const named: Map<string, number>[] = [];
+  const named: PackageCounts[] = [];
   for (const { cluster, home, usedBy } of files) {
     if (cluster === null) continue;
-    const packages = (named[cluster] ??= new Map<string, number>());
+    const packages = (named[cluster] ??= new PackageCounts());
     const count = usedBy.reduce((sum, tie) => sum + tie.count, 0);
-    packages.set(home, (packages.get(home) ?? 0) + count);
+    packages.add(home, count);
   }
-  const most = (packages: Map<string, number>) => [...packages].sort(([, a], [, b]) => b - a)[0];
-  return named.map((packages) => most(packages)?.[0] ?? '');
+  return named.map((packages) => packages.most()?.name ?? '');
 }
 
-/** The files of each package that are in another cluster than most of its lines. */
+/** Group outlying files by package and identify their actual cluster. */
 export function splits(repo: Repo): Split[] {
   const placed = repo.files.filter((file) => !file.test && file.cluster !== null);
   return [...Map.groupBy(placed, (file) => file.home)].flatMap(([name, files]) => {
-    const groups = [...Map.groupBy(files, (file) => file.cluster ?? -1)];
-    const lines = (files: File[]) => files.reduce((sum, file) => sum + file.lines, 0);
-    const [, ...rest] = groups.sort(([, a], [, b]) => lines(b) - lines(a));
-    return rest.flatMap(([cluster, files]) =>
-      files.map((file) => ({ name, file, with: repo.clusters[cluster] ?? '' })),
-    );
+    const groups = Map.groupBy(files, (file) => file.cluster ?? -1);
+    if (groups.size === 1) return [];
+    const ranked = [...groups].map(([cluster, files]) => ({
+      cluster,
+      files,
+      lines: files.reduce((sum, file) => sum + file.lines, 0),
+    }));
+    ranked.sort((a, b) => b.lines - a.lines);
+    return ranked
+      .slice(1)
+      .flatMap(({ cluster, files }) =>
+        files.map((file) => ({ name, file, with: repo.clusters[cluster] ?? '' })),
+      );
   });
 }

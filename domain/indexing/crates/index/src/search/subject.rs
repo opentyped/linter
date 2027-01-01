@@ -1,5 +1,5 @@
 use anyhow::{Result, ensure};
-use error::Kind as FailureKind;
+use error::{Kind as FailureKind, ResultExt as _};
 use graph::Kind;
 use store::Declaration;
 
@@ -29,7 +29,7 @@ impl<'a> Subject<'a> {
         let (path, own) =
             name.rsplit_once(':').map_or((name.as_str(), None), |(path, own)| (path, Some(own)));
         // What is no path is a name.
-        let full = crate::lookup::optional(index.root.existing(path))?;
+        let full = index.root.existing(path).optional()?;
         let name = match (full, own) {
             (Some(path), Some(own)) => format!("{path}:{own}"),
             (Some(path), None) => path,

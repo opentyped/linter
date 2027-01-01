@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/indexing/crates/store
 reviewed:
-  domain/indexing/crates/store: 598661cbdaf90f09
+  domain/indexing/crates/store: 89e9fcd073072904
   schema.sql: e399f0eac1267fdf
 ---
 # Project storage and search
@@ -20,7 +20,7 @@ Supply a project root for versioned resources or a database path for code. Publi
 
 **Files and declarations**
 
-List files by path and declarations in source order. Prefer exact paths. Match qualified suffixes at component boundaries and `file:line` at declaration starts. Offer reusable targets and signatures on ambiguity.
+If only `src/main.rs` is indexed, listing `src` returns the file. Exact membership excludes directories. A new file on disk appears only after the index refreshes. List files by path and declarations in source order. Match qualified suffixes at component boundaries and `file:line` at declaration starts. Offer reusable targets and signatures on ambiguity. Two declarations on one line may need names or numbered labels. The label returned for each must reopen that same declaration.
 
 **Relationships**
 
@@ -44,7 +44,7 @@ Keep up to 5,000 public events. Only a locked UI record identifies the active se
 
 Keep documents in `.stopslop/documents/`, templates in `.stopslop/templates/`, annotations in `.stopslop/annotations/` and designs in `.stopslop/kg/`. Read plain or gzip text without a database. Limit decoded resources to 64 MiB. Serialize writes, check the original bytes and replace atomically.
 
-Import cached data only when `.stopslop/local/stopslop.db` is absent. If the cache is corrupt, leave the destination absent so a later import can retry. Reject linked or foreign databases. Publish code, relationships, postings, vectors and fingerprint atomically. Failure leaves the previous snapshot intact. Preserve workflow runs, their recorded instructions and logs.
+Import cached data only when `.stopslop/local/stopslop.db` is absent. If the cache is corrupt, leave the destination absent so a later import can retry. Reject linked or foreign databases. Opening the store can rebuild an incomplete index. Before publishing, verify that every index table still matches and that a change cannot affect an unrelated table through a trigger or foreign key. Publish code, relationships, postings, vectors and fingerprint atomically. A failed row in any batch leaves the previous snapshot intact. Preserve workflow runs, their recorded instructions and logs.
 
 **Shared vectors**
 
@@ -52,7 +52,7 @@ Share vectors by SHA-256 of exact input text until the last origin disappears. R
 
 **Evidence**
 
-Store one 16-character review digest per linked file or directory. Hash each directory’s sorted Git-visible paths with their full file hashes. Renames, additions and deletions flag the linked directory once. A deleted path known to Git still finds the associated document. Reviewing `.` excludes `.stopslop/`. Explicit links can track other versioned resources. Reject a document linked to itself or a parent that includes it. Reject private `.stopslop/local/` paths, traversal, symlinks, Unix hard links, databases and files over 16 MiB.
+Store one 16-character review digest per linked file or directory. Hash each directory’s sorted Git-visible paths with their full file hashes. Reuse a successful directory digest only within the same scan. Compare it with each document’s own review digest. Renames, additions and deletions flag the linked directory once. A deleted path known to Git still finds the associated document. Reviewing `.` excludes `.stopslop/`. Explicit links can track other versioned resources. Reject a document linked to itself or a parent that includes it. Reject private `.stopslop/local/` paths, traversal, symlinks, Unix hard links, databases and files over 16 MiB.
 
 **Documents**
 
@@ -64,7 +64,7 @@ Checked saves validate new or reassigned run links before publishing. Omitting t
 
 **Annotations**
 
-Each annotation filename is its numeric ID. Notes target fixed one-based lines, files or directories. Hide unavailable targets by default. Edits and deletions require the note revision. Moving or accepting a stale note also requires the destination `source_revision`. For lines, supply the whole-file digest.
+Each annotation filename is its numeric ID. Notes target files, directories or whole lines numbered from one. A final newline ends the last selectable line. For an invalid selection, report `start_line` if the first line is missing, otherwise `end_line`. Hide unavailable targets by default. Edits and deletions require the note revision. Moving or accepting a stale note also requires the destination `source_revision`. For lines, supply the whole-file digest.
 
 ## No requirements
 

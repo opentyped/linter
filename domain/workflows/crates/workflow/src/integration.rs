@@ -122,9 +122,11 @@ impl<'a> Integration<'a> {
         artifacts: &[Artifact],
         checks: &mut BTreeSet<Check>,
     ) -> Result<()> {
-        let policy = matches!(task.id.as_str(), crate::builtin::GOAL | crate::builtin::APPLY);
-        let annotations = self.attempt.run.header.name == crate::builtin::PACKAGES
-            && task.id == crate::builtin::ANNOTATIONS;
+        use crate::embedded::Role;
+        let rules = crate::catalog::execution()?;
+        let policy = rules.has(Role::SaveGoal, &task.id) || rules.has(Role::ApplyPolicy, &task.id);
+        let annotations = rules.policy(&self.attempt.run.header.name).package_evidence
+            && rules.has(Role::Notes, &task.id);
         let mut values = BTreeMap::new();
         for artifact in artifacts {
             let output = task.outputs.get(&artifact.name).context("unknown group output")?;
@@ -141,7 +143,7 @@ impl<'a> Integration<'a> {
             }
         }
         if policy || annotations {
-            self.attempt.verify_task(task, &values)?;
+            self.attempt.verify_task(&task.id, &values)?;
         }
         Ok(())
     }

@@ -1,7 +1,8 @@
 //! Reconcile new interpretations with active claims. Validate cross-references after a batch.
 use crate::{
     Assertion, Concept, Decision, Effect, Entity, Ontology, Pending, check_name, norm, review,
-    schema::connected, vocabulary,
+    schema::{Schema, connected},
+    vocabulary,
 };
 use anyhow::{Context as _, Result, ensure};
 use pathfinding::directed::topological_sort::topological_sort;
@@ -170,66 +171,37 @@ impl Graph {
         ensure!(self.vocabulary == vocabulary::VERSION, "different WordNet version");
         check_name(&self.ontology).context("invalid graph ontology name")?;
         ensure!(!self.purpose.trim().is_empty(), "describe this graph's purpose");
-        ontology.validate().with_context(|| format!("ontology {}", self.ontology))?;
+        let schema = ontology.schema().with_context(|| format!("ontology {}", self.ontology))?;
         let mut concepts = BTreeMap::new();
         for (id, claim) in &self.assertions {
-            ensure!(claim.id()? == *id, "assertion identity mismatch at {id}");
-            claim.validate()?;
-            claim.concepts(&mut concepts)?;
+            claim.resolve(Some(id), &mut concepts)?;
         }
         self.guide.validate(self)?;
-        self.validate_entities(ontology, &mut concepts)?;
+        self.validate_entities(&schema, &mut concepts)?;
         review::validate_pending(&self.assertions, &self.pending)?;
         self.validate_parts()?;
         self.validate_permissions()?;
         Ok(concepts)
     }
 
-    fn entity_types<'a>(
-        &'a self,
-        ontology: &Ontology,
-        concepts: &mut BTreeMap<String, Concept>,
-    ) -> Result<BTreeMap<String, (&'a str, &'a Entity)>> {
-        let mut names = BTreeSet::new();
-        let mut types = BTreeMap::new();
-        for (name, entity) in &self.entities {
-            check_name(name)?;
-            ensure!(names.insert(norm(name)), "duplicate entity {name}");
-            let key = entity.concept(name);
-            let kind = &entity.kind;
-            let spec = ontology
-                .types
-                .get(kind)
-                .with_context(|| format!("unknown type {kind} for {name}"))?;
-            spec.check(&entity.properties).with_context(|| format!("{name} ({kind})"))?;
-            if !concepts.contains_key(&key) {
-                let noun = Concept::resolve(name, "n", entity.sense.as_deref())?;
-                concepts.insert(key.clone(), noun);
-            }
-            types.insert(key, (name.as_str(), entity));
-        }
-        Ok(types)
-    }
-
     fn validate_entities(
         &self,
-        ontology: &Ontology,
+        schema: &Schema<'_>,
         concepts: &mut BTreeMap<String, Concept>,
     ) -> Result<()> {
-        let types = self.entity_types(ontology, concepts)?;
-        let mut links = Vec::with_capacity(self.assertions.len() + types.len());
+        let entities = Entities::read(&self.entities, schema, concepts)?;
+        let mut links = Vec::with_capacity(self.assertions.len() + self.entities.len());
         for claim in self.assertions.values() {
-            links.push(check_signature(claim, &types, ontology)?.to_vec());
+            links.push(entities.check(claim)?.to_vec());
         }
-        // A competing interpretation must be well typed even before it can connect entities.
         for candidate in self.pending.values() {
-            check_signature(&candidate.assertion, &types, ontology)?;
+            entities.check(&candidate.assertion)?;
         }
         ensure!(
-            types.is_empty() || !links.is_empty(),
+            self.entities.is_empty() || !links.is_empty(),
             "save entities together with their relationships"
         );
-        links.extend(types.values().map(|(name, _)| vec![*name]));
+        links.extend(self.entities.keys().map(|name| vec![name.as_str()]));
         connected(&links)
     }
 
@@ -255,7 +227,7 @@ impl Graph {
                     && permission.rule.as_ref().is_some_and(|rule| rule.effect == Effect::Allow),
                 "only permissions can have prerequisites"
             );
-            let action = permission.triple.predicate.replace(' ', "_");
+            let action = permission.triple.action();
             for check in checks {
                 let guard = self
                     .assertions
@@ -305,29 +277,61 @@ impl ReadingGuide {
     }
 }
 
-fn check_signature<'a>(
-    claim: &Assertion,
-    types: &BTreeMap<String, (&'a str, &Entity)>,
-    ontology: &Ontology,
-) -> Result<[&'a str; 2]> {
-    let [subject, _, object] = claim.terms();
-    let t = &claim.triple;
-    let lookup = |id: &str, name: &str| {
-        types
-            .get(id)
-            .with_context(|| format!("declare {name:?} in this graph with the same noun sense, type and required properties"))
-    };
-    let &(source, from) = lookup(&subject, &t.subject)?;
-    let &(target, to) = lookup(&object, &t.object)?;
-    let verb = norm(&t.predicate);
-    let relation = ontology.relation(&from.kind, &verb, &to.kind).with_context(|| {
-        format!(
-            "the ontology does not allow {} → {verb} → {} ({} → {})",
-            from.kind, to.kind, t.subject, t.object
-        )
-    })?;
-    relation
-        .check(from, to, &t.roles)
-        .with_context(|| format!("{} → {verb} → {}", t.subject, t.object))?;
-    Ok([source, target])
+/// Both active and competing claims must resolve to declared, typed entities.
+/// Only active claims connect the graph.
+struct Entities<'a> {
+    schema: &'a Schema<'a>,
+    by_concept: BTreeMap<String, (&'a str, &'a Entity)>,
+}
+
+impl<'a> Entities<'a> {
+    fn read(
+        entities: &'a BTreeMap<String, Entity>,
+        schema: &'a Schema<'a>,
+        concepts: &mut BTreeMap<String, Concept>,
+    ) -> Result<Self> {
+        let mut names = BTreeSet::new();
+        let mut by_concept = BTreeMap::new();
+        for (name, entity) in entities {
+            check_name(name)?;
+            ensure!(names.insert(norm(name)), "duplicate entity {name}");
+            let key = entity.concept(name);
+            let kind = &entity.kind;
+            let spec = schema
+                .types
+                .get(kind)
+                .with_context(|| format!("unknown type {kind} for {name}"))?;
+            spec.check(&entity.properties).with_context(|| format!("{name} ({kind})"))?;
+            if !concepts.contains_key(&key) {
+                let noun = Concept::resolve(name, "n", entity.sense.as_deref())?;
+                concepts.insert(key.clone(), noun);
+            }
+            by_concept.insert(key, (name.as_str(), entity));
+        }
+        Ok(Self { schema, by_concept })
+    }
+
+    fn lookup(&self, name: &str, sense: Option<&str>) -> Result<(&'a str, &'a Entity)> {
+        let id = Concept::id(name, "n", sense);
+        self.by_concept.get(&id).copied().with_context(|| {
+            format!("declare {name:?} in this graph with the same noun sense, type and required properties")
+        })
+    }
+
+    fn check(&self, claim: &Assertion) -> Result<[&'a str; 2]> {
+        let t = &claim.triple;
+        let (source, from) = self.lookup(&t.subject, claim.senses.subject.as_deref())?;
+        let (target, to) = self.lookup(&t.object, claim.senses.object.as_deref())?;
+        let verb = norm(&t.predicate);
+        let relation = self.schema.relation(&from.kind, &verb, &to.kind).with_context(|| {
+            format!(
+                "the ontology does not allow {} → {verb} → {} ({} → {})",
+                from.kind, to.kind, t.subject, t.object
+            )
+        })?;
+        relation
+            .check(from, to, &t.roles)
+            .with_context(|| format!("{} → {verb} → {}", t.subject, t.object))?;
+        Ok([source, target])
+    }
 }

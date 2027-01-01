@@ -55,24 +55,30 @@ impl Layer {
             let globs = Globs::read(paths.iter().map(String::as_str));
             Ok((name.clone(), globs.map_err(|it| node.refuse(it))?))
         })?;
-        let describes: Vec<Node> = node
-            .inside()
-            .into_iter()
-            .filter(|inner| inner.keyword() == Some(Keyword::Describe))
-            .collect();
-        if let [_, second, ..] = describes[..] {
+        let mut descriptions =
+            node.inside().filter(|inner| inner.keyword() == Some(Keyword::Describe));
+        let first = descriptions.next();
+        if let Some(second) = descriptions.next() {
             return Err(second.refuse(format!("`{name}` is described twice")));
         }
-        let description =
-            describes.first().map(|describe| Description::read(*describe)).transpose()?;
+        let description = first.map(Description::read).transpose()?;
         let level = description.as_ref().and_then(Description::level).or(around);
         let name = Name::from(name.as_str());
         Ok(Self { name, description, level, globs, inner: Vec::new(), line: node.line() })
     }
 
-    /// The same, holding `inner`.
-    pub(crate) fn holding(self, inner: Vec<Self>) -> Self {
-        Self { inner, ..self }
+    /// Keep a layer and its children together under a unique sibling name.
+    pub(crate) fn add_to(
+        mut self,
+        siblings: &mut Vec<Self>,
+        inner: Vec<Self>,
+    ) -> Result<(), Mistake> {
+        if siblings.iter().any(|known| known.name == self.name) {
+            return Err(Mistake::new(self.line, format!("layer `{}` is defined twice", self.name)));
+        }
+        self.inner = inner;
+        siblings.push(self);
+        Ok(())
     }
 
     /// What it is called.

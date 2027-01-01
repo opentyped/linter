@@ -44,21 +44,26 @@ function TaskName({ task }: { task: TaskState }) {
   );
 }
 
-function PastAttempts({ task }: { task: TaskState }) {
+// A successful reclaim keeps the pause in history while this task continues.
+function shownAttempt(task: TaskState, live?: Assignment) {
+  const last = task.attempts.at(-1);
+  if (live && last?.verdict === 'blocked' && live.status !== 'blocked') return;
+  return last;
+}
+
+function PastAttempts({ task, shown }: { task: TaskState; shown: Submission | undefined }) {
+  const attempts = shown ? task.attempts.slice(0, -1) : task.attempts;
+  if (!attempts.length) return null;
   return (
-    <>
-      {task.attempts.length > 1 && (
-        <details>
-          <summary>Previous attempts ({task.attempts.length - 1})</summary>
-          {task.attempts.slice(0, -1).map((attempt) => (
-            <div key={attempt.id}>
-              <State value={attempt.verdict} />
-              <Attempt attempt={attempt} />
-            </div>
-          ))}
-        </details>
-      )}
-    </>
+    <details>
+      <summary>Previous attempts ({attempts.length})</summary>
+      {attempts.map((attempt) => (
+        <div key={attempt.id}>
+          <State value={attempt.verdict} />
+          <Attempt attempt={attempt} />
+        </div>
+      ))}
+    </details>
   );
 }
 
@@ -92,9 +97,8 @@ function AssignmentDetails({ run, stage, item }: GroupProps) {
   );
 }
 
-function Current(props: GroupProps & { task: TaskState }) {
-  const { item, task } = props;
-  const last = task.attempts.at(-1);
+function Current(props: GroupProps & { task: TaskState; last: Submission | undefined }) {
+  const { item, task, last } = props;
   return (
     <S.Current data-live="true">
       <S.Row>
@@ -127,7 +131,7 @@ function Current(props: GroupProps & { task: TaskState }) {
 type ListProps = GroupProps & { expanded: boolean };
 
 function Step({ task, current, ...props }: ListProps & { task: TaskState; current: boolean }) {
-  const last = task.attempts.at(-1);
+  const last = shownAttempt(task, current ? props.item : undefined);
   const passed = last?.verdict === 'passed';
   const state = current ? 'current' : (last?.verdict ?? 'pending');
   return (
@@ -137,14 +141,14 @@ function Step({ task, current, ...props }: ListProps & { task: TaskState; curren
       </S.Marker>
       <div>
         {current ? (
-          <Current {...props} task={task} />
+          <Current {...props} task={task} last={last} />
         ) : (
           <>
             <TaskName task={task} />
             {last && <Attempt attempt={last} />}
           </>
         )}
-        {props.expanded && <PastAttempts task={task} />}
+        {props.expanded && <PastAttempts task={task} shown={last} />}
       </div>
     </S.Step>
   );

@@ -64,12 +64,14 @@ pub(super) struct Sources<'a> {
     root: &'a Path,
     folders: Folders,
     seen: BTreeMap<String, Result<Option<String>>>,
+    // A batch shares Git membership and file observations. Never reuse them across reads.
+    directory_hashes: Hashes,
 }
 
 impl<'a> Sources<'a> {
     pub(super) fn new(root: &'a Path, discover: bool) -> Result<Self> {
         let folders = if discover { Folders::discover(root)? } else { Folders::default() };
-        Ok(Self { root, folders, seen: BTreeMap::new() })
+        Ok(Self { root, folders, seen: BTreeMap::new(), directory_hashes: Hashes::new() })
     }
 
     pub(super) fn folders(&self) -> Vec<String> {
@@ -88,9 +90,9 @@ impl<'a> Sources<'a> {
                 })
     }
 
-    pub(super) fn observe(&mut self, evidence: &Evidence) -> Hashes {
+    pub(super) fn observe(&mut self, links: &Links) -> Hashes {
         let mut live = Hashes::new();
-        for path in &evidence.links.files {
+        for path in &links.files {
             live.insert(
                 path.clone(),
                 Self::hash(self.root, &mut self.seen, path)
@@ -101,7 +103,7 @@ impl<'a> Sources<'a> {
                     .unwrap_or_default(),
             );
         }
-        for folder in &evidence.links.folders {
+        for folder in &links.folders {
             live.insert(folder.clone(), self.folder(folder));
         }
         // Short review markers live in Git. Revision guards and member hashes stay full length.
@@ -121,15 +123,22 @@ impl<'a> Sources<'a> {
     }
 
     fn folder(&mut self, folder: &str) -> String {
+        if let Some(digest) = self.directory_hashes.get(folder) {
+            return digest.clone();
+        }
         for path in tracked::members(&self.folders, folder) {
             if Self::hash(self.root, &mut self.seen, path).is_err() {
                 return String::new();
             }
         }
-        tracked::directory_digest(&self.folders, folder, |path| {
+        let digest = tracked::directory_digest(&self.folders, folder, |path| {
             self.seen[path].as_ref().ok()?.as_deref().map(str::as_bytes)
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+        if !digest.is_empty() {
+            self.directory_hashes.insert(folder.to_owned(), digest.clone());
+        }
+        digest
     }
 
     pub(super) fn capture(
@@ -141,14 +150,12 @@ impl<'a> Sources<'a> {
         if location != "." && self.folders.members(&location).next().is_none() {
             return Err(self.failure(&location, "location", Rejection::MissingFolder).into());
         }
-        let mut evidence =
-            Evidence { links: Links { files, location, folders }, hashes: Hashes::new() };
-        let live = self.observe(&evidence);
-        self.require_hashes(&evidence.links, &live)?;
-        evidence.links.files.sort();
-        evidence.links.files.dedup();
-        evidence.hashes = live;
-        Ok(evidence)
+        let mut links = Links { files, location, folders };
+        let hashes = self.observe(&links);
+        self.require_hashes(&links, &hashes)?;
+        links.files.sort();
+        links.files.dedup();
+        Ok(Evidence { links, hashes })
     }
 
     fn require_hashes(&mut self, links: &Links, live: &Hashes) -> Result<()> {

@@ -8,7 +8,7 @@ import { Button } from '@mui/material';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Instructions, type Selection } from './instructions';
-import { newStage, type Stage, type Task, type Workflow } from './model';
+import { type Catalog, newStage, type Stage, type Task, type Workflow } from './model';
 import * as Outputs from './outputs';
 import * as S from './sequence-styles';
 import { StageEditor } from './stage';
@@ -29,7 +29,7 @@ import {
 
 type Props = {
   workflow: Workflow;
-  tasks: Task[];
+  catalog: Catalog;
   change: (stages: Stage[]) => void;
   creating: boolean;
 };
@@ -60,7 +60,8 @@ function useStageEditor(creating: boolean) {
   return { list, selected, edit, close };
 }
 
-export function Sequence({ workflow, tasks, change, creating }: Props) {
+export function Sequence({ workflow, catalog, change, creating }: Props) {
+  const { tasks, bindings } = catalog;
   const { stages } = workflow;
   const [preview, show] = useState<Selection>();
   const { list, selected, edit, close } = useStageEditor(creating);
@@ -114,7 +115,7 @@ export function Sequence({ workflow, tasks, change, creating }: Props) {
       </S.List>
       {selected && (
         <StageEditor
-          {...{ stages, tasks, change, edit, insert, close }}
+          {...{ stages, catalog, change, edit, insert, close }}
           index={selected.stage}
           group={selected.group}
           preview={(task) => {
@@ -125,6 +126,7 @@ export function Sequence({ workflow, tasks, change, creating }: Props) {
       {preview && (
         <Instructions
           workflow={workflow}
+          review={bindings.review.includes(workflow.id)}
           selection={preview}
           close={() => {
             show(undefined);

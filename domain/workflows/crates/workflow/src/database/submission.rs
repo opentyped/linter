@@ -1,10 +1,11 @@
 //! Publication is serial. A verdict, its output references and the next step commit together.
 use crate::{
-    Artifact, Assignment, StageState,
+    Artifact, Assignment, Run, StageState,
     database::{create_stage, now},
     run::{Evidence, Frozen},
 };
-use anyhow::Result;
+use anyhow::{Result, ensure};
+use error::Error;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
@@ -23,7 +24,24 @@ pub(crate) struct Entry<'a> {
     pub complete: bool,
 }
 
-impl Entry<'_> {
+impl<'a> Entry<'a> {
+    pub(crate) fn pending(run: &'a Run, frozen: &'a Frozen, claimed: &Assignment) -> Result<Self> {
+        let stage = run.current()?;
+        let item = stage.assignment(&claimed.id)?;
+        let position = item.pending()?.position;
+        ensure!(
+            position == claimed.pending()?.position && item.status == claimed.status,
+            Error::aborted("the assignment changed during verification")
+        );
+        Ok(Self {
+            run_id: run.header.id,
+            stage,
+            item,
+            frozen,
+            complete: item.tasks.len() == position,
+        })
+    }
+
     fn insert(
         &self,
         db: &Connection,

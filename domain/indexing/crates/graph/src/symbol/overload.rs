@@ -120,8 +120,7 @@ impl OverloadCheck<'_> {
         let [attribute] = signature.attributes.as_slice() else { return false };
         let Some((name, member)) = binding(rule, attribute) else { return false };
         let root = units.root(units.file_of(first));
-        let given = self.imports.given(root, name);
-        let [import] = given.as_slice() else { return false };
+        let [import] = self.imports.given(root, name) else { return false };
         import.source.path.line < signature.lines.first
             && import.name.text == rule.module
             && import.name.member.as_deref() == member

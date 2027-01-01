@@ -1,3 +1,4 @@
+execution: [assess]
 title: Review the existing architecture
 description: Test each owner and dependency against a requirement.
 when: Existing code needs an architecture review during setup or development.

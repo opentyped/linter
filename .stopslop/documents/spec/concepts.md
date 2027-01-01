@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/linting/crates/spec
 reviewed:
-  domain/linting/crates/spec: fda69c7e9df15ffa
+  domain/linting/crates/spec: f448bc7fcf2130ca
 ---
 # Specification rules and layer placement
 
@@ -13,7 +13,8 @@ reviewed:
 
 | Entity | Definition | Parts |
 | --- | --- | --- |
-| `Statement` | A KDL directive or setting. | — |
+| `Directive` | A top-level KDL node with its section and attached comments during formatting. | — |
+| `Statement` | A directive or nested setting with its source line and values for display. | — |
 | `Mistake` | A located spec error. | — |
 | `Address` | A module location and declaration line. | — |
 | `Module` | A language or named rule declaration. | — |

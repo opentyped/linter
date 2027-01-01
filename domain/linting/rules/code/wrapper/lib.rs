@@ -132,13 +132,10 @@ fn wrapper(f: &ItemFn) -> bool {
         let Pat::Ident(name) = value.pat.as_ref() else { return None };
         name.subpat.is_none().then(|| name.ident.to_string())
     });
-    let Some(mut parameters) = parameters.collect::<Option<BTreeSet<String>>>() else {
-        return false;
-    };
-    delegates(stmt, &mut parameters) && parameters.is_empty()
+    parameters.collect::<Option<_>>().is_some_and(|inputs| delegates(stmt, inputs))
 }
 
-fn delegates(stmt: &Stmt, params: &mut BTreeSet<String>) -> bool {
+fn delegates(stmt: &Stmt, params: BTreeSet<String>) -> bool {
     let mut expr = match stmt {
         Stmt::Macro(m) => return matches_call(&m.mac, params),
         Stmt::Expr(expr, _) => unparen(expr),
@@ -154,7 +151,7 @@ fn delegates(stmt: &Stmt, params: &mut BTreeSet<String>) -> bool {
     }
 }
 
-fn matches_call(mac: &syn::Macro, params: &mut BTreeSet<String>) -> bool {
+fn matches_call(mac: &syn::Macro, params: BTreeSet<String>) -> bool {
     let path = &mac.path.segments;
     let standard = path.len() == 2
         && (path[0].ident == "core" || path[0].ident == "std")
@@ -190,25 +187,27 @@ fn unparen(mut expr: &Expr) -> &Expr {
     expr
 }
 
-fn forwards(expr: &Expr, params: &mut BTreeSet<String>) -> bool {
+/// Each input must be consumed exactly once, including a callable parameter.
+fn forwards(expr: &Expr, mut params: BTreeSet<String>) -> bool {
     let expr = match unparen(expr) {
         Expr::Await(wait) => unparen(&wait.base),
         other => other,
     };
-    match expr {
+    let valid = match expr {
         Expr::Call(call) => {
             let Expr::Path(callee) = unparen(&call.func) else { return false };
             if let Some(id) = callee.path.get_ident() {
                 params.remove(&id.to_string());
             }
-            call.args.iter().all(|arg| argument(arg, params))
+            call.args.iter().all(|arg| argument(arg, &mut params))
         }
         Expr::MethodCall(call) => {
-            (fixed_constructor(&call.receiver, params) || argument(&call.receiver, params))
-                && call.args.iter().all(|arg| argument(arg, params))
+            (fixed_constructor(&call.receiver, &params) || argument(&call.receiver, &mut params))
+                && call.args.iter().all(|arg| argument(arg, &mut params))
         }
         _ => false,
-    }
+    };
+    valid && params.is_empty()
 }
 
 fn fixed_constructor(expr: &Expr, params: &BTreeSet<String>) -> bool {

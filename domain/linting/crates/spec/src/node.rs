@@ -1,6 +1,7 @@
 use std::{collections::BTreeMap, fmt::Display};
 
 use kdl::{KdlEntry, KdlNode, KdlValue};
+use position::LineIndex;
 use serde::Serialize;
 use setting::{Float, Setting, Value};
 
@@ -13,6 +14,8 @@ pub(crate) struct Node<'a> {
     pub(crate) kdl: &'a KdlNode,
     /// The whole text it is in.
     pub(crate) text: &'a str,
+    /// Offsets shared by all nodes of the document.
+    pub(crate) lines: &'a LineIndex,
     /// Whether this spec declares a rule named `connect`.
     pub(crate) connect_rule: bool,
 }
@@ -30,7 +33,7 @@ impl<'a> Node<'a> {
 
     /// Its line.
     pub(crate) fn line(self) -> Line {
-        Line::at(self.text, self.kdl.span().offset())
+        Line(self.lines.line_at(self.kdl.span().offset()))
     }
 
     /// It as written, with what is inside it.
@@ -49,8 +52,8 @@ impl<'a> Node<'a> {
     }
 
     /// The lines inside it.
-    pub(crate) fn inside(self) -> Vec<Self> {
-        self.kdl.iter_children().map(|kdl| Self { kdl, ..self }).collect()
+    pub(crate) fn inside(self) -> impl Iterator<Item = Self> {
+        self.kdl.iter_children().map(move |kdl| Self { kdl, ..self })
     }
 
     /// That it is wrong so, at its line.
@@ -114,7 +117,7 @@ impl<'a> Node<'a> {
                 )));
             }
         }
-        let inside = self.inside().into_iter().filter(|inner| keep(*inner));
+        let inside = self.inside().filter(|inner| keep(*inner));
         let inside = inside.map(|inner| inner.setting(&|_| true)).collect::<Result<_, _>>()?;
         Ok(Setting::new(self.word(), arguments, properties, inside))
     }
@@ -168,7 +171,7 @@ impl Node<'_> {
                 args.push(value);
             }
         }
-        let children = self.inside().into_iter().map(Node::statement).collect::<Result<_, _>>()?;
+        let children = self.inside().map(Node::statement).collect::<Result<_, _>>()?;
         let name = self.word().to_owned();
         Ok(Statement { name, line: self.line().number(), args, props, children })
     }

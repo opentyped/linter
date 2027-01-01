@@ -1,3 +1,4 @@
+execution: [compliance]
 title: Verify compliance with rules
 description: Verify rule coverage and whether the project passes its checks.
 when: Setup, a policy change or an implementation increment needs verification.

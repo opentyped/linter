@@ -1,3 +1,4 @@
+execution: [edit, baseline]
 title: Implement the approved change
 description: Implement one authorized change and compare it with the baseline.
 when: A planned increment requires a source or configuration change.

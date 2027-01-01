@@ -7,12 +7,14 @@
 //! assert_eq!(lines, ["connecting", "timeout", "retrying"]);
 //! ```
 
+mod index;
 mod line;
 mod lines;
 mod point;
 mod span;
 mod spans;
 
+pub use index::LineIndex;
 pub use line::Line;
 pub use lines::Lines;
 pub use point::Point;

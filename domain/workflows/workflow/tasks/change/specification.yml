@@ -1,3 +1,4 @@
+execution: [apply_policy]
 title: Apply the approved rules
 description: Apply the authorized policy or verify that the current policy and lock already match.
 when: A run needs to install an approved policy or verify that the current one covers the work.

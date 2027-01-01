@@ -8,7 +8,7 @@ dependencies:
   directories:
   - domain/knowledge/crates/knowledge
 reviewed:
-  domain/knowledge/crates/knowledge: c23020a6baed134b
+  domain/knowledge/crates/knowledge: 64569073ebfeeb27
   domain/knowledge/ontologies/code.yaml: d3e6410ba5933c99
   domain/knowledge/ontologies/database.yaml: bf7d4039d10bbd8f
 ---
@@ -42,7 +42,7 @@ Attach notes and implementation links to the item they describe. Reject a differ
 
 Publish a valid edit atomically. Reject stale revisions, ambiguous quotes and dangling references. A workflow must verify the selected graph and ontology, the submitted overview order and a Goal citation. Check the source and code links for each flow that visits the graph. Replay all its saved scenarios. Reject missing, repeated or unrelated outcomes. Block simulation on stale procedure evidence.
 
-Track a declaration by identity and a line range by its unique opening line. Compare the selected content after a move. Return one result per link in order. A missing, changed, ambiguous or unavailable source affects only the links that rely on it.
+Track a declaration by identity and a line range by its unique opening line. Compare the selected content after a move. Return one result per link in order. A missing file affects only its own links. If a readable file fails to parse, report its declarations as unavailable. Still compare the file and any readable ranges.
 
 ## No requirements
 

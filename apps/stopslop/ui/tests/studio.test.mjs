@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { act } from 'react';
-import { api, button, change, click, field, select, setup, studio, until } from './studio.mjs';
+import {
+  bindings,
+  api,
+  button,
+  change,
+  click,
+  field,
+  select,
+  setup,
+  studio,
+  until,
+} from './studio.mjs';
 
 const renderComponent = await setup();
 const { EditorView } = await import('@codemirror/view');
@@ -30,6 +41,7 @@ const group = { name: 'keys', objective: 'Check keyboard access', tasks: [task.i
 const stage = { name: 'review', groups: [group] };
 const workflow = { id: 'dialogs', description: 'Review keyboard navigation', stages: [stage] };
 const catalog = {
+  bindings,
   skills: ['ui/write', 'other/write', 'ui/read'].map((id) => ({ id, body: 'Instructions' })),
   tasks: [task],
   workflows: [workflow],

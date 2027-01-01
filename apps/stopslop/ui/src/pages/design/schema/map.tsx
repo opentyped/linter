@@ -5,6 +5,7 @@ import { graphLink } from '@/api/routes';
 
 import { Arrow } from '../arrow';
 import { Frames } from '../containers/frames';
+import { highlights } from '../highlights';
 import type { View } from '../model';
 import { type Group, schemaLayout } from './layout';
 import type { Display } from './model';
@@ -143,6 +144,28 @@ function Drawing({
   const [hover, setHover] = useState('');
   const key = focus || hover;
   const { related, fields } = useMemo(() => connections(group.links, key), [group.links, key]);
+  const wires = useMemo(
+    () =>
+      highlights(group.links, (edge, props) => (
+        <Wire key={edge.id} edge={edge} view={view} setHover={setHover} {...props} />
+      )),
+    [group.links, view],
+  );
+  const cards = useMemo(
+    () =>
+      highlights(group.cards, (card, props, rows?: Set<string>) => (
+        <CardLink
+          key={card.id}
+          card={card}
+          label={display.card}
+          view={view}
+          fields={rows}
+          setHover={setHover}
+          {...props}
+        />
+      )),
+    [group.cards, view, display.card],
+  );
   return (
     <Diagram
       data-dense={group.dense}
@@ -151,29 +174,9 @@ function Drawing({
     >
       <Frames view={view} frames={group.frames} edit={editContainer} card={display.card} />
       <svg width={group.width} style={{ position: 'relative' }} height={group.height}>
-        {group.links.map((edge) => (
-          <Wire
-            key={edge.id}
-            edge={edge}
-            view={view}
-            current={edge.id === focus}
-            active={related.has(edge.id)}
-            setHover={setHover}
-          />
-        ))}
+        {wires(focus, related)}
       </svg>
-      {group.cards.map((card) => (
-        <CardLink
-          key={card.id}
-          card={card}
-          label={display.card}
-          view={view}
-          current={card.id === focus}
-          active={related.has(card.id)}
-          fields={fields.get(card.id)}
-          setHover={setHover}
-        />
-      ))}
+      {cards(focus, related, fields)}
     </Diagram>
   );
 }

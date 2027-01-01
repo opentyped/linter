@@ -1,3 +1,4 @@
+execution: [ontology]
 title: Choose the graph and its ontology
 description: Test a reusable vocabulary and choose one named graph for the question.
 when: Both independent models are sealed. The project may have no graphs yet.

@@ -1,3 +1,4 @@
+execution: [independent]
 title: Create an independent design
 description: "Design the package from its requirements as if no code existed."
 when: "Before inspecting an unfamiliar codebase, designing a feature or changing existing behavior or structure."

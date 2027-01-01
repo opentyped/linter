@@ -1,7 +1,7 @@
 //! Terminal commands, global options and exit conventions.
-mod annotations;
 mod docs;
 mod project;
+mod render;
 mod search;
 mod workflow;
 
@@ -19,6 +19,7 @@ use clap::{
 use command::Command;
 use download::Cache;
 use error::Error;
+use render::Render;
 use toolbox::activity::Target;
 
 #[derive(Parser)]
@@ -138,9 +139,7 @@ impl Task {
                 let output = command
                     .run(directory, &Cache::locate()?)
                     .map_err(|error| ::workflow::guide_setup(directory, error))?;
-                let text =
-                    if json { serde_json::to_string_pretty(&output)? } else { output.to_string() };
-                io::line(&mut stdout(), &text)?;
+                output.display(json)?;
                 Ok(ExitCode::from(u8::from(output.has_findings())))
             }
             Self::Init => project::init(directory, json).map(|()| ExitCode::SUCCESS),
@@ -149,7 +148,8 @@ impl Task {
                 docs::run(action, directory, json, link).map(|()| ExitCode::SUCCESS)
             }
             Self::Annotations(action) => {
-                annotations::run(action, directory, json).map(|()| ExitCode::SUCCESS)
+                action.answer(&::workflow::root(directory)?)?.display(json)?;
+                Ok(ExitCode::SUCCESS)
             }
             Self::Workflow(workflow) => workflow.run(directory, json, link),
         }

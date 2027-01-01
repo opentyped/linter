@@ -180,10 +180,9 @@ impl<'r> ModuleLookup<'r, '_> {
     /// A named static import takes precedence over wildcard imports.
     fn static_method(&self, name: &str) -> Resolution {
         let (env, site) = (self.env, self.site);
-        let imports = env.table.imports.innermost(site.units, site.from, name);
-        let named: Vec<_> =
-            imports.into_iter().filter(|one| one.items == Items::StaticMembers).collect();
-        match Binding::named(&named) {
+        let imports = env.table.imports.innermost(site.from, name);
+        let named = imports.iter().copied().filter(|one| one.items == Items::StaticMembers);
+        match Binding::named(named) {
             Binding::Imported(one) => self.candidate(one, &[]).unwrap_or(Resolution::UNKNOWN),
             Binding::Unbound => self.wildcard_method(name),
             _ => Resolution::UNKNOWN,
@@ -192,7 +191,11 @@ impl<'r> ModuleLookup<'r, '_> {
 
     fn wildcard_method(&self, name: &str) -> Resolution {
         let site = self.site;
-        let opens = Import::opening(site.units, site.from, name)
+        let opens = self
+            .env
+            .table
+            .imports
+            .opening(site.from, name)
             .filter(|one| one.items == Items::StaticMembers);
         let parts = [name.to_owned()];
         let mut found = opens.filter_map(|one| self.candidate(one, &parts));

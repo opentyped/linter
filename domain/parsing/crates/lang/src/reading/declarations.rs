@@ -170,9 +170,9 @@ impl Declarations {
         for mut one in std::mem::take(&mut self.all) {
             one.parent = one.parent.map(|parent| into[parent.index()]);
             let before = one.parent.and_then(|parent| last.get(&parent)).copied();
-            let clause = |before: &DeclarationId| is_clause(&joined[before.index()], &one);
+            let clause = |before: &DeclarationId| joined[before.index()].matches_clause(&one);
             if let Some(before) = before.filter(clause) {
-                join(&mut joined[before.index()], one);
+                joined[before.index()].join_clause(one);
                 into.push(before);
                 continue;
             }
@@ -300,18 +300,4 @@ fn name(definition: &Definition, text: Text, regions: &[Region<Kind>], at: usize
         None => String::new(),
     };
     definition.modules.plain(definition.query.unmarked(&name)).to_owned()
-}
-
-/// Whether `later` is a clause of the function `before` is.
-fn is_clause(before: &Declaration, later: &Declaration) -> bool {
-    let called = matches!(later.kind, Kind::Function | Kind::Method | Kind::Macro);
-    let takes = later.signature.params.len() == before.signature.params.len();
-    called && takes && before.kind == later.kind && before.name == later.name
-}
-
-/// Makes `later` a part of `one`, the clause before it.
-fn join(one: &mut Declaration, mut later: Declaration) {
-    one.lines.last = later.lines.last;
-    one.attributes.append(&mut later.attributes);
-    one.source.span.end = later.source.span.end;
 }

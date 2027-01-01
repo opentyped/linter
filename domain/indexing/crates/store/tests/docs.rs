@@ -338,7 +338,7 @@ fn direct_edits_preserve_markdown_and_invalidate_outstanding_revisions() -> Resu
     Ok(())
 }
 
-fn limit(root: &Path, max: usize) -> Result<()> {
+fn set_note_limit(root: &Path, max: usize) -> Result<()> {
     let mut template = store::docs::templates(root, Some("note"))?;
     template["max_chars"] = json!(max);
     let _lock = resources::lock(root, "documents.lock")?;
@@ -354,7 +354,7 @@ fn project_overrides_control_validation() -> Result<()> {
     assert!(!root.join(".stopslop").exists());
     let original = save(root, note("a", "original", &Value::Null))?;
     assert!(!root.join(".stopslop/templates").exists());
-    limit(root, 3)?;
+    set_note_limit(root, 3)?;
     assert!(stale(root)?[0].template_violation.is_some());
     assert_eq!(store::docs::templates(root, Some("note"))?["max_chars"], 3);
     save(root, note("a", "long", &original)).unwrap_err();
@@ -372,7 +372,7 @@ fn project_overrides_control_validation() -> Result<()> {
 fn markdown_input_stops_after_one_byte_beyond_the_project_limit() -> Result<()> {
     let dir = project()?;
     let root = dir.path();
-    limit(root, 4)?;
+    set_note_limit(root, 4)?;
     let body = "😀".repeat(5);
     let mut source = body.as_bytes();
     store::docs::read_body(root, "note", &mut source).unwrap_err();
@@ -396,7 +396,18 @@ fn location_is_independent_of_recursive_dependencies() -> Result<()> {
     fs::write(root.join("guides/home"), "changed")?;
     assert!(stale(root)?.is_empty());
     fs::write(root.join("app/inner/new"), "new")?;
-    assert_eq!(stale(root)?[0].changed, ["app", "app/inner"]);
+    // The two documents share the live folder, and keep separate reviews.
+    let other = Input { id: "deploy".into(), ..process("app") };
+    save(root, other)?;
+    let older = stale(root)?;
+    assert_eq!(older.len(), 1);
+    assert_eq!(older[0].id, "build");
+    assert_eq!(older[0].changed, ["app", "app/inner"]);
+    fs::write(root.join("app/another"), "another")?;
+    let changed = stale(root)?;
+    assert_eq!(changed.len(), 2);
+    assert_eq!(changed[1].id, "deploy");
+    assert_eq!(changed[1].changed, ["app"]);
     let mut bad = process("app");
     bad.id = "unknown".into();
     bad.location = Some("unknown".into());

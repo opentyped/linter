@@ -4,7 +4,8 @@ use std::cmp::Ordering;
 use anyhow::{Result, ensure};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+
+use crate::scenario::Scenario;
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -116,38 +117,47 @@ fn decimal(text: &str) -> Option<(i128, u32)> {
     Some((coefficient, fraction.len() as u32))
 }
 
-fn ordering(actual: &str, expected: &str, op: Op) -> Option<Ordering> {
-    let Some((right, q)) = decimal(expected) else {
-        return matches!(op, Op::Eq | Op::Ne).then(|| actual.cmp(expected));
-    };
-    let (left, p) = decimal(actual)?;
-    let left = left.checked_mul(10_i128.pow(q.saturating_sub(p)))?;
-    let right = right.checked_mul(10_i128.pow(p.saturating_sub(q)))?;
-    Some(left.cmp(&right))
-}
-
-fn compare(actual: &str, expected: &str, op: Op) -> Option<bool> {
-    let order = ordering(actual, expected, op)?;
-    Some(match op {
-        Op::Eq => order.is_eq(),
-        Op::Ne => order.is_ne(),
-        Op::Gt => order.is_gt(),
-        Op::Ge => order.is_ge(),
-        Op::Lt => order.is_lt(),
-        Op::Le => order.is_le(),
-    })
-}
-
-fn field(scenario: &Value, path: &str, unit: &str) -> Option<String> {
-    let entry = scenario.get(path).or_else(|| path.split('.').try_fold(scenario, Value::get))?;
-    if !unit.is_empty() && entry.get("unit")?.as_str()? != unit {
-        return None;
+impl Op {
+    fn accepts_text(self) -> bool {
+        matches!(self, Self::Eq | Self::Ne)
     }
-    let value = entry.get("value").unwrap_or(entry);
-    match value {
-        Value::String(text) => Some(text.clone()),
-        Value::Bool(_) | Value::Number(_) => Some(value.to_string()),
-        _ => None,
+
+    fn ordering(self, actual: &str, expected: &str) -> Option<Ordering> {
+        let Some((right, q)) = decimal(expected) else {
+            return self.accepts_text().then(|| actual.cmp(expected));
+        };
+        let (left, p) = decimal(actual)?;
+        let left = left.checked_mul(10_i128.pow(q.saturating_sub(p)))?;
+        let right = right.checked_mul(10_i128.pow(p.saturating_sub(q)))?;
+        Some(left.cmp(&right))
+    }
+
+    fn compare(self, actual: &str, expected: &str) -> Option<bool> {
+        let order = self.ordering(actual, expected)?;
+        Some(match self {
+            Self::Eq => order.is_eq(),
+            Self::Ne => order.is_ne(),
+            Self::Gt => order.is_gt(),
+            Self::Ge => order.is_ge(),
+            Self::Lt => order.is_lt(),
+            Self::Le => order.is_le(),
+        })
+    }
+}
+
+impl Test {
+    fn validate(&self) -> Result<()> {
+        ensure!(!self.field.trim().is_empty() && !self.value.is_empty(), "empty comparison");
+        ensure!(
+            self.op.accepts_text() || decimal(&self.value).is_some(),
+            "ordered comparisons need decimals"
+        );
+        Ok(())
+    }
+
+    fn matches(&self, scenario: &Scenario<'_>) -> Option<bool> {
+        let actual = scenario.field(&self.field, &self.unit)?;
+        self.op.compare(&actual, &self.value)
     }
 }
 
@@ -173,59 +183,51 @@ impl Rule {
         ensure!(!self.target.trim().is_empty(), "empty target");
         ensure!(self.any.iter().all(|group| !group.is_empty()), "empty branch");
         for test in self.any.iter().flatten().chain(&self.unless) {
-            ensure!(!test.field.trim().is_empty() && !test.value.is_empty(), "empty comparison");
-            ensure!(
-                matches!(test.op, Op::Eq | Op::Ne) || decimal(&test.value).is_some(),
-                "ordered comparisons need decimals"
-            );
+            test.validate()?;
         }
         Ok(())
     }
-}
 
-fn guards(rule: &Rule, scenario: &Value) -> Option<bool> {
-    let passes = |test: &Test| {
-        let actual = field(scenario, &test.field, &test.unit)?;
-        compare(&actual, &test.value, test.op)
-    };
-    let alternatives = if rule.any.is_empty() {
-        Some(true)
-    } else {
-        combine(rule.any.iter().map(|group| combine(group.iter().map(passes), true)), false)
-    };
-    let exception = combine(rule.unless.iter().map(passes), false);
-    combine([alternatives, exception.map(|v| !v)], true)
-}
-
-fn timing(rule: &Rule, scenario: &Value) -> Option<bool> {
-    let event = |name: &str| {
-        if name.is_empty() { Some(true) } else { scenario.get("events")?.get(name)?.as_bool() }
-    };
-    let before = if rule.before.is_empty() {
-        Some(true)
-    } else {
-        scenario.get("action").and_then(Value::as_str).map(|name| name == rule.before)
-    };
-    combine([event(&rule.trigger), before, event(&rule.after)], true)
-}
-
-fn requirement(rule: &Rule, scenario: &Value) -> Outcome {
-    let observed = field(scenario, &rule.target, "");
-    match observed.and_then(|value| compare(&value, &rule.value, Op::Eq)) {
-        Some(true) => Outcome::Satisfied,
-        Some(false) => Outcome::Violation,
-        None => Outcome::Unknown,
+    fn guards(&self, scenario: &Scenario<'_>) -> Option<bool> {
+        let passes = |test: &Test| test.matches(scenario);
+        let alternatives = if self.any.is_empty() {
+            Some(true)
+        } else {
+            combine(self.any.iter().map(|group| combine(group.iter().map(passes), true)), false)
+        };
+        let exception = combine(self.unless.iter().map(passes), false);
+        combine([alternatives, exception.map(|v| !v)], true)
     }
-}
 
-pub(super) fn evaluate(rule: &Rule, scenario: &Value) -> Outcome {
-    let applies = combine([guards(rule, scenario), timing(rule, scenario)], true);
-    match (applies, rule.effect) {
-        (Some(false), _) => Outcome::NotApplicable,
-        (None, _) => Outcome::Unknown,
-        (Some(true), Effect::Allow) => Outcome::Permitted,
-        (Some(true), Effect::Forbid) => Outcome::Prohibited,
-        (Some(true), Effect::Set | Effect::Notify | Effect::Record) => Outcome::Due,
-        (Some(true), Effect::Require) => requirement(rule, scenario),
+    fn timing(&self, scenario: &Scenario<'_>) -> Option<bool> {
+        combine(
+            [
+                scenario.event(&self.trigger),
+                scenario.action_is(&self.before),
+                scenario.event(&self.after),
+            ],
+            true,
+        )
+    }
+
+    fn requirement(&self, scenario: &Scenario<'_>) -> Outcome {
+        let observed = scenario.field(&self.target, "");
+        match observed.and_then(|value| Op::Eq.compare(&value, &self.value)) {
+            Some(true) => Outcome::Satisfied,
+            Some(false) => Outcome::Violation,
+            None => Outcome::Unknown,
+        }
+    }
+
+    pub(super) fn evaluate(&self, scenario: &Scenario<'_>) -> Outcome {
+        let applies = combine([self.guards(scenario), self.timing(scenario)], true);
+        match (applies, self.effect) {
+            (Some(false), _) => Outcome::NotApplicable,
+            (None, _) => Outcome::Unknown,
+            (Some(true), Effect::Allow) => Outcome::Permitted,
+            (Some(true), Effect::Forbid) => Outcome::Prohibited,
+            (Some(true), Effect::Set | Effect::Notify | Effect::Record) => Outcome::Due,
+            (Some(true), Effect::Require) => self.requirement(scenario),
+        }
     }
 }

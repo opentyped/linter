@@ -1,3 +1,4 @@
+execution: {sequence: reference}
 description: Implement and verify an intentional change in behavior.
 stages:
   - name: requirements

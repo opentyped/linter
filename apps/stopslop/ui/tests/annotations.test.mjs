@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, StrictMode } from 'react';
-import { finishGroup, finishStage, reviewRun, studio, summary } from './studio.mjs';
+import { installRequest } from './request.mjs';
+import { change, finishGroup, finishStage, reviewRun, studio, summary } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/#/annotations' });
 const { document, location, history } = window;
@@ -20,11 +21,7 @@ for (const key of [
   'FormData',
 ])
   globalThis[key] = window[key];
-globalThis.Request = class extends Request {
-  constructor(input, options) {
-    super(typeof input === 'string' ? new URL(input, location.href) : input, options);
-  }
-};
+after(installRequest(() => location.href));
 const { createRoot } = await import('react-dom/client');
 const vite = await studio();
 after(() => window.happyDOM.close());
@@ -138,13 +135,6 @@ const visit = (hash) =>
     history.pushState(null, '', hash);
     window.dispatchEvent(new window.PopStateEvent('popstate', { state: null }));
   });
-
-function change(input, value) {
-  return act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
-    input.dispatchEvent(new window.Event('input', { bubbles: true }));
-  });
-}
 
 async function until(check) {
   for (let i = 0; i < 100 && !check(); i++)

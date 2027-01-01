@@ -1,13 +1,12 @@
 use std::iter;
 
-/// Whether `letter` may be in a name: a letter, a digit or `_`.
+/// Names may contain alphanumeric characters and underscores.
 #[must_use]
 pub fn is_letter(letter: char) -> bool {
     letter.is_alphanumeric() || letter == '_'
 }
 
-/// The names written in `text`, each with where it starts, as `str::match_indices` gives what it
-/// finds: its longest runs of what may be in a name.
+/// Yield each maximal run of name characters and its starting byte offset.
 pub fn names(text: &str) -> impl Iterator<Item = (usize, &str)> {
     let mut at = 0;
     iter::from_fn(move || {
@@ -25,8 +24,8 @@ mod tests {
 
     #[test]
     fn names_are_the_runs_of_what_may_be_in_one() {
-        let found: Vec<(usize, &str)> = names("a.b(c_1) é9!").collect();
-        assert_eq!(found, [(0, "a"), (2, "b"), (4, "c_1"), (9, "é9")]);
+        let found: Vec<(usize, &str)> = names("a.b(c_1) é9!next").collect();
+        assert_eq!(found, [(0, "a"), (2, "b"), (4, "c_1"), (9, "é9"), (13, "next")]);
         assert_eq!(names(" .() ").count(), 0);
     }
 }

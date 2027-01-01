@@ -3,6 +3,7 @@
 
 mod builtins;
 mod code;
+mod embedded;
 mod excerpt;
 mod languages;
 mod repository;

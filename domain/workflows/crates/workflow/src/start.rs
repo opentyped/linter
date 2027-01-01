@@ -57,9 +57,9 @@ impl Start {
         if let Some(run) = prior {
             self.check_restart(run, mode)?;
         }
-        let flow = workflow.schedule(&catalog.tasks, mode)?;
+        let flow = workflow.schedule(&catalog.tasks, mode, crate::catalog::execution()?)?;
         let templates = serde_json::to_value(store::docs::all_templates(&project.root)?)?;
-        Ok(Frozen::new(catalog, flow, mode.to_owned(), self.previous_run, templates))
+        Frozen::new(catalog, flow, mode.to_owned(), self.previous_run, templates)
     }
 
     fn check_restart(&self, run: &Run, mode: &str) -> Result<()> {

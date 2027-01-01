@@ -3,27 +3,26 @@ use std::mem;
 /// The words of `name`, in lower case. Digits stay with the letters before them.
 #[must_use]
 pub fn words(name: &str) -> Vec<String> {
-    let letters: Vec<char> = name.chars().collect();
+    let mut letters = name.chars().peekable();
+    let mut previous_upper = false;
     let (mut words, mut word) = (Vec::new(), String::new());
-    for (at, letter) in letters.iter().enumerate() {
-        if !letter.is_alphanumeric() || begins(&letters, at) {
+    while let Some(letter) = letters.next() {
+        let alphanumeric = letter.is_alphanumeric();
+        let upper = letter.is_uppercase();
+        // Keep acronyms together. The S in HTTPServer belongs to Server.
+        let starts = upper && (!previous_upper || letters.peek().is_some_and(|c| c.is_lowercase()));
+        if !word.is_empty() && (!alphanumeric || starts) {
             words.push(mem::take(&mut word));
         }
-        if letter.is_alphanumeric() {
+        if alphanumeric {
             word.extend(letter.to_lowercase());
         }
+        previous_upper = upper;
     }
-    words.push(word);
-    words.retain(|word| !word.is_empty());
+    if !word.is_empty() {
+        words.push(word);
+    }
     words
-}
-
-/// Whether the letter at `at` is a capital that begins a word: `twoWords`, and the last capital of
-/// `HTTPServer`.
-fn begins(letters: &[char], at: usize) -> bool {
-    let before = at.checked_sub(1).map(|before| letters[before]);
-    let last = letters.get(at + 1).is_some_and(|after| after.is_lowercase());
-    letters[at].is_uppercase() && (!before.is_some_and(char::is_uppercase) || last)
 }
 
 #[cfg(test)]
@@ -38,6 +37,7 @@ mod tests {
         assert_eq!(words("__init__"), ["init"]);
         assert_eq!(words("IOError"), ["io", "error"]);
         assert_eq!(words("utf8String"), ["utf8", "string"]);
+        assert_eq!(words("İD---fa"), ["i\u{307}d", "fa"]);
         assert!(words("_").is_empty());
     }
 }

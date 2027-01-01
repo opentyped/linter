@@ -69,8 +69,13 @@ pub(crate) fn fill<const N: usize>(
     add.into_table(table.into_iden()).columns(columns.map(IntoIden::into_iden));
     add.values([const { Value::Int(None) }; N].map(Expr::from))?;
     let mut add = on.prepare(&add.build(SqliteQueryBuilder).0)?;
+    let mut bindings = Vec::with_capacity(N);
     for row in rows {
-        add.execute(params(row)?)?;
+        bindings.clear();
+        for entry in row {
+            bindings.push(value(entry)?);
+        }
+        add.execute(params_from_iter(&bindings))?;
     }
     Ok(())
 }

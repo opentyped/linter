@@ -1,11 +1,20 @@
-// The packages ties reach, each with how often, from the most.
-
 import type { File, Tie } from '@/api';
 
-/** A package some files are tied to: how often, and which of its files, the most first. */
+import { PackageCounts } from './counts';
+
+/** One connected package and its files, ordered by reference count. */
 export type Neighbor = { name: string; count: number; files: File[] };
 
-/** `ties` by the package of the file each reaches, the most first. */
+/** Find the most connected package without ranking its individual files. */
+export function strongest(ties: Tie[]): Pick<Neighbor, 'name' | 'count'> | undefined {
+  const packages = new PackageCounts();
+  for (const { file, count } of ties) packages.add(file.home, count);
+  const best = packages.most();
+  // Beyond exact integer precision, retain tally's per-file addition order.
+  return best && !Number.isSafeInteger(best.count) ? tally(ties)[0] : best;
+}
+
+/** Rank packages by total references, then files within each package. */
 export function tally(ties: Tie[]): Neighbor[] {
   const packages = new Map<string, Map<File, number>>();
   for (const { file, count } of ties) {

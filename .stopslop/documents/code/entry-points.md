@@ -37,9 +37,9 @@ dependencies:
   - apps/stopslop/src/api/routes/templates.rs
   - apps/stopslop/src/api/routes/tools.rs
   - apps/stopslop/src/cli.rs
-  - apps/stopslop/src/cli/annotations.rs
   - apps/stopslop/src/cli/docs.rs
   - apps/stopslop/src/cli/project.rs
+  - apps/stopslop/src/cli/render.rs
   - apps/stopslop/src/cli/search.rs
   - apps/stopslop/src/cli/workflow.rs
   - apps/stopslop/src/cli/workflow/owner.rs
@@ -84,11 +84,11 @@ reviewed:
   action.yml: 226b23725f2064c5
   apps/mcp/src/reply.rs: 201ea4ddd1f739b1
   apps/mcp/src/server.rs: da3f0172b4a151f0
-  apps/mcp/src/ui.rs: 515cc862ecaa98e6
+  apps/mcp/src/ui.rs: b3ef5081bec58d46
   apps/stopslop/src/api/design.rs: 3de267c568b1f29b
   apps/stopslop/src/api/routes/annotations.rs: 91466f6d302221b1
   apps/stopslop/src/api/routes/architecture.rs: 1c647c0c3f1a4fa5
-  apps/stopslop/src/api/routes/catalog.rs: eeb9c29b7a36fa9f
+  apps/stopslop/src/api/routes/catalog.rs: cc330ac7d7159086
   apps/stopslop/src/api/routes/descriptions.rs: aae013203fbe01bc
   apps/stopslop/src/api/routes/docs.rs: f52d31cb6c74e22b
   apps/stopslop/src/api/routes/flows.rs: f013f293311b608b
@@ -114,15 +114,15 @@ reviewed:
   apps/stopslop/src/api/routes/targets.rs: e9e3e3e79648c13a
   apps/stopslop/src/api/routes/templates.rs: 7e8fccde8eb14731
   apps/stopslop/src/api/routes/tools.rs: 07a7ecf65839087d
-  apps/stopslop/src/cli.rs: ad9718f069dd831c
-  apps/stopslop/src/cli/annotations.rs: b8d23a989bfcba52
+  apps/stopslop/src/cli.rs: 1add20bc81abe1be
   apps/stopslop/src/cli/docs.rs: b28c8cd996cda1cc
-  apps/stopslop/src/cli/project.rs: ea32f7b8b851fff7
-  apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
-  apps/stopslop/src/cli/workflow.rs: 4f9145ac32514636
+  apps/stopslop/src/cli/project.rs: 5b3b413bad666e90
+  apps/stopslop/src/cli/render.rs: 56b8ef40c80edfda
+  apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
+  apps/stopslop/src/cli/workflow.rs: 1783defe41ced6d1
   apps/stopslop/src/cli/workflow/owner.rs: fb346069a6dcb384
-  apps/stopslop/src/cli/workflow/view.rs: d45eaeb4d05e16f8
-  apps/stopslop/ui/openapi.json: a027f1f6e516c8c0
+  apps/stopslop/src/cli/workflow/view.rs: 2c54efc337c521dc
+  apps/stopslop/ui/openapi.json: ab8361581bb79d64
   apps/stopslop/ui/src/_components/studio/runs.tsx: 1d0152c2ee0df3b3
   apps/stopslop/ui/src/_components/studio/runs/instructions.tsx: 6ed3c8618778b75e
   apps/stopslop/ui/src/_components/studio/runs/output.tsx: 9a55146113255c20
@@ -136,8 +136,8 @@ reviewed:
   apps/stopslop/vscode/src/cli.ts: 8ffd6bea3d92d446
   apps/stopslop/vscode/src/extension.ts: 03bd052d4ead1795
   domain/indexing/crates/index/src/navigation.rs: 1bfed5a007353d35
-  domain/indexing/crates/index/src/search.rs: b98aff9ab75a6153
-  domain/linting/crates/arch/src/checks.rs: 39866dca709737ee
+  domain/indexing/crates/index/src/search.rs: eaa09c81852d7215
+  domain/linting/crates/arch/src/checks.rs: 2d05b5a7bf0881c8
   domain/linting/crates/command/src/command.rs: bd1ba96ef7e4cbd1
   domain/linting/crates/host/src/trust.rs: f86383c2131d5925
   domain/linting/rule.wit: 269218b3923e6f7c
@@ -152,12 +152,12 @@ reviewed:
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/toolbox/src/tool.rs: 46e5abd11b542555
-  domain/workflows/crates/workflow/src/claim.rs: 369ad403fadce6a8
-  domain/workflows/crates/workflow/src/database.rs: 75d5552bc529df49
-  domain/workflows/crates/workflow/src/lib.rs: 75ffc109d066f3f9
-  domain/workflows/crates/workflow/src/question.rs: 510c957973f2b94b
-  domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
-  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
+  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
+  domain/workflows/crates/workflow/src/database.rs: 97069b51fe973017
+  domain/workflows/crates/workflow/src/lib.rs: a8bd146e4b639131
+  domain/workflows/crates/workflow/src/question.rs: 9db43a79620c4c18
+  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
+  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
 ---
 # Who can do what in Stopslop?
 
@@ -174,7 +174,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `overview` | Explain the architecture | — |
 | `dependencies` | Inspect dependencies | — |
 | `place` | Explain file placement | — |
-| `check` | Check the project | The editor adds --no-run. CI runs configured tools. |
+| `check` | Check the project | The editor adds `--no-run` to skip external tools. An explicit check reruns the rules even with a recent UI report. |
 | `gaps` | Find gaps in coverage | — |
 | `catalog` | List available checks | — |
 | `describe` | Explain a policy term | — |
@@ -192,7 +192,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `docs templates-create` | Maintain templates | — |
 | `docs templates-edit` | Maintain templates | — |
 | `docs templates-delete` | Maintain templates | — |
-| `annotations read` | Read annotations | — |
+| `annotations read` | Read annotations | Lists the source range, note and revision. Use the returned offset for the next page. |
 | `annotations save` | Save an annotation | — |
 | `annotations delete` | Remove an annotation | — |
 | `workflow list` | Read guidance | — |
@@ -218,7 +218,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `search about` | Query the local index | — |
 | `search find` | Query the local index | — |
 | `search like` | Query the local index | — |
-| `search show` | Query the local index | — |
+| `search show` | Query the local index | Try a declaration first. Only a miss permits an indexed path or `path:line`. |
 | `search outline` | Query the local index | — |
 | `search files` | Query the local index | — |
 | `search callers` | Query the local index | — |
@@ -268,7 +268,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `workflow_start` | Start a run | Hidden in the browser’s Tools menu. |
 | `workflow_status` | Read run status | See the current task, ready groups, blockers and next action for the main agent. |
 | `workflow_brief` | Inspect an assignment | Read the current task, a named skill or the worked example. Continue long instructions at the returned offset. |
-| `workflow_claim` | Claim an assignment | Reserve the work and return the delegate’s Markdown, including any allocated checkout. |
+| `workflow_claim` | Claim an assignment | Return the delegate’s Markdown and any checkout path. The current task determines write access. |
 | `workflow_submit` | Submit task evidence | Submit the current position. A single group advances the stage after its final verified task. |
 | `workflow_consolidate` | Consolidate a stage | The main agent records one decision for parallel groups. |
 | `workflow_diff` | Inspect a diff | — |
@@ -278,7 +278,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `catalog_save` | Save guidance | — |
 | `catalog_delete` | Remove a project definition | — |
 | `catalog_search` | Find guidance | — |
-| `ui_start` | Open the project UI | — |
+| `ui_start` | Open the project UI | Project sessions only. Reuses the current server. |
 | `arch_overview` | Explain file placement | With a path. |
 | `arch_overview` | Find gaps in coverage | Without a path, include up to 25 gaps. |
 | `arch_rules` | List available checks | Without names. |
@@ -300,7 +300,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `POST /api/assignments/{assignment}/claims` | Claim an assignment | — |
 | `POST /api/assignments/{assignment}/submissions` | Submit task evidence | — |
 | `POST /api/assignments/{assignment}/consolidations` | Consolidate a stage | — |
-| `GET /api/catalog` | Read guidance | — |
+| `GET /api/catalog` | Read guidance | Read effective definitions and the task IDs and review modes used by the editor. |
 | `GET /api/catalog/{kind}/{id}` | Compare guidance | — |
 | `PUT /api/catalog/{kind}/{id}` | Save guidance | — |
 | `DELETE /api/catalog/{kind}/{id}` | Remove a project definition | — |
@@ -423,3 +423,5 @@ Compare the CLI help, the MCP tool list, the OpenAPI contract and the VS Code ma
 To find guidance, try `catalog_search` with `{"tag":"database"}` in an agent session with project access. Choose the domain from the tool schema. Compare the returned IDs with **Skills** filtered by the same tag. Supply a query as well to rank those skills. A brief-only delegate gets its assigned lessons directly.
 
 Open **Runs** and choose a saved run. Check **Run details** for its ID. Its URL ends in `/workflows/runs/<id>`. A workflow definition with a numeric name still opens its own preview.
+
+Use `stopslop workflow status <run>` to find the pending assignment. Open `stopslop workflow brief <assignment>` for its instructions. In either command, `--json` selects the structured result before text rendering.

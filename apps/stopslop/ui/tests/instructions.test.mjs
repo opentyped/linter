@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { act } from 'react';
-import { api, button, change, click, field, setup, studio, until } from './studio.mjs';
+import { bindings, api, button, change, click, field, setup, studio, until } from './studio.mjs';
 
 const renderComponent = await setup();
 
@@ -49,7 +49,7 @@ const design = {
 };
 const coordinator = {
   ...design,
-  id: 'evaluate/consolidation',
+  id: bindings.lead_review,
   title: 'Review group results',
   description: 'Review all group results.',
   instructions: 'Account for each candidate and choose a destination.',
@@ -99,6 +99,7 @@ const stages = [
 ];
 const workflow = { id: 'package-review', description: 'Review a directory.', stages };
 const catalog = {
+  bindings,
   workflows: [workflow],
   tasks: [review, design, coordinator, evidence],
   skills: lessons.map(({ id }) => ({ id, body: 'Old catalog text' })),
@@ -318,6 +319,7 @@ test('lead review opens after the last parallel group with its own output contra
   await until(() => find('dialog h1'));
   assert.equal(selected(), 4);
   assert.equal(find('dialog h1').textContent, coordinator.title);
+  assert.ok(find('dialog option[value="review"]'));
   assert.match(find('dialog').textContent, /5 of 5 ·/);
   await inDialog('Copy Markdown');
   const raw = await navigator.clipboard.readText();
@@ -333,6 +335,7 @@ test('removing a parallel group ends the stage at the remaining group’s last t
   await click(control('Outputs of review'));
   await click(control('Edit stage review'));
   assert.match(inspector().textContent, /main agent compares/);
+  assert.ok(inspector().querySelector(`a[href*="${bindings.lead_review}"]`));
   assert.match(diagram().textContent, /review decision/);
   await inEditor('Preview lead review');
   await until(() => find('dialog h1'));
@@ -349,7 +352,7 @@ test('removing a parallel group ends the stage at the remaining group’s last t
     /coordinator|lead review|review decision|if selected/i,
   );
   assert.equal(button('Preview lead review for review'), undefined);
-  assert.equal(inspector().querySelector('a[href*="evaluate/consolidation"]'), null);
+  assert.equal(inspector().querySelector(`a[href*="${bindings.lead_review}"]`), null);
   await click(control('Preview second in moves of review'));
   await until(() => find('dialog h1'));
   assert.match(find('dialog').textContent, /3 of 3 · Moves/);

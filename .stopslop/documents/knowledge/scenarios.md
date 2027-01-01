@@ -17,7 +17,7 @@ reviewed:
   domain/knowledge/crates/knowledge/src/flows/read.rs: fb33ead319c97778
   domain/knowledge/crates/knowledge/src/view.rs: f11c59c205a42715
   domain/knowledge/crates/ontology/src/flow.rs: 298c13593d87b652
-  domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
+  domain/workflows/crates/workflow/src/cleanup.rs: af240cffeac64f07
   domain/workflows/workflow/skills/behavior/procedures.yml: de7983bb8e5af9ba
   schema.sql: e399f0eac1267fdf
 ---
@@ -35,7 +35,7 @@ Choose a flow scenario. The flow defines the order, assignments and branches. If
 
 For example, a cleanup flow could visit **Forget a run** in Code, then `workflow_run` and `log` in Database. Each step points to one entity in a named graph.
 
-Try it in a disposable project. Cancelling keeps the instructions. Forgetting the closed run removes them and other run history. The log remains.
+Try it in a disposable project. Cancel with unsaved edits. Both the edits and the run should remain. A clean cancellation keeps history. Forget the closed run. Log entries survive.
 
 ## Why
 

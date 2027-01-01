@@ -1,6 +1,6 @@
 //! Built-ins are immutable. Each project file supplies a complete replacement.
 use super::{
-    create::validate_id,
+    create::{CreateTemplate, validate_id},
     storage,
     template::{Template, defaults},
 };
@@ -81,17 +81,28 @@ impl<'a> TemplateFile<'a> {
     }
 }
 
-pub(super) fn create(root: &Path, template: &Template) -> Result<()> {
+/// Add an outline without replacing an existing template.
+///
+/// # Errors
+/// Invalid outline, duplicate id, invalid catalog or storage failure.
+pub fn create_template(root: &Path, input: CreateTemplate) -> Result<Template> {
+    let template = Template::from_input(input);
+    template.validate_definition()?;
     let _lock = storage::lock(root)?;
     let file = TemplateFile::open(root, &template.id)?;
     ensure!(
         file.resource.current().is_none() && Template::builtin(&template.id).is_none(),
         Kind::AlreadyExists.message(format!("template already exists: {}", template.id))
     );
-    file.resource.save(&template.encode()?)
+    file.resource.save(&template.encode()?)?;
+    Ok(template)
 }
 
-pub(super) fn list(root: &Path) -> Result<Vec<Template>> {
+/// Return bundled and project templates in display order.
+///
+/// # Errors
+/// Unreadable or invalid project template.
+pub fn all_templates(root: &Path) -> Result<Vec<Template>> {
     let mut catalog = Vec::from(defaults());
     for name in resources::names(root, FOLDER, SUFFIX, false)? {
         let file = TemplateFile::open(root, &name)?;

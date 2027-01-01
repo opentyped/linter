@@ -26,38 +26,44 @@ const column = nodeWidth + 34;
 const gap = 40;
 const margin = 30;
 
-// Discover the entry first and keep yes before no. Only an edge to an active
-// ancestor closes a loop. A second route to a finished node is a join.
+type Visit = { id: string; from?: FlowNode; label?: Transition['label'] } | { finish: FlowNode };
+
+function card(flow: Schema['Flow'], id: string): FlowNode {
+  const step = flow.steps[id];
+  if (!step) throw new Error(`Missing flow step “${id}”.`);
+  const height = 'next' in step.exit ? 88 : 112;
+  return { id, step, height, rank: 0, x: 0, y: 0, left: 0, right: 0, exits: [] };
+}
+
+// Only an edge to an active ancestor closes a loop. A second route to a finished node is a join.
 export function ordered(flow: Schema['Flow']) {
   const nodes = new Map<string, FlowNode>();
   const visiting = new Set<string>();
   const finished: FlowNode[] = [];
-
-  function walk(id: string): FlowNode {
+  const pending: Visit[] = [{ id: flow.start }];
+  for (let visit = pending.pop(); visit; visit = pending.pop()) {
+    if ('finish' in visit) {
+      visiting.delete(visit.finish.id);
+      finished.push(visit.finish);
+      continue;
+    }
+    const { id, from, label } = visit;
     const known = nodes.get(id);
-    if (known) return known;
-    const step = flow.steps[id];
-    if (!step) throw new Error(`Missing flow step “${id}”.`);
-    const { exit } = step;
-    const height = 'next' in exit ? 88 : 112;
-    const node: FlowNode = { id, step, height, rank: 0, x: 0, y: 0, left: 0, right: 0, exits: [] };
+    const node = known ?? card(flow, id);
+    from?.exits.push({ label, loop: visiting.has(id), to: node, lane: 0 });
+    if (known) continue;
+
     nodes.set(id, node);
     visiting.add(id);
-    const connect = (to: string, label?: Transition['label']) => {
-      const loop = visiting.has(to);
-      node.exits.push({ label, loop, to: walk(to), lane: 0 });
-    };
-    if ('next' in exit) connect(exit.next);
+    pending.push({ finish: node });
+    const { exit } = node.step;
+    // The stack visits the last choice pushed first.
     if ('branch' in exit) {
-      connect(exit.branch.yes, 'Yes');
-      connect(exit.branch.no, 'No');
+      pending.push({ id: exit.branch.no, from: node, label: 'No' });
+      pending.push({ id: exit.branch.yes, from: node, label: 'Yes' });
     }
-    visiting.delete(id);
-    finished.push(node);
-    return node;
+    if ('next' in exit) pending.push({ id: exit.next, from: node });
   }
-
-  walk(flow.start);
   // Place joins below all of their forward predecessors.
   for (const node of finished.reverse()) {
     for (const edge of node.exits) {
@@ -67,83 +73,113 @@ export function ordered(flow: Schema['Flow']) {
   return [...nodes.values()].sort((a, b) => a.rank - b.rank);
 }
 
-// Long edges share a side lane only if their vertical spans are disjoint.
+// Sources arrive in rank order. Any earlier span starts before this span ends,
+// so only its last occupied rank can block this lane.
 function lanes(nodes: FlowNode[], loops: boolean) {
-  const used: Set<number>[] = [];
+  const ends: number[] = [];
   for (const node of nodes) {
     for (const edge of node.exits) {
       if (edge.loop !== loops || edge.to.rank === node.rank + 1) continue;
       const first = Math.min(node.rank, edge.to.rank);
-      const length = Math.abs(node.rank - edge.to.rank) + 1;
-      const rows = new Set(Array.from({ length }, (_, i) => first + i));
-      const lane = used.find((taken) => taken.isDisjointFrom(rows)) ?? new Set<number>();
-      if (!used.includes(lane)) used.push(lane);
-      for (const rank of rows) lane.add(rank);
-      edge.lane = 16 * (used.indexOf(lane) + 1);
+      const free = ends.findIndex((last) => last < first);
+      const lane = free < 0 ? ends.length : free;
+      ends[lane] = Math.max(node.rank, edge.to.rank);
+      edge.lane = 16 * (lane + 1);
     }
   }
-  return used.length * 16;
+  return ends.length * 16;
 }
 
 type Rows = FlowNode[][];
 
-// A branch, its join and any back edge stay in the same column.
-function blocks(rows: Rows) {
-  const together = new Set<number>();
-  for (const { rank, exits } of rows.flat()) {
-    for (const { to, label } of exits) {
-      if (!label && to.rank === rank + 1) continue;
-      for (let i = Math.min(rank, to.rank); i < Math.max(rank, to.rank); i++) together.add(i);
+type Span = { start: number; end: number };
+
+function groupByRank(rows: Rows) {
+  // A branch, its join and any back edge stay in the same column.
+  const ends = rows.map((_, rank) => rank + 1);
+  for (const node of rows.flat()) {
+    for (const { to, label } of node.exits) {
+      if (!label && to.rank === node.rank + 1) continue;
+      const start = Math.min(node.rank, to.rank);
+      ends[start] = Math.max(ends[start] ?? 0, node.rank + 1, to.rank + 1);
     }
   }
-  const groups: Rows[] = [];
-  let group: Rows = [];
-  for (const [i, row] of rows.entries()) {
-    group.push(row);
-    if (!together.has(i)) {
-      groups.push(group);
-      group = [];
-    }
+  // All rows in an overlapping span share its final end.
+  const groups: Span[] = [];
+  let group = { start: 0, end: 0 };
+  for (const [rank, end] of ends.entries()) {
+    if (rank === group.end) group = { start: rank, end };
+    group.end = Math.max(group.end, end);
+    groups.push(group);
   }
   return groups;
 }
 
-function dimensions(rows: Rows) {
-  const width = Math.max(...rows.map((row) => row.length)) * column;
-  const height = rows.reduce((y, row) => y + rowHeight(row) + gap, margin * 2 - gap);
-  return { rows, width, height };
-}
+type MeasuredRow = {
+  rank: number;
+  top: number;
+  width: number;
+  group: Span;
+  wider?: MeasuredRow;
+};
 
 function rowHeight(row: FlowNode[]) {
-  return Math.max(...row.map((node) => node.height));
+  return row.reduce((max, node) => Math.max(max, node.height), 0);
 }
 
-// Compare the scale of the whole diagram. Prefer fewer turns when both fit.
+// Measure each row once. A column can skip every row up to the next wider one.
+function measure(rows: Rows) {
+  const groups = groupByRank(rows);
+  const ranks: MeasuredRow[] = [];
+  let bottom = 0;
+  for (const [rank, group] of groups.entries()) {
+    const row = rows[rank] ?? [];
+    ranks.push({ rank, group, top: bottom, width: row.length * column });
+    bottom += rowHeight(row) + gap;
+  }
+  let next: MeasuredRow | undefined;
+  for (const row of ranks.toReversed()) {
+    while (next && next.width <= row.width) next = next.wider;
+    row.wider = next;
+    next = row;
+  }
+  return { ranks, bottom };
+}
+
+function wrap(rows: ReturnType<typeof measure>, limit: number, gutter: number) {
+  const panels = [];
+  let width = 0;
+  let height = 0;
+  let start = rows.ranks[0];
+  while (start) {
+    // Take the last complete group. An oversized group occupies its own column.
+    const cut = rows.ranks[start.rank + limit];
+    const end = cut ? Math.max(start.group.end, cut.group.start) : rows.ranks.length;
+    let widest = start;
+    while (widest.wider && widest.wider.rank < end) widest = widest.wider;
+    const next = rows.ranks[end];
+    height = Math.max(height, (next?.top ?? rows.bottom) - start.top + margin * 2 - gap);
+    panels.push({ start: start.rank, end, x: width, width: widest.width });
+    width += widest.width + gutter;
+    start = next;
+  }
+  return { panels, width, height };
+}
+
+// Try fewer turns first. Retain the first fit on ties and stop at the current width limit.
 function columns(rows: Rows, viewport: { width: number; height: number }, gutter: number) {
-  const { width, height } = viewport;
-  const groups = blocks(rows);
-  let best = [dimensions(rows)];
+  const measured = measure(rows);
+  let best = wrap(measured, rows.length, gutter);
   let scale = 0;
   for (let limit = rows.length; limit > 0; limit--) {
-    const parts: Rows[] = [];
-    let part: Rows = [];
-    for (const group of groups) {
-      if (part.length && part.length + group.length > limit) {
-        parts.push(part);
-        part = [];
-      }
-      part.push(...group);
-    }
-    parts.push(part);
-    const panels = parts.map(dimensions);
-    const w = panels.reduce((total, panel) => total + panel.width + gutter, 0);
-    const h = Math.max(...panels.map((panel) => panel.height));
-    const fit = Math.min(width / w, height / h, 1.15);
+    const plan = limit === rows.length ? best : wrap(measured, limit, gutter);
+    const across = viewport.width / plan.width;
+    const fit = Math.min(across, viewport.height / plan.height, 1.15);
     if (fit > scale) {
-      best = panels;
+      best = plan;
       scale = fit;
     }
-    if (scale >= width / w || scale >= 1.15) break;
+    if (scale >= across || scale >= 1.15) break;
   }
   return best;
 }
@@ -153,23 +189,21 @@ export function arrange(flow: Schema['Flow'], viewport: { width: number; height:
   const rows = [...Map.groupBy(nodes, (node) => node.rank).values()];
   const left = lanes(nodes, true);
   const right = lanes(nodes, false);
-  const panels = columns(rows, viewport, left + right);
-  let width = 0;
+  const { width, height, panels } = columns(rows, viewport, left + right);
   for (const panel of panels) {
-    const center = width + left + panel.width / 2;
+    const center = panel.x + left + panel.width / 2;
     let y = margin;
-    for (const row of panel.rows) {
+    for (const row of rows.slice(panel.start, panel.end)) {
       row.forEach((node, i) => {
         node.x = center + (i - (row.length - 1) / 2) * column;
         node.y = y;
-        node.left = width + left;
+        node.left = panel.x + left;
         node.right = node.left + panel.width;
       });
       y += rowHeight(row) + gap;
     }
-    width += left + panel.width + right;
   }
-  return { nodes, width, height: Math.max(...panels.map((panel) => panel.height)) };
+  return { nodes, width, height };
 }
 
 export type Diagram = ReturnType<typeof arrange>;

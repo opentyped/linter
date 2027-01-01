@@ -1,11 +1,11 @@
 use std::io::Read;
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, ensure};
 
 use super::apply::Merge;
-use super::command::{BINARY_PATCH, Git, difference};
+use super::command::{BINARY_PATCH, DIFF, END_OPTIONS, Git, INCLUDE_SUBMODULES, NO_EXT_DIFF, git};
 
 const NAME_STATUS: &str = "--name-status";
 
@@ -113,7 +113,16 @@ impl Changes<'_> {
     /// # Errors
     /// If Git cannot produce the patch.
     pub fn patch(&self) -> Result<Vec<u8>> {
-        difference(self.root, self.base, self.result, &BINARY_PATCH).run()
+        self.difference(&BINARY_PATCH).run()
+    }
+
+    fn difference(&self, options: &[&str]) -> Command {
+        let mut cmd = git(self.root);
+        cmd.args([DIFF, NO_EXT_DIFF, "--no-textconv", "--no-color", "--no-relative"])
+            .args(["--src-prefix=a/", "--dst-prefix=b/", INCLUDE_SUBMODULES])
+            .args(options)
+            .args([self.base, self.result, END_OPTIONS]);
+        cmd
     }
 
     fn display(&self, format: &str, limit: usize) -> Result<Diff> {
@@ -130,7 +139,7 @@ impl Changes<'_> {
         options: &[&str],
         read: impl FnOnce(&mut dyn Read) -> Result<(T, bool)>,
     ) -> Result<T> {
-        let mut cmd = difference(self.root, self.base, self.result, options);
+        let mut cmd = self.difference(options);
         let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
         let mut stdout = child.stdout.take().context("missing Git output pipe")?;
         let result = read(&mut stdout);

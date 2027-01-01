@@ -3,11 +3,11 @@ template: requirements
 directory: domain/parsing/crates/pack
 dependencies:
   files:
-    - domain/parsing/package.wit
+  - domain/parsing/package.wit
   directories:
-    - domain/parsing/crates/pack
+  - domain/parsing/crates/pack
 reviewed:
-  domain/parsing/crates/pack: 1236b48b44cba852
+  domain/parsing/crates/pack: d80c9e710d275e60
   domain/parsing/package.wit: c25c4c54c31d083d
 ---
 # Package reader contract
@@ -24,7 +24,7 @@ Keep value lines for Python and Composer dependency locations. Compatibility is 
 
 ## Rules
 
-- Strip one leading byte order mark before parsing or counting byte offsets. Count lines from one by line feeds. Clamp offsets past the end to the last line, including an empty final line. Report each key’s own line.
+- Use `Text::line_of` for locations in a package file. Strip one leading byte order mark before parsing or counting byte offsets. Count lines from one by line feeds. For `a\nb\n`, byte 2 is on line 2 and byte 4 or later is on line 3. Report each key’s own line.
 - Require a nonempty JSON value. Strict JSON rejects comments, trailing commas, unquoted keys, single quotes, extended escapes, hexadecimal, leading plus, numbers such as `.5` and nonfinite numbers. JSONC adds only comments and trailing commas. Decode escapes, combining surrogate pairs. Duplicate keys keep the last value, line and position. Keys `c, d, c` enumerate as `d, c`.
 - Traverse TOML by successive table keys. A missing key or non-table step yields no value. In both formats only strings yield text, only objects or tables have keys and only arrays have ordered items. Selecting strings from a mixed TOML array skips other items.
 - Trim written versions and requirements. Missing or blank text supplies no value. Only the manager can classify a value as unknown.

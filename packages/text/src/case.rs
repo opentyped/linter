@@ -21,7 +21,7 @@ pub enum Case {
     Upper,
 }
 
-/// It as its name is written: `"snake"`.
+/// Read a lowercase case name such as `"snake"`.
 impl<'de> Deserialize<'de> for Case {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         String::deserialize(deserializer)?.parse().map_err(de::Error::custom)
@@ -29,7 +29,7 @@ impl<'de> Deserialize<'de> for Case {
 }
 
 impl Case {
-    /// `name` written in this case: `wallet_index` written Pascal is `WalletIndex`.
+    /// Convert a name to this case. Pascal turns `wallet_index` into `WalletIndex`.
     #[must_use]
     pub fn write(self, name: &str) -> String {
         let words = words(name);
@@ -37,34 +37,45 @@ impl Case {
             Self::Snake => words.join("_"),
             Self::Kebab => words.join("-"),
             Self::Upper => words.join("_").to_uppercase(),
-            Self::Pascal => words.iter().map(|word| capital(word)).collect(),
-            Self::Camel => {
-                let rest = words.iter().skip(1).map(|word| capital(word));
-                words.first().cloned().into_iter().chain(rest).collect()
+            Self::Pascal | Self::Camel => self.join_capitals(words.into_iter()),
+        }
+    }
+
+    /// Camel keeps the first word lowercase. Pascal capitalizes every word.
+    fn join_capitals(self, mut words: impl Iterator<Item = String>) -> String {
+        let mut result =
+            if self == Self::Camel { words.next().unwrap_or_default() } else { String::new() };
+        for word in words {
+            let mut letters = word.chars();
+            if let Some(first) = letters.next() {
+                result.extend(first.to_uppercase());
+                result.push_str(letters.as_str());
             }
         }
+        result
     }
 
     /// Whether `name` is in this case. One word in capitals (`HTTP`, `T`) is Pascal.
     #[must_use]
     pub fn holds(self, name: &str) -> bool {
-        // Only `mark` beside letters and digits, and no letter `wrong`.
         let only = |mark: char, wrong: fn(char) -> bool| {
             name.chars().all(|c| c == mark || (c.is_alphanumeric() && !wrong(c)))
         };
-        let plain = name.chars().all(char::is_alphanumeric);
-        let first = name.chars().find(|c| c.is_alphabetic());
+        let plain = |initial: fn(char) -> bool| {
+            name.chars().all(char::is_alphanumeric)
+                && name.chars().find(|c| c.is_alphabetic()).is_none_or(initial)
+        };
         match self {
             Self::Snake => only('_', char::is_uppercase),
             Self::Kebab => only('-', char::is_uppercase),
             Self::Upper => only('_', char::is_lowercase),
-            Self::Camel => plain && first.is_none_or(char::is_lowercase),
-            Self::Pascal => plain && first.is_none_or(char::is_uppercase),
+            Self::Camel => plain(char::is_lowercase),
+            Self::Pascal => plain(char::is_uppercase),
         }
     }
 }
 
-/// A name a spec gives a case, and none is called so.
+/// A case name in a spec that does not match any variant.
 #[derive(Debug, PartialEq, Eq)]
 pub struct UnknownCase {
     given: String,
@@ -76,18 +87,12 @@ impl UnknownCase {
     }
 }
 
-/// It, and the five there are: ``unknown case `title`: snake, kebab, camel, pascal or upper``.
+/// Include the unrecognized name and all accepted alternatives.
 impl fmt::Display for UnknownCase {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let (last, first) = Case::VARIANTS.split_last().ok_or(fmt::Error)?;
         write!(f, "unknown case `{}`: {} or {last}", self.given, first.join(", "))
     }
-}
-
-/// `word` with its first letter a capital: `1h` stays `1h`.
-fn capital(word: &str) -> String {
-    let mut letters = word.chars();
-    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 #[cfg(test)]
@@ -99,6 +104,7 @@ mod tests {
         assert_eq!(Case::Pascal.write("wallet_index"), "WalletIndex");
         assert_eq!(Case::Camel.write("wallet-index"), "walletIndex");
         assert_eq!(Case::Upper.write("HTTPServer"), "HTTP_SERVER");
+        assert_eq!(Case::Pascal.write("ßeta_1h"), "SSeta1h");
         assert!(Case::Snake.holds("wallet_index") && !Case::Snake.holds("walletIndex"));
         assert!(Case::Pascal.holds("Wallet") && !Case::Pascal.holds("wallet"));
         assert!(Case::Pascal.holds("HTTP") && Case::Upper.holds("HTTP2"));

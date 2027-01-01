@@ -1,5 +1,9 @@
 //! Validate and publish project definitions as whole YAML files.
-use crate::{Catalog, Definition, Origin, Task, builtin, catalog::path};
+use crate::{
+    Catalog, Definition, Origin,
+    catalog::{execution, path},
+    embedded::Role,
+};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde_json::{Value, json};
@@ -7,27 +11,40 @@ use std::path::Path;
 use store::resources::{self, Resource};
 const KINDS: [&str; 3] = ["skill", "task", "workflow"];
 
-// Resolve old references only when reading a project file. New submissions and
-// frozen runs keep their exact IDs. Skills load before tasks in KINDS.
-fn resolve_skills(catalog: &Catalog, task: &mut Task, except: Option<&str>) -> Result<()> {
-    for (old, current) in builtin::RENAMED_SKILLS {
-        let Some(index) = task.skills.iter().position(|id| id == old) else { continue };
-        // A project may define the old ID itself. A pending edit or deletion
-        // must still check its consumers against that exact ID.
-        if catalog.origin("skill", old).is_some() || except == Some(path("skill", old)?.as_str()) {
-            continue;
-        }
-        // Copied tasks can name both skills. Keep the first position and
-        // collapse only this pair so validation still catches other duplicates.
-        let first = if let Some(other) = task.skills.iter().position(|id| id == current) {
-            task.skills.remove(index.max(other));
-            index.min(other)
-        } else {
-            index
-        };
-        current.clone_into(&mut task.skills[first]);
+/// The workflow editor uses these released IDs to preview and validate a draft.
+/// These settings are read-only and do not belong to an editable task or workflow.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct CatalogBindings {
+    /// Automatically appended when a stage has parallel groups.
+    pub lead_review: String,
+    /// Requires a blind group.
+    pub independent: String,
+    /// Owner decision after a proposal.
+    pub consent: String,
+    /// A Goal draft always requires an explicit decision.
+    pub draft_goal: String,
+    /// A policy proposal may allow conditional approval.
+    pub propose_policy: String,
+    /// Workflows with a read-only review mode.
+    pub review: Vec<String>,
+}
+
+impl CatalogBindings {
+    /// Identify tasks and workflows with special behavior in the editor.
+    ///
+    /// # Errors
+    /// The release is missing a required task or has invalid definitions.
+    pub fn load() -> Result<Self> {
+        let rules = execution()?;
+        Ok(Self {
+            lead_review: rules.task(Role::LeadReview)?.into(),
+            independent: rules.task(Role::Independent)?.into(),
+            consent: rules.task(Role::Consent)?.into(),
+            draft_goal: rules.task(Role::DraftGoal)?.into(),
+            propose_policy: rules.task(Role::ProposePolicy)?.into(),
+            review: rules.review_modes(),
+        })
     }
-    Ok(())
 }
 
 /// The installed catalog and the files that override it in one checkout.
@@ -38,27 +55,36 @@ impl Library<'_> {
     fn overlay(&self, except: Option<&str>) -> Result<Catalog> {
         let mut catalog = Catalog::builtin()?.clone();
         for kind in KINDS {
-            let folder = format!(".stopslop/{kind}s");
-            for id in resources::names(self.root, &folder, ".yml", true)? {
-                let path = path(kind, &id)?;
-                if Some(path.as_str()) == except {
-                    continue;
-                }
-                let file = Resource::open(self.root, &path)?;
-                let yaml = file.current().context("catalog changed while reading")?;
-                let mut item = Definition::parse(kind, &id, yaml)
-                    .with_context(|| Error::invalid_argument(format!("invalid {path}")))?;
-                if let Definition::Task(task) = &mut item {
-                    resolve_skills(&catalog, task, except)?;
-                }
-                catalog.insert(item, Origin::Project);
-            }
+            self.load(kind, except, &mut catalog)?;
         }
         Ok(catalog)
     }
 
+    fn load(&self, kind: &str, except: Option<&str>, catalog: &mut Catalog) -> Result<()> {
+        let folder = format!(".stopslop/{kind}s");
+        for id in resources::names(self.root, &folder, ".yml", true)? {
+            let relative = path(kind, &id)?;
+            if Some(relative.as_str()) == except {
+                continue;
+            }
+            let file = Resource::open(self.root, &relative)?;
+            let yaml = file.current().context("catalog changed while reading")?;
+            let mut item = Definition::parse(kind, &id, yaml)
+                .with_context(|| Error::invalid_argument(format!("invalid {relative}")))?;
+            if let Definition::Task(task) = &mut item {
+                // A pending edit or deletion must still check consumers of the old ID.
+                task.resolve_skills(&execution()?.aliases, |old| {
+                    Ok(catalog.origin("skill", old).is_some()
+                        || except == Some(path("skill", old)?.as_str()))
+                })?;
+            }
+            catalog.insert(item, Origin::Project);
+        }
+        Ok(())
+    }
+
     fn verify(&self, catalog: &Catalog) -> Result<()> {
-        catalog.validate()?;
+        catalog.validate(Catalog::builtin()?, execution()?)?;
         let templates = store::docs::templates(self.root, None)?;
         for task in &catalog.tasks {
             for template in task.outputs.values().filter_map(|out| out.template.as_ref()) {

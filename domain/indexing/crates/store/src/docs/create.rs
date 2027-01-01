@@ -137,17 +137,6 @@ pub(super) fn validate_id(id: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn validate_rules(rules: &[String]) -> Result<()> {
-    ensure!(
-        distinct_lines(rules, 1000),
-        Error::invalid_argument(
-            "use up to 100 distinct single-line rules of 1 to 1000 characters each"
-        )
-        .at("rules")
-    );
-    Ok(())
-}
-
 pub(super) fn distinct_lines(lines: &[String], limit: usize) -> bool {
     let mut seen = BTreeSet::new();
     lines.len() <= 100

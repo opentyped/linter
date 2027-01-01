@@ -118,17 +118,7 @@ impl Catalog<'_> {
         self.out.heading(plan.word("id"));
         self.out.line(plan.word(DESCRIPTION));
         for (i, stage) in plan["stages"].rows().iter().enumerate() {
-            let name = stage.word("name");
-            self.out.heading(&format!("{}. {name}", i + 1));
-            let count = stage["groups"].rows().len();
-            if count > 1 {
-                let plan = super::workflow::Stage(stage).review();
-                self.out
-                    .line(format!("Run {count} groups in parallel. The main agent will {plan}."));
-            }
-            self.out.line(stage.word("title"));
-            self.out.line(stage.word(DESCRIPTION));
-            self.out.field("When", &stage["when"].plain());
+            super::workflow::Stage(stage).describe(self.out, i + 1);
             for group in stage["groups"].rows() {
                 self.group(group);
             }

@@ -1,3 +1,4 @@
+execution: {sequence: ordered, annotation_layers: [review]}
 description: Find problems in an unfamiliar codebase. Review every folder and package against the Goal and relevant skills.
 stages:
   - name: interview

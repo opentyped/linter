@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use anyhow::{Result, bail};
 use error::Kind as FailureKind;
 use graph::{Graph, Kind};
@@ -11,7 +9,7 @@ use sea_query::{
 
 use super::{
     Declaration, DeclarationColumn, Directory, FileColumn, MentionColumn, ReferenceColumn,
-    declaration,
+    declaration::{self, Selector},
 };
 use crate::database::{Database, clear, fill, row, rows};
 
@@ -40,22 +38,6 @@ fn is_in(path: &str) -> Expr {
     Expr::col((FileColumn::Table, FileColumn::Path)).eq(path)
 }
 
-/// Its name after those of all that hold `node` in `graph`, the file left out.
-fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
-    let chain = std::iter::once(node).chain(graph.around(node));
-    let mut chain = chain.take_while(|one| one.syntax.kind != Kind::File).peekable();
-    let mut names = Vec::new();
-    while let Some(one) = chain.next() {
-        names.push(one.syntax.name.as_str());
-        // A receiver declared outside its type has no enclosing type in the syntax tree.
-        if chain.peek().is_none() {
-            names.extend(one.syntax.signature.owner.as_deref());
-        }
-    }
-    names.reverse();
-    names.join(".")
-}
-
 /// What `own` may name, as declared, in the file at `path` where that is not empty: what begins on that line,
 /// where it is a number, and else what is called so, or by its last part after a `.`; then its qualified name is
 /// `own`, or ends in it after a `.`. Impl blocks require their explicit selector.
@@ -75,7 +57,7 @@ fn named(path: &str, own: &str, selector: &str) -> SelectStatement {
     let end = Func::cust("substr").arg(column(DeclarationColumn::Qualified)).arg(from_end);
     let is_own = column(DeclarationColumn::Qualified).eq(own).or(Expr::expr(end).eq(tail));
     let by_name = if own.contains('.') { is_called.and(is_own) } else { is_called };
-    let is_container = |kind| Declarations::CONTAINERS.contains(&kind);
+    let is_container = |kind| Declaration::CONTAINERS.contains(&kind);
     let mut matches =
         by_name.and(declaration::is_kind(DeclarationColumn::Table, is_container).not());
     // Exact selectors also cover quoted names and otherwise anonymous impl blocks.
@@ -90,58 +72,7 @@ fn named(path: &str, own: &str, selector: &str) -> SelectStatement {
     query
 }
 
-/// Count repeated names and impl blocks in source order within the file.
-fn selectors(nodes: &[graph::Declaration], names: &[String]) -> Vec<Option<String>> {
-    let mut lines = HashMap::new();
-    let mut labels = HashMap::new();
-    let visible = |node: &graph::Declaration| !Declarations::CONTAINERS.contains(&node.syntax.kind);
-    for (node, name) in nodes.iter().zip(names).filter(|(node, _)| visible(node)) {
-        *lines.entry(node.syntax.lines.first).or_insert(0_u32) += 1;
-        labels.entry(name).or_insert((0_u32, 0_u32)).0 += 1;
-    }
-    let mut implementations = 0;
-    let select = |(node, name): (&graph::Declaration, &String)| {
-        if node.syntax.kind == Kind::Impl {
-            implementations += 1;
-            return Some(format!("impl#{implementations}"));
-        }
-        if node.syntax.kind == Kind::File {
-            return None;
-        }
-        let (count, ordinal) = labels.get_mut(name)?;
-        *ordinal += 1;
-        (lines[&node.syntax.lines.first] > 1)
-            .then(|| if *count == 1 { name.clone() } else { format!("{name}#{ordinal}") })
-    };
-    nodes.iter().zip(names).map(select).collect()
-}
-
-/// Count names within one file, even when only some of its lines need named targets.
-fn addresses<'a>(
-    graph: &'a Graph,
-    file: &graph::File,
-) -> impl Iterator<Item = (&'a graph::Declaration, String, Option<String>)> + use<'a> {
-    let nodes = graph.declarations_of(file);
-    let names: Vec<_> = nodes.iter().map(|node| qualified(graph, node)).collect();
-    let targets = selectors(nodes, &names);
-    nodes.iter().zip(names).zip(targets).map(|((node, name), target)| (node, name, target))
-}
-
-/// Declarations are in syntax order. Propagate each subtree's last id to its parent.
-fn subtree_ends(graph: &Graph) -> Vec<u32> {
-    let mut ends: Vec<_> = graph.declarations.iter().map(|node| u32::from(node.id)).collect();
-    for node in graph.declarations.iter().rev() {
-        if let Some(parent) = node.syntax.parent {
-            ends[parent.index()] = std::cmp::max(ends[parent.index()], ends[node.id.index()]);
-        }
-    }
-    ends
-}
-
 impl Declarations<'_> {
-    /// Files and impls do not compete with declarations by ordinary name or line.
-    pub(crate) const CONTAINERS: [Kind; 2] = [Kind::File, Kind::Impl];
-
     fn find(&self, query: &SelectStatement) -> Result<Vec<Declaration>> {
         self.database.read(|on| rows(on, query, |row| Declaration::read(row, 0)))
     }
@@ -226,7 +157,7 @@ impl Declarations<'_> {
             .and_where(scope())
             .and_where(declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::File));
         let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
-        let selector = declaration::unescape(own);
+        let selector = Selector::unescape(own);
         let read = |row: &Row| Declaration::read(row, 0);
         self.database.read(|on| {
             let files = rows(on, &file, read)?;
@@ -314,7 +245,7 @@ impl Declarations<'_> {
         // Only what a reader may take away alone: not what is shown by what is in it, a module, or a part of
         // what holds it.
         let left_out = |kind: Kind| {
-            Self::CONTAINERS.contains(&kind) || kind == Kind::Module || kind.is_member()
+            Declaration::CONTAINERS.contains(&kind) || kind == Kind::Module || kind.is_member()
         };
         let is = |column: DeclarationColumn| Expr::col((DeclarationColumn::Table, column)).eq(true);
         let mut query = query();
@@ -346,53 +277,6 @@ impl Declarations<'_> {
     /// Has what `graph` declares be all there is.
     pub(crate) fn replace(on: &Connection, graph: &Graph) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
-        let is_implementing = |node: &graph::Declaration| {
-            let around = node.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
-            around.is_some_and(|around| !around.syntax.signature.implements.is_empty())
-        };
-        let ends = subtree_ends(graph);
-        let declarations = graph.files.iter().flat_map(|file| addresses(graph, file));
-        let rows = declarations.map(|(node, name, selector)| {
-            [
-                u32::from(node.id).into(),
-                u32::from(node.file).into(),
-                node.syntax.parent.map(u32::from).into(),
-                <&str>::from(node.syntax.kind).into(),
-                node.syntax.name.as_str().into(),
-                node.syntax.name.to_lowercase().into(),
-                name.into(),
-                graph.signature(node).into(),
-                u32::from(node.syntax.lines.first).into(),
-                u32::from(node.syntax.lines.last).into(),
-                u32::from(node.syntax.source.lead).into(),
-                node.test.into(),
-                is_implementing(node).into(),
-                crate::document::entry(graph, node).into(),
-                selector.into(),
-                ends[node.id.index()].into(),
-                node.types.owner.map(u32::from).into(),
-            ]
-        });
-        fill(on, DeclarationColumn::Table, Self::COLUMNS, rows)
+        fill(on, DeclarationColumn::Table, Declaration::COLUMNS, Declaration::rows(graph))
     }
-
-    const COLUMNS: [DeclarationColumn; 17] = [
-        DeclarationColumn::Id,
-        DeclarationColumn::File,
-        DeclarationColumn::Parent,
-        DeclarationColumn::Kind,
-        DeclarationColumn::Name,
-        DeclarationColumn::Lowercase,
-        DeclarationColumn::Qualified,
-        DeclarationColumn::Signature,
-        DeclarationColumn::First,
-        DeclarationColumn::Last,
-        DeclarationColumn::Lead,
-        DeclarationColumn::Test,
-        DeclarationColumn::Implementing,
-        DeclarationColumn::Entrypoint,
-        DeclarationColumn::Selector,
-        DeclarationColumn::SubtreeEnd,
-        DeclarationColumn::Owner,
-    ];
 }

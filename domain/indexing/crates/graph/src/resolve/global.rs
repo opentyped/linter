@@ -18,7 +18,7 @@ use super::{
     Environment, Member, Resolution, Role, Site, Supertypes, Want,
     qualified::{self, View},
 };
-use crate::{Declaration, FileId, Name, Package, symbol::Import};
+use crate::{Declaration, FileId, Name, symbol::Import};
 
 /// What each import of everything is of, by its qualified name, by the file that asks and the
 /// import: found while one name is looked up.
@@ -63,7 +63,7 @@ impl<'a> GlobalLookup<'_, 'a> {
         };
         self.anchored(first, rest)
             .or_else(|| self.within(chase))
-            .or_else(|| package_import(self.view, self.want, self.parts))
+            .or_else(|| self.package_import(first, rest))
             .unwrap_or_else(|| self.elsewhere(chase))
     }
 
@@ -75,6 +75,18 @@ impl<'a> GlobalLookup<'_, 'a> {
             Anchor::Package => Some(self.view.resolution(self.want, &[], rest)),
             Anchor::Parent => None,
         }
+    }
+
+    /// Package-wide imports apply only after the enclosing scopes have no match.
+    fn package_import(&self, first: &str, rest: &[String]) -> Option<qualified::Match> {
+        let View { env, site } = self.view;
+        let import = env.prelude(site.from).find(|one| one.binds.name() == Some(first))?;
+        let mut path = site.path_parts(import.bound());
+        if path == self.parts {
+            return None;
+        }
+        path.extend_from_slice(rest);
+        Some(self.view.resolution(self.want, &[], &path))
     }
 
     /// Search each scope before moving outward. Unknown inheritance blocks external fallback.
@@ -102,7 +114,7 @@ impl<'a> GlobalLookup<'_, 'a> {
         if let Some(found) = self.view.right_inside(self.want, around, self.parts) {
             return Some(self.either(found, chase));
         }
-        let import = gives(self.view.env, around, self.parts.first()?)?;
+        let import = self.view.env.table.imports.explicit(around.id, self.parts.first()?)?;
         chase.follow(self, import)
     }
 
@@ -163,25 +175,12 @@ impl<'a> GlobalLookup<'_, 'a> {
         if scope.nesting == Nesting::All {
             return self.nested(chase);
         }
-        let sources = self.openings(chase);
+        let sources = chase.openings(self);
         self.imported(&sources).unwrap_or_else(|| {
             let hidden =
                 scope.hides && sources.iter().any(|source| !self.view.has(self.want, source));
             self.nearby(hidden)
         })
-    }
-
-    /// Even a wildcard source with no known match can hide a local name.
-    fn openings(&self, chase: &Chase<'_, 'a>) -> Vec<Vec<String>> {
-        let site = self.view.site;
-        let nesting = site.language.definition.modules.scope.nesting;
-        if nesting == Nesting::Nothing && (self.parts.len() != 1 || self.want.role != Role::Value) {
-            return Vec::new();
-        }
-        Import::opening(site.units, site.from, &self.parts[0])
-            .filter(|one| !chase.used.contains(one))
-            .map(|open| chase.sources.source(self.view, open))
-            .collect()
     }
 
     /// Several paths may name one declaration. Two distinct declarations are ambiguous.
@@ -250,7 +249,7 @@ impl<'a> Chase<'_, 'a> {
         if self.used.contains(&import) {
             return None;
         }
-        let mut path = split(lookup.view.site, import.bound());
+        let mut path = lookup.view.site.path_parts(import.bound());
         if lookup.want.role == Role::Path && path == lookup.parts {
             return None;
         }
@@ -260,12 +259,26 @@ impl<'a> Chase<'_, 'a> {
         Some(GlobalLookup { view, want: lookup.want, parts: &path }.lead(self))
     }
 
+    /// Even a wildcard source with no known match can hide a local name.
+    fn openings(&self, lookup: &GlobalLookup<'_, 'a>) -> Vec<Vec<String>> {
+        let GlobalLookup { view, parts, want } = *lookup;
+        let nesting = view.site.language.definition.modules.scope.nesting;
+        if nesting == Nesting::Nothing && (parts.len() != 1 || want.role != Role::Value) {
+            return Vec::new();
+        }
+        let opens = view.env.table.imports.opening(view.site.from, &parts[0]);
+        opens
+            .filter(|one| !self.used.contains(one))
+            .map(|open| self.sources.source(view, open))
+            .collect()
+    }
+
     fn wildcards(&self, lookup: &GlobalLookup<'_, 'a>) -> Wildcards {
         let View { env, site } = lookup.view;
         let file = site.units.file_of(site.from);
         let root = env.units.root(file);
         let opens =
-            Import::opening(site.units, site.from, &lookup.parts[0]).chain(prelude(env, site));
+            env.table.imports.opening(site.from, &lookup.parts[0]).chain(env.prelude(site.from));
         let opens = opens
             .filter(|one| matches!(one.binds, Binding::Everything(_)) && !self.used.contains(one));
         let (mut given, mut inner) = (Vec::new(), false);
@@ -287,7 +300,7 @@ impl<'a> SourceMap<'a> {
         path: &lang::unit::Name,
     ) -> Option<qualified::Match> {
         let site = view.site;
-        let parts = split(site, path);
+        let parts = site.path_parts(path);
         let first = parts.first()?;
         let local = |space| site.units.is_local(site.from, space, first, site.at);
         if want.role.space().is_some_and(local) {
@@ -303,7 +316,7 @@ impl<'a> SourceMap<'a> {
         if let Some(name) = self.0.borrow().get(&key) {
             return name.clone();
         }
-        let parts = split(view.site, open.bound());
+        let parts = view.site.path_parts(open.bound());
         self.0.borrow_mut().insert(key, parts.clone());
         let mut chase = Chase { used: vec![open], sources: self };
         let view = View { site: view.site.import(&open), ..view };
@@ -328,36 +341,4 @@ impl Wildcards {
             .all(|found| found.resolution.declaration() == near.resolution.declaration());
         if inner && !same { qualified::Match::named(parts.to_vec()) } else { near }
     }
-}
-
-/// The imports that every file of the package `site` is in has, but its own.
-fn prelude<'a>(env: &Environment<'a>, site: Site) -> impl Iterator<Item = Import<'a>> {
-    let file = site.units.file_of(site.from);
-    let own = env.borders.of_file(file).map(Package::directory);
-    env.table.prelude.of(own, file)
-}
-
-/// Package-wide imports apply only after the enclosing scopes have no match.
-fn package_import(view: View, want: Want, parts: &[String]) -> Option<qualified::Match> {
-    let (first, rest) = parts.split_first()?;
-    let import = prelude(view.env, view.site).find(|one| one.binds.name() == Some(first))?;
-    let mut path = split(view.site, import.bound());
-    if path == parts {
-        return None;
-    }
-    path.extend_from_slice(rest);
-    Some(view.resolution(want, &[], &path))
-}
-
-/// The import right in `from` that gives `name`, as `env` has them.
-fn gives<'a>(env: &Environment<'a>, from: &Declaration, name: &str) -> Option<Import<'a>> {
-    let given = env.table.imports.given(from.id, name);
-    given.into_iter().find(|one| one.binds.name().is_some())
-}
-
-/// The parts of `path`, written at `site`, and what it picks out of where they lead.
-fn split(site: Site, path: &lang::unit::Name) -> Vec<String> {
-    let system = &site.language.definition.modules;
-    let parts = system.split(&path.text, &system.separator).into_iter();
-    parts.chain(path.member.clone()).collect()
 }

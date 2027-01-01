@@ -30,8 +30,11 @@ pub(super) fn routes() -> Resources {
 }
 
 #[derive(Serialize, ToSchema)]
-#[serde(transparent)]
-struct ListResponse(workflow::Catalog);
+struct ListResponse {
+    #[serde(flatten)]
+    catalog: workflow::Catalog,
+    bindings: workflow::CatalogBindings,
+}
 
 #[utoipa::path(
     get, path = "/",
@@ -40,7 +43,10 @@ struct ListResponse(workflow::Catalog);
 )]
 async fn list(State(state): State<Arc<AppState>>) -> Reply<ListResponse> {
     json(state, Work::Serial, |state| {
-        Project::open(&state.directory)?.library().catalog().map(ListResponse)
+        Ok(ListResponse {
+            catalog: Project::open(&state.directory)?.library().catalog()?,
+            bindings: workflow::CatalogBindings::load()?,
+        })
     })
     .await
 }

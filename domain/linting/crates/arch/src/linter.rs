@@ -8,13 +8,13 @@ use lang::Definition;
 use source::{Code, Entries, Entry, Installation, Languages, Revision, Selection};
 use spec::{Lock, Name, Path, Rule, Scope, Spec, layer::File};
 use wasm::{
-    module::{Location, PinMap},
+    module::Location,
     runtime::{self, Engine},
 };
 
 use crate::{
     Arch, NoLock,
-    arch::{definition, entries, module, pins},
+    arch::{Modules, entries},
     errors::classify,
     finished, invalid_spec, pinned,
 };
@@ -51,7 +51,7 @@ impl ModuleDescription {
         Ok(language.map(|definition| Self { about: definition.to_string(), rule: None }))
     }
     fn from_rule(linter: &Linter<'_>, rule: &Rule) -> Result<Self> {
-        let wasm = module(linter.arch, &linter.pins, rule.address().as_str())?;
+        let wasm = linter.modules.load(rule.address().as_str())?;
         let about = host::describe(&linter.runtime, &wasm)?;
         Ok(Self { about, rule: Some(Sha256::of(&wasm)) })
     }
@@ -63,12 +63,10 @@ const LISTED: usize = 10;
 /// Stopslop of one repository: its spec read strictly, with the modules it names as a lock pins them. It checks
 /// the repository, says what a rule or language of the spec is, and how its languages see a file.
 pub struct Linter<'a> {
-    /// What is kept of the repository it lints.
-    pub(crate) arch: &'a Arch,
+    /// The repository and module pins used for the entire check.
+    pub(super) modules: Modules<'a>,
     /// Its spec, read strictly.
     pub(crate) spec: Spec,
-    /// What the modules the spec names at an address must be.
-    pub(crate) pins: PinMap,
     /// What every module runs in.
     runtime: Engine,
 }
@@ -82,7 +80,7 @@ impl<'a> Linter<'a> {
     pub fn locked(arch: &'a Arch) -> Result<Self> {
         let lock = arch.locked()?.map_err(NoLock::failure)?;
         let spec = pinned(arch.text(), &lock)?;
-        Ok(Self { arch, spec, pins: pins(lock.digests())?, runtime: runtime::start()? })
+        Self::new(arch, spec, Some(&lock))
     }
 
     /// That of `arch`, with what it names as it was last locked, or as nothing is: describing and placing a file
@@ -94,12 +92,12 @@ impl<'a> Linter<'a> {
     pub fn last_locked(arch: &'a Arch) -> Result<Self> {
         let spec = finished(arch.text())?;
         let last = arch.read::<Lock>()?;
-        Ok(Self {
-            arch,
-            spec,
-            pins: pins(last.iter().flat_map(Lock::digests))?,
-            runtime: runtime::start()?,
-        })
+        Self::new(arch, spec, last.as_ref())
+    }
+
+    fn new(arch: &'a Arch, spec: Spec, lock: Option<&Lock>) -> Result<Self> {
+        let modules = Modules::new(arch, lock)?;
+        Ok(Self { modules, spec, runtime: runtime::start()? })
     }
 
     /// What is read for a check: the repository's root, its spec, the graph of its code in the languages the spec
@@ -109,7 +107,8 @@ impl<'a> Linter<'a> {
     ///
     /// When a language does not read, or what was not written here is among its files.
     pub fn repository(&self) -> Result<Repository> {
-        let (root, cache) = (&self.arch.root, &self.arch.cache);
+        let arch = self.modules.arch;
+        let (root, cache) = (&arch.root, &arch.cache);
         let Entries { all, untracked } = entries(&root.directory)?;
         let holds = |scopes: &[Scope], path: &str| {
             scopes.iter().any(|scope| scope.globs().holds(&Path::from(path)))
@@ -125,7 +124,8 @@ impl<'a> Linter<'a> {
             )));
         }
         let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
-        let definitions = self.definitions().map(located).collect::<Result<_>>()?;
+        let definitions =
+            self.modules.definitions(&self.spec).map(located).collect::<Result<_>>()?;
         let languages = Languages::load(definitions, root, cache, &self.runtime).map_err(|e| {
             classify(
                 e,
@@ -141,7 +141,7 @@ impl<'a> Linter<'a> {
         let graph = Code::read(root, &languages, selection, &tests, &self.runtime)?.into();
         let untracked = untracked.iter().map(ToString::to_string).collect();
         let root = root.directory.clone();
-        let spec_revision = Revision::of(self.arch.text().as_bytes());
+        let spec_revision = Revision::of(arch.text().as_bytes());
         Ok(Repository { root, spec: self.spec.clone(), spec_revision, graph, untracked })
     }
 
@@ -151,12 +151,12 @@ impl<'a> Linter<'a> {
     ///
     /// When the repository cannot be read, or a rule's module cannot be had.
     pub fn lint(&self, trust: Trust) -> Result<Report> {
-        with_documents(self.arch, self.rules(trust)?)
+        with_documents(self.modules.arch, self.rules(trust)?)
     }
 
     pub(crate) fn rules(&self, trust: Trust) -> Result<Report> {
         let repository = Arc::new(self.repository()?);
-        let load = |rule: &Rule| module(self.arch, &self.pins, rule.address().as_str());
+        let load = |rule: &Rule| self.modules.load(rule.address().as_str());
         let rules = ModuleMap::load(&self.runtime, repository.spec.rules(), load)?;
         host::lint(&repository, &rules, trust)
     }
@@ -182,7 +182,7 @@ impl<'a> Linter<'a> {
         let repository = Arc::new(self.repository()?);
         let selected = |rule: &&Rule| names.contains(&rule.name().as_str());
         let rules: Vec<_> = self.spec.rules().iter().filter(selected).cloned().collect();
-        let load = |rule: &Rule| module(self.arch, &self.pins, rule.address().as_str());
+        let load = |rule: &Rule| self.modules.load(rule.address().as_str());
         let modules = ModuleMap::load(&self.runtime, &rules, load)?;
         let mut inspection =
             host::inspect_rules(&repository, &modules, Trust::Nothing, &rules, scope)?;
@@ -196,7 +196,7 @@ impl<'a> Linter<'a> {
     ///
     /// When a check fails to run or the spec cannot be formatted.
     pub fn check(&self, trust: Trust) -> Result<Report> {
-        finish(self.arch, self.rules(trust)?)
+        finish(self.modules.arch, self.rules(trust)?)
     }
 
     /// Describe a declared rule or language. Rules take precedence on a name collision.
@@ -225,22 +225,13 @@ impl<'a> Linter<'a> {
 
     /// Stop at the first match or error. Later URLs may require a download.
     fn language(&self, matches: impl Fn(&Definition) -> bool) -> Result<Option<Definition>> {
-        for found in self.definitions() {
+        for found in self.modules.definitions(&self.spec) {
             let (_, language) = found?;
             if matches(&language) {
                 return Ok(Some(language));
             }
         }
         Ok(None)
-    }
-
-    /// Each language its spec names, where it is and what its file defines, in their order; each read only when it
-    /// is come to.
-    fn definitions(&self) -> impl Iterator<Item = Result<(&str, Definition)>> {
-        self.spec.languages().iter().map(|language| {
-            let location = language.as_str();
-            Ok((location, definition(module(self.arch, &self.pins, location)?, location)?))
-        })
     }
 }
 

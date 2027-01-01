@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/parsing/crates/source
 reviewed:
-  domain/parsing/crates/source: 8710bfb4724246ef
+  domain/parsing/crates/source: bec47ce9f7c5a6ed
 ---
 # Selecting and reading project files
 
@@ -43,7 +43,7 @@ Use the first language matching the final extension. Flag duplicate language nam
 
 Honor caller tests. Apply globs from the nearest directory with a selected manifest of any active language, otherwise the root. A single `*` cannot cross `/`.
 
-For offline declaration lookup, parse one text at a time with the built-in language definitions and pinned local grammars. An unrecognized extension yields no unit. An unavailable grammar fails that lookup without a download.
+`Languages::offline` checks built-in language definitions once in their original order. Parse one text at a time with pinned local grammars. Skip package readers. An unknown extension returns `None` before loading a grammar. A missing grammar fails the lookup without a download.
 
 **Reading**
 

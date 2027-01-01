@@ -235,16 +235,20 @@ impl Ontology {
     /// # Errors
     /// Invalid type, property, sense or relationship signature.
     pub fn validate(&self) -> Result<()> {
+        self.schema().map(drop)
+    }
+
+    pub(super) fn schema(&self) -> Result<Schema<'_>> {
         ensure!(!self.description.trim().is_empty(), "describe the ontology");
         ensure!(!self.construction.trim().is_empty(), "explain how to construct this graph");
         ensure!(!self.types.is_empty(), "define at least one entity type");
         ensure!(!self.relations.is_empty(), "define the allowed relationships");
         self.check_types()?;
-        self.check_relations()?;
+        let schema = Schema::new(self)?;
         if let Some(display) = &self.display {
-            display.validate(self).context("invalid ontology display")?;
+            display.validate(&schema).context("invalid ontology display")?;
         }
-        Ok(())
+        Ok(schema)
     }
 
     fn check_types(&self) -> Result<()> {
@@ -256,23 +260,40 @@ impl Ontology {
         }
         Ok(())
     }
+}
 
-    fn check_relations(&self) -> Result<()> {
-        let mut links: Vec<_> = self.types.keys().map(|name| vec![name.as_str()]).collect();
-        let mut seen = BTreeSet::new();
-        for relation in &self.relations {
-            relation.validate(&self.types)?;
+/// The signatures used to reject duplicate declarations also resolve display
+/// rules and graph assertions. They live only for this check.
+pub(super) struct Schema<'a> {
+    pub(super) types: &'a BTreeMap<String, EntityType>,
+    relations: BTreeMap<(&'a str, &'a str, &'a str), &'a Relation>,
+}
+
+impl<'a> Schema<'a> {
+    fn new(ontology: &'a Ontology) -> Result<Self> {
+        let types = &ontology.types;
+        let mut links: Vec<_> = types.keys().map(|name| vec![name.as_str()]).collect();
+        let mut relations = BTreeMap::new();
+        for relation in &ontology.relations {
+            relation.validate(types)?;
+            let key = (relation.from.as_str(), relation.verb.as_str(), relation.to.as_str());
             ensure!(
-                seen.insert((&relation.from, &relation.verb, &relation.to)),
+                relations.insert(key, relation).is_none(),
                 "duplicate relationship {relation:?}"
             );
             links.push(vec![&relation.from, &relation.to]);
         }
-        connected(&links)
+        connected(&links)?;
+        Ok(Self { types, relations })
     }
 
-    pub(crate) fn relation(&self, subject: &str, verb: &str, object: &str) -> Option<&Relation> {
-        self.relations.iter().find(|r| r.from == subject && r.verb == verb && r.to == object)
+    pub(super) fn relation(&self, from: &str, verb: &str, to: &str) -> Option<&'a Relation> {
+        self.relations.get(&(from, verb, to)).copied()
+    }
+
+    fn signature(&self, from: &str, verb: &str, to: &str) -> Result<&Relation> {
+        self.relation(from, verb, to)
+            .with_context(|| format!("missing relationship {from} → {verb} → {to}"))
     }
 }
 
@@ -286,15 +307,8 @@ fn field<'a>(
     Ok(property)
 }
 
-impl Ontology {
-    fn signature(&self, from: &str, verb: &str, to: &str) -> Result<&Relation> {
-        self.relation(from, verb, to)
-            .with_context(|| format!("missing relationship {from} → {verb} → {to}"))
-    }
-}
-
 impl Display {
-    fn validate(&self, schema: &Ontology) -> Result<()> {
+    fn validate(&self, schema: &Schema<'_>) -> Result<()> {
         check_name(&self.title)?;
         let card = schema
             .types
@@ -330,7 +344,7 @@ impl Link {
 }
 
 impl Rows {
-    fn validate(&self, schema: &Ontology, card: &str) -> Result<()> {
+    fn validate(&self, schema: &Schema<'_>, card: &str) -> Result<()> {
         let relation = schema.signature(card, &self.verb, &self.kind)?;
         let fields = &schema.types[&self.kind].properties;
         if let Some(name) = &self.detail {

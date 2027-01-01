@@ -105,7 +105,7 @@ reviewed:
   domain/linting/rules/architecture/confine/Cargo.toml: a1f736081a5b579e
   domain/linting/rules/architecture/confine/lib.rs: 53893241f8577666
   domain/linting/rules/architecture/cycles/Cargo.toml: 27c2c5104faeb28a
-  domain/linting/rules/architecture/cycles/lib.rs: f0f4f3b269ef3aa8
+  domain/linting/rules/architecture/cycles/lib.rs: 0746df8040a2c281
   domain/linting/rules/architecture/deny/Cargo.toml: 3a31220a54ff4c66
   domain/linting/rules/architecture/deny/lib.rs: cf8d7a006ebf883b
   domain/linting/rules/architecture/external/Cargo.toml: 58e6d4bb72687707
@@ -123,9 +123,9 @@ reviewed:
   domain/linting/rules/architecture/resolved/Cargo.toml: 59e3f213231b5ec1
   domain/linting/rules/architecture/resolved/lib.rs: 56c59abeddaeceac
   domain/linting/rules/architecture/unused/Cargo.toml: fb0f3936543ae317
-  domain/linting/rules/architecture/unused/lib.rs: 260dab2b0556c282
+  domain/linting/rules/architecture/unused/lib.rs: 611d4dab3ddb325b
   domain/linting/rules/architecture/uses/Cargo.toml: e9c14fec4d940a3c
-  domain/linting/rules/architecture/uses/lib.rs: 5bccb9dc6901b0bd
+  domain/linting/rules/architecture/uses/lib.rs: b1fc6a1ad7a33538
   domain/linting/rules/architecture/versions/Cargo.toml: 513bd87cc3dc1b7c
   domain/linting/rules/architecture/versions/lib.rs: 6ae8e5bb4c4dd204
   domain/linting/rules/code/calls/Cargo.toml: c149fac581c8f20d
@@ -139,7 +139,7 @@ reviewed:
   domain/linting/rules/code/each/Cargo.toml: 3baeb75ea5fd6f01
   domain/linting/rules/code/each/lib.rs: 000236b8cb96ba1a
   domain/linting/rules/code/empty/Cargo.toml: 4d17e6c6baf7dec7
-  domain/linting/rules/code/empty/lib.rs: 592c537151373d5a
+  domain/linting/rules/code/empty/lib.rs: 2857d2ec6d297204
   domain/linting/rules/code/factory/Cargo.toml: 335fb7bcad3f9597
   domain/linting/rules/code/factory/lib.rs: 7a915a7b38b63f4b
   domain/linting/rules/code/free/Cargo.toml: 34cecf05504018ae
@@ -165,7 +165,7 @@ reviewed:
   domain/linting/rules/code/whole/Cargo.toml: 5ffa7a707b033a67
   domain/linting/rules/code/whole/lib.rs: beab35e08bebc921
   domain/linting/rules/code/wrapper/Cargo.toml: 83228af2b7459f0b
-  domain/linting/rules/code/wrapper/lib.rs: b2f9383167baa2c4
+  domain/linting/rules/code/wrapper/lib.rs: 9521b67ced825d8f
   domain/linting/rules/files/agree/Cargo.toml: 26415778427aa118
   domain/linting/rules/files/agree/lib.rs: 9e4e098d4f3b36d9
   domain/linting/rules/files/files/Cargo.toml: ce1e2fa1f4376122
@@ -210,11 +210,11 @@ The `sdk` crate defines the guest bindings for `domain/linting/rule.wit`. Each p
 | `rule-cohesive` | Check whether members of a type belong together. | Yes |
 | `rule-confine` | Keep specified uses inside designated layers. | Yes |
 | `rule-copies` | Find repeated blocks of code. | Yes |
-| `rule-cycles` | Detect dependency cycles. | Yes |
+| `rule-cycles` | Show a shortest cycle through each participating file, layer instance or module. Follow re-exports to the original declaration when known. | Yes |
 | `rule-deny` | Reject a prohibited name or reference. | Yes |
 | `rule-documented` | Check file-level documentation. | Yes |
 | `rule-each` | Check declaration names, sizes, parameters and members. | Yes |
-| `rule-empty` | Report empty types. | Yes |
+| `rule-empty` | Report fieldless structs and other empty types. With `own=#true`, also flag types whose only field borrows a project type. | Yes |
 | `rule-eslint` | Report ESLint diagnostics. | Yes |
 | `rule-external` | Restrict third-party dependencies by layer. | No |
 | `rule-factory` | Find functions that behave like constructors. | Yes |
@@ -242,12 +242,12 @@ The `sdk` crate defines the guest bindings for `domain/linting/rule.wit`. Each p
 | `rule-unique` | Find repeated names within a package. | Yes |
 | `rule-unsaid` | Reject forbidden terms in code. | Yes |
 | `rule-untracked` | Report untracked files over the configured limit. | Yes |
-| `rule-unused` | Find dependencies the package never names outside tests. | Yes |
-| `rule-uses` | Compare actual dependencies with permitted layer directions. | Yes |
+| `rule-unused` | Find unused direct dependencies. A package can name a dependency or one of its subpaths in a string literal outside tests. | Yes |
+| `rule-uses` | Report a reference only when all possible targets cross the boundary and none is allowed. Group by the first target instance. | Yes |
 | `rule-vague` | Flag names that conceal responsibility. | Yes |
-| `rule-versions` | Check for incompatible versions of the same package. | Yes |
+| `rule-versions` | Compare exact version requirements for a registry package across manifests with the same filename. Even `1` and `^1` differ. | Yes |
 | `rule-whole` | Keep a type and its implementation together. | Yes |
-| `rule-wrapper` | Find private Rust free functions that only forward arguments. | Yes |
+| `rule-wrapper` | Find private Rust free functions that forward each parameter exactly once. | Yes |
 
 ## Checks
 

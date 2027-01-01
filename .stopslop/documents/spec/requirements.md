@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/linting/crates/spec
 reviewed:
-  domain/linting/crates/spec: fda69c7e9df15ffa
+  domain/linting/crates/spec: f448bc7fcf2130ca
 ---
 # Specification and lock rules
 
@@ -41,7 +41,7 @@ Report the first overlap per file. Evaluate vacancies per pattern across parent 
 
 Skip duplicate language and rule declarations. Insert after the last declaration of that kind in valid KDL. Place the first rule after languages, otherwise start at the top. Replace addresses simultaneously in valid specs, preserving unrelated bytes.
 
-Group languages, rules with architects, scopes, connections, checks and layers. Preserve comments, value spelling and order within groups. Indent four spaces. Wrap between entries at 120 bytes. Leave typed, ambiguous or already formatted input unchanged.
+Group languages, rules with architects, scopes, connections, checks and layers. Keep the file header in place. Move the comments above a directive and after its closing brace with it. Preserve value spelling and order within groups. Indent four spaces. Wrap between entries at 120 bytes. Leave typed, ambiguous or already formatted input unchanged.
 
 **Locks and glossary**
 

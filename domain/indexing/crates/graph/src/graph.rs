@@ -2,10 +2,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{
-    DeclarationId, Language,
-    unit::{Renumber as _, declaration::Kind},
-};
+use lang::{DeclarationId, Language, unit::Renumber as _};
 use packaging::Project;
 use source::Code;
 
@@ -98,20 +95,16 @@ impl Graph {
     /// and its methods, a method with a receiver.
     #[must_use]
     pub fn inside(&self, node: &Declaration) -> Vec<&Declaration> {
-        let own = self.declarations_of(&self.files[node.file.index()]).iter();
-        let own = own.filter(|inner| inner.syntax.parent == Some(node.id));
+        let file = self.declarations_of(&self.files[node.file.index()]);
         let elsewhere = self.owned.get(&node.id).into_iter().flatten();
-        own.chain(elsewhere.map(|at| &self.declarations[at.index()])).collect()
+        node.children(file).chain(elsewhere.map(|at| &self.declarations[at.index()])).collect()
     }
 
     /// What `node` is in one line: its kind and name, what it takes and returns, and its fields or
     /// members: `pub method save(conn: &Conn, count: u32): u32`.
     #[must_use]
     pub fn signature(&self, node: &Declaration) -> String {
-        let nodes = self.declarations_of(&self.files[node.file.index()]).iter();
-        let parts = nodes.map(|part| &part.syntax).filter(|part| part.parent == Some(node.id));
-        let parts = parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember));
-        declaration::signature(&node.syntax, parts)
+        node.signature(self.declarations_of(&self.files[node.file.index()]))
     }
 
     /// What `node` is in, innermost first.

@@ -23,6 +23,7 @@ function dependency(row: unknown[]): Schema['Map']['ties'][number] {
   return [from, to, count, sure];
 }
 
+/** Each call starts its own map request. Aborting it leaves other signals alone. */
 export async function load(signal: AbortSignal): Promise<Repo> {
   return repository(await getMap(signal));
 }
@@ -85,7 +86,11 @@ function readReport(report: Pick<Schema['Report'], 'findings' | 'unasked'>) {
   return { problems: findings, unasked };
 }
 
-/** Automatic checks skip rules requiring permission to run programs. */
+/**
+ * Each check makes a request. With `reuse`, the server may return a report less than a minute
+ * old if the project inputs still match.
+ * Pass false for a fresh report. Automatic checks skip rules that need permission to run programs.
+ */
 export async function check(signal: AbortSignal, reuse = true) {
   return readReport(await getProblems(signal, reuse));
 }

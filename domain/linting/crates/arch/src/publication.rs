@@ -4,19 +4,20 @@ use std::{fs, path::Path};
 use anyhow::{Result, ensure};
 use error::Error;
 use hash::Sha256;
+use same_file::Handle;
 use spec::Lock;
 
 use crate::{
     draft::Draft,
     errors::NoLock,
-    files::{approval_file, check_spec, filesystem},
+    files::{check_spec, filesystem, identity, single_link},
     storage,
 };
 
 /// Exclusive access to the project spec and its pins.
 pub struct SpecWriter<'a> {
     root: &'a Path,
-    _guard: same_file::Handle,
+    _guard: Handle,
 }
 
 impl<'a> SpecWriter<'a> {
@@ -25,8 +26,7 @@ impl<'a> SpecWriter<'a> {
     /// # Errors
     /// If the guard is linked, inaccessible or cannot be locked.
     pub fn acquire(root: &'a Path) -> Result<Self> {
-        let guard = approval_file(root, |file| file.lock().map_err(filesystem))?;
-        Ok(Self { root, _guard: guard })
+        Self::lock(root, |file| file.lock().map_err(filesystem))
     }
 
     /// Take the spec guard without waiting for another writer.
@@ -34,7 +34,7 @@ impl<'a> SpecWriter<'a> {
     /// # Errors
     /// If another writer owns the spec, retry after that operation finishes.
     pub fn try_acquire(root: &'a Path) -> Result<Self> {
-        let guard = approval_file(root, |file| {
+        Self::lock(root, |file| {
             file.try_lock().map_err(|err| match err {
                 fs::TryLockError::WouldBlock => {
                     Error::unavailable("a spec change is in progress. Retry when it finishes")
@@ -42,7 +42,35 @@ impl<'a> SpecWriter<'a> {
                 }
                 fs::TryLockError::Error(err) => filesystem(err),
             })
-        })?;
+        })
+    }
+
+    fn lock(root: &'a Path, lock: impl FnOnce(&fs::File) -> Result<()>) -> Result<Self> {
+        let directory = store::local::runtime(root)?;
+        let path = directory.join(store::local::APPLY_LOCK);
+        ensure!(
+            !directory.is_symlink() && !path.is_symlink(),
+            Error::permission_denied("refusing a symlinked approval lock")
+        );
+        let file = fs::File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&path)
+            .map_err(filesystem)?;
+        let opened = file.metadata().map_err(filesystem)?;
+        ensure!(
+            opened.is_file() && single_link(&opened),
+            Error::permission_denied("expected a regular approval lock without links")
+        );
+        let guard = Handle::from_file(file).map_err(filesystem)?;
+        lock(guard.as_file())?;
+        // The path can change while waiting for the previous writer.
+        ensure!(
+            !directory.is_symlink() && identity(&path, &guard).is_some(),
+            Error::aborted("approval lock changed during acquisition")
+        );
         Ok(Self { root, _guard: guard })
     }
 

@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/parsing/crates/packaging
 reviewed:
-  domain/parsing/crates/packaging: 99be849f48e806b0
+  domain/parsing/crates/packaging: 522cc05a8f6af48c
   domain/parsing/package.wit: c25c4c54c31d083d
 ---
 # Project packages, workspaces and aliases
@@ -23,10 +23,11 @@ reviewed:
 | `Members` | Ordered workspace inclusion and exclusion rules. | — |
 | `Linking` | Policy for taking dependencies from workspace peers. | — |
 | `Workspace` | A family’s member rules, offers and replacements. | `Members`, `Linking` |
-| `Workspaces` | Project workspaces across families, including shared paths. | `Workspace` |
+| `Workspaces` | Workspaces in declaration order. A path can identify several workspaces, including ones from different families. | `Workspace` |
 | `WorkspaceId` | A workspace’s position in that collection. | — |
 | `Membership` | Direct and nested memberships by manifest path. | `Workspaces`, `WorkspaceId` |
-| `Ancestry` | An inheritance chain with its completeness status. | `WorkspaceId` |
+| `Ancestry` | Ordered workspaces whose offers a manifest inherits, with a flag for missing parents or terms. | `WorkspaceId` |
+| `Resolver` | Matches each dependency against one family’s inherited declarations by name or directory. The choice for one package leaves later candidates unchanged. | `ManifestMap`, `Membership`, `Pack` |
 | `alias::Alias` | A name pattern and ordered target paths. | — |
 | `alias::Aliases` | Mappings in tie-breaking order. | `alias::Alias` |
 | `alias::Coverage` | File selection rules for one configuration. | — |

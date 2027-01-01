@@ -1,3 +1,4 @@
+execution: [notes]
 title: Link notes to source code
 description: Attach each verified finding or reusable operation to its current source.
 when: A full discovery or extraction review has evidence to preserve.

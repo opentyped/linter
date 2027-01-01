@@ -7,7 +7,7 @@ mod stages;
 pub(crate) mod submission;
 
 use crate::{Run, RunSummary, StagePreview, run::Frozen};
-use crate::{Setup, builtin::NAMES, setup::INIT};
+use crate::{Setup, setup::INIT};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -82,9 +82,10 @@ fn pending_setup(root: &Path) -> Result<Option<String>> {
                  WHERE workflow IN (?1,?2) AND status IN ('active','review')
                  ORDER BY started_at DESC, rowid DESC LIMIT 1";
     match open_existing_project(root, ProjectAccess::ReadOnly, TIMEOUT)? {
-        Some(db) if db.table_exists(None, store::RUN_TABLE)? => {
-            db.query_row(query, NAMES, |row| row.get(0)).optional().map_err(database_error)
-        }
+        Some(db) if db.table_exists(None, store::RUN_TABLE)? => db
+            .query_row(query, Setup::workflows()?, |row| row.get(0))
+            .optional()
+            .map_err(database_error),
         _ => Ok(None),
     }
 }
@@ -150,12 +151,10 @@ impl Project {
             Error::failed_precondition("claim the assignment before using its checkout")
         );
         if write {
-            let can_write = if item.coordinator() {
-                item.writable(stage, &frozen)?
-            } else {
-                crate::Task::find(&frozen.catalog.tasks, &item.pending()?.task)?.writes()
-            };
-            ensure!(can_write, Error::permission_denied("read-only assignment"));
+            ensure!(
+                item.task_writable(stage, &frozen)?,
+                Error::permission_denied("read-only assignment")
+            );
         }
         let path = item
             .worktree

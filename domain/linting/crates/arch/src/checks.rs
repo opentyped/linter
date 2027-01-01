@@ -2,7 +2,7 @@
 //! Explicit checks and rules allowed to run programs never consult this snapshot.
 use crate::{
     Arch, Linter,
-    arch::{definition, entries, module},
+    arch::{definition, entries},
     linter::finish,
 };
 use anyhow::Result;
@@ -70,13 +70,14 @@ struct Inputs {
 
 impl Inputs {
     fn read(linter: &Linter<'_>) -> Option<Self> {
-        let root = &linter.arch.root;
+        let arch = linter.modules.arch;
+        let root = &arch.root;
         let paths = entries(&root.directory).ok()?;
         let files =
             paths.all.into_iter().map(|entry| Self::file(root, entry)).collect::<Option<_>>()?;
         Some(Self {
             root: root.directory.clone(),
-            spec: Revision::of(linter.arch.text().as_bytes()),
+            spec: Revision::of(arch.text().as_bytes()),
             modules: Self::modules(linter).ok()?,
             files,
             untracked: paths.untracked,
@@ -94,10 +95,10 @@ impl Inputs {
     }
 
     fn modules(linter: &Linter<'_>) -> Result<Vec<Revision>> {
-        let root = &linter.arch.root.directory;
+        let root = &linter.modules.arch.root.directory;
         let mut modules = Vec::new();
         for rule in linter.spec.rules().iter() {
-            let pin = linter.pins.pin(Location::from(rule.address().as_str()))?;
+            let pin = linter.modules.pin(rule.address().as_str())?;
             modules.push(match pin {
                 Pin::Address { sha256, .. } => sha256,
                 Pin::File { path, .. } => Revision::of(&fs::read(root.join(path))?),
@@ -110,12 +111,13 @@ impl Inputs {
     }
 
     fn language(linter: &Linter<'_>, path: &str) -> Result<Vec<Revision>> {
-        let bytes = module(linter.arch, &linter.pins, path)?;
+        let bytes = linter.modules.load(path)?;
         let mut revisions = vec![Revision::of(&bytes)];
         let language = definition(bytes, path)?;
         for reader in language.readers() {
             if let Location::File(file) = Location::from(path).beside(reader) {
-                revisions.push(Revision::of(&fs::read(linter.arch.root.directory.join(file))?));
+                revisions
+                    .push(Revision::of(&fs::read(linter.modules.arch.root.directory.join(file))?));
             }
         }
         Ok(revisions)

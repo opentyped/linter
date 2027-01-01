@@ -48,9 +48,8 @@ fn project_outline_requires_filled_sections_on_save() -> Result<()> {
         )
     };
     save(outline().starter).unwrap_err();
-    let filled = "# Decision\n## Options\nA or B\n## Choice\nA";
-    save(format!("{filled}{}", "x".repeat(64))).unwrap_err();
-    save(filled.into())?;
+    save(format!("{DECISION}{}", "x".repeat(64))).unwrap_err();
+    save(DECISION.into())?;
     Ok(())
 }
 
@@ -111,7 +110,9 @@ fn templates_supply_authoring_rules_and_a_checked_concepts_example() -> Result<(
     let dir = tempfile::tempdir()?;
     let root = dir.path();
     let catalog = docs::templates(root, None)?;
-    for template in catalog["templates"].as_array().context("missing templates")? {
+    let templates = catalog["templates"].as_array().context("missing templates")?;
+    assert!(templates.iter().any(|template| template["id"] == "concepts"));
+    for template in templates {
         assert!(template["rules"].as_array().is_some_and(|rules| !rules.is_empty()));
         if template["id"] == "concepts" {
             assert_eq!(template["shape"], "entities");

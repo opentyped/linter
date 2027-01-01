@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-use crate::{keyword::Keyword, literal::Literal};
+use crate::{keyword::Keyword, literal::Literal, node::Node};
 
 /// A file of code a spec names by where it is, of one of two kinds.
 #[derive(Clone, Copy, Debug)]
@@ -31,6 +31,16 @@ impl<'a> Module<'a> {
             Self::Language(address) => vec![address],
             Self::Rule { name, address } => vec![name, address],
         }
+    }
+
+    /// Match the directive and its arguments, ignoring unrelated settings.
+    pub(crate) fn matches(self, node: Node) -> bool {
+        node.keyword() == Some(self.keyword())
+            && node
+                .setting(&|_| false)
+                .ok()
+                .and_then(|setting| setting.texts().ok())
+                .is_some_and(|texts| texts == self.texts())
     }
 
     /// Where its file is.

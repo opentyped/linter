@@ -5,26 +5,23 @@ mod pom;
 
 // stopslop:allow-file once -- each manager has words of its own, and some are the same
 use anyhow::Result;
-use chain::{Chain, Managed};
-use pack::{
-    Dependency, Fit, Line, Manifest, Members, Name, Parent, Pattern, Place, Purpose, Requirement,
-    Source, Text, Version, Workspace,
-};
+use chain::Chain;
+use pack::{Fit, Manifest, Members, Parent, Pattern, Place, Text, Version, Workspace};
 use pom::Element;
 use roxmltree::{Document, Node};
 
-/// What the manifest that is `text`, and inherits from those `above`, says.
+/// Read the project with its supplied parent POMs, nearest first.
 fn manifest(text: &Text, above: &[Text]) -> Result<Manifest> {
     let texts = std::iter::once(text).chain(above).map(Text::content);
     let documents: Vec<Document> = texts.map(Document::parse).collect::<Result<_, _>>()?;
     let chain = Chain::of(&documents);
     let project = documents[0].root_element();
-    // What a profile adds is there when it is on: who reads this cannot know that it is not.
-    let parts: Vec<Node> = std::iter::once(project).chain(project.profiles()).collect();
-    let needed = parts.iter().flat_map(Element::needed);
-    let modules = parts.iter().flat_map(|part| {
-        // Maven 4 calls them so.
-        [part.listed("modules", "module"), part.listed("subprojects", "subproject")].concat()
+    // Profiles can be active outside this checkout. Report their declarations after the base project.
+    let parts = || std::iter::once(project).chain(project.profiles());
+    let needed = parts().flat_map(Element::needed);
+    let modules = parts().flat_map(|part| {
+        // Accept both section names, retaining each section's order.
+        part.listed("modules", "module").chain(part.listed("subprojects", "subproject"))
     });
     let modules = modules.filter_map(|module| Some(Pattern::Include(module.said()?.to_owned())));
     let name = chain.own("groupId").zip(chain.own("artifactId"));
@@ -35,7 +32,7 @@ fn manifest(text: &Text, above: &[Text]) -> Result<Manifest> {
         version: version.unwrap_or(Version::Unknown),
         inherits: project.child("parent").map(parent),
         workspace: Some(Workspace::of(Members::of(modules))),
-        dependencies: needed.map(|one| dependency(&chain, one)).collect(),
+        dependencies: chain.dependencies(text, needed),
         ..Manifest::named(name.map(|(group, name)| format!("{group}:{name}")))
     })
 }
@@ -51,7 +48,7 @@ fn fits(version: Option<&str>, requirement: &str) -> Fit {
 
 pack::guest!(manifest, fits);
 
-/// The one in the directory above when nothing is said, and only if it is the one named.
+/// The default parent path is `..`. An empty `relativePath` disables the local lookup.
 fn parent(parent: Node) -> Parent {
     let path = match parent.child("relativePath") {
         Some(path) => path.text().unwrap_or_default().trim(),
@@ -65,33 +62,6 @@ fn parent(parent: Node) -> Parent {
             version: parent.text_of("version").filter(whole).map(str::to_owned),
         }),
         _ => Parent::Elsewhere,
-    }
-}
-
-fn dependency(chain: &Chain, one: Node) -> Dependency {
-    // As written, when part of it is not here: it is needed all the same.
-    let part = |name| chain.told(one.text_of(name).unwrap_or_default());
-    let managed = chain.managed(one);
-    let requirement = match (one.text_of("version"), &managed) {
-        (Some(version), _) => Requirement::written(chain.filled(version).as_deref()),
-        (None, Managed::As { version, .. }) => Requirement::written(version.as_deref()),
-        (None, Managed::Unknown | Managed::Nowhere) => None,
-    };
-    let scope = one.text_of("scope").map(str::to_owned);
-    let scope = scope.or(if let Managed::As { scope, .. } = managed { scope } else { None });
-    let line = Line::from(one.document().text_pos_at(one.range().start).row);
-    Dependency {
-        called: Name::Namespaced,
-        requirement: requirement.unwrap_or(Requirement::Unknown),
-        purpose: Some(match scope.as_deref() {
-            Some("test") => Purpose::Development,
-            _ => Purpose::Use,
-        }),
-        source: match scope.as_deref() {
-            Some("system") => Source::Address(part("systemPath")),
-            _ => Source::Linked,
-        },
-        ..Dependency::on(&format!("{}:{}", part("groupId"), part("artifactId")), line)
     }
 }
 
@@ -123,10 +93,6 @@ mod tests {
         <artifactId>four</artifactId><version>4.${c}</version><scope>test</scope></dependency>
         </dependencies></dependencyManagement></project>";
 
-    fn is(text: &str) -> Requirement {
-        Requirement::Said(text.to_owned())
-    }
-
     #[test]
     fn fills_in_what_it_says_itself() -> Result<()> {
         let said = manifest(&Text::from(TEXT), &[])?;
@@ -142,8 +108,8 @@ mod tests {
         assert_eq!(
             of.take(4).collect::<Vec<_>>(),
             [
-                ("org.shop:db", is("2"), 6),
-                ("x:one", is("1.5"), 8),
+                ("org.shop:db", Requirement::Said("2".to_owned()), 6),
+                ("x:one", Requirement::Said("1.5".to_owned()), 8),
                 ("x:two", Requirement::Unknown, 9),
                 ("x:three", Requirement::Unknown, 10),
             ]
@@ -158,8 +124,35 @@ mod tests {
         let versions = said.dependencies.iter().map(|one| one.requirement.clone());
         let versions: Vec<_> = versions.collect();
         // `c` is its own in what is managed above, too; with another classifier it is not managed.
-        assert_eq!(versions[2..], [is("7"), Requirement::Unknown, is("4.5"), Requirement::Unknown]);
+        assert_eq!(
+            versions[2..],
+            [
+                Requirement::Said("7".to_owned()),
+                Requirement::Unknown,
+                Requirement::Said("4.5".to_owned()),
+                Requirement::Unknown
+            ]
+        );
         assert_eq!(said.dependencies[4].purpose, Some(Purpose::Development));
+        Ok(())
+    }
+
+    #[test]
+    fn later_lookups_respect_the_same_parent_boundary() -> Result<()> {
+        // Several misses precede x:four. None may search past this parent.
+        let profile = "<project><profiles><profile><dependencyManagement/>
+            </profile></profiles></project>";
+        let import = "<project><dependencyManagement><dependencies>
+            <dependency><groupId>x</groupId><artifactId>other</artifactId><scope>import</scope></dependency>
+            </dependencies></dependencyManagement></project>";
+        for parent in [profile, import] {
+            let ancestors = [Text::from(parent), Text::from(ABOVE)];
+            let project = manifest(&Text::from(TEXT), &ancestors)?;
+            let fourth = &project.dependencies[4];
+            assert_eq!(fourth.package, "x:four");
+            assert_eq!(fourth.requirement, Requirement::Unknown);
+            assert_eq!(fourth.purpose, Some(Purpose::Use));
+        }
         Ok(())
     }
 }

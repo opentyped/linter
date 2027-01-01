@@ -3,7 +3,8 @@ import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { runnerImport } from 'vite';
-import { studio } from './studio.mjs';
+import { installRequest } from './request.mjs';
+import { bindings, studio } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/' });
 const { document } = window;
@@ -21,11 +22,7 @@ for (const key of [
   'cancelAnimationFrame',
 ])
   globalThis[key] = window[key];
-globalThis.Request = class extends Request {
-  constructor(input, options) {
-    super(typeof input === 'string' ? new URL(input, window.location.href) : input, options);
-  }
-};
+after(installRequest(() => window.location.href));
 after(() => window.happyDOM.close());
 
 const { createRoot } = await import('react-dom/client');
@@ -192,6 +189,7 @@ test('Studio exposes saving outside inert controls and keeps a failed draft', as
     outputs: { callers: { type: 'annotations', description: 'Source references' } },
   };
   const catalog = {
+    bindings,
     tasks: [task],
     skills: [],
     workflows: [],

@@ -9,14 +9,14 @@ import { graphLink } from '@/api/routes';
 import { MapFrame } from './cards';
 import { Frames } from './containers/frames';
 import { dense, gridLayout } from './containers/grid';
+import { highlights } from './highlights';
 import { type Diagram, diagrams, recordsFor, route } from './layout';
 import { evidenceWarning, kind, tone, type View, wording } from './model';
 
 type State = { view: View; focus: string };
 type Network = ReturnType<ReturnType<typeof layouts>>;
-type Connections = Diagram['edges'][number];
 
-function Edge({ edge, view, focus }: State & { edge: Connections }) {
+function Edge({ edge, view, focus }: State & { edge: Diagram['edges'][number] }) {
   const { id, claim, text, box, lines, stale, note } = edge;
   const title = [wording(claim), kind(claim, view.graph.prerequisites?.[id])].join(' · ');
   return (
@@ -120,7 +120,19 @@ const Wire = memo(function Wire({ edge, active, current, view }: WireProps) {
   );
 });
 
-function Wires({ network, active, ...state }: State & { network: Network; active: Set<string> }) {
+function Wires({
+  network,
+  active,
+  view,
+  focus,
+}: State & { network: Network; active: Set<string> }) {
+  const wires = useMemo(
+    () =>
+      highlights<WireProps['edge']>(network.edges, (edge, props) => (
+        <Wire key={edge.id} edge={edge} view={view} {...props} />
+      )),
+    [network.edges, view],
+  );
   return (
     <svg
       aria-hidden={'dense' in network ? undefined : true}
@@ -144,15 +156,7 @@ function Wires({ network, active, ...state }: State & { network: Network; active
           </marker>
         ))}
       </defs>
-      {network.edges.map((edge) => (
-        <Wire
-          key={edge.id}
-          edge={edge}
-          current={edge.id === state.focus}
-          view={state.view}
-          active={active.has(edge.id)}
-        />
-      ))}
+      {wires(focus, active)}
     </svg>
   );
 }
@@ -160,10 +164,11 @@ function Wires({ network, active, ...state }: State & { network: Network; active
 const Drawing = memo(function Drawing({
   network,
   editContainer,
-  ...state
+  view,
+  focus,
 }: Omit<Props, 'controls'> & { network: Network }) {
   const [hover, setHover] = useState('');
-  const key = hover || state.focus;
+  const key = hover || focus;
   const edges = key
     ? network.edges.filter((e) => e.id === key || e.from === key || e.to === key)
     : [];
@@ -179,6 +184,14 @@ const Drawing = memo(function Drawing({
     const extra = links.length > 1 ? ' +' + String(links.length - 1) : '';
     labels.set(id, direction + text + extra);
   }
+
+  const nodes = useMemo(
+    () =>
+      highlights(network.nodes, (node, props, label?: string) => (
+        <Node key={node.id} node={node} view={view} dense={dense} label={label} {...props} />
+      )),
+    [network.nodes, dense, view],
+  );
 
   function track(target: EventTarget | null) {
     const link = target instanceof Element ? target.closest('[data-key]') : null;
@@ -203,35 +216,23 @@ const Drawing = memo(function Drawing({
         setHover('');
       }}
     >
-      <Frames view={state.view} frames={network.frames} edit={editContainer} />
-      <Wires {...state} network={network} active={active} />
+      <Frames view={view} frames={network.frames} edit={editContainer} />
+      <Wires view={view} focus={focus} network={network} active={active} />
       {!dense &&
         network.edges.map(
           (edge) =>
             'box' in edge && (
               <div key={edge.id} data-key={edge.id} data-active={active.has(edge.id)}>
-                <Edge {...state} edge={edge} />
+                <Edge view={view} focus={focus} edge={edge} />
               </div>
             ),
         )}
-      {network.nodes.map((node) => (
-        <Node
-          key={node.id}
-          view={state.view}
-          current={node.id === state.focus}
-          active={active.has(node.id)}
-          dense={dense}
-          node={node}
-          label={labels.get(node.id)}
-        />
-      ))}
+      {nodes(focus, active, labels)}
     </MapFrame>
   );
 });
 
-type Props = {
-  view: View;
-  focus: string;
+type Props = State & {
   controls: ReactNode;
   editContainer?: (name: string) => void;
 };

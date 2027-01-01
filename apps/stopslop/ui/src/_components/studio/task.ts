@@ -1,10 +1,6 @@
 import { trimWhitespace, trimWhitespaceEnd } from '@/_components/markdown/whitespace';
 import type { Schema } from '@/api/http';
 
-export const consolidation = 'evaluate/consolidation';
-
-export const approvalTask = 'design/approval';
-
 export const instructionsLabel = 'Instructions';
 
 export const agentLabel = 'Agent instructions';
@@ -15,10 +11,7 @@ export const ownerApproval =
   'Only the owner can approve this proposal. Review every input before approving.';
 
 export function requiresApproval(task: Schema['Task']) {
-  return (
-    task.id === approvalTask ||
-    Object.values(task.outputs).some((output) => output.verify?.includes('approval'))
-  );
+  return Object.values(task.outputs).some((output) => output.verify?.includes('approval'));
 }
 
 const doneLabels = ['- **Deliverable**', '- **Check**'] as const;
@@ -36,6 +29,13 @@ export const taskSections = [
   { key: 'done', label: 'Done when', template: doneStub },
   { key: 'example', label: exampleLabel, template: exampleStub },
 ] as const;
+
+export function taskInstructions(task: Schema['Task']) {
+  return taskSections
+    .filter(({ key }) => key !== 'example' || task.example)
+    .map(({ key, label }) => '## ' + label + '\n\n' + task[key])
+    .join('\n\n');
+}
 
 // Historic records can omit the worked example. Never backfill the stored task on read.
 export function sectionText(

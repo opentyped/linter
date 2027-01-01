@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use hash::Sha256;
-use include_dir::{Dir, File, include_dir};
+use include_dir::{Dir, File};
 use lang::{Definition, Language, Parser, Unit, definition::Packaging};
 use packaging::Pack;
 use wasm::{
@@ -17,25 +17,10 @@ use wasm::{
     runtime::Engine,
 };
 
-use crate::{Entry, Root};
-
-/// The files of the definitions a program was built with, as they were then: what each names may
-/// be beside it.
-static DEFINITIONS: Dir = include_dir!("$LANGUAGES");
-
-pub(super) fn definitions() -> Result<Vec<(Location, Definition)>> {
-    let read = |file: &File| -> Result<(Location, Definition)> {
-        let name = file.path().display();
-        let text = file.contents_utf8().with_context(|| format!("{name} is no text"))?;
-        let definition = text.parse::<Definition>().with_context(|| name.to_string())?;
-        Ok((Location::from(format!("{}/{name}", env!("LANGUAGES")).as_str()), definition))
-    };
-    DEFINITIONS.files().map(read).collect()
-}
-
-pub(super) fn applies(entries: &[Entry], definition: &Definition) -> bool {
-    entries.iter().filter_map(Entry::file).any(|path| definition.reads(path))
-}
+use crate::{
+    Entry, Root,
+    embedded::{DEFINITIONS, Embedded},
+};
 
 pub(super) fn reader_error(language: &str) -> error::Error {
     error::Error::failed_precondition(format!("cannot load the {language} package reader"))
@@ -107,6 +92,30 @@ pub(super) struct Loader<'a> {
     pub runtime: &'a Engine,
 }
 
+impl Loader<'_> {
+    fn module(&self, location: &Location, name: &str, digest: Option<Sha256>) -> Result<Vec<u8>> {
+        let pin = Pin::new(location.beside(name), digest)
+            .with_context(|| format!("{location} gives no sha256 of {name}"))?;
+        self.root.load_module(&pin, self.cache)
+    }
+
+    fn language(&self, location: &Location, definition: Definition) -> Result<Arc<Language>> {
+        grammar(self.runtime, definition, |name, digest| self.module(location, name, Some(digest)))
+    }
+
+    fn reader(&self, location: &Location, language: &Arc<Language>) -> Result<Option<Arc<Pack>>> {
+        let Some(Packaging { module, sha256, .. }) = &language.definition.package else {
+            return Ok(None);
+        };
+        let pack = self
+            .module(location, module, *sha256)
+            .and_then(|bytes| Pack::load(self.runtime, &bytes, Arc::clone(language)))
+            .with_context(|| module.clone())
+            .with_context(|| reader_error(&language.definition.name))?;
+        Ok(Some(Arc::new(pack)))
+    }
+}
+
 /// The languages code is read in, in their order, and what reads their packages.
 #[derive(Default)]
 pub struct Languages {
@@ -151,7 +160,8 @@ impl Languages {
         let loader = Loader { root, cache, runtime };
         let mut languages = Self::default();
         for (location, definition) in definitions {
-            languages.add(&location, definition, &loader, None)?;
+            let name = definition.name.clone();
+            languages.add(&location, &name, &loader, || loader.language(&location, definition))?;
         }
         Ok(languages)
     }
@@ -169,7 +179,12 @@ impl Languages {
         cache: &Cache,
         runtime: &Engine,
     ) -> Result<Self> {
-        Self::load(Self::selected(entries)?, root, cache, runtime)
+        let loader = Loader { root, cache, runtime };
+        let mut languages = Self::default();
+        for item in Embedded::selected(entries)? {
+            languages.activate(item, &loader, None)?;
+        }
+        Ok(languages)
     }
 
     /// Parse individual files without package readers or downloads. The returned
@@ -195,20 +210,14 @@ impl Languages {
         if let Some(language) = self.reading(path) {
             return Ok(Some(Arc::clone(language)));
         }
-        let mut builtins = definitions()?.into_iter();
-        let Some((location, definition)) = builtins.find(|(_, item)| item.reads(path)) else {
+        let Some(item) = Embedded::all()?.iter().find(|item| item.definition.reads(path)) else {
             return Ok(None);
         };
-        let language =
-            grammar(runtime, definition, |module, digest| pinned(location.beside(module), digest))?;
+        let language = grammar(runtime, item.for_grammar()?, |module, digest| {
+            pinned(item.location.beside(module), digest)
+        })?;
         self.all.push(Arc::clone(&language));
         Ok(Some(language))
-    }
-
-    pub(super) fn selected(entries: &[Entry]) -> Result<Vec<(Location, Definition)>> {
-        let mut definitions = definitions()?;
-        definitions.retain(|(_, definition)| applies(entries, definition));
-        Ok(definitions)
     }
 
     /// What changes whenever a definition a program was built with does.
@@ -218,33 +227,31 @@ impl Languages {
     }
 
     /// A previous grammar is valid only for the same embedded definition and engine.
-    pub(super) fn add(
+    pub(super) fn activate(
         &mut self,
-        location: &Location,
-        definition: Definition,
+        item: &Embedded,
         loader: &Loader<'_>,
         previous: Option<&Arc<Language>>,
     ) -> Result<Arc<Language>> {
-        let Loader { root, cache, runtime } = *loader;
-        let name = &definition.name;
-        let twice = self.all.iter().any(|known| known.definition.name == *name);
+        self.add(&item.location, &item.definition.name, loader, || match previous {
+            Some(grammar) => Ok(Arc::clone(grammar)),
+            None => loader.language(&item.location, item.for_grammar()?),
+        })
+    }
+
+    fn add(
+        &mut self,
+        location: &Location,
+        name: &str,
+        loader: &Loader<'_>,
+        language: impl FnOnce() -> Result<Arc<Language>>,
+    ) -> Result<Arc<Language>> {
+        let twice = self.all.iter().any(|known| known.definition.name == name);
         ensure!(!twice, "`{name}` is there twice: {location} is another file of it");
-        let module = |module: &str, sha256: Option<Sha256>| {
-            let pin = Pin::new(location.beside(module), sha256)
-                .with_context(|| format!("{location} gives no sha256 of {module}"))?;
-            root.load_module(&pin, cache)
-        };
-        let language = match previous {
-            Some(grammar) => Arc::clone(grammar),
-            None => grammar(runtime, definition, |name, sha| module(name, Some(sha)))?,
-        };
+        let language = language()?;
         // Development packs can be rebuilt independently of the embedded grammar.
-        if let Some(Packaging { module: name, sha256, .. }) = language.definition.package.as_ref() {
-            let pack = module(name, *sha256)
-                .and_then(|bytes| Pack::load(runtime, &bytes, Arc::clone(&language)))
-                .with_context(|| name.clone())
-                .with_context(|| reader_error(&language.definition.name))?;
-            self.packs.push(Arc::new(pack));
+        if let Some(pack) = loader.reader(location, &language)? {
+            self.packs.push(pack);
         }
         self.all.push(Arc::clone(&language));
         Ok(language)

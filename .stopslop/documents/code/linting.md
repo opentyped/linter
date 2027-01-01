@@ -28,15 +28,15 @@ dependencies:
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
   domain/linting/crates/arch/Cargo.toml: 41dc7e22d9790366
-  domain/linting/crates/arch/src/arch.rs: edc2500c2ce01e22
-  domain/linting/crates/arch/src/linter.rs: 7a39e16fb0032adf
+  domain/linting/crates/arch/src/arch.rs: 92fc627ae3402089
+  domain/linting/crates/arch/src/linter.rs: a237f2c11fe0e01f
   domain/linting/crates/command/Cargo.toml: b75f7eedf436071b
   domain/linting/crates/command/src/add.rs: e4186b9a780a4520
   domain/linting/crates/command/src/command.rs: bd1ba96ef7e4cbd1
   domain/linting/crates/command/src/dependencies.rs: ee68e42119ff217f
   domain/linting/crates/command/src/describe.rs: efcc1c973e93de72
   domain/linting/crates/command/src/format.rs: 46b2e16754458dde
-  domain/linting/crates/command/src/gaps.rs: 458e0e6d542a8eb1
+  domain/linting/crates/command/src/gaps.rs: a934abae7818771b
   domain/linting/crates/command/src/overview.rs: f930a0259d290786
   domain/linting/crates/command/src/place.rs: 9bcadf6f3d988415
   domain/linting/crates/command/src/upgrade.rs: ef1c1c7b1ad46cc5
@@ -72,14 +72,14 @@ Read the project specification, confirm the module pins and give each configured
 | --- | --- | --- |
 | Explain the architecture | `command` | Show project layers, their purpose and the parts they use. |
 | Inspect dependencies | `command` | Compare observed dependencies, allowed direction and order violations. |
-| Describe checks | `arch` | Explain a configured rule or language and its inputs. |
+| Describe checks | `arch` | Look up the rule first. For a language, read definitions in order and stop at the first match or error. |
 | Change the specification | `arch` | Save the requested changes to project policy. A person decides which architecture to approve. |
 | Pin the specification | `arch` | Record the specification and module digests used by subsequent checks. |
 | Check the project | `arch` | Report violations and checks that could not run. Use a matching lock. An incomplete report cannot establish that the project passes. |
 | Evaluate a rule | `host` | Ask a selected module to check project facts and collect findings. |
 | Read rule documentation | `host` | Ask the module for its own description. |
 | Explain file placement | `command` | Show the applicable layer and constraints for a proposed or existing path. |
-| Find gaps in coverage | `command` | Identify files or imports that existing architecture declarations leave unexplained. |
+| Find gaps in coverage | `command` | Group files missing a layer and distinguish unresolved imports from those that reach only a package manifest. |
 | List available checks | `command` | List the available rules and languages. |
 | Format the specification | `command` | Normalize valid project policy and lock it again after a change. |
 | Add catalog entries | `command` | Include requested rules or languages that are missing from the specification. |

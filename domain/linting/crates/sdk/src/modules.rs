@@ -23,7 +23,7 @@ impl Modules {
             files.iter().flat_map(File::claims).map(|(tried, _)| tried).collect();
         let unmatched =
             self.0.iter().filter(|glob| !tried.iter().any(|path| glob.matches(path.text())));
-        unmatched.map(|glob| Finding::unmatched(&glob.to_string())).collect()
+        unmatched.map(|glob| Finding::unmatched(glob.as_str())).collect()
     }
 }
 
@@ -32,7 +32,7 @@ impl TryFrom<Vec<String>> for Modules {
     type Error = Refusal;
 
     fn try_from(globs: Vec<String>) -> Result<Self, Refusal> {
-        let read = |text: &String| crate::path::read(text).map_err(Refusal::from);
+        let read = |text: &String| crate::path::parse_glob(text).map_err(Refusal::from);
         globs.iter().map(read).collect::<Result<_, _>>().map(Self)
     }
 }

@@ -169,6 +169,7 @@ fn verify_documents(root: &Path, db: &Connection, model: &Model) -> Result<()> {
     assert_eq!(model.0.take(), ["ship", "sailing", "ship", "pedal"]);
     fs::remove_file(first)?;
     search("pedal", 8)?;
+    assert_eq!(model.0.take(), ["pedal"]);
     assert!(origins(db, "sailing")?.is_empty());
     assert_eq!(origins(db, "hiking")?, ["document"]);
     verify_document_source(root, db, "second", "hiking")
@@ -209,7 +210,7 @@ fn verify_notes(root: &Path, db: &Connection, model: &Model, id: i64) -> Result<
     assert_eq!(origins(db, "bicycle")?, ["catalog"]);
     query.catalog::<(), _>(root, vec![], |_| Ok(()))?;
     assert!(origins(db, "bicycle")?.is_empty());
-    assert_eq!(model.0.take(), ["pedal", "pedal"]);
+    assert_eq!(model.0.take(), ["pedal"]);
     Ok(())
 }
 
@@ -325,7 +326,8 @@ fn failed_refresh_rolls_back_all_three_kinds_then_retries_changed_notes() -> Res
     let original = fs::read_to_string(&path)?;
     fs::remove_file(root.join(".stopslop/documents/first.md"))?;
     fs::write(&path, original.replace("bicycle", "invalid-vector"))?;
-    refresh(&[]).unwrap_err();
+    let failure = refresh(&[]).unwrap_err();
+    assert!(format!("{failure:#}").contains("finite 256-dimensional search vector"));
     assert_eq!(clusters(&db)?, before);
     fs::write(&path, original.replace("bicycle", "sailing"))?;
     let query = Query::new("ship", Some(&model))?;

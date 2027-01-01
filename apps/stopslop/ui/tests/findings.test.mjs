@@ -3,6 +3,7 @@ import { after, test } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { createServer } from 'vite';
+import { installRequest } from './request.mjs';
 
 const window = new Window({ url: 'http://localhost/#/issues' });
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
@@ -10,11 +11,7 @@ const dom = ['Node', 'HTMLElement', 'DocumentFragment', 'Element', 'getComputedS
 const view = ['MutationObserver', 'OffscreenCanvas', 'ResizeObserver'];
 const frames = ['requestAnimationFrame', 'cancelAnimationFrame'];
 for (const key of [...dom, ...view, ...frames]) globalThis[key] = window[key];
-globalThis.Request = class extends Request {
-  constructor(input, options) {
-    super(typeof input === 'string' ? new URL(input, location.href) : input, options);
-  }
-};
+after(installRequest(() => location.href));
 globalThis.location = window.location;
 const transport = { fetch: () => assert.fail('Unexpected source request') };
 globalThis.fetch = (request) => transport.fetch(request);

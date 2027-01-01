@@ -19,8 +19,8 @@ reviewed:
   domain/knowledge/crates/knowledge/src/catalog.rs: 86f218e4ebf559d2
   domain/knowledge/crates/knowledge/src/ontologies.rs: 6204ea0642a00944
   domain/knowledge/crates/knowledge/src/questions.rs: 07ab394addc24389
-  domain/knowledge/crates/ontology/src/graph.rs: e7ffeec121b2cc8b
-  domain/knowledge/crates/ontology/src/schema.rs: 7ca642cc69df6d57
+  domain/knowledge/crates/ontology/src/graph.rs: 946d8c976da4816e
+  domain/knowledge/crates/ontology/src/schema.rs: 1e0caed1d2f8c79d
   domain/knowledge/crates/ontology/src/schema/fields.rs: 3b9eccd88dc75191
   domain/knowledge/crates/ontology/src/schema/property.rs: f00462489e07a4ab
   domain/knowledge/ontologies/code.yaml: d3e6410ba5933c99
@@ -30,7 +30,7 @@ reviewed:
 
 ## What
 
-An ontology defines the types and relationships allowed in a graph. Containers group related entities under the same rules.
+An ontology names the allowed types and links. The same rules apply to graph edits and card layouts.
 
 ## How
 
@@ -38,7 +38,7 @@ Choose **Code** to trace entry points. Both CLI `workflow start` and MCP `workfl
 
 In **Graph display**, choose a card type. Use a parent relationship to group cards, a child relationship for rows and links between cards. A manual container takes priority. Database uses tables as cards and columns as rows.
 
-Editing a built-in creates a project override. Saving checks each dependent graph.
+Editing a built-in creates a project override. Saving checks each dependent graph. Renaming a verb can affect a permission and the requirements that name its action.
 
 ## Why
 

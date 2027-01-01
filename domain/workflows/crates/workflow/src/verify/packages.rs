@@ -2,17 +2,14 @@
 use super::{
     approval::Review,
     citations::{self, Citations, Span},
-    resources,
 };
-use crate::{
-    Task,
-    builtin::{ANNOTATIONS, EXTRACTION, GENERALITY, INVENTORY},
-};
+use crate::{catalog::execution, embedded::Role};
 use anyhow::{Context as _, Result};
 use error::{Error, bail, ensure};
 use serde::Deserialize as _;
 use serde_json::Value;
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
@@ -20,34 +17,46 @@ use store::annotations::Annotation;
 
 type Files<'a> = BTreeSet<&'a str>;
 type Signature<'a> = (&'a str, &'a str);
-type Evidence<'a> = BTreeMap<String, &'a str>;
+// Plans use the original span as the key. Full reviews use the verified note ID.
+type Evidence<'a> = BTreeMap<Cow<'a, str>, Candidate<'a>>;
 
-pub(super) fn check(
-    review: &Review<'_>,
-    task: &Task,
+/// Only tasks that verify project evidence need a checkout.
+pub(super) fn check<'a>(
+    task: &str,
     outputs: &BTreeMap<String, Value>,
+    review: impl FnOnce() -> Result<Review<'a>>,
 ) -> Result<()> {
     let output = |name: &str| {
         outputs
             .get(name)
             .with_context(|| Error::invalid_argument(format!("packages requires {name}")))
     };
-    match task.id.as_str() {
-        INVENTORY => inventory(review.dir, output("inventory")?, output("counts")?),
-        GENERALITY => ledger(review, output("ledger")?),
-        ANNOTATIONS => {
-            let ledger = previous(review, GENERALITY, "ledger")?;
+    let rules = execution()?;
+    match task {
+        id if rules.has(Role::Inventory, id) => {
+            let review = review()?;
+            let inventory = output("inventory")?;
+            let counts = output("counts")?;
+            Inventory::read(inventory)?.verify(review.dir, counts)
+        }
+        id if rules.has(Role::Ledger, id) => ledger(&review()?, output("ledger")?),
+        id if rules.has(Role::Notes, id) => {
+            let review = review()?;
+            let ledger = previous(&review, Role::Ledger, "ledger")?;
             let pending = Pending::new(&ledger, output("notes")?)?;
             pending.annotations(review.dir, output("targets")?)?;
             Ok(())
         }
-        EXTRACTION => extraction(review, output("proposals")?),
+        id if rules.has(Role::Extraction, id) => extraction(&review()?, output("proposals")?),
         _ => Ok(()),
     }
 }
 
-fn previous(review: &Review<'_>, task: &str, name: &str) -> Result<Value> {
-    resources::latest(review.run, task, name)
+fn previous(review: &Review<'_>, role: Role, name: &str) -> Result<Value> {
+    let task = execution()?.task(role)?;
+    review
+        .run
+        .latest_output(task, name)
         .with_context(|| Error::failed_precondition(format!("missing {task}.{name}")))?
         .read_json(&review.project.root)
 }
@@ -83,44 +92,63 @@ fn signature(row: &Value) -> Result<Signature<'_>> {
     Ok((symbol, text(row, "range")?))
 }
 
-fn owners<'a>(inventory: &'a Value, files: &Files<'_>) -> Result<BTreeMap<&'a str, Files<'a>>> {
-    let mut owners = BTreeMap::new();
-    for row in rows(inventory, "owners")? {
+// Coverage has reconciled the files against Git. Charge each to a single package.
+struct Inventory<'a> {
+    missing: Files<'a>,
+    owners: BTreeMap<&'a str, Files<'a>>,
+    exclusions: Vec<&'a str>,
+}
+
+impl<'a> Inventory<'a> {
+    fn read(data: &'a Value) -> Result<Self> {
+        resolved(data, &["gaps"])?;
+        let mut inventory = Self {
+            exclusions: Vec::deserialize(&data["exclusions"])?,
+            missing: Files::deserialize(&data["files"])?,
+            owners: BTreeMap::new(),
+        };
+        for row in rows(data, "owners")? {
+            inventory.assign(row)?;
+        }
+        Ok(inventory)
+    }
+
+    fn assign(&mut self, row: &'a Value) -> Result<()> {
         let owner = text(row, "path")?;
         text(row, "domain")?;
         text(row, "purpose")?;
-        let paths = owners.entry(owner).or_insert_with(Files::new);
+        let paths = self.owners.entry(owner).or_default();
         for path in Vec::<&str>::deserialize(&row["paths"])? {
-            ensure!(files.contains(path), InvalidArgument, "unknown owner file {path}");
+            ensure!(self.missing.contains(path), InvalidArgument, "unknown owner file {path}");
             ensure!(paths.insert(path), InvalidArgument, "repeated file {path} in {owner}");
         }
+        Ok(())
     }
-    Ok(owners)
-}
 
-fn inventory(dir: &Path, inventory: &Value, counts: &Value) -> Result<()> {
-    resolved(inventory, &["gaps"])?;
-    let exclusions = Vec::<&str>::deserialize(&inventory["exclusions"])?;
-    // Coverage has already reconciled files against Git. Charge each file to one package.
-    let mut missing = Files::deserialize(&inventory["files"])?;
-    let mut owners = owners(inventory, &missing)?;
-    for package in rows(counts, "packages")? {
+    fn take_files<'b>(&mut self, package: &'b Value) -> Result<Citations<'b>> {
         let name = text(package, "package")?;
-        let paths = owners.remove(name).with_context(|| {
+        let paths = self.owners.remove(name).with_context(|| {
             Error::invalid_argument(format!("missing owner or duplicate package {name}"))
         })?;
         let files = package_files(package, &paths)?;
         for &path in files.keys() {
             let under = name == "." || Path::new(path).starts_with(name);
             ensure!(under, InvalidArgument, "{path} is outside package {name}");
-            ensure!(missing.remove(path), InvalidArgument, "file counted twice: {path}");
+            ensure!(self.missing.remove(path), InvalidArgument, "file counted twice: {path}");
         }
-        citations::definitions(dir, &files, &exclusions)?;
+        Ok(files)
     }
-    if let Some(path) = missing.first() {
-        bail!(InvalidArgument, "missing signature count or reason for {path}");
+
+    fn verify(mut self, dir: &Path, counts: &Value) -> Result<()> {
+        for package in rows(counts, "packages")? {
+            let files = self.take_files(package)?;
+            citations::definitions(dir, &files, &self.exclusions)?;
+        }
+        if let Some(path) = self.missing.first() {
+            bail!(InvalidArgument, "missing signature count or reason for {path}");
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 fn signatures(package: &Value) -> Result<BTreeSet<Signature<'_>>> {
@@ -168,7 +196,7 @@ fn account_for_others<'a>(
 
 fn ledger(review: &Review<'_>, ledger: &Value) -> Result<()> {
     resolved(ledger, &["gaps"])?;
-    let counts = previous(review, INVENTORY, "counts")?;
+    let counts = previous(review, Role::Inventory, "counts")?;
     let mut remaining = BTreeSet::new();
     for package in rows(&counts, "packages")? {
         remaining.extend(signatures(package)?);
@@ -179,7 +207,8 @@ fn ledger(review: &Review<'_>, ledger: &Value) -> Result<()> {
     if let Some((symbol, range)) = remaining.first() {
         bail!(InvalidArgument, "missing signature {symbol} at {range}");
     }
-    citations::operations(review.dir, &candidates(ledger)?)
+    let spans = candidates(ledger)?.into_values().map(|item| item.span);
+    citations::operations(review.dir, spans)
 }
 
 fn verdict<'a>(row: &'a Value, remaining: &mut BTreeSet<Signature<'a>>) -> Result<()> {
@@ -201,21 +230,43 @@ fn candidates(ledger: &Value) -> Result<Evidence<'_>> {
         let range = text(row, "range")?;
         let outer = Span::parse(range)?;
         for operation in rows(row, "operations")? {
-            let (key, group) = candidate(operation, outer, range)?;
-            let repeated = groups.insert(key.to_owned(), group);
+            let (key, item) = Candidate::read(operation, outer, range)?;
+            let repeated = groups.insert(key.into(), item);
             ensure!(repeated.is_none(), InvalidArgument, "duplicate candidate {key}");
         }
     }
     Ok(groups)
 }
 
-fn candidate<'a>(operation: &'a Value, outer: Span<'_>, range: &str) -> Result<(&'a str, &'a str)> {
-    let key = text(operation, "span")?;
-    ensure!(outer.contains(Span::parse(key)?), InvalidArgument, "candidate {key} outside {range}");
-    text(operation, "contract")?;
-    text(operation, "destination")?;
-    text(operation, "example")?;
-    Ok((key, text(operation, "group")?))
+struct Candidate<'a> {
+    span: Span<'a>,
+    group: &'a str,
+}
+
+impl<'a> Candidate<'a> {
+    fn read(operation: &'a Value, outer: Span<'_>, range: &str) -> Result<(&'a str, Self)> {
+        let key = text(operation, "span")?;
+        let span = Span::parse(key)?;
+        ensure!(outer.contains(span), InvalidArgument, "candidate {key} outside {range}");
+        text(operation, "contract")?;
+        text(operation, "destination")?;
+        text(operation, "example")?;
+        Ok((key, Self { span, group: text(operation, "group")? }))
+    }
+
+    fn verify(&self, note: &Annotation, link: &Value, key: &str) -> Result<()> {
+        let id = note.content.id;
+        let group = self.group;
+        ensure!(
+            !note.stale
+                && note.content.group == group
+                && text(link, "group")? == group
+                && self.span.matches(&note.content.range),
+            InvalidArgument,
+            "note {id} must cover {key} in {group}"
+        );
+        Ok(())
+    }
 }
 
 struct Pending<'a> {
@@ -234,23 +285,23 @@ impl<'a> Pending<'a> {
         Ok(Self { ids, targets: candidates(ledger)? })
     }
 
-    fn take(&mut self, link: &Value) -> Result<(i64, &'a str)> {
+    fn match_note(&mut self, dir: &Path, link: &Value) -> Result<(i64, Candidate<'a>)> {
         let key = text(link, "target")?;
         let id = link["id"].as_i64().context(Error::invalid_argument("expected annotation ID"))?;
         ensure!(self.ids.remove(&id), InvalidArgument, "unlisted or repeated note {id}");
-        let group = self.targets.remove(key).with_context(|| {
+        let candidate = self.targets.remove(key).with_context(|| {
             Error::invalid_argument(format!("unknown or repeated target {key}"))
         })?;
-        Ok((id, group))
+        candidate.verify(&Annotation::read(dir, id)?, link, key)?;
+        Ok((id, candidate))
     }
 
     fn annotations(mut self, dir: &Path, targets: &Value) -> Result<Evidence<'a>> {
         resolved(targets, &["unresolved", "omitted"])?;
         let mut evidence = Evidence::new();
         for link in rows(targets, "links")? {
-            let (id, group) = self.take(link)?;
-            verify_note(&Annotation::read(dir, id)?, link, group)?;
-            evidence.insert(id.to_string(), group);
+            let (id, candidate) = self.match_note(dir, link)?;
+            evidence.insert(id.to_string().into(), candidate);
         }
         if let Some(key) = self.targets.keys().next() {
             bail!(InvalidArgument, "missing annotation for {key}");
@@ -260,31 +311,17 @@ impl<'a> Pending<'a> {
     }
 }
 
-fn verify_note(note: &Annotation, link: &Value, group: &str) -> Result<()> {
-    let key = text(link, "target")?;
-    let id = note.content.id;
-    ensure!(
-        !note.stale
-            && note.content.group == group
-            && text(link, "group")? == group
-            && Span::parse(key)?.matches(&note.content.range),
-        InvalidArgument,
-        "note {id} must cover {key} in {group}"
-    );
-    Ok(())
-}
-
 fn evidence<'a>(review: &Review<'_>, ledger: &'a Value) -> Result<Evidence<'a>> {
     if review.run.header.mode == "plan" {
         return candidates(ledger);
     }
-    let notes = previous(review, ANNOTATIONS, "notes")?;
-    let targets = previous(review, ANNOTATIONS, "targets")?;
+    let notes = previous(review, Role::Notes, "notes")?;
+    let targets = previous(review, Role::Notes, "targets")?;
     Pending::new(ledger, &notes)?.annotations(review.dir, &targets)
 }
 
 fn extraction(review: &Review<'_>, proposals: &Value) -> Result<()> {
-    let ledger = previous(review, GENERALITY, "ledger")?;
+    let ledger = previous(review, Role::Ledger, "ledger")?;
     let mut remaining = evidence(review, &ledger)?;
     for group in rows(proposals, "groups")? {
         decision(group, &mut remaining)?;
@@ -304,7 +341,7 @@ fn decision(group: &Value, remaining: &mut Evidence<'_>) -> Result<()> {
         ensure!(consumers.insert(caller.trim()), InvalidArgument, "repeated consumer {caller}");
     }
     for key in evidence {
-        let actual = remaining.remove(key);
+        let actual = remaining.remove(key).map(|item| item.group);
         ensure!(actual == Some(concept), InvalidArgument, "unknown, repeated or misplaced {key}");
     }
     Ok(())

@@ -58,11 +58,12 @@ impl Sessions {
         if let Some(ui) = owned.as_ref() {
             return Ok(ui.url.clone());
         }
-        let ui = Ui::launch(root)?;
+        let (ui, managed) = Ui::launch(root)?;
         let reply = ui.url.clone();
-        if ui.pid == ui.child.id() {
+        if managed {
             *owned = Some(ui);
         }
+        // Release the project lock before waiting for a launcher that found another server.
         drop(owned);
         Ok(reply)
     }
@@ -71,20 +72,64 @@ impl Sessions {
 struct Ui {
     child: Child,
     url: String,
-    pid: u32,
 }
 
 impl Ui {
-    fn launch(root: &Path) -> Result<Self> {
-        let mut child = launch_server(root)?;
-        let result = address(&mut child);
-        match result {
-            Ok((url, pid)) => Ok(Self { child, url, pid }),
-            Err(error) => {
-                stop(&mut child);
-                Err(error)
-            }
+    // The launcher only owns the server if it announced its own PID.
+    fn launch(root: &Path) -> Result<(Self, bool)> {
+        let mut child = Self::spawn(root)?;
+        let (url, managed) = Self::address(&mut child).inspect_err(|_| {
+            drop(child.kill());
+            drop(child.wait());
+        })?;
+        Ok((Self { child, url }, managed))
+    }
+
+    fn spawn(root: &Path) -> Result<Child> {
+        let executable = current_exe()
+            .map_err(|cause| {
+                Error::unavailable("cannot locate the MCP executable").caused_by(cause)
+            })?
+            .with_file_name("stopslop");
+        // stopslop:allow confine -- MCP starts only the adjacent stopslop with fixed UI arguments
+        std::process::Command::new(executable)
+            .arg("-C")
+            .arg(root)
+            .args(["ui", "--json", "--managed"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|cause| {
+                Error::unavailable("cannot start the adjacent stopslop UI executable")
+                    .caused_by(cause)
+            })
+    }
+
+    fn startup_line(child: &mut Child) -> Result<String> {
+        let output = child.stdout.take().ok_or_else(|| Error::internal("missing UI output"))?;
+        let (sender, receiver) = mpsc::channel();
+        tokio::task::spawn_blocking(move || {
+            drop(sender.send(handshake(output)));
+        });
+        let Ok(Some(line)) = receiver.recv_timeout(Duration::from_secs(10)) else {
+            return Err(Error::unavailable("the local UI did not start"));
+        };
+        Ok(line)
+    }
+
+    fn address(child: &mut Child) -> Result<(String, bool)> {
+        let line = Self::startup_line(child)?;
+        let record = announcement(&line)?;
+        let pid = record["pid"]
+            .as_u64()
+            .and_then(|p| u32::try_from(p).ok())
+            .filter(|p| *p > 0)
+            .ok_or_else(invalid_record)?;
+        let managed = pid == child.id();
+        if managed && !matches!(child.try_wait(), Ok(None)) {
+            return Err(Error::unavailable("the local UI exited during startup"));
         }
+        Ok((local_url(&record)?, managed))
     }
 
     fn running(&mut self) -> bool {
@@ -92,52 +137,41 @@ impl Ui {
     }
 }
 
-fn launch_server(root: &Path) -> Result<Child> {
-    let executable = current_exe()
-        .map_err(|cause| Error::unavailable("cannot locate the MCP executable").caused_by(cause))?
-        .with_file_name("stopslop");
-    // stopslop:allow confine -- MCP starts only the adjacent stopslop with fixed UI arguments
-    std::process::Command::new(executable)
-        .arg("-C")
-        .arg(root)
-        .args(["ui", "--json", "--managed"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|cause| {
-            Error::unavailable("cannot start the adjacent stopslop UI executable").caused_by(cause)
-        })
+impl Drop for Ui {
+    fn drop(&mut self) {
+        // wait closes the owned stdin pipe, giving the managed server EOF.
+        drop(self.child.wait());
+    }
 }
 
-fn address(child: &mut Child) -> Result<(String, u32)> {
-    let output = child.stdout.take().ok_or_else(|| Error::internal("missing UI output"))?;
-    let (sender, receiver) = mpsc::channel();
-    tokio::task::spawn_blocking(move || {
-        drop(sender.send(handshake(output)));
-    });
-    let Ok(Some(line)) = receiver.recv_timeout(Duration::from_secs(10)) else {
-        return Err(Error::unavailable("the local UI did not start"));
-    };
-    let invalid = || Error::unavailable("invalid UI startup record");
-    let record: Value = serde_json::from_str(&line).map_err(|cause| invalid().caused_by(cause))?;
+fn invalid_record() -> Error {
+    Error::unavailable("invalid UI startup record")
+}
+
+fn announcement(line: &str) -> Result<Value> {
+    let record: Value =
+        serde_json::from_str(line).map_err(|cause| invalid_record().caused_by(cause))?;
     if record.get("kind").is_some() {
         let error: Error =
-            serde_json::from_str(&line).map_err(|cause| invalid().caused_by(cause))?;
+            serde_json::from_str(line).map_err(|cause| invalid_record().caused_by(cause))?;
         // Reject mixed records and fields the public error decoder would silently ignore.
         if error.message.trim().is_empty() || json!(error) != record {
-            return Err(invalid());
+            return Err(invalid_record());
         }
         return Err(error);
     }
-    let pid = record["pid"]
-        .as_u64()
-        .and_then(|p| u32::try_from(p).ok())
-        .filter(|p| *p > 0)
-        .ok_or_else(invalid)?;
-    if pid == child.id() && !matches!(child.try_wait(), Ok(None)) {
-        return Err(Error::unavailable("the local UI exited during startup"));
+    Ok(record)
+}
+
+fn local_url(record: &Value) -> Result<String> {
+    let url = record["url"].as_str().unwrap_or_default();
+    if !url
+        .strip_prefix("http://localhost:")
+        .is_some_and(|port| port.parse::<u16>().is_ok_and(|n| n != 0))
+    {
+        return Err(Error::unavailable("invalid local UI address"));
     }
-    Ok((validate(record["url"].as_str().unwrap_or_default().to_owned())?, pid))
+    Ok(url.to_owned())
 }
 
 fn handshake(output: impl Read) -> Option<String> {
@@ -150,28 +184,6 @@ fn handshake(output: impl Read) -> Option<String> {
         line.pop();
     }
     Some(line)
-}
-
-fn validate(url: String) -> Result<String> {
-    if !url
-        .strip_prefix("http://localhost:")
-        .is_some_and(|port| port.parse::<u16>().is_ok_and(|n| n != 0))
-    {
-        return Err(Error::unavailable("invalid local UI address"));
-    }
-    Ok(url)
-}
-
-fn stop(child: &mut Child) {
-    drop(child.kill());
-    drop(child.wait());
-}
-
-impl Drop for Ui {
-    fn drop(&mut self) {
-        // wait closes the owned stdin pipe, giving the managed server EOF.
-        drop(self.child.wait());
-    }
 }
 
 #[cfg(test)]

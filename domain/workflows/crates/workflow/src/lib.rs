@@ -1,8 +1,7 @@
 //! Versioned project definitions and isolated, verifiable workflow assignments.
 mod library;
-pub use library::Library;
+pub use library::{CatalogBindings, Library};
 mod brief;
-mod builtin;
 mod catalog;
 mod claim;
 mod cleanup;
@@ -11,7 +10,7 @@ mod consolidation;
 mod contract;
 mod database;
 mod definition;
-mod design;
+mod embedded;
 mod guidance;
 mod instruction;
 mod integration;

@@ -1,3 +1,4 @@
+execution: [baseline]
 title: Map screens and actions
 description: Map what users see and do in the running UI before reading its implementation.
 when: The Goal, independent concept designs and public contracts are settled.

@@ -1,3 +1,4 @@
+execution: [consent]
 title: Request approval for the proposal
 description: "Get the person's decision on the exact proposal for this run."
 when: "The workflow requires human approval before changes."

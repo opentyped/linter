@@ -165,38 +165,94 @@ fn transfer_goal() -> Value {
 }
 
 #[test]
+fn a_permission_uses_its_own_action_only_for_its_prerequisites() -> Result<()> {
+    let mut agent = Agent::at(&made("permission")?)?;
+    let permit = "The bank may save a transfer.";
+    let require = "A clerk must review the transfer before the bank saves it.";
+    let body =
+        GOAL.replace("Clerks can trace each transfer by ID.", &format!("{permit} {require}"));
+    agent.reply("docs_save", &json!({"id":"goal","template":"goal","body":body,"files":[]}))?;
+    let graph = settlement(&mut agent)?;
+    let saved = agent.reply("knowledge_save", &json!({
+        "graph":"settlement", "revision":graph["revision"],
+        "entities":{"bank":{"type":"Actor"},"clerk":{"type":"Actor"},"transfer":{"type":"Record"}},
+        "claims":[
+            {"triple":{"subject":"bank","predicate":"save","object":"transfer","mode":"permitted"},
+             "source":{"quote":permit},"rule":{"effect":"allow","target":"transfer","value":"true"}},
+            {"triple":{"subject":"clerk","predicate":"review","object":"transfer","mode":"required"},
+             "source":{"quote":require},"rule":{"effect":"require","before":"save","target":"reviewed",
+                 "value":"true","any":[[{"field":"action","op":"eq","value":"save"}]]}}
+        ]
+    }))?;
+    let permission = saved["assertions"][0].as_str().context("missing permission")?;
+    let guard = &saved["assertions"][1];
+    agent.reply(
+        "knowledge_save",
+        &json!({
+            "graph":"settlement","revision":saved["revision"],"prerequisites":{(permission):[guard]}
+        }),
+    )?;
+
+    for (reviewed, expected) in
+        [(json!(false), "blocked"), (Value::Null, "unknown"), (json!(true), "permitted")]
+    {
+        let check =
+            json!({"graph":"settlement","scenario":{"action":"review","reviewed":reviewed}});
+        let reply = agent.reply("knowledge_evaluate", &check)?;
+        let rows = reply["results"].as_array().context("missing policy results")?;
+        let state = |id: &Value| rows.iter().find(|row| row["id"] == *id).map(|row| &row["state"]);
+        assert_eq!(state(&json!(permission)), Some(&json!(expected)));
+        assert_eq!(state(guard), Some(&json!("not_applicable")));
+    }
+    Ok(())
+}
+
+fn expected_status(anchor: &Value) -> (&'static str, Option<usize>) {
+    match anchor["path"].as_str() {
+        Some("branch0.py") => ("changed", Some(1)),
+        Some("branch1.py") if anchor["declaration"].is_string() => ("unavailable", None),
+        Some("branch1.py") if anchor["end_line"].is_number() => ("current", Some(2)),
+        Some("branch1.py") => ("changed", None),
+        Some("branch2.py" | "branch64.py") => ("missing", None),
+        _ => ("current", Some(1)),
+    }
+}
+
+#[test]
 fn each_reference_keeps_its_own_status_across_file_batches() -> Result<()> {
     let place = made("bank-links")?;
     let mut agent = Agent::at(&place)?;
     agent.reply("docs_save", &transfer_goal())?;
     let receipt = model(&mut agent)?;
     let source = "def save(amount):\n    return amount\n";
-    let mut links = Vec::new();
+    let target = json!({"assertion":receipt["assertions"][0]});
+    let mut links = vec![json!({"target":target,"location":{"path":"branch1.py"}})];
     for i in 0..65 {
         let path = format!("branch{i}.py");
         write(place.join(&path), source)?;
-        links.push(json!({"target":{"assertion":receipt["assertions"][0]},
-            "location":{"path":path,"declaration":"save"}}));
+        links.push(json!({"target":target,"location":{"path":path,"declaration":"save"}}));
     }
+    links.push(json!({"target":target,"location":{"path":"branch1.py","line":1,"end_line":2}}));
     let edit = json!({"graph":"settlement","revision":receipt["revision"],"add":links});
     agent.reply("knowledge_link", &edit)?;
     let graph = json!({"graph":"settlement"});
     let saved = agent.reply("knowledge_read", &graph)?;
     write(place.join("branch0.py"), "def save(amount):\n    return amount + 1\n")?;
+    write(place.join("branch1.py"), format!("\n{source}def (\n"))?;
+    std::fs::remove_file(place.join("branch2.py"))?;
     write(place.join("branch64.py"), "def other():\n    pass\n")?;
     let view = agent.reply("knowledge_read", &graph)?;
     let references = view["references"].as_array().context("missing references")?;
     assert_eq!(references.len(), links.len());
     for (i, link) in references.iter().enumerate() {
         assert_eq!(link["id"], saved["references"][i]["id"]);
-        let expected = match link["anchor"]["path"].as_str() {
-            Some("branch0.py") => "changed",
-            Some("branch64.py") => "missing",
-            _ => "current",
-        };
-        assert_eq!(link["status"]["state"], expected);
+        assert_eq!(saved["references"][i]["status"]["state"], "current");
+        let (state, line) = expected_status(&link["anchor"]);
+        assert_eq!(link["status"], json!({"state":state,"line":line}));
     }
     write(place.join("branch0.py"), source)?;
+    write(place.join("branch1.py"), source)?;
+    write(place.join("branch2.py"), source)?;
     write(place.join("branch64.py"), source)?;
     assert_eq!(agent.reply("knowledge_read", &graph)?, saved);
     Ok(())

@@ -115,6 +115,7 @@ impl ProjectError {
     }
 }
 
+// Both context and anyhow attach their own cause after copying the public fields.
 fn copy_without_cause(report: &ProjectError, message: String) -> ProjectError {
     ProjectError {
         kind: report.kind,
@@ -147,18 +148,6 @@ impl fmt::Display for ProjectError {
 impl std::error::Error for ProjectError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(self.source.as_deref()?)
-    }
-}
-
-impl Kind {
-    /// Keep the original error private and expose only this classification.
-    pub fn wrap(self, source: impl Into<Source>) -> crate::Error {
-        self.message(self.as_str().replace('_', " ")).caused_by(source)
-    }
-
-    /// Build a public error from a classification and caller-safe message.
-    pub fn message(self, message: impl Into<String>) -> crate::Error {
-        crate::Error::new(self, message)
     }
 }
 
@@ -216,6 +205,16 @@ pub enum Kind {
 impl Kind {
     /// Every public classification, in declaration order.
     pub const ALL: &'static [Self] = <Self as strum::VariantArray>::VARIANTS;
+
+    /// Keep the original error private and expose only this classification.
+    pub fn wrap(self, source: impl Into<Source>) -> crate::Error {
+        self.message(self.as_str().replace('_', " ")).caused_by(source)
+    }
+
+    /// Build a public error from a classification and caller-safe message.
+    pub fn message(self, message: impl Into<String>) -> crate::Error {
+        crate::Error::new(self, message)
+    }
 
     /// Its name on the wire, as serde writes it: `not_found`.
     #[must_use]

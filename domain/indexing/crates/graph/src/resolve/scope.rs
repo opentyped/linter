@@ -12,7 +12,6 @@ use super::{Binding, Environment, Site};
 use crate::{
     Declaration,
     module::{Modules, Place},
-    symbol::Import,
     unit::Units,
 };
 
@@ -81,13 +80,13 @@ impl<'a> Scope<'a> {
             Self::Body(from) => Binding::declared(table.nested.member(units, *from, &parts[0])),
             Self::Ancestors(from) => Self::inherits(units, *from),
             Self::Imports(from) => {
-                Binding::named(&table.imports.innermost(units, *from, &parts[0]))
+                Binding::named(table.imports.innermost(*from, &parts[0]).iter().copied())
             }
             Self::Module(from) => Self::enclosing(env, *from, parts),
             Self::Siblings(from, place) => {
                 Enclosing { env, from: *from }.resolve(place).unwrap_or(Binding::Unbound)
             }
-            Self::Globs(from) => Binding::globs(Import::opening(units, *from, &parts[0]).collect()),
+            Self::Globs(from) => Binding::globs(table.imports.opening(*from, &parts[0]).collect()),
         }
     }
 

@@ -4,6 +4,7 @@ use crate::{folders::Folders, tracked};
 use anyhow::{Context as _, Result, ensure};
 use error::{Error, Kind};
 use hash::Sha256;
+use position::{LineIndex, Lines};
 use source::{Builtins, Entry, Repository};
 use std::{
     collections::BTreeMap,
@@ -236,12 +237,12 @@ impl<'a> Inventory<'a> {
 pub(super) struct Source {
     pub(super) revision: String,
     contents: String,
-    starts: Vec<usize>,
+    lines: LineIndex,
 }
 
 impl Source {
     fn whole(revision: String) -> Self {
-        Self { revision, contents: String::new(), starts: Vec::new() }
+        Self { revision, contents: String::new(), lines: LineIndex::default() }
     }
 
     fn text(revision: String, bytes: Vec<u8>) -> Result<Self> {
@@ -251,25 +252,16 @@ impl Source {
         );
         let contents = String::from_utf8(bytes)
             .context(Error::failed_precondition("expected UTF-8 source"))?;
-        Ok(Self::lines(revision, contents))
-    }
-
-    fn lines(revision: String, contents: String) -> Self {
-        let mut starts = vec![0];
-        starts.extend(contents.match_indices('\n').map(|(index, _)| index + 1));
-        if starts.last() != Some(&contents.len()) {
-            starts.push(contents.len());
-        }
-        Self { revision, contents, starts }
+        let lines = LineIndex::from(contents.as_str());
+        Ok(Self { revision, contents, lines })
     }
 
     pub(super) fn digest(&self, range: &SourceRange) -> Option<String> {
         if range.scope != Scope::Lines {
             return Some(self.revision.clone());
         }
-        let start = range.start_line?.checked_sub(1)? as usize;
-        let end = range.last()? as usize;
-        let text = self.contents.get(*self.starts.get(start)?..*self.starts.get(end)?)?;
+        let lines = Lines { first: range.start_line?.into(), last: range.last()?.into() };
+        let text = self.contents.get(self.lines.byte_range(lines)?)?;
         Some(Sha256::of_parts(text.lines().map(str::as_bytes)).to_string())
     }
 
@@ -285,7 +277,7 @@ impl Source {
             );
         }
         self.digest(range).with_context(|| {
-            let field = if range.start_line.unwrap_or_default() as usize >= self.starts.len() {
+            let field = if range.start_line.unwrap_or_default() as usize > self.lines.line_count() {
                 START_LINE
             } else {
                 END_LINE

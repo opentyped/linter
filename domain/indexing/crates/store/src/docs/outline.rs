@@ -59,13 +59,16 @@ impl TemplateOutline {
         let mut required = self.sections.iter();
         let mut lines = lines.filter(|line| !matches!(line, Line::Marker)).peekable();
         while let Some(line) = lines.next() {
-            if let Some(name) = line.section(&self.sections)? {
-                check_order(name, required.next())?;
-                ensure!(
-                    !require_content || matches!(lines.peek(), Some(Line::Content)),
-                    body_error(&format!("Add content under “{name}”."))
-                );
-            }
+            let name = match line {
+                Line::Title(_) => anyhow::bail!(body_error("Use a single title.")),
+                Line::Section(name) if self.sections.iter().any(|s| s == name) => name,
+                _ => continue,
+            };
+            check_order(name, required.next())?;
+            ensure!(
+                !require_content || matches!(lines.peek(), Some(Line::Content)),
+                body_error(&format!("Add content under “{name}”."))
+            );
         }
         if let Some(missing) = required.next() {
             anyhow::bail!(body_error(&format!("Add the “{missing}” section.")));
@@ -127,14 +130,6 @@ fn document_lines(body: &str) -> impl Iterator<Item = Line<'_>> {
 }
 
 impl<'a> Line<'a> {
-    fn section(self, required: &[String]) -> Result<Option<&'a str>> {
-        match self {
-            Self::Title(_) => anyhow::bail!(body_error("Use a single title.")),
-            Self::Section(name) if required.iter().any(|s| s == name) => Ok(Some(name)),
-            _ => Ok(None),
-        }
-    }
-
     fn parse(line: &'a str) -> Self {
         let hashes = line.bytes().take_while(|&byte| byte == b'#').count();
         let rest = &line[hashes..];

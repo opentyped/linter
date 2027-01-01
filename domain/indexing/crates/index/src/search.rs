@@ -26,7 +26,6 @@ use crate::Index;
 use affected::affected;
 use explore::explore;
 use find::find;
-use show::show;
 
 pub use affected::Suite;
 pub use calls::{Callee, Caller};
@@ -174,7 +173,7 @@ impl Query {
                 let hits = named(name)?.like(max.saturating_add(1) as usize)?;
                 SearchResult::Declarations(Declarations::first(&hits, *max as usize))
             }
-            Self::Show { name } => SearchResult::Detail(Box::new(show(index, name)?)),
+            Self::Show { name } => SearchResult::Detail(Box::new(Detail::lookup(index, name)?)),
             Self::Outline { file } => {
                 let found = declarations.find_outline(&index.root.existing(file)?)?;
                 ensure!(

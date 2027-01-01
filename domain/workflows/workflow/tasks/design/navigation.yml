@@ -1,3 +1,4 @@
+execution: [baseline]
 title: Design page navigation
 description: Decide how users find a job, see its answer and act on it.
 when: The current screen map and the user's priorities are available.

@@ -1,17 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runnerImport } from 'vite';
+import { installRequest } from './request.mjs';
 
 test('code navigation posts one tagged query and reads the page directly', async (t) => {
-  const original = globalThis.Request;
-  globalThis.Request = class extends original {
-    constructor(input, options) {
-      super(typeof input === 'string' ? new URL(input, 'http://localhost') : input, options);
-    }
-  };
-  t.after(() => {
-    globalThis.Request = original;
-  });
+  t.after(installRequest());
   const requests = [];
   const result = {
     files: [

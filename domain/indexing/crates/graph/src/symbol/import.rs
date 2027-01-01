@@ -27,25 +27,6 @@ impl<'a> Import<'a> {
         let all = units.links[file.index()].imports.iter().enumerate();
         all.map(move |(at, syntax)| Self { file, at, syntax })
     }
-
-    /// The imports around the declaration `from` of `units` that make everything in a module known
-    /// there, of those that may give `name`: what a file exports without a name is not among all it
-    /// has.
-    pub(crate) fn opening(
-        units: Units<'a>,
-        from: DeclarationId,
-        name: &str,
-    ) -> impl Iterator<Item = Import<'a>> {
-        let language = units.file(from).language.as_ref();
-        let nameless = language.and_then(|one| one.definition.modules.spelling.nameless.as_ref());
-        let around: Vec<DeclarationId> = units.upward(from).map(|one| one.id).collect();
-        let name = name.to_owned();
-        Import::of(units, units.file_of(from)).filter(move |one| {
-            let opens =
-                matches!(one.binds, Binding::Everything(_)) && around.contains(&one.declaration);
-            opens && nameless.is_none_or(|it| *it != name) && !one.binds.but().contains(&name)
-        })
-    }
 }
 
 impl PartialEq for Import<'_> {
@@ -70,44 +51,68 @@ impl Deref for Import<'_> {
     }
 }
 
-/// The imports that give a name at a declaration, by both.
-pub(crate) struct ImportMap<'a>(HashMap<(DeclarationId, &'a str), Vec<Import<'a>>>);
+/// Named imports belong to one scope. Wildcards are tried in source order within a file.
+pub(crate) struct ImportMap<'a> {
+    units: Units<'a>,
+    names: HashMap<(DeclarationId, &'a str), Vec<Import<'a>>>,
+    wildcards: HashMap<FileId, Vec<Import<'a>>>,
+}
 
 impl<'a> ImportMap<'a> {
-    /// Those of `units`: an import that gives what the file it imports calls itself gives the name
-    /// `nameless` finds for it.
+    /// Resolve imports named by their source module once, when building the table.
     pub(crate) fn new(units: Units<'a>, nameless: impl Fn(Import<'a>) -> Option<&'a str>) -> Self {
-        let mut given: HashMap<_, Vec<Import>> = HashMap::new();
-        for import in
-            (0..units.files.len() as u32).map(FileId::from).flat_map(|file| Import::of(units, file))
-        {
-            let name = match &import.binds {
-                Binding::Declared => nameless(import),
-                Binding::Name(_) | Binding::Root(_) | Binding::Everything(_) => {
-                    import.syntax.binds.name()
-                }
-            };
-            let Some(name) = name else { continue };
-            given.entry((import.declaration, name)).or_default().push(import);
+        let mut map = Self { units, names: HashMap::new(), wildcards: HashMap::new() };
+        for file in (0..units.files.len() as u32).map(FileId::from) {
+            for import in Import::of(units, file) {
+                map.index(import, &nameless);
+            }
         }
-        Self(given)
+        map
     }
 
-    /// The imports right in the declaration `node` that give `name`.
-    pub(crate) fn given(&self, node: DeclarationId, name: &str) -> Vec<Import<'a>> {
-        self.0.get(&(node, name)).cloned().unwrap_or_default()
+    fn index(&mut self, import: Import<'a>, nameless: &impl Fn(Import<'a>) -> Option<&'a str>) {
+        let name = match &import.syntax.binds {
+            Binding::Everything(_) => {
+                self.wildcards.entry(import.file).or_default().push(import);
+                return;
+            }
+            Binding::Declared => nameless(import),
+            binding => binding.name(),
+        };
+        if let Some(name) = name {
+            self.names.entry((import.declaration, name)).or_default().push(import);
+        }
     }
 
-    /// The innermost imports around the declaration `from` of `units` that give `name` its
-    /// meaning. When one place has several, one of them does, by what is there when it runs or is
-    /// built.
-    pub(crate) fn innermost(
+    /// Imports in this declaration that bind `name`, in source order.
+    pub(crate) fn given<'b>(&'b self, node: DeclarationId, name: &'b str) -> &'b [Import<'a>] {
+        self.names.get(&(node, name)).map_or(&[], Vec::as_slice)
+    }
+
+    /// The first binding that names its own target, excluding names inferred from other files.
+    pub(crate) fn explicit(&self, node: DeclarationId, name: &str) -> Option<Import<'a>> {
+        self.given(node, name).iter().copied().find(|one| one.binds.name().is_some())
+    }
+
+    /// Stop at the first enclosing scope with a binding. Keep all alternatives in that scope.
+    pub(crate) fn innermost<'b>(&'b self, from: DeclarationId, name: &'b str) -> &'b [Import<'a>] {
+        let mut bindings = self.units.upward(from).map(|one| self.given(one.id, name));
+        bindings.find(|imports| !imports.is_empty()).unwrap_or_default()
+    }
+
+    /// A wildcard can supply a name only in its scope and only if it was not excluded.
+    pub(crate) fn opening(
         &self,
-        units: Units,
         from: DeclarationId,
         name: &str,
-    ) -> Vec<Import<'a>> {
-        let mut given = units.upward(from).map(|one| self.given(one.id, name));
-        given.find(|given| !given.is_empty()).unwrap_or_default()
+    ) -> impl Iterator<Item = Import<'a>> {
+        let file = self.units.file_of(from);
+        let language = self.units.files[file.index()].language.as_ref();
+        let nameless = language.and_then(|one| one.definition.modules.spelling.nameless.as_deref());
+        self.wildcards.get(&file).into_iter().flatten().copied().filter(move |one| {
+            nameless != Some(name)
+                && !one.binds.but().iter().any(|excluded| excluded == name)
+                && self.units.upward(from).any(|scope| scope.id == one.declaration)
+        })
     }
 }

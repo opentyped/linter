@@ -75,6 +75,24 @@ dependencies = ["httpx>=0.25", "my-lib", "PyYAML"]
         ],
         &["composer.json:3"],
     ),
+    // A nested member wins over a package of the same name outside the workspace.
+    (
+        "javascript",
+        r#"layer "archive" "archive" { uses }
+        layer "live" "live" { uses }
+        layer "app" "app" { uses "archive" }"#,
+        &[
+            ("package.json", r#"{ "workspaces": ["app", "live"] }"#),
+            ("archive/package.json", r#"{ "name": "shared" }"#),
+            ("archive/index.js", "export const one = 1;\n"),
+            ("live/package.json", r#"{ "workspaces": ["module"] }"#),
+            ("live/module/package.json", r#"{ "name": "shared" }"#),
+            ("live/module/index.js", "export const one = 2;\n"),
+            ("app/package.json", r#"{ "dependencies": { "shared": "workspace:*" } }"#),
+            ("app/index.js", "import { one } from \"shared\";\nexport const two = one;\n"),
+        ],
+        &["app/index.js:1", "app/package.json:1"],
+    ),
     // Two languages of one family: one package each, not two of the same name.
     (
         "typescript javascript",

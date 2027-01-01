@@ -179,7 +179,11 @@ pub(super) fn defaults() -> [Template; 7] {
 
 impl Template {
     pub(super) fn validate(&self, id: &str, count: usize, body: &str) -> Result<()> {
-        self.limits.validate_target(&self.id, id, count)?;
+        ensure!(
+            (id == "goal") == (self.id == "goal"),
+            Kind::InvalidArgument.message("use id goal for the project goal only")
+        );
+        self.limits.validate_count(count)?;
         self.validate_markdown(body, true)
     }
 
@@ -187,7 +191,7 @@ impl Template {
         create::validate_id(&self.id)?;
         self.outline.validate_description()?;
         self.limits.validate_length()?;
-        create::validate_rules(&self.rules)?;
+        self.validate_rules()?;
         self.outline.validate_sections()?;
         self.limits.validate_files(&self.id)?;
         self.validate_shape()?;
@@ -197,6 +201,17 @@ impl Template {
             self.validate_markdown(example, true)
                 .map_err(|cause| Error::invalid_argument(cause.to_string()).at("example"))?;
         }
+        Ok(())
+    }
+
+    fn validate_rules(&self) -> Result<()> {
+        ensure!(
+            create::distinct_lines(&self.rules, 1000),
+            Error::invalid_argument(
+                "use up to 100 distinct single-line rules of 1 to 1000 characters each"
+            )
+            .at("rules")
+        );
         Ok(())
     }
 
@@ -264,11 +279,7 @@ impl TemplateLimits {
         Ok(())
     }
 
-    fn validate_target(&self, template: &str, id: &str, count: usize) -> Result<()> {
-        ensure!(
-            (id == "goal") == (template == "goal"),
-            Kind::InvalidArgument.message("use id goal for the project goal only")
-        );
+    fn validate_count(&self, count: usize) -> Result<()> {
         ensure!(
             (self.min_files..=self.max_files).contains(&count),
             Kind::InvalidArgument

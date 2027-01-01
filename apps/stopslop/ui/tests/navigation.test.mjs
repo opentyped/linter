@@ -3,7 +3,8 @@ import { after, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { Window } from 'happy-dom';
 import { act, createElement, StrictMode } from 'react';
-import { studio } from './studio.mjs';
+import { installRequest } from './request.mjs';
+import { bindings, change, studio } from './studio.mjs';
 
 const window = new Window({ url: 'http://localhost/#/skills' });
 const { document, location, history } = window;
@@ -21,11 +22,7 @@ for (const key of [
   'FormData',
 ])
   globalThis[key] = window[key];
-globalThis.Request = class extends Request {
-  constructor(input, options) {
-    super(typeof input === 'string' ? new URL(input, location.href) : input, options);
-  }
-};
+after(installRequest(() => location.href));
 const { createRoot } = await import('react-dom/client');
 const { EditorView } = await import('@codemirror/view');
 const vite = await studio();
@@ -53,6 +50,7 @@ const task = {
   skills: [],
 };
 const catalog = {
+  bindings,
   origins: {
     'workflow/alpha': 'project',
     'workflow/beta': 'project',
@@ -148,13 +146,6 @@ async function until(check) {
   for (let i = 0; i < 100 && !check(); i++)
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
   assert.ok(check(), location.hash + ' ' + document.body.textContent.slice(-300));
-}
-
-function change(input, value) {
-  return act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
-    input.dispatchEvent(new window.Event('input', { bubbles: true }));
-  });
 }
 
 function editMarkdown() {
@@ -800,7 +791,10 @@ test('retry fetches a missing template and keeps the document address across vie
 
 test('an existing goal cannot be created again from the new document list', async (t) => {
   const original = { ...resources };
-  t.after(() => Object.assign(resources, original));
+  t.after(() => {
+    delete resources['/api/docs/goal'];
+    Object.assign(resources, original);
+  });
   const goal = { ...documents[0], id: 'goal', template: 'goal', body: '# Goal' };
   resources['/api/docs/goal'] = goal;
   resources['/api/docs'] = { documents: [...documents, goal], folders: [] };

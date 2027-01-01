@@ -28,10 +28,10 @@ impl<'a> Binding<'a> {
     }
 
     /// Repeated imports of one path agree. Different paths need overload or runtime information.
-    pub(crate) fn named(imports: &[Import<'a>]) -> Self {
-        let Some((first, others)) = imports.split_first() else { return Self::Unbound };
-        if others.iter().all(|other| other.bound() == first.bound()) {
-            Self::Imported(*first)
+    pub(crate) fn named(mut imports: impl Iterator<Item = Import<'a>>) -> Self {
+        let Some(first) = imports.next() else { return Self::Unbound };
+        if imports.all(|other| other.bound() == first.bound()) {
+            Self::Imported(first)
         } else {
             Self::Unknown
         }

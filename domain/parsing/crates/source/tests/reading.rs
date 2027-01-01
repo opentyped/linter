@@ -95,3 +95,47 @@ fn linked_manifest() -> Result<()> {
     fs::remove_dir_all(&root.directory)?;
     Ok(())
 }
+
+#[test]
+fn member_callback_and_call() -> Result<()> {
+    use lang::unit::reference::Role::{Member, Value};
+
+    let unit = source::Languages::offline()("calls.ts", "api.run(this.run, this.run())")?
+        .context("missing TypeScript")?;
+    assert_eq!(unit.error, None);
+    let sites = unit.links.references.iter().map(|r| (r.location.span, r.role, r.called));
+    assert_eq!(
+        sites.collect::<Vec<_>>(),
+        [
+            ((0..7).into(), Value, true),
+            ((13..16).into(), Member, false),
+            ((23..26).into(), Member, true)
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn adjacent_macro_clauses() -> Result<()> {
+    let text = r#"defmodule Tools do
+  @doc "first"
+  defmacro f(x) when is_atom(x), do: x
+  @deprecated "second"
+  defmacro f(y), do: y
+  defmacro f(x, y), do: {x, y}
+  defmacro f(z), do: z
+end"#;
+    let unit = source::Languages::offline()("tools.ex", text)?.context("missing Elixir")?;
+    assert_eq!(unit.error, None);
+    let macros = &unit.declarations[2..];
+    let arities = macros.iter().map(|item| item.signature.params.len());
+    assert_eq!(arities.collect::<Vec<_>>(), [1, 2, 1]);
+    let first = &macros[0];
+    assert_eq!(first.kind, lang::unit::declaration::Kind::Macro);
+    assert_eq!(first.name, "f");
+    assert_eq!(first.signature.params[0].name, "x");
+    assert_eq!(first.attributes, ["@doc \"first\"", "@deprecated \"second\""]);
+    assert_eq!(first.lines, Lines { first: 3.into(), last: 5.into() });
+    assert_eq!(first.source.span.end, text.find("\n  defmacro f(x, y)").context("next macro")?);
+    Ok(())
+}

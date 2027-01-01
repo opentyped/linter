@@ -4,10 +4,8 @@
 
 use std::collections::HashMap;
 
-use lang::{
-    DeclarationId,
-    unit::declaration::{Kind, Param},
-};
+use itertools::Itertools as _;
+use lang::DeclarationId;
 
 use crate::{FileId, Target};
 
@@ -47,6 +45,66 @@ impl Declaration {
         let types = Types { params, ..Types::default() };
         Self { id, file, test, syntax, types }
     }
+
+    /// Parents precede their children in the file. The first parent outside the subtree
+    /// ends the walk, even when several declarations start on the same line.
+    pub(crate) fn children<'a>(&self, file: &'a [Self]) -> impl Iterator<Item = &'a Self> {
+        let id = self.id;
+        let after = file.partition_point(|node| node.id <= id);
+        file[after..]
+            .iter()
+            .take_while(move |node| node.syntax.parent >= Some(id))
+            .filter(move |node| node.syntax.parent == Some(id))
+    }
+
+    /// Render a declaration and its own fields or enum members in source order.
+    pub(crate) fn signature(&self, file: &[Self]) -> String {
+        let mut line = self.header();
+        let mut parts = self.children(file).filter(|part| part.syntax.kind.is_member()).peekable();
+        if parts.peek().is_some() {
+            line.push_str(" { ");
+            line.push_str(&parts.map(Self::member).join(", "));
+            line.push_str(" }");
+        }
+        line
+    }
+
+    fn header(&self) -> String {
+        let lang::Declaration { kind, name, signature, .. } = &self.syntax;
+        let visibility = if self.syntax.is_public() { "pub " } else { "" };
+        let mut line = format!("{visibility}{kind} {name}{}", self.parameters());
+        if let Some(result) = &signature.returns {
+            line.push_str(": ");
+            line.push_str(&text::flat(result));
+        }
+        if !signature.implements.is_empty() {
+            line.push_str(" is ");
+            line.push_str(&signature.implements.iter().map(|name| text::flat(name)).join(", "));
+        }
+        line
+    }
+
+    fn parameters(&self) -> String {
+        if !self.syntax.kind.is_callable() {
+            return String::new();
+        }
+        let mut params = self.syntax.signature.params.iter().map(|param| {
+            let name = text::flat(&param.name);
+            match &param.written {
+                Some(kind) => format!("{name}: {}", text::flat(&kind.text)),
+                None => name,
+            }
+        });
+        format!("({})", params.join(", "))
+    }
+
+    fn member(&self) -> String {
+        let name = &self.syntax.name;
+        match &self.syntax.signature.returns {
+            Some(kind) => format!("{name}: {}", text::flat(kind)),
+            None => name.clone(),
+        }
+    }
 }
 
 /// What the types a declaration's signature writes were found to be, among the project's.
@@ -75,46 +133,4 @@ pub enum ParamType {
     Of(DeclarationId),
     /// Nothing of the project: all it names is from outside.
     Outside,
-}
-
-/// What `declaration` is in one line: its kind and name, what it takes and returns, and its
-/// `parts`.
-pub(crate) fn signature<'a>(
-    declaration: &lang::Declaration,
-    parts: impl Iterator<Item = &'a lang::Declaration>,
-) -> String {
-    let parts: Vec<String> = parts.map(typed).collect();
-    let seen = if declaration.is_public() { "pub " } else { "" };
-    format!("{seen}{}{}", says(declaration), braced(&parts))
-}
-
-/// `parts` in braces, after a space; nothing where there are none.
-fn braced(parts: &[String]) -> String {
-    if parts.is_empty() { String::new() } else { format!(" {{ {} }}", parts.join(", ")) }
-}
-
-/// What `declaration` is, its name, what it takes and returns, and what it is by declaring it.
-fn says(declaration: &lang::Declaration) -> String {
-    let lang::Declaration { kind, name, signature, .. } = declaration;
-    let callable = matches!(kind, Kind::Function | Kind::Method);
-    let taken = if callable { taken(&signature.params) } else { String::new() };
-    let returns = signature.returns.as_ref().map(|kind| format!(": {}", text::flat(kind)));
-    let is = signature.implements.iter().map(|name| text::flat(name)).collect::<Vec<_>>();
-    let is = if is.is_empty() { String::new() } else { format!(" is {}", is.join(", ")) };
-    format!("{kind} {name}{taken}{}{is}", returns.unwrap_or_default())
-}
-
-/// The name of `declaration`, and its type when that is written.
-fn typed(declaration: &lang::Declaration) -> String {
-    let (name, kind) = (&declaration.name, declaration.signature.returns.as_ref());
-    kind.map_or_else(|| name.clone(), |kind| format!("{name}: {}", text::flat(kind)))
-}
-
-/// `params` in parentheses, each its name and the type it is written with.
-fn taken(params: &[Param]) -> String {
-    let one = |param: &Param| match &param.written {
-        Some(kind) => format!("{}: {}", text::flat(&param.name), text::flat(&kind.text)),
-        None => text::flat(&param.name),
-    };
-    format!("({})", params.iter().map(one).collect::<Vec<_>>().join(", "))
 }

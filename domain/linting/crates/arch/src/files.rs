@@ -59,38 +59,6 @@ pub(crate) fn bytes(root: &Path, name: &str) -> Result<Option<Vec<u8>>> {
     Ok(Some(bytes))
 }
 
-pub(crate) fn approval_file(
-    root: &Path,
-    lock: impl FnOnce(&fs::File) -> Result<()>,
-) -> Result<Handle> {
-    let directory = store::local::runtime(root)?;
-    let path = directory.join(store::local::APPLY_LOCK);
-    ensure!(
-        !directory.is_symlink() && !path.is_symlink(),
-        Error::permission_denied("refusing a symlinked approval lock")
-    );
-    let file = fs::File::options()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(&path)
-        .map_err(filesystem)?;
-    let opened = file.metadata().map_err(filesystem)?;
-    ensure!(
-        opened.is_file() && single_link(&opened),
-        Error::permission_denied("expected a regular approval lock without links")
-    );
-    let guard = Handle::from_file(file).map_err(filesystem)?;
-    lock(guard.as_file())?;
-    // The path can change while waiting for the previous writer.
-    ensure!(
-        !directory.is_symlink() && identity(&path, &guard).is_some(),
-        Error::aborted("approval lock changed during acquisition")
-    );
-    Ok(guard)
-}
-
 pub(crate) fn metadata(root: &Path, name: &str) -> Result<Option<fs::Metadata>> {
     match root.join(name).symlink_metadata() {
         Ok(info) => {
@@ -105,7 +73,7 @@ pub(crate) fn metadata(root: &Path, name: &str) -> Result<Option<fs::Metadata>> 
     }
 }
 
-pub(crate) fn regular(root: &Path, name: &str) -> Result<bool> {
+fn regular(root: &Path, name: &str) -> Result<bool> {
     let Some(info) = metadata(root, name)? else { return Ok(false) };
     ensure!(
         info.is_file(),
@@ -177,7 +145,7 @@ impl Writable {
     }
 }
 
-fn identity(path: &Path, opened: &Handle) -> Option<fs::Metadata> {
+pub(super) fn identity(path: &Path, opened: &Handle) -> Option<fs::Metadata> {
     let info = path.symlink_metadata().ok()?;
     (info.is_file()
         && single_link(&info)
@@ -185,7 +153,7 @@ fn identity(path: &Path, opened: &Handle) -> Option<fs::Metadata> {
     .then_some(info)
 }
 
-pub(crate) fn single_link(info: &fs::Metadata) -> bool {
+pub(super) fn single_link(info: &fs::Metadata) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt as _;

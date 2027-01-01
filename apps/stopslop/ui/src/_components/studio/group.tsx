@@ -6,7 +6,6 @@ import { type Group, newGroup, type Stage, type Task } from './model';
 import { type Action, Order, rearrange } from './order';
 import { CatalogItem, catalogOptions, TaskPicker } from './picker';
 import * as S from './styles';
-import { consolidation } from './task';
 import {
   addTask,
   contextDescriptions,
@@ -178,10 +177,7 @@ function Identity({ group, change }: GroupProps) {
 }
 
 function TaskList({ group, tasks, change, preview }: GroupProps) {
-  const choices = useMemo(
-    () => catalogOptions(tasks.filter((t) => t.id !== consolidation)),
-    [tasks],
-  );
+  const choices = useMemo(() => catalogOptions(tasks), [tasks]);
   return (
     <>
       <div>

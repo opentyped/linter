@@ -70,6 +70,38 @@ test('dependency counts and resolution survive both directions', () => {
   assert.deepEqual(caller.usedBy, []);
 });
 
+const {
+  module: { pulls },
+} = await runnerImport('./src/api/pull.ts');
+
+test('equal package totals keep the first package, even when it catches up last', () => {
+  const files = ['home', 'first', 'second', 'first', 'tests', 'home'].map((instance, i) => ({
+    ...map.files[0],
+    path: instance + '/' + i,
+    places: [{ layer: 'ui', instance }],
+    test: i === 4,
+    cluster: i >= 1 && i <= 3 ? 0 : null,
+  }));
+  const repo = repository({
+    ...map,
+    files,
+    layers: ['ui'],
+    ties: [
+      [1, 0, 1, true],
+      [2, 0, 3, true],
+      [3, 0, 2, true],
+      [4, 0, 9, true],
+      [2, 0, 8, false],
+      [5, 0, 2, false],
+      [0, 1, 1, false],
+      [0, 2, 3, false],
+      [0, 3, 2, false],
+    ],
+  });
+  assert.equal(repo.clusters[0], 'first');
+  assert.deepEqual(pulls(repo), [{ file: repo.files[0], by: 'first', count: 3, own: 2 }]);
+});
+
 test('a malformed edge rejects the map instead of showing incomplete dependencies', () => {
   for (const row of [
     null,
@@ -120,6 +152,27 @@ test('hiding the last layer leaves a centered, empty map in both groupings', () 
     const view = fit(root, 600, 400);
     assert.deepEqual(view.apply([root.w / 2, root.h / 2]), [300, 200]);
   }
+});
+
+test('long package chains keep cycles visible and hide only the shortcut', () => {
+  const size = 8192;
+  const files = Array.from({ length: size }, (_, i) => ({
+    ...map.files[0],
+    path: `p${i}/mod.ts`,
+    places: [{ layer: 'ui', instance: `p${i}` }],
+  }));
+  const ties = Array.from({ length: size - 1 }, (_, i) => [i, i + 1, 1, true]);
+  ties.push([size - 1, size - 2, 1, true], [0, size - 1, 1, true]);
+  const repo = repository({ ...map, layers: ['ui'], files, ties });
+  const result = arrange(repo, 'package', new Set());
+  assert.equal(result.cells.size, size);
+  assert.equal(result.flows.length, size + 1);
+  assert.deepEqual(
+    result.flows
+      .filter((flow) => !result.plain.has(flow))
+      .map(({ from, to }) => [from.key, to.key]),
+    [['p0', `p${size - 1}`]],
+  );
 });
 
 test('labels switch from overlays to file names when a title fits, after issue outlines', () => {

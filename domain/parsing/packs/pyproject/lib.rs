@@ -2,6 +2,8 @@
 //! <https://packaging.python.org/en/latest/specifications/pyproject-toml/>, and what uv and
 //! Poetry add to it.
 
+use std::collections::BTreeMap;
+
 use anyhow::Result;
 use pack::{
     Dependency, Layout, Line, Manifest, Members, Name, Pattern, Purpose, Replacement, Requirement,
@@ -24,10 +26,8 @@ const GROUPS: [(&[&str], Purpose); 2] = [
 ];
 
 /// Poetry's own tables, from before there was a standard.
-const POETRY: [(&[&str], Purpose); 2] = [
-    (&["tool", "poetry", "dependencies"], Purpose::Use),
-    (&["tool", "poetry", "dev-dependencies"], Purpose::Development),
-];
+const POETRY: [(&[&str], Purpose); 2] =
+    [(&["dependencies"], Purpose::Use), (&["dev-dependencies"], Purpose::Development)];
 
 /// What the manifest that is `text` says.
 fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
@@ -62,7 +62,7 @@ fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
 
 pack::guest!(manifest);
 
-/// All that `document` needs, in whichever table it is said.
+/// Keep each declaration in order. Apply Poetry metadata before expanding uv sources.
 fn needed(document: Item) -> Vec<Dependency> {
     let mut all = Vec::new();
     for (list, purpose) in LISTS {
@@ -70,37 +70,58 @@ fn needed(document: Item) -> Vec<Dependency> {
         all.extend(list.map(|one| Dependency { purpose: Some(purpose), ..one }));
     }
     for (name, purpose) in GROUPS {
-        // An extra is what who takes the package may ask for.
+        // Only project extras are optional.
         let optional = name == GROUPS[0].0;
         let groups = document.at(name).into_iter().flat_map(Item::entries);
         let lists = groups.flat_map(|(_, list)| listed(list));
         all.extend(lists.map(|one| Dependency { optional, purpose: Some(purpose), ..one }));
     }
-    let stated = all.len();
-    let groups = document.at(&["tool", "poetry", "group"]).into_iter().flat_map(Item::entries);
-    let groups = groups.filter_map(|(_, group)| Some((group.at(&["dependencies"])?, GROUPS[1].1)));
-    let tables = POETRY.iter().filter_map(|(table, of)| Some((document.at(table)?, *of)));
+    if let Some(poetry) = document.at(&["tool", "poetry"]) {
+        merge_poetry(poetry, &mut all);
+    }
+
+    // Scan the uv table once, only as far as needed. The first entry in parser
+    // order wins when several spellings normalize to the same package name.
+    let Some(sources) = document.at(SOURCES) else { return all };
+    let mut by_package = BTreeMap::new();
+    let mut unread = sources.entries();
+    let mut resolved = Vec::with_capacity(all.len());
+    for dependency in all {
+        while !by_package.contains_key(&dependency.package)
+            && let Some((key, how)) = unread.next()
+        {
+            by_package.entry(normal(key.name)).or_insert(how);
+        }
+        match by_package.get(&dependency.package) {
+            Some(how) => resolved.extend(sourced(&dependency, *how)),
+            None => resolved.push(dependency),
+        }
+    }
+    resolved
+}
+
+/// Poetry enriches the first standard declaration with the same package and
+/// purpose. Poetry-only entries never replace one another.
+fn merge_poetry(poetry: Item, all: &mut Vec<Dependency>) {
+    let identity = |one: &Dependency| (one.purpose, one.package.clone());
+    let mut declared = BTreeMap::new();
+    for (at, one) in all.iter().enumerate() {
+        declared.entry(identity(one)).or_insert(at);
+    }
+    let groups = poetry.at(&["group"]).into_iter().flat_map(Item::entries);
+    let groups =
+        groups.filter_map(|(_, group)| Some((group.at(&["dependencies"])?, Purpose::Development)));
+    let tables = POETRY.iter().filter_map(|(table, of)| Some((poetry.at(table)?, *of)));
     for (table, purpose) in tables.chain(groups) {
-        // Python itself is no package.
+        // Poetry uses this entry for the interpreter version.
         for (key, how) in table.entries().filter(|(key, _)| key.name != "python") {
             let own = Dependency { purpose: Some(purpose), ..named(key.name, key.line) };
-            let same =
-                |one: &Dependency| (&one.package, one.purpose) == (&own.package, own.purpose);
-            match all[..stated].iter().position(same) {
-                // What the standard table has too is only told more of here.
-                Some(at) => all[at] = sourced(&all[at], how).swap_remove(0),
+            match declared.get(&identity(&own)) {
+                Some(&at) => all[at] = sourced(&all[at], how).swap_remove(0),
                 None => all.extend(sourced(&own, how)),
             }
         }
     }
-    // uv says apart where one is taken from.
-    let sources = document.at(SOURCES);
-    let source = |name: &str| sources?.entries().find(|(key, _)| normal(key.name) == name);
-    let each = all.into_iter().flat_map(|one| match source(&one.package) {
-        Some((_, how)) => sourced(&one, how),
-        None => vec![one],
-    });
-    each.collect()
 }
 
 /// One name however it is written: `Py_YAML` is `py-yaml`.
@@ -197,6 +218,34 @@ mod tests {
         assert_eq!(dependency("Py_YAML", line).package, "py-yaml");
         let far = dependency("far @ https://x.y/far.zip ; python_version > \"3\"", line);
         assert_eq!(far.source, Source::Address("https://x.y/far.zip".to_owned()));
+    }
+
+    #[test]
+    fn repeated_dependencies_keep_their_own_sources_and_purpose() -> Result<()> {
+        let text = r#"
+            [project]
+            dependencies = ["My_Lib", "my-lib"]
+            [dependency-groups]
+            dev = ["My_Lib"]
+            [tool.poetry.dependencies]
+            my-lib = {optional = true}
+            [tool.uv.sources]
+            my-lib = {path = "other"}
+            "My.Lib" = [{path = "a"}, {path = "b"}]
+            [tool.uv.workspace]
+            members = ["packages/*"]
+        "#;
+        let result = manifest(&Text::from(text), &[])?;
+        let uses = &result.dependencies;
+        assert_eq!(uses.len(), 6);
+        for pair in uses.chunks_exact(2) {
+            assert_eq!(pair[0].source, Source::Local("a".into()));
+            assert_eq!(pair[1].source, Source::Local("b".into()));
+        }
+        assert!(uses[0].optional && !uses[2].optional);
+        assert_eq!(uses[4].purpose, Some(Purpose::Development));
+        assert_eq!(result.workspace.map(|w| w.replacements.len()), Some(3));
+        Ok(())
     }
 
     #[test]

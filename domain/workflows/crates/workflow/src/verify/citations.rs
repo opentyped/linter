@@ -55,6 +55,28 @@ impl<'a> Span<'a> {
         );
         Ok(selected)
     }
+
+    fn verify_name(
+        self,
+        lines: &[&str],
+        symbol: &str,
+        missing: &mut BTreeMap<u32, &str>,
+    ) -> Result<()> {
+        let selected = self.select(lines)?;
+        let name = local_name(symbol);
+        let mut tokens = selected.iter().flat_map(|line| text::names(line));
+        let Self { path, first, last, .. } = self;
+        ensure!(
+            !name.chars().all(text::is_letter) || tokens.any(|(_, token)| token == name),
+            InvalidArgument,
+            "missing symbol {symbol} in {path}:{first}-{last}"
+        );
+        let mut definitions = missing.range(first..=last);
+        if let Some((&line, _)) = definitions.find(|(_, found)| **found == name) {
+            missing.remove(&line);
+        }
+        Ok(())
+    }
 }
 
 fn read(dir: &Path, path: &str) -> Result<String> {
@@ -64,10 +86,9 @@ fn read(dir: &Path, path: &str) -> Result<String> {
         .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
 }
 
-pub(super) fn operations(dir: &Path, candidates: &BTreeMap<String, &str>) -> Result<()> {
+pub(super) fn operations<'a>(dir: &Path, candidates: impl Iterator<Item = Span<'a>>) -> Result<()> {
     let mut files = BTreeMap::new();
-    for key in candidates.keys() {
-        let span = Span::parse(key)?;
+    for span in candidates {
         files.entry(span.path).or_insert_with(Vec::new).push(span);
     }
     for (path, spans) in files {
@@ -101,30 +122,6 @@ pub(super) fn definitions(dir: &Path, files: &Citations<'_>, exclusions: &[&str]
         }
     }
     Ok(())
-}
-
-impl Span<'_> {
-    fn verify_name(
-        self,
-        lines: &[&str],
-        symbol: &str,
-        missing: &mut BTreeMap<u32, &str>,
-    ) -> Result<()> {
-        let selected = self.select(lines)?;
-        let name = local_name(symbol);
-        let mut tokens = selected.iter().flat_map(|line| text::names(line));
-        let Self { path, first, last, .. } = self;
-        ensure!(
-            !name.chars().all(text::is_letter) || tokens.any(|(_, token)| token == name),
-            InvalidArgument,
-            "missing symbol {symbol} in {path}:{first}-{last}"
-        );
-        let mut definitions = missing.range(first..=last);
-        if let Some((&line, _)) = definitions.find(|(_, found)| **found == name) {
-            missing.remove(&line);
-        }
-        Ok(())
-    }
 }
 
 // Operators and anonymous callbacks can have synthetic names without a source token.

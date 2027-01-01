@@ -1,3 +1,4 @@
+execution: [inventory]
 title: Map code to user outcomes
 description: Map each domain, package and file to a promised outcome.
 when: Problem discovery, a scope review or extraction needs coverage beyond recent changes.

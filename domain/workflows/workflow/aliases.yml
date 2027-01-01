@@ -1,0 +1,5 @@
+# Old skill IDs in copied project tasks. A project definition with the old ID wins.
+process/guidance: preload/subagent
+purpose/business: purpose/goal
+process/refactoring: process/testing
+structure/removal: structure/extension

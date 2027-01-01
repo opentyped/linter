@@ -128,15 +128,13 @@ impl Skill {
 }
 
 impl Definition {
-    pub(super) fn bundled(name: &str, text: &str) -> Result<Self> {
-        let (folder, id) = name.split_once('/').context("missing catalog folder")?;
-        let kind = folder.strip_suffix('s').context("unknown catalog folder")?;
-        Self::parse(kind, id, text).with_context(|| format!("invalid bundled entry {name}.yml"))
+    pub(crate) fn parse(kind: &str, id: &str, yaml: &str) -> Result<Self> {
+        let value: Value = serde_saphyr::from_str(yaml)
+            .with_context(|| Error::invalid_argument(format!("invalid YAML for {kind} {id}")))?;
+        Self::decode(kind, id, value)
     }
 
-    pub(crate) fn parse(kind: &str, id: &str, yaml: &str) -> Result<Self> {
-        let mut value: Value = serde_saphyr::from_str(yaml)
-            .with_context(|| Error::invalid_argument(format!("invalid YAML for {kind} {id}")))?;
+    pub(super) fn decode(kind: &str, id: &str, mut value: Value) -> Result<Self> {
         ensure!(
             value.is_object() && value.get("id").is_none(),
             Error::invalid_argument(format!("expected a mapping without an id for {kind} {id}"))

@@ -122,67 +122,38 @@ impl Approve {
     }
 }
 
-fn entry<'a>(attempt: &'a Attempt<'a>, run: &'a Run) -> Result<Entry<'a>> {
-    let stage = run.current()?;
-    let item = stage.assignment(&attempt.item.id)?;
-    ensure!(
-        item.pending()?.position == attempt.item.pending()?.position
-            && item.status == attempt.item.status,
-        Error::aborted("the assignment changed during verification")
-    );
-    Ok(Entry {
-        run_id: run.header.id,
-        stage,
-        item,
-        frozen: attempt.frozen,
-        complete: item.tasks.len() == item.pending()?.position,
-    })
-}
-
 fn reject(attempt: &Attempt<'_>, verdict: &str, message: &str) -> Result<()> {
     let _guard = attempt.project.lock()?;
     let current = attempt.project.status(Some(attempt.run.header.id))?;
-    entry(attempt, &current)?.reject(
+    Entry::pending(&current, attempt.frozen, attempt.item)?.reject(
         &attempt.project.db,
         verdict,
         &message.chars().take(4096).collect::<String>(),
     )
 }
 
-fn transition(attempt: &Attempt<'_>, evidence: &Evidence) -> Result<Advance> {
-    let snapshot = &evidence.snapshot;
-    let stages = &attempt.frozen.flow()?.stages;
-    let next = attempt.stage.position;
-    let skip_approval =
-        stages.get(next).is_some_and(|s| s.when == Some(crate::Condition::PolicyChanged))
-            && attempt.policy_unchanged(evidence)?;
-    let review = next + usize::from(skip_approval) == stages.len()
-        && attempt.run.header.mode == "full"
-        && !attempt.git.changes(&attempt.run.baseline, snapshot)?.changed()?.is_empty();
-    Ok(Advance { skip_approval, review })
-}
-
 pub(crate) fn publish(attempt: &Attempt<'_>, result: Result<Evidence>) -> Result<Run> {
-    let evidence = checked(attempt, result)?;
+    let evidence = match result {
+        Ok(evidence) => evidence,
+        Err(error) => {
+            let unavailable = error
+                .downcast_ref::<Error>()
+                .is_some_and(|e| e.reason.as_deref() == Some(crate::verify::UNAVAILABLE));
+            let verdict = if unavailable { "blocked" } else { "rejected" };
+            reject(attempt, verdict, &error.to_string())?;
+            return Err(error);
+        }
+    };
     let project = attempt.project;
     let _guard = project.lock()?;
     let run = project.status(Some(attempt.run.header.id))?;
-    let entry = entry(attempt, &run)?;
+    let entry = Entry::pending(&run, attempt.frozen, attempt.item)?;
     let complete = entry.complete;
     let item = entry.item;
     let task = &item.pending()?.task;
     Publication { attempt, entry, evidence }.commit()?;
     tracing::info!(run_id=run.header.id,assignment_id=%item.id,%task,complete,"Verified submission");
     project.status(Some(run.header.id))
-}
-
-fn checked(attempt: &Attempt<'_>, result: Result<Evidence>) -> Result<Evidence> {
-    let Err(error) = result else { return result };
-    let unavailable = error
-        .downcast_ref::<Error>()
-        .is_some_and(|e| e.reason.as_deref() == Some(crate::verify::UNAVAILABLE));
-    reject(attempt, if unavailable { "blocked" } else { "rejected" }, &error.to_string())?;
-    Err(error)
 }
 
 struct Publication<'a> {
@@ -192,6 +163,20 @@ struct Publication<'a> {
 }
 
 impl Publication<'_> {
+    fn transition(&self) -> Result<Advance> {
+        let attempt = self.attempt;
+        let snapshot = &self.evidence.snapshot;
+        let stages = &attempt.frozen.flow()?.stages;
+        let next = attempt.stage.position;
+        let skip_approval =
+            stages.get(next).is_some_and(|s| s.when == Some(crate::Condition::PolicyChanged))
+                && attempt.policy_unchanged(&self.evidence)?;
+        let review = next + usize::from(skip_approval) == stages.len()
+            && attempt.run.header.mode == "full"
+            && !attempt.git.changes(&attempt.run.baseline, snapshot)?.changed()?.is_empty();
+        Ok(Advance { skip_approval, review })
+    }
+
     // A group that reverted its edits publishes the baseline. Its worktree still points at
     // the proposed commit, which must be checked before release.
     fn finish(&mut self) -> Result<()> {
@@ -215,7 +200,7 @@ impl Publication<'_> {
         let next = if self.entry.complete
             && (self.entry.stage.direct() || self.entry.item.coordinator())
         {
-            Some(transition(self.attempt, &self.evidence)?)
+            Some(self.transition()?)
         } else {
             None
         };
@@ -231,8 +216,10 @@ impl Publication<'_> {
         if let Some(candidate) = self.evidence.proposal {
             candidate.accept(git.worktree(self.attempt.dir()?))?;
         }
-        if self.entry.complete {
-            crate::cleanup::release_idle(git, self.entry.item, self.entry.stage, head)?;
+        if self.entry.complete
+            && let Some(dir) = self.entry.stage.idle_checkout(self.entry.item)
+        {
+            crate::cleanup::release(git, std::path::Path::new(dir), head)?;
         }
         Ok(())
     }

@@ -1,3 +1,4 @@
+execution: {sequence: design, setup: existing}
 description: Establish architecture around existing code and report violations.
 stages:
   - name: interview

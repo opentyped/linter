@@ -8,77 +8,24 @@ use position::{Line, Lines};
 use serde::Serialize;
 use source::{Excerpt, Revision};
 use std::fmt::{self, Display, Formatter};
-use store::Directory;
 
 use super::{Callee, Caller, Consumers, Declaration, Subject};
 use crate::{Index, annotations::Annotations};
 
-pub(super) fn show(index: &Index, name: &str) -> Result<Detail> {
-    let missing = match Subject::named(index, name) {
-        Ok(subject) => return Detail::of(index, &subject),
-        Err(error) if crate::lookup::missing(&error) => error,
-        Err(error) => return Err(error),
-    };
-    let (path, line) = match name.rsplit_once(':') {
-        Some((path, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => {
-            let line = n.parse::<u32>().ok().filter(|&n| n > 0).context(
-                Kind::InvalidArgument.message("expected a positive line after the path"),
-            )?;
-            (path, Some(Lines::one(line.into())))
-        }
-        Some(_) => return Err(missing),
-        None => (name, None),
-    };
-    let path = index.root.path(path)?;
-    if path.is_empty() || !indexed(index, &path)? {
-        return Err(missing);
-    }
-    file(index, path, line)
-}
-
-fn indexed(index: &Index, path: &str) -> Result<bool> {
-    let files = index.store.files().find_under(&Directory::from(path.to_owned()))?;
-    Ok(files.iter().any(|file| file.path == path))
-}
-
-fn file(index: &Index, path: String, line: Option<Lines>) -> Result<Detail> {
-    let notes = Annotations::load(index.root(), [path.as_str()])?;
-    let annotations = notes.matching(&path, line).collect();
-    let text = read(index, &path)?;
-    let lines = line.unwrap_or_else(|| Lines { first: 1.into(), last: u32::MAX.into() });
-    let code = Excerpt::of(&text, lines);
-    let range = code
-        .range()
-        .with_context(|| Kind::NotFound.message(format!("no such line: {path}:{}", lines.first)))?;
-    let at = format!("{path}:{}", range.first);
-    Ok(Detail {
-        declaration: Declaration { at, header: format!("file {path}") },
-        path,
-        start_line: Some(range.first),
-        end_line: Some(range.last),
-        source_revision: Revision::of(text.as_bytes()),
-        annotations,
-        users: Consumers::new(Vec::new(), Vec::new()),
-        uses: Vec::new(),
-        code: format!("{code}\n"),
-    })
-}
-
 /// Match the annotation and expansion limits, including files that grow during a read.
-fn read(index: &Index, path: &str) -> Result<String> {
+fn read(root: &std::path::Path, path: &str) -> Result<String> {
     let unavailable = || {
         Kind::FailedPrecondition
             .message("expected a regular UTF-8 text file up to 2 MiB without links")
     };
-    let bytes =
-        io::read_rooted(index.root(), path, 2 * 1024 * 1024).map_err(|cause| match cause {
-            RootedError::Io(error)
-                if !matches!(error.kind(), ErrorKind::NotADirectory | ErrorKind::InvalidInput) =>
-            {
-                source::read_error(error, path)
-            }
-            error => anyhow::Error::new(error).context(unavailable()),
-        })?;
+    let bytes = io::read_rooted(root, path, 2 * 1024 * 1024).map_err(|cause| match cause {
+        RootedError::Io(error)
+            if !matches!(error.kind(), ErrorKind::NotADirectory | ErrorKind::InvalidInput) =>
+        {
+            source::read_error(error, path)
+        }
+        error => anyhow::Error::new(error).context(unavailable()),
+    })?;
     ensure!(!bytes.contains(&0), unavailable());
     String::from_utf8(bytes).with_context(unavailable)
 }
@@ -124,6 +71,53 @@ impl Display for Detail {
 }
 
 impl Detail {
+    /// Prefer a declaration, then try a literal file or line only on a name miss.
+    pub(super) fn lookup(index: &Index, name: &str) -> Result<Self> {
+        let missing = match Subject::named(index, name) {
+            Ok(subject) => return Self::of(index, &subject),
+            Err(error) if crate::lookup::missing(&error) => error,
+            Err(error) => return Err(error),
+        };
+        let (path, line) = match name.rsplit_once(':') {
+            Some((path, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => {
+                let line = n.parse::<u32>().ok().filter(|&n| n > 0).context(
+                    Kind::InvalidArgument.message("expected a positive line after the path"),
+                )?;
+                (path, Some(Lines::one(line.into())))
+            }
+            Some(_) => return Err(missing),
+            None => (name, None),
+        };
+        let path = index.root.path(path)?;
+        if path.is_empty() || !index.store.files().contains(&path)? {
+            return Err(missing);
+        }
+        Self::file(index, path, line)
+    }
+
+    fn file(index: &Index, path: String, line: Option<Lines>) -> Result<Self> {
+        let notes = Annotations::load(index.root(), [path.as_str()])?;
+        let annotations = notes.matching(&path, line).collect();
+        let text = read(index.root(), &path)?;
+        let lines = line.unwrap_or_else(|| Lines { first: 1.into(), last: u32::MAX.into() });
+        let code = Excerpt::of(&text, lines);
+        let range = code.range().with_context(|| {
+            Kind::NotFound.message(format!("no such line: {path}:{}", lines.first))
+        })?;
+        let at = format!("{path}:{}", range.first);
+        Ok(Self {
+            declaration: Declaration { at, header: format!("file {path}") },
+            path,
+            start_line: Some(range.first),
+            end_line: Some(range.last),
+            source_revision: Revision::of(text.as_bytes()),
+            annotations,
+            users: Consumers::new(Vec::new(), Vec::new()),
+            uses: Vec::new(),
+            code: format!("{code}\n"),
+        })
+    }
+
     fn of(index: &Index, subject: &Subject<'_>) -> Result<Self> {
         let one = subject.declaration();
         // The review token must identify exactly the bytes the user saw, including line endings.

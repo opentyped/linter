@@ -1,5 +1,9 @@
 //! One task defines its instructions, evidence and output contracts.
-use crate::{Artifact, Check, Kind, Output, builtin, paths::identifier};
+use crate::{
+    Artifact, Check, Kind, Output,
+    embedded::{Execution, Role},
+    paths::identifier,
+};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use schemars::JsonSchema;
@@ -88,7 +92,7 @@ impl Task {
         Ok(())
     }
 
-    pub(crate) fn validate(&self, skills: &BTreeSet<&str>) -> Result<()> {
+    pub(crate) fn validate(&self, skills: &BTreeSet<&str>, rules: &Execution) -> Result<()> {
         identifier("id", &self.id, 2)?;
         let fields = [&self.description, &self.when, &self.instructions, &self.done];
         ensure!(
@@ -99,8 +103,33 @@ impl Task {
             ))
         );
         self.require_evidence()?;
-        self.validate_outputs()?;
+        self.validate_outputs(rules)?;
         self.validate_skills(skills)
+    }
+
+    // Only project files read from disk use the old names. Frozen runs and
+    // newly submitted definitions retain the exact references they supplied.
+    pub(super) fn resolve_skills(
+        &mut self,
+        aliases: &BTreeMap<String, String>,
+        keep: impl Fn(&str) -> Result<bool>,
+    ) -> Result<()> {
+        for (old, current) in aliases {
+            let Some(index) = self.skills.iter().position(|id| id == old) else { continue };
+            if keep(old)? {
+                continue;
+            }
+            // Copied tasks can name both skills. Keep the first position and
+            // collapse only this pair so validation still catches other duplicates.
+            let first = if let Some(other) = self.skills.iter().position(|id| id == current) {
+                self.skills.remove(index.max(other));
+                index.min(other)
+            } else {
+                index
+            };
+            self.skills[first].clone_from(current);
+        }
+        Ok(())
     }
 
     fn validate_skills(&self, skills: &BTreeSet<&str>) -> Result<()> {
@@ -120,7 +149,7 @@ impl Task {
         Ok(())
     }
 
-    fn validate_outputs(&self) -> Result<()> {
+    fn validate_outputs(&self, rules: &Execution) -> Result<()> {
         ensure!(
             !self.outputs.is_empty(),
             Error::invalid_argument(format!("{} needs at least one output", self.id))
@@ -133,17 +162,17 @@ impl Task {
             self.outputs.values().filter(|o| o.kind == Kind::Patch).count() <= 1,
             Error::invalid_argument("one task can produce at most one patch")
         );
-        self.validate_required_output()
+        self.validate_required_output(rules)
     }
 
-    fn validate_required_output(&self) -> Result<()> {
+    fn validate_required_output(&self, rules: &Execution) -> Result<()> {
         let approval = self.approval();
         let single = self.outputs.len() == 1 && self.outputs.values().all(|o| !o.optional);
-        if approval || self.id == builtin::APPROVAL {
+        if approval || rules.has(Role::Consent, &self.id) {
             let message = "approval needs one required consent output";
             ensure!(approval && single, Error::invalid_argument(message));
         }
-        if self.id == builtin::CONSOLIDATE {
+        if rules.has(Role::LeadReview, &self.id) {
             let message = "consolidation needs one required handoff output";
             let handoff = self.outputs.get("handoff").is_some_and(|o| o.kind == Kind::Data);
             ensure!(single && handoff, Error::invalid_argument(message));
@@ -160,9 +189,8 @@ impl Task {
     }
 
     pub(crate) fn needs_checkout(&self) -> bool {
-        let checks =
-            [Check::Tests, Check::Build, Check::Architecture, Check::Source, Check::Coverage];
-        self.writes() || self.outputs.values().flat_map(|o| &o.verify).any(|c| checks.contains(c))
+        self.writes()
+            || self.outputs.values().flat_map(|o| &o.verify).copied().any(Check::needs_checkout)
     }
 
     pub(crate) fn find<'a>(tasks: &'a [Self], id: &str) -> Result<&'a Self> {

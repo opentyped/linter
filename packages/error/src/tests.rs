@@ -55,36 +55,38 @@ fn the_body_has_each_part_only_when_set() -> anyhow::Result<()> {
 
 #[test]
 fn constructors_match_wire_names_and_http_statuses() -> serde_json::Result<()> {
-    fn verify(error: &Error, kind: Kind, status: u16, name: &str) -> serde_json::Result<()> {
+    macro_rules! case {
+        ($kind:ident, $constructor:ident, $status:literal) => {
+            (Kind::$kind, Error::$constructor("failed"), stringify!($constructor), $status)
+        };
+    }
+    let cases = [
+        case!(Cancelled, cancelled, 499),
+        case!(Unknown, unknown, 500),
+        case!(InvalidArgument, invalid_argument, 400),
+        case!(DeadlineExceeded, deadline_exceeded, 504),
+        case!(NotFound, not_found, 404),
+        case!(AlreadyExists, already_exists, 409),
+        case!(PermissionDenied, permission_denied, 403),
+        case!(ResourceExhausted, resource_exhausted, 429),
+        case!(FailedPrecondition, failed_precondition, 422),
+        case!(Aborted, aborted, 409),
+        case!(OutOfRange, out_of_range, 400),
+        case!(Unimplemented, unimplemented, 501),
+        case!(Internal, internal, 500),
+        case!(Unavailable, unavailable, 503),
+        case!(DataLoss, data_loss, 500),
+        case!(Unauthenticated, unauthenticated, 401),
+    ];
+    assert_eq!(cases.each_ref().map(|(kind, ..)| *kind), Kind::ALL);
+    for (kind, error, name, status) in cases {
         assert_eq!(error.kind, kind);
         assert_eq!(error.message, "failed");
         assert_eq!(kind.http_status(), status);
         assert_eq!(kind.as_str(), name);
         assert_eq!(kind.to_string(), name);
         assert_eq!(serde_json::to_value(kind)?, name);
-        Ok(())
     }
-    macro_rules! check {
-        ($kind:ident, $constructor:ident, $status:literal) => {
-            verify(&Error::$constructor("failed"), Kind::$kind, $status, stringify!($constructor))?
-        };
-    }
-    check!(Cancelled, cancelled, 499);
-    check!(Unknown, unknown, 500);
-    check!(InvalidArgument, invalid_argument, 400);
-    check!(DeadlineExceeded, deadline_exceeded, 504);
-    check!(NotFound, not_found, 404);
-    check!(AlreadyExists, already_exists, 409);
-    check!(PermissionDenied, permission_denied, 403);
-    check!(ResourceExhausted, resource_exhausted, 429);
-    check!(FailedPrecondition, failed_precondition, 422);
-    check!(Aborted, aborted, 409);
-    check!(OutOfRange, out_of_range, 400);
-    check!(Unimplemented, unimplemented, 501);
-    check!(Internal, internal, 500);
-    check!(Unavailable, unavailable, 503);
-    check!(DataLoss, data_loss, 500);
-    check!(Unauthenticated, unauthenticated, 401);
     Ok(())
 }
 
@@ -153,20 +155,13 @@ impl Classify for Amount {
     }
 }
 
-fn parse(text: &str) -> Result<u32, Amount> {
-    if text.starts_with('-') {
-        return Err(Amount::Negative);
-    }
-    Err(Amount::Precision(8))
-}
-
-fn price(text: &str) -> Result<u32> {
-    parse(text).context("reading the price")
+fn price(problem: Amount) -> Result<()> {
+    Err(problem).context("reading the price")
 }
 
 #[test]
 fn a_layer_error_keeps_its_kind_through_context_and_is_found_again() -> anyhow::Result<()> {
-    let error = failure(price("-1"))?;
+    let error = failure(price(Amount::Negative))?;
     assert_eq!(error.kind, Kind::InvalidArgument);
     assert_eq!(error.reason.as_deref(), Some("negative_amount"));
     assert_eq!(error.to_string(), "reading the price: amount must not be negative");
@@ -174,7 +169,7 @@ fn a_layer_error_keeps_its_kind_through_context_and_is_found_again() -> anyhow::
     assert_eq!(error.details, Amount::Negative.details());
     assert!(is(&error, &Amount::Negative));
     assert!(!is(&error, &Amount::Precision(8)));
-    let other = failure(price("1"))?;
+    let other = failure(price(Amount::Precision(8)))?;
     assert_eq!(other.find::<Amount>(), Some(&Amount::Precision(8)));
     let boxed: Box<dyn std::error::Error + Send + Sync> = Box::new(other);
     assert!(is(boxed.as_ref(), &Amount::Precision(8)));
@@ -205,8 +200,8 @@ fn act(error: &Error) -> String {
 #[test]
 fn on_takes_the_first_arm_whose_type_pattern_and_guard_match() -> anyhow::Result<()> {
     assert_eq!(act(&Error::from(Amount::Precision(11))), "too fine (400)");
-    assert_eq!(act(&failure(price("1"))?), "precision (400)");
-    assert_eq!(act(&failure(price("-1"))?), "amount (400)");
+    assert_eq!(act(&failure(price(Amount::Precision(8)))?), "precision (400)");
+    assert_eq!(act(&failure(price(Amount::Negative))?), "amount (400)");
     let missing: Result<(), _> = Err(std::io::Error::from(std::io::ErrorKind::NotFound));
     assert_eq!(act(&failure(missing.wrap(Kind::NotFound))?), "missing (404)");
     assert_eq!(act(&Error::internal("x")), "other (500)");

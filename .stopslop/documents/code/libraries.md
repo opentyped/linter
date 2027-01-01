@@ -18,13 +18,13 @@ dependencies:
   - packages/text/Cargo.toml
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
-  domain/workflows/crates/workflow/src/claim.rs: 369ad403fadce6a8
-  domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
-  domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
+  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
+  domain/workflows/crates/workflow/src/cleanup.rs: af240cffeac64f07
+  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
   packages/error/Cargo.toml: facb849fb59c4b2b
   packages/git/Cargo.toml: a342f900b982990b
   packages/git/src/repository.rs: 9e21f08cf9030611
-  packages/git/src/worktree.rs: f9971d84f2be3a8d
+  packages/git/src/worktree.rs: fc10a0a0be13d6b9
   packages/hash/Cargo.toml: 3a61b4354bb65f19
   packages/io/Cargo.toml: 35a2cc6d6f22a1fe
   packages/path/Cargo.toml: 4844de7c6c1200cb
@@ -51,7 +51,7 @@ Use a shared package when a caller can describe the job without naming a Stopslo
 
 ### Behavior
 
-The workflow decides when a run should keep a baseline, receive a checkout or release its private storage. The library checks that the checkout belongs to the project and that its contents match the reviewed snapshot.
+The workflow keeps the baseline, assigns a private checkout to each writer and shares a clean checkout among readers in the same stage. Before accepting a proposal, the library checks the checkout owner, detached HEAD, index and visible files. A staged edit alone can invalidate a proposal even when visible files still match.
 
 | Decision owner | Operation | Implementation | Result and limits |
 | --- | --- | --- | --- |
@@ -65,3 +65,5 @@ The workflow decides when a run should keep a baseline, receive a checkout or re
 A common helper can have many callers. Dependency counts alone do not assign it to the most frequent caller.
 
 A single editing group can publish its verified snapshot directly. When parallel groups change the same line, the merge pauses. The main agent resolves the conflict in the review checkout. The snapshot library captures that resolution before the next contribution.
+
+Try cancelling a run with two checkouts and an unsaved change in the second. Both checkouts should remain. Cleanup locks and inspects every distinct checkout before it releases the first.

@@ -27,6 +27,26 @@ struct Use {
 }
 
 impl Use {
+    /// Match sites in this file only when every possible target crosses the boundary.
+    fn crossing(
+        area: &Area,
+        repository: &Repository,
+        path: &Path,
+    ) -> impl Fn((u32, Reference)) -> Option<Self> {
+        let (here, depth) = (repository.file(path).instances, area.layer.depth() - 1);
+        let other = move |to: &Path| {
+            let there = repository.file(to).instances;
+            let same = |at: usize| there.get(at).map(|it| &it.path) == Some(&here[at].path);
+            there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
+            Some((there.layer().below(depth), there.innermost()?.path.clone()))
+        };
+        move |(index, reference): (u32, Reference)| {
+            let targets =
+                reference.target.files().iter().map(&other).collect::<Option<Vec<_>>>()?;
+            (!targets.is_empty()).then_some(Self { index, reference, targets })
+        }
+    }
+
     fn allowed(&self, layers: &[Layer]) -> bool {
         self.targets.iter().any(|(to, _)| layers.iter().any(|layer| layer.contains(to)))
     }
@@ -53,7 +73,8 @@ fn check(ctx: &Context) -> Verdict {
     let mut found = Vec::new();
     for path in &area.files {
         let mut groups = FindingGroups::new(&mut found);
-        for usage in used(area, repository, path) {
+        let crossing = Use::crossing(area, repository, path);
+        for usage in repository.code(path).sites().filter_map(crossing) {
             if usage.allowed(&allowed) {
                 continue;
             }
@@ -81,22 +102,6 @@ fn order(allowed: &[String], layer: &str, beside: &[String]) -> Result<(), Refus
         }
     }
     Ok(())
-}
-
-/// Only reject a reference when every possible target crosses this boundary.
-fn used(area: &Area, repository: &Repository, path: &Path) -> Vec<Use> {
-    let (here, depth) = (repository.file(path).instances, area.layer.depth() - 1);
-    let other = |to: &Path| {
-        let there = repository.file(to).instances;
-        let same = |at: usize| there.get(at).map(|it| &it.path) == Some(&here[at].path);
-        there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
-        Some((there.layer().below(depth), there.innermost()?.path.clone()))
-    };
-    let all = |(index, reference): (u32, Reference)| {
-        let targets = reference.target.files().iter().map(other).collect::<Option<Vec<_>>>()?;
-        (!targets.is_empty()).then_some(Use { index, reference, targets })
-    };
-    repository.code(path).sites().filter_map(all).collect()
 }
 
 sdk::rule!(check);

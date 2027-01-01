@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use position::{Line, Lines, Point};
+use position::{Line, Lines, Point, Span};
 use tree_sitter::Node;
 
 /// The text of a file.
@@ -50,6 +50,16 @@ impl<'a> Text<'a> {
             }
             text + part
         })
+    }
+
+    /// Original byte span before the argument boundary, without trailing whitespace.
+    pub(crate) fn callee_span(self, bytes: Span, boundary: usize) -> Option<Span> {
+        if !bytes.holds(boundary) {
+            return None;
+        }
+        let start = bytes.start;
+        let end = start + self.text[start..boundary].trim_end().len();
+        (start < end).then_some(Span { start, end })
     }
 
     /// Whether nothing but space is before `node` on the line it starts on.

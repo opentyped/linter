@@ -153,9 +153,7 @@ pub(crate) fn validate_pending(
 ) -> Result<()> {
     let mut concepts = BTreeMap::new();
     for (id, candidate) in pending {
-        let claim = &candidate.assertion;
-        claim.validate()?;
-        claim.concepts(&mut concepts)?;
+        candidate.assertion.resolve(None, &mut concepts)?;
         candidate.check_conflicts(id, assertions)?;
     }
     Ok(())

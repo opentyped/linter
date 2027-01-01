@@ -18,11 +18,9 @@ impl<'a> Membership<'a> {
     /// Who of `manifests` is a member of which of `workspaces`.
     pub(crate) fn of(manifests: &'a ManifestMap, workspaces: &'a Workspaces) -> Self {
         let direct: BTreeMap<WorkspaceId, Vec<&str>> =
-            workspaces.ids().map(|at| (at, taken(manifests, &workspaces[at]))).collect();
-        // The workspaces its members are, by their manifests' paths.
+            workspaces.ids().map(|at| (at, manifests.members(&workspaces[at]))).collect();
         let nested = |at: &WorkspaceId| {
-            let members = &direct[at];
-            workspaces.ids().filter(move |one| members.contains(&workspaces[*one].path.as_str()))
+            direct[at].iter().flat_map(|path| workspaces.ids_at(path).iter().copied())
         };
         let mut of: BTreeMap<&str, Vec<WorkspaceId>> = BTreeMap::new();
         for at in workspaces.ids() {
@@ -62,13 +60,4 @@ impl<'a> Membership<'a> {
     pub(crate) fn workspaces(&self, path: &str) -> impl Iterator<Item = &'a Workspace> {
         self.workspaces_of(path).iter().map(|at| &self.workspaces[*at])
     }
-}
-
-/// The manifests of `manifests` that the globs of `workspace` take itself: none of another family.
-fn taken<'a>(manifests: &'a ManifestMap, workspace: &Workspace) -> Vec<&'a str> {
-    if !manifests.is_of_family(workspace) {
-        return Vec::new();
-    }
-    let paths = manifests.into_iter().map(|(path, _)| path.as_str());
-    paths.filter(|path| workspace.takes(path)).collect()
 }

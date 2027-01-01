@@ -105,9 +105,24 @@ impl Assertion {
         self.words().map(|(name, pos, sense)| Concept::id(name, pos, sense))
     }
 
-    pub(crate) fn concepts(&self, concepts: &mut BTreeMap<String, Concept>) -> Result<()> {
-        for (name, pos, sense) in self.words() {
-            let term = match concepts.entry(Concept::id(name, pos, sense)) {
+    /// Active claims must match their saved ID before any terms are added.
+    /// Pending IDs are checked with their conflicts after resolving the terms.
+    pub(crate) fn resolve(
+        &self,
+        active_id: Option<&str>,
+        concepts: &mut BTreeMap<String, Concept>,
+    ) -> Result<()> {
+        let terms = self.terms();
+        if let Some(id) = active_id {
+            ensure!(self.id_for(&terms)? == id, "assertion identity mismatch at {id}");
+        }
+        self.validate()?;
+        self.concepts(terms, concepts)
+    }
+
+    fn concepts(&self, ids: [String; 3], concepts: &mut BTreeMap<String, Concept>) -> Result<()> {
+        for ((name, pos, sense), id) in self.words().into_iter().zip(ids) {
+            let term = match concepts.entry(id) {
                 Entry::Vacant(slot) => slot.insert(Concept::resolve(name, pos, sense)?),
                 Entry::Occupied(slot) => slot.into_mut(),
             };
@@ -120,12 +135,16 @@ impl Assertion {
     }
 
     pub(crate) fn id(&self) -> Result<String> {
+        self.id_for(&self.terms())
+    }
+
+    fn id_for(&self, terms: &[String; 3]) -> Result<String> {
         let t = &self.triple;
         let key = if self.proposal.is_some() {
             let names = self.words().map(|(name, _, _)| norm(name));
             serde_json::to_vec(&("proposal", names, &t.roles))?
         } else {
-            serde_json::to_vec(&(self.terms(), t.mode, t.negative, &t.roles, &self.rule))?
+            serde_json::to_vec(&(terms, t.mode, t.negative, &t.roles, &self.rule))?
         };
         Ok(Sha256::of(&key).to_string())
     }

@@ -21,6 +21,31 @@ fn a_cold_line_request_needs_no_database() -> Result<()> {
 }
 
 #[test]
+fn indexed_text_requires_an_exact_file_and_a_valid_line() -> Result<()> {
+    let place = made("indexed-text")?;
+    create_dir_all(place.join("notes"))?;
+    write(place.join("notes/fees.txt"), "rate\nexemption")?;
+    write(place.join("fees.txt"), "base")?;
+    write(place.join("old-fees.txt"), "obsolete")?;
+    let mut agent = Agent::at(&place)?;
+    let hits = agent.reply("code_search", &json!({"query":"fees.txt"}))?;
+    assert_eq!(targets(&hits)?, ["fees.txt", "notes/fees.txt"]);
+    let file = json!({"targets":["notes/fees.txt"]});
+    let page = agent.reply("code_expand", &file)?;
+    assert_eq!(item(&page, "selected")?["source"], "rate\nexemption");
+    let line = json!({"targets":["notes/fees.txt:2"]});
+    for tool in ["code_expand", "code_impact"] {
+        for target in ["notes", "notes:1", "notes/fees.txt:3"] {
+            agent.refused(tool, &json!({"targets":[target]}), "not_found")?;
+        }
+        agent.refused(tool, &json!({"targets":["notes/fees.txt:0"]}), "invalid_argument")?;
+    }
+    assert!(targets(&agent.reply("code_impact", &line)?)?.is_empty());
+    assert_eq!(targets(&agent.reply("code_expand", &line)?)?, ["notes/fees.txt:2"]);
+    Ok(())
+}
+
+#[test]
 fn context_tracks_ignored_installation_markers_and_visible_neighbors() -> Result<()> {
     let place = made("context-membership")?;
     let folder = place.join("tools");

@@ -115,15 +115,15 @@ enum Relay<'a> {
 impl<'a> Relay<'a> {
     /// That of the declaration `root`, as `env` knows it, for `name`.
     fn of(env: &Environment<'a>, from: DeclarationId, root: DeclarationId, name: &str) -> Self {
-        let units = env.units;
-        let mut given = env.table.imports.given(root, name);
+        let imports = &env.table.imports;
+        let given = imports.given(root, name);
         let scoped = given.iter().any(|import| import.scope.is_some());
-        given.retain(|import| visible(env, from, *import));
+        let given: Vec<_> = given.iter().copied().filter(|one| visible(env, from, *one)).collect();
         if scoped || !given.is_empty() {
             return Self::Given(given);
         }
         let exported = |one: &Import| one.declaration == root && visible(env, from, *one);
-        Self::Opened(Import::opening(units, root, name).filter(exported).collect())
+        Self::Opened(imports.opening(root, name).filter(exported).collect())
     }
 }
 

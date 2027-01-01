@@ -1,6 +1,6 @@
 import { getCatalog, type Kind, rawTool, type Schema } from '@/api/http';
 
-import { doneStub, exampleStub, taskSections } from './task';
+import { doneStub, exampleStub } from './task';
 
 export type Skill = Schema['Skill'];
 
@@ -29,7 +29,7 @@ export type StageState = Schema['StageState'];
 
 export type Submission = Schema['Submission'];
 
-export type Catalog = Schema['Catalog'];
+export type Catalog = Schema['ListResponse'];
 
 export type { Kind } from '@/api/http';
 
@@ -74,6 +74,8 @@ export function blank(kind: Kind, group = ''): Document {
 
 export { workflowsLink, runLink } from '@/api/routes';
 
+export { taskInstructions } from './task';
+
 export const nameLimit = 120;
 
 export const part = /^[a-z0-9_-]+$/;
@@ -85,13 +87,6 @@ export function validId(id: string, kind: Kind) {
 
 export function skillTags(item: Document): SkillTag[] {
   return 'body' in item ? (item.tags ?? []) : [];
-}
-
-export function taskInstructions(task: Task) {
-  return taskSections
-    .filter(({ key }) => key !== 'example' || task.example)
-    .map(({ key, label }) => '## ' + label + '\n\n' + task[key])
-    .join('\n\n');
 }
 
 export async function readCatalog() {

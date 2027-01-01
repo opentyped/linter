@@ -3,6 +3,7 @@ mod input;
 mod owner;
 mod show;
 mod view;
+use crate::cli::render::Render;
 use input::Input;
 use view::View;
 
@@ -121,6 +122,6 @@ impl Action {
             }
         };
         link.run = Some(run.header.id);
-        show::display(&run, json, show::run)
+        run.display(json)
     }
 }

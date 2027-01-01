@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/parsing/crates/lang
 reviewed:
-  domain/parsing/crates/lang: 08d41e39675962eb
+  domain/parsing/crates/lang: d20d40f0e0df98bb
 ---
 # Language definitions and file syntax
 
@@ -27,7 +27,8 @@ reviewed:
 | `Piece` | A syntax fragment within a declaration. | — |
 | `Name` | A possibly rooted path with an optional member. | — |
 | `Location` | A line and byte range. | — |
-| `Reference` | One unresolved name use. | `Name`, `Location` |
+| `Callees` | A file’s syntactic callee spans indexed by end byte. | — |
+| `Reference` | One unresolved name use with its role and whether this occurrence is called. | `Name`, `Location` |
 | `ImportSource` | Path and selection locations before aliasing. | `Location` |
 | `Binding` | Names an import introduces. | `Name` |
 | `Import` | One path from an expanded import. | `Name`, `ImportSource`, `Binding` |

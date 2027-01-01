@@ -3,6 +3,7 @@ import { after } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { createServer } from 'vite';
+import { installRequest } from './request.mjs';
 
 // Keep Vite alive for lazy Markdown imports.
 export async function studio() {
@@ -16,6 +17,15 @@ export async function studio() {
 }
 
 // Install the DOM before loading React DOM, CodeMirror or the HTTP client.
+export const bindings = {
+  lead_review: 'review/merge',
+  consent: 'review/consent',
+  independent: 'draft/independent',
+  draft_goal: 'draft/goal',
+  propose_policy: 'draft/rules',
+  review: ['package-review'],
+};
+
 export async function setup() {
   const window = new Window({ url: 'http://localhost/' });
   const { document } = window;
@@ -33,11 +43,7 @@ export async function setup() {
   ])
     globalThis[key] = window[key];
   Object.defineProperty(globalThis, 'navigator', { value: window.navigator });
-  globalThis.Request = class extends Request {
-    constructor(input, options) {
-      super(typeof input === 'string' ? new URL(input, window.location.href) : input, options);
-    }
-  };
+  after(installRequest(() => window.location.href));
   window.confirm = () => false;
   globalThis.confirm = (question) => window.confirm(question);
   globalThis.fetch = (request) => transport.fetch(request);

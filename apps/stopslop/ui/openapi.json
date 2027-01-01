@@ -3,7 +3,7 @@
   "info": {
     "title": "Stopslop",
     "description": "Local project only. Host must match the loopback server and Origin, if present, must match Host. Writes require application/json (maximum 2 MiB).",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "paths": {
     "/api/annotation-targets": {
@@ -8327,6 +8327,47 @@
           }
         }
       },
+      "CatalogBindings": {
+        "type": "object",
+        "description": "The workflow editor uses these released IDs to preview and validate a draft.\nThese settings are read-only and do not belong to an editable task or workflow.",
+        "required": [
+          "lead_review",
+          "independent",
+          "consent",
+          "draft_goal",
+          "propose_policy",
+          "review"
+        ],
+        "properties": {
+          "consent": {
+            "type": "string",
+            "description": "Owner decision after a proposal."
+          },
+          "draft_goal": {
+            "type": "string",
+            "description": "A Goal draft always requires an explicit decision."
+          },
+          "independent": {
+            "type": "string",
+            "description": "Requires a blind group."
+          },
+          "lead_review": {
+            "type": "string",
+            "description": "Automatically appended when a stage has parallel groups."
+          },
+          "propose_policy": {
+            "type": "string",
+            "description": "A policy proposal may allow conditional approval."
+          },
+          "review": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Workflows with a read-only review mode."
+          }
+        }
+      },
       "CatalogComparison": {
         "type": "object",
         "required": [
@@ -10995,7 +11036,22 @@
         }
       },
       "ListResponse": {
-        "$ref": "#/components/schemas/Catalog"
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Catalog"
+          },
+          {
+            "type": "object",
+            "required": [
+              "bindings"
+            ],
+            "properties": {
+              "bindings": {
+                "$ref": "#/components/schemas/CatalogBindings"
+              }
+            }
+          }
+        ]
       },
       "Location": {
         "type": "object",

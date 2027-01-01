@@ -1,10 +1,10 @@
 //! Worktrees are leases. Keep Git snapshots until explicit disposal of a finished run.
-use crate::{Assignment, Project, Run, StageState};
+use crate::{Project, Run};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use snapshots::Repository;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
     fs::{self, File},
     path::Path,
 };
@@ -19,6 +19,16 @@ impl CheckoutLease {
         file.try_lock().context(Error::aborted("another submission is in progress"))?;
         Ok(Self(file))
     }
+
+    fn for_release(git: &Repository, dir: &str, head: &str) -> Result<Self> {
+        let path = Path::new(dir);
+        git.worktree(path).verify(head).context(Error::failed_precondition(format!(
+            "save or revert unsubmitted edits in {dir} before closing this run"
+        )))?;
+        let lease = Self::acquire(path)?;
+        preflight(git, path)?;
+        Ok(lease)
+    }
 }
 
 impl Drop for CheckoutLease {
@@ -26,26 +36,6 @@ impl Drop for CheckoutLease {
         // A concurrently spawning child can briefly keep the file open after close.
         drop(self.0.unlock());
     }
-}
-
-pub(crate) fn release_idle(
-    git: &Repository,
-    item: &Assignment,
-    current: &StageState,
-    head: &str,
-) -> Result<()> {
-    let Some(dir) = item.worktree.as_deref() else {
-        return Ok(());
-    };
-    let shared = current.assignments.iter().any(|a| {
-        a.id != item.id
-            && a.worktree == item.worktree
-            && matches!(a.status.as_str(), "active" | "blocked")
-    });
-    if !shared {
-        release(git, Path::new(dir), head)?;
-    }
-    Ok(())
 }
 
 const LOCKS: &[&str] = &[
@@ -77,7 +67,7 @@ pub(crate) fn preflight(git: &Repository, dir: &Path) -> Result<()> {
     ))
 }
 
-fn release(git: &Repository, dir: &Path, head: &str) -> Result<()> {
+pub(crate) fn release(git: &Repository, dir: &Path, head: &str) -> Result<()> {
     git.worktree(dir).verify(head)?;
     let local = dir.join(local::LOCAL);
     if local.try_exists()? {
@@ -112,22 +102,10 @@ pub fn cancel(project: &Project, id: i64) -> Result<Run> {
 pub(crate) fn release_run(project: &Project, run: &Run) -> Result<()> {
     let git = project.git()?;
     let mut leases = BTreeMap::new();
-    for stage in &run.stages {
-        for item in &stage.assignments {
-            let Some(dir) = item.worktree.as_deref() else {
-                continue;
-            };
-            if leases.contains_key(dir) {
-                continue;
-            }
-            let expected = item.checkpoint.snapshot.as_deref().unwrap_or(&stage.baseline);
-            let path = Path::new(dir);
-            git.worktree(path).verify(expected).context(Error::failed_precondition(format!(
-                "save or revert unsubmitted edits in {dir} before closing this run"
-            )))?;
-            let lease = CheckoutLease::acquire(path)?;
-            preflight(&git, path)?;
-            leases.insert(dir, (expected, lease));
+    // Check and lock every distinct worktree before releasing the first one.
+    for (dir, head) in run.checkouts() {
+        if let Entry::Vacant(slot) = leases.entry(dir) {
+            slot.insert((head, CheckoutLease::for_release(&git, dir, head)?));
         }
     }
     for (dir, (head, _lease)) in leases {

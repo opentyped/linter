@@ -51,5 +51,13 @@ export function curve(a: Rect, b: Rect, scale: number) {
   head.lineTo(endX - dx - dy * 0.65, endY - dy - dx * 0.65);
   head.lineTo(endX - dx + dy * 0.65, endY - dy + dx * 0.65);
   head.closePath();
-  return { path, head };
+  // The control points stay between the endpoints. The viewport includes the arrowhead margin.
+  return {
+    path,
+    head,
+    x: Math.min(x, endX),
+    y: Math.min(y, endY),
+    w: Math.abs(endX - x),
+    h: Math.abs(endY - y),
+  };
 }

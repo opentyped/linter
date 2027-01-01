@@ -42,7 +42,7 @@ function issueFor({ value, original, rows }: Draft, catalog: Catalog, kind: Kind
   if (!original && records(catalog, kind).some((item) => item.id === value.id))
     return 'This ID is in use. Select the existing definition above to edit it.';
   if ('body' in value) return trimWhitespace(value.body) ? '' : 'Write the skill instructions.';
-  if ('stages' in value) return stageIssue(value, catalog.tasks);
+  if ('stages' in value) return stageIssue(value, catalog);
   return taskIssue(value) || outputIssue(rows);
 }
 
@@ -113,7 +113,7 @@ export function DefinitionFields({
             key={resetVersion}
             creating={!original}
             workflow={value}
-            tasks={catalog.tasks}
+            catalog={catalog}
             change={(stages) => {
               change({ stages });
             }}

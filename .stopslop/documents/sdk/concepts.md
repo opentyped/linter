@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/linting/crates/sdk
 reviewed:
-  domain/linting/crates/sdk: 8b760e6b2ba369a4
+  domain/linting/crates/sdk: 25fe837d2685c6a8
   domain/linting/rule.wit: 269218b3923e6f7c
 ---
 # Rule checks and repository evidence
@@ -30,7 +30,7 @@ reviewed:
 | `FindingGroups` | Findings grouped within one file. | `Finding` |
 | `Refusal` | Why a check cannot proceed. | — |
 | `Verdict` | Ordered findings or refusal. | `Finding`, `Refusal` |
-| `Filter` | Path selection with diagnostics. | `Finding` |
+| `Filter` | Path alternatives. Each invalid or unmatched part produces its own finding. | `Finding` |
 | `Modules` | Module selection patterns. | — |
 | `Kinds` | Requested declaration categories. | — |
 | `Languages` | Kinds supported by project languages. | — |
@@ -39,7 +39,7 @@ reviewed:
 | `Span` | First line and length excluding nested tests. | — |
 | `Param` | A non-receiver parameter. | `Symbol` |
 | `Name` | A name with component boundaries. | — |
-| `Pattern` | Ordered name globs. | — |
+| `Pattern` | Name patterns in priority order. The first matching entry identifies the rule that matched. | — |
 | `Target` | A reference destination. | `Path` |
 | `Origin` | One re-exported external source. | `Name`, `Target` |
 | `Origins` | Alternative re-export sources. | `Origin` |

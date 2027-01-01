@@ -5,18 +5,12 @@ use anyhow::{Context, Result, ensure};
 
 use super::command::{
     AUTHOR, DIFF, EMAIL, END_OPTIONS, FOR_EACH_REF, Git, INDEX_FILE, LS_FILES, NO_EXT_DIFF, NUL,
-    QUIET, check, git,
+    QUIET, UPDATE_REFS, check, git,
 };
 
 const WRITE_TREE: &str = "write-tree";
 pub(super) const BASELINE: &str = "baseline";
 const RUNS: &str = "refs/stopslop/runs/";
-const UPDATE_REFS: [&str; 2] = ["update-ref", "--no-deref"];
-
-pub(super) fn advance(dir: &Path, prior: &str, next: &str) -> Result<()> {
-    git(dir).args(UPDATE_REFS).args(["HEAD", next, prior]).run()?;
-    Ok(())
-}
 
 pub(super) fn ensure_retained(dir: &Path, expected: &str) -> Result<()> {
     let refs = git(dir).args([FOR_EACH_REF, "--count=1", "--contains", expected, RUNS]).run()?;
@@ -71,7 +65,7 @@ pub(super) fn retain(
     let id = commit(&files.visible, &reference)?.to_string();
     let mut input = tempfile::tempfile()?;
     writeln!(input, "create {reference} {id}")?;
-    if files.staged != files.visible && staged_changes(dir)? {
+    if files.needs_backup(dir)? {
         let backup = reference_for(run, &format!("staged/{label}"))?;
         let staged = commit(&files.staged, &backup)?;
         writeln!(input, "create {backup} {staged}")?;
@@ -112,15 +106,6 @@ fn namespace(run: &str) -> Result<String> {
     Ok(format!("{RUNS}{run}"))
 }
 
-fn staged_changes(dir: &Path) -> Result<bool> {
-    let output = git(dir).args([DIFF, "--cached", QUIET, NO_EXT_DIFF]).output()?;
-    if output.status.code() == Some(1) {
-        return Ok(true);
-    }
-    check(&output)?;
-    Ok(false)
-}
-
 // Start with tracked paths from the actual index (including staged ignored files),
 // but no cached stat data. Re-read their contents and add visible untracked paths.
 #[derive(Debug, PartialEq, Eq)]
@@ -153,5 +138,17 @@ impl Trees {
         temporary().args(["add", "-A", END_OPTIONS, "."]).run()?;
         let visible = temporary().arg(WRITE_TREE).line()?;
         Ok(Self { staged, visible })
+    }
+
+    fn needs_backup(&self, dir: &Path) -> Result<bool> {
+        if self.staged == self.visible {
+            return Ok(false);
+        }
+        let output = git(dir).args([DIFF, "--cached", QUIET, NO_EXT_DIFF]).output()?;
+        if output.status.code() == Some(1) {
+            return Ok(true);
+        }
+        check(&output)?;
+        Ok(false)
     }
 }

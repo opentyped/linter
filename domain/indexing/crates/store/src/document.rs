@@ -32,16 +32,6 @@ impl Document {
     }
 }
 
-/// What has a text of its own: a file, and what is declared in it but not in a function.
-fn has_text(graph: &Graph, node: &Declaration) -> bool {
-    let part = matches!(node.syntax.kind, Kind::Field | Kind::EnumMember | Kind::Variable);
-    let within = |parent: DeclarationId| {
-        let parent = &graph.declarations[parent.index()].syntax;
-        matches!(parent.kind, Kind::Function | Kind::Method)
-    };
-    !node.test && !part && !node.syntax.parent.is_some_and(within)
-}
-
 /// The declarations with search results in one source file, in nesting order.
 struct Outline<'a> {
     graph: &'a Graph,
@@ -51,9 +41,22 @@ struct Outline<'a> {
 
 impl<'a> Outline<'a> {
     fn new(graph: &'a Graph, file: &'a File) -> Self {
-        let nodes = graph.declarations_of(file);
-        let declarations = nodes.iter().filter(|node| has_text(graph, node)).collect();
+        let declarations = Self::searchable(graph, file).collect();
         Self { graph, file, declarations }
+    }
+
+    /// File and package outlines share the same exclusions. Members are already
+    /// part of their parent's signature, and local variables stay in the body.
+    fn searchable(graph: &'a Graph, file: &File) -> impl Iterator<Item = &'a Declaration> {
+        graph.declarations_of(file).iter().filter(|node| {
+            let kind = node.syntax.kind;
+            let in_function =
+                |id: DeclarationId| graph.declarations[id.index()].syntax.kind.is_callable();
+            !node.test
+                && !kind.is_member()
+                && kind != Kind::Variable
+                && !node.syntax.parent.is_some_and(in_function)
+        })
     }
 
     fn documents(&self, text: &str) -> Vec<Document> {
@@ -128,7 +131,7 @@ impl Document {
         }
         let mut doc =
             Self { declaration: node.id, title: format!("{owner} {}", node.syntax.name), text };
-        if entry(graph, node) {
+        if is_entrypoint(graph, node) {
             doc.title.push_str(" entrypoint");
             doc.text.push_str("Application entry point. Program startup.\n");
         }
@@ -156,8 +159,8 @@ pub(crate) fn packages(graph: &Graph) -> Vec<(&Package, String)> {
         let Some(package) = graph.package(file) else { continue };
         let Some((_, outline)) = outlines.get_mut(&package.path) else { continue };
         outline.push_str(&file.path);
-        for node in graph.declarations_of(file) {
-            if node.syntax.kind != Kind::File && node.syntax.is_public() && has_text(graph, node) {
+        for node in Outline::searchable(graph, file) {
+            if node.syntax.kind != Kind::File && node.syntax.is_public() {
                 outline.push(' ');
                 outline.push_str(&node.syntax.name);
             }
@@ -167,24 +170,17 @@ pub(crate) fn packages(graph: &Graph) -> Vec<(&Package, String)> {
     outlines.into_values().collect()
 }
 
-// A convention for ranking, never proof of runtime reachability. Build scripts also define main.
-pub(crate) fn entry(graph: &Graph, node: &Declaration) -> bool {
-    if !main_function(node) {
+/// A ranking hint shared by search text and stored declarations. A build script
+/// can define a top-level main without being a program.
+pub(crate) fn is_entrypoint(graph: &Graph, node: &Declaration) -> bool {
+    if node.test || node.syntax.kind != Kind::Function || node.syntax.name != "main" {
         return false;
     }
-    if node.syntax.parent.is_some_and(|id| graph.declarations[id.index()].syntax.kind != Kind::File)
-    {
+    let inside = |id: DeclarationId| graph.declarations[id.index()].syntax.kind != Kind::File;
+    if node.syntax.parent.is_some_and(inside) {
         return false;
     }
-    program_file(graph, &graph.files[node.file.index()])
-}
-
-fn program_file(graph: &Graph, file: &File) -> bool {
-    let path = Path::new(&file.path);
-    path.file_stem().is_some_and(|stem| stem == "main")
-        || graph.packages.iter().any(|p| p.program(&file.path).is_some())
-}
-
-fn main_function(node: &Declaration) -> bool {
-    !node.test && node.syntax.kind == Kind::Function && node.syntax.name == "main"
+    let path = graph.path(node);
+    Path::new(path).file_stem().is_some_and(|stem| stem == "main")
+        || graph.packages.iter().any(|package| package.program(path).is_some())
 }

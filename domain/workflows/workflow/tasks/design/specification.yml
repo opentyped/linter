@@ -1,3 +1,4 @@
+execution: [propose_policy]
 title: Define architecture rules
 description: "Translate the selected architecture into enforceable rules and test cases."
 when: Setup, design or refactoring needs a policy decision.

@@ -31,23 +31,28 @@ export type Tree = { root: Box; boxes: Box[]; flows: Flow[]; chains: Map<File, B
 
 export function tree(repo: Repo, by: Grouping, hidden: ReadonlySet<string>): Tree {
   const root = make('', '', null, 0);
+  const children = new Map<Box, Map<string, Box>>();
   const chains = new Map<File, Box[]>();
   for (const file of repo.files) {
     if (file.test) continue;
     // What is tied to no file for certain is in no cluster.
     if (by === 'cluster' && file.cluster === null) continue;
     const chain = [root];
+    let around = root;
     for (const step of by === 'package' ? packages(file) : clusters(repo, file)) {
-      const around = chain.at(-1) ?? root;
-      let box = around.boxes.find((box) => box.key === step.key);
+      const siblings = children.get(around) ?? new Map<string, Box>();
+      let box = siblings.get(step.key);
       if (!box) {
         box = make(step.key, step.name, step.layer, around.depth + 1);
+        siblings.set(step.key, box);
+        children.set(around, siblings);
         around.boxes.push(box);
       }
+      around = box;
       chain.push(box);
     }
     for (const box of chain) box.files.push(file);
-    chain.at(-1)?.own.push(file);
+    around.own.push(file);
     chains.set(file, chain);
   }
   const flat = merge(root, chains);
@@ -159,7 +164,9 @@ export function plain(flows: Flow[]): Set<Flow> {
   };
   // Kosaraju's second pass visits dependencies first. Any unassigned box
   // reachable from here must belong to the same component.
-  for (const box of dependencyOrder(flows)) {
+  const incoming = Map.groupBy(flows, (flow) => flow.to);
+  const callers = (box: Box, i: number) => incoming.get(box)?.at(-1 - i)?.from;
+  for (const box of postorder(incoming.keys(), callers).reverse()) {
     if (!groups.has(box)) collect(box);
   }
   const visible = ({ from, to }: Flow) => {
@@ -170,28 +177,46 @@ export function plain(flows: Flow[]): Set<Flow> {
   return new Set(flows.filter(visible));
 }
 
-/** Reverse finish order of a depth-first walk against the arrows. */
-function dependencyOrder(flows: Flow[]): Box[] {
-  const incoming = Map.groupBy(flows, (flow) => flow.to);
+/** Rank each box above its dependencies. A still-open ancestor closes a cycle. */
+export function rank(boxes: Box[], flows: Flow[]): Map<Box, number> {
+  const uses = Map.groupBy(flows, (flow) => flow.from);
+  const targets = (box: Box, i: number) => uses.get(box)?.[i]?.to;
+  const ranks = new Map<Box, number>();
+  for (const box of postorder(boxes, targets)) {
+    let level = 0;
+    for (const { to } of uses.get(box) ?? []) {
+      const below = ranks.get(to);
+      if (below !== undefined) level = Math.max(level, below + 1);
+    }
+    ranks.set(box, level);
+  }
+  return ranks;
+}
+
+/** Finish descendants first, preserving sibling order without recursing down long chains. */
+function postorder(
+  roots: Iterable<Box>,
+  neighbor: (box: Box, index: number) => Box | undefined,
+): Box[] {
   const seen = new Set<Box>();
   const order: Box[] = [];
-  for (const start of incoming.keys()) {
-    if (seen.has(start)) continue;
-    const stack: Box[] = [];
-    let box: Box | undefined = start;
-    while (box) {
-      seen.add(box);
-      const edge = incoming.get(box)?.pop();
-      if (!edge) {
-        order.push(box);
-        box = stack.pop();
-      } else if (!seen.has(edge.from)) {
-        stack.push(box);
-        box = edge.from;
-      }
+  const stack: { box: Box; index: number }[] = [];
+  const enter = (box: Box) => {
+    seen.add(box);
+    stack.push({ box, index: 0 });
+  };
+  for (const root of roots) {
+    if (seen.has(root)) continue;
+    enter(root);
+    for (let step = stack.at(-1); step; step = stack.at(-1)) {
+      const other = neighbor(step.box, step.index++);
+      if (!other) {
+        order.push(step.box);
+        stack.pop();
+      } else if (!seen.has(other)) enter(other);
     }
   }
-  return order.reverse();
+  return order;
 }
 
 function removeShortcuts(uses: Set<Component>) {

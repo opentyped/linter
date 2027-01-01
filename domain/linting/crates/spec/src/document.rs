@@ -1,4 +1,5 @@
 use kdl::{KdlDocument, KdlValue};
+use position::LineIndex;
 
 use crate::{
     keyword::Keyword,
@@ -12,6 +13,8 @@ use crate::{
 pub(crate) struct Document<'a> {
     kdl: KdlDocument,
     text: &'a str,
+    lines: LineIndex,
+    connect_rule: bool,
 }
 
 impl<'a> Document<'a> {
@@ -21,13 +24,19 @@ impl<'a> Document<'a> {
     ///
     /// When it is none, at its first mistake.
     pub(crate) fn read(text: &'a str) -> Result<Self, Mistake> {
+        let lines = LineIndex::from(text);
         let kdl = KdlDocument::parse(text).map_err(|error| {
             let problem = error.diagnostics.first();
-            let line = Line::at(text, problem.map_or(0, |problem| problem.span.offset()));
+            let line = Line(lines.line_at(problem.map_or(0, |problem| problem.span.offset())));
             let said = problem.map_or_else(|| error.to_string(), ToString::to_string);
             Mistake::new(line, said)
         })?;
-        Ok(Self { kdl, text })
+        // A check may precede its rule. Resolve the name once, including when formatting.
+        let connect_rule = kdl.nodes().iter().any(|node| {
+            node.name().value() == "rule"
+                && node.get(0).and_then(KdlValue::as_string) == Some("connect")
+        });
+        Ok(Self { kdl, text, lines, connect_rule })
     }
 
     /// What is written after its last line: lines between, and comments.
@@ -35,20 +44,19 @@ impl<'a> Document<'a> {
         self.kdl.format().map(|format| format.trailing.as_str()).unwrap_or_default()
     }
 
-    /// Its lines at the top; what is commented out is none.
-    pub(crate) fn nodes(&self) -> Vec<Node<'_>> {
-        // A check may precede its rule. Resolve the name once for the whole spec, even in fmt.
-        let nodes = self.kdl.nodes();
-        let connect_rule = nodes.iter().any(|node| {
-            node.name().value() == "rule"
-                && node.get(0).and_then(KdlValue::as_string) == Some("connect")
-        });
-        nodes.iter().map(|kdl| Node { kdl, text: self.text, connect_rule }).collect()
+    /// Active top-level directives in source order.
+    pub(crate) fn nodes(&self) -> impl DoubleEndedIterator<Item = Node<'_>> {
+        self.kdl.nodes().iter().map(|kdl| Node {
+            kdl,
+            text: self.text,
+            lines: &self.lines,
+            connect_rule: self.connect_rule,
+        })
     }
 
     /// Its last line at the top that starts with `keyword`.
     pub(crate) fn last(&self, keyword: Keyword) -> Option<Node<'_>> {
-        self.nodes().into_iter().rfind(|node| node.keyword() == Some(keyword))
+        self.nodes().rfind(|node| node.keyword() == Some(keyword))
     }
 
     /// Its text with `node`, a node as text, after `after`, or first; and the line it is on. It goes after the whole
@@ -56,11 +64,11 @@ impl<'a> Document<'a> {
     /// as it was.
     pub(crate) fn with_node(&self, node: &str, after: Option<Node>) -> (String, Line) {
         let Some(after) = after else {
-            return (format!("{node}\n{}", self.text), Line::at(self.text, 0));
+            return (format!("{node}\n{}", self.text), Line(1.into()));
         };
         let end = after.end();
         let more = format!("{}\n{node}{}", &self.text[..end], &self.text[end..]);
-        let at = Line::at(&more, end + 1);
+        let at = Line(self.lines.line_at(end).next());
         (more, at)
     }
 }
@@ -70,5 +78,5 @@ impl<'a> Document<'a> {
 /// # Errors
 /// Reports malformed KDL or duplicate properties at their source line.
 pub fn syntax(text: &str) -> Result<Vec<Statement>, Mistake> {
-    Document::read(text)?.nodes().into_iter().map(Node::statement).collect()
+    Document::read(text)?.nodes().map(Node::statement).collect()
 }

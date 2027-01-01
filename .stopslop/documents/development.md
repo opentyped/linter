@@ -14,7 +14,7 @@ reviewed:
   .github/workflows/ci.yml: 20e22739546219d0
   .github/workflows/release.yml: 33418b3fcff36b60
   .stopslop/stopslop.spec: 70995cf826a53ec7
-  Cargo.toml: 8e283f1a24691f13
+  Cargo.toml: ebfd93d842bb0418
   apps/stopslop/ui/package.json: b2fdb0969e30612c
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   schema.sql: e399f0eac1267fdf
@@ -39,4 +39,4 @@ Start with the Goal and the caller's expected result. Identify the smallest owne
 2. In `apps/stopslop/ui` run `npm ci`, `npm run contract` after API or version changes, then `npm run check` and `npm run build`. Retain generated contracts. Run `cargo apps` to embed the UI.
 3. Run `cargo test --workspace --locked`. Exercise a public operation on disposable data. Verify a failed write preserves the previous result. In `apps/stopslop/vscode` run `npm ci && npm run check && npm run package`.
 4. Verify the locked spec on a clean checkout. Link package documents to their source folders. Store maintained Markdown in `.stopslop/documents/`. Outside it, keep only the root and example READMEs, each up to 4096 bytes.
-5. Match the Git tag to the workspace, MCP plugin and generated OpenAPI versions. Version the VS Code extension separately. Before promotion install the CI artifacts in an empty home, open the UI and add several languages to a blank spec. A failed platform check blocks promotion.
+5. Set the workspace version, refresh `Cargo.lock` and match the MCP plugin manifest. Run `npm run contract` in `apps/stopslop/ui`. Wait for CI and the release build on the same main commit before pushing the matching `v` tag. Version the VS Code extension separately. Before promotion install the CI artifacts in an empty home, open the UI and add several languages to a blank spec. A failed platform check blocks promotion.

@@ -5,7 +5,7 @@ dependencies:
   files:
   - domain/linting/crates/arch/src/checks.rs
 reviewed:
-  domain/linting/crates/arch/src/checks.rs: 39866dca709737ee
+  domain/linting/crates/arch/src/checks.rs: 2d05b5a7bf0881c8
 ---
 # Decide whether an exception applies
 
@@ -15,7 +15,7 @@ A developer can justify an exception to a particular rule and still see problems
 
 ## How
 
-The developer writes a source directive naming a rule and giving a reason. The rule reports a finding. Stopslop checks whether the directive covers that rule and location. A firm finding stays open. An ordinary finding with a matching valid directive becomes an exception. Otherwise the finding stays open.
+The developer writes a source directive naming a rule and giving a reason. The source edit invalidates any cached report. Stopslop runs the rule again and checks the directive against the finding’s rule and location. A firm finding stays open. An ordinary finding with a matching valid directive becomes an exception. Otherwise the finding stays open.
 
 ## Why
 

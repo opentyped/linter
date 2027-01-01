@@ -1,8 +1,8 @@
 //! Something declared, what it is known by, and it with all it holds.
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::HashMap};
 
-use graph::Kind;
+use graph::{Graph, Kind};
 use position::Lines;
 use rusqlite::{
     Row,
@@ -41,32 +41,156 @@ pub struct Declaration {
 
 /// How a selection is addressed and which declarations it covers.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Selector {
+pub(super) struct Selector {
     qualified: String,
     named: Option<String>,
     subtree_end: Id,
     owner: Option<Id>,
 }
 
-/// A colon separates the path from its selector, and a double colon can name
-/// a scope. Keep both literal in quoted names without changing the label.
-fn escape(name: &str) -> Cow<'_, str> {
-    if name.contains(['%', ':']) {
-        Cow::Owned(name.replace('%', "%25").replace(':', "%3A"))
-    } else {
-        Cow::Borrowed(name)
+impl Selector {
+    /// Compute each file's selectors in source order. The last descendant and owner
+    /// are part of the same address persisted for later subtree lookups.
+    fn all(graph: &Graph) -> impl Iterator<Item = (&graph::Declaration, Self)> {
+        let ends = Self::subtree_ends(graph);
+        let addresses = graph.files.iter().flat_map(|file| {
+            let nodes = graph.declarations_of(file);
+            let names: Vec<_> = nodes.iter().map(|node| Self::qualified(graph, node)).collect();
+            let labels = Self::labels(nodes, &names);
+            nodes.iter().zip(names).zip(labels)
+        });
+        addresses.map(move |((node, qualified), named)| {
+            let subtree_end = Id(ends[node.id.index()]);
+            let owner = node.types.owner.map(|id| Id(id.into()));
+            (node, Self { qualified, named, subtree_end, owner })
+        })
     }
-}
 
-pub(super) fn unescape(name: &str) -> Cow<'_, str> {
-    if name.contains('%') {
-        Cow::Owned(name.replace("%3A", ":").replace("%25", "%"))
-    } else {
-        Cow::Borrowed(name)
+    /// Its name after those of all that hold `node` in `graph`, the file left out.
+    fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
+        let chain = std::iter::once(node).chain(graph.around(node));
+        let mut chain = chain.take_while(|one| one.syntax.kind != Kind::File).peekable();
+        let mut names = Vec::new();
+        while let Some(one) = chain.next() {
+            names.push(one.syntax.name.as_str());
+            // A receiver declared outside its type has no enclosing type in the syntax tree.
+            if chain.peek().is_none() {
+                names.extend(one.syntax.signature.owner.as_deref());
+            }
+        }
+        names.reverse();
+        names.join(".")
+    }
+
+    /// Count repeated names and impl blocks in source order within the file.
+    fn labels(nodes: &[graph::Declaration], names: &[String]) -> Vec<Option<String>> {
+        let mut lines = HashMap::new();
+        let mut labels = HashMap::new();
+        let visible =
+            |node: &graph::Declaration| !Declaration::CONTAINERS.contains(&node.syntax.kind);
+        for (node, name) in nodes.iter().zip(names).filter(|(node, _)| visible(node)) {
+            *lines.entry(node.syntax.lines.first).or_insert(0_u32) += 1;
+            labels.entry(name).or_insert((0_u32, 0_u32)).0 += 1;
+        }
+        let mut implementations = 0;
+        let select = |(node, name): (&graph::Declaration, &String)| {
+            if node.syntax.kind == Kind::Impl {
+                implementations += 1;
+                return Some(format!("impl#{implementations}"));
+            }
+            if node.syntax.kind == Kind::File {
+                return None;
+            }
+            let (count, ordinal) = labels.get_mut(name)?;
+            *ordinal += 1;
+            (lines[&node.syntax.lines.first] > 1)
+                .then(|| if *count == 1 { name.clone() } else { format!("{name}#{ordinal}") })
+        };
+        nodes.iter().zip(names).map(select).collect()
+    }
+
+    /// Declarations are in syntax order. Propagate each subtree's last id to its parent.
+    fn subtree_ends(graph: &Graph) -> Vec<u32> {
+        let mut ends: Vec<_> = graph.declarations.iter().map(|node| u32::from(node.id)).collect();
+        for node in graph.declarations.iter().rev() {
+            if let Some(parent) = node.syntax.parent {
+                ends[parent.index()] = std::cmp::max(ends[parent.index()], ends[node.id.index()]);
+            }
+        }
+        ends
+    }
+
+    /// A colon separates the path from its selector, and a double colon can name
+    /// a scope. Keep both literal in quoted names without changing the label.
+    fn escape(name: &str) -> Cow<'_, str> {
+        if name.contains(['%', ':']) {
+            Cow::Owned(name.replace('%', "%25").replace(':', "%3A"))
+        } else {
+            Cow::Borrowed(name)
+        }
+    }
+
+    pub(super) fn unescape(name: &str) -> Cow<'_, str> {
+        if name.contains('%') {
+            Cow::Owned(name.replace("%3A", ":").replace("%25", "%"))
+        } else {
+            Cow::Borrowed(name)
+        }
     }
 }
 
 impl Declaration {
+    /// Files and impls do not compete with declarations by ordinary name or line.
+    pub(crate) const CONTAINERS: [Kind; 2] = [Kind::File, Kind::Impl];
+
+    /// One row per declaration in source order. The order of values matches `COLUMNS`.
+    pub(super) fn rows(graph: &Graph) -> impl Iterator<Item = [Value; 17]> {
+        Selector::all(graph).map(|(node, selector)| {
+            let parent = node.syntax.parent.map(|id| &graph.declarations[id.index()]);
+            let implementing =
+                parent.is_some_and(|one| !one.syntax.signature.implements.is_empty());
+            [
+                u32::from(node.id).into(),
+                u32::from(node.file).into(),
+                node.syntax.parent.map(u32::from).into(),
+                <&str>::from(node.syntax.kind).into(),
+                node.syntax.name.as_str().into(),
+                node.syntax.name.to_lowercase().into(),
+                selector.qualified.into(),
+                graph.signature(node).into(),
+                u32::from(node.syntax.lines.first).into(),
+                u32::from(node.syntax.lines.last).into(),
+                u32::from(node.syntax.source.lead).into(),
+                node.test.into(),
+                implementing.into(),
+                crate::document::is_entrypoint(graph, node).into(),
+                selector.named.into(),
+                selector.subtree_end.into(),
+                selector.owner.map(|id| id.0).into(),
+            ]
+        })
+    }
+
+    pub(super) const COLUMNS: [DeclarationColumn; 17] = [
+        DeclarationColumn::Id,
+        DeclarationColumn::File,
+        DeclarationColumn::Parent,
+        DeclarationColumn::Kind,
+        DeclarationColumn::Name,
+        DeclarationColumn::Lowercase,
+        DeclarationColumn::Qualified,
+        DeclarationColumn::Signature,
+        DeclarationColumn::First,
+        DeclarationColumn::Last,
+        DeclarationColumn::Lead,
+        DeclarationColumn::Test,
+        DeclarationColumn::Implementing,
+        DeclarationColumn::Entrypoint,
+        DeclarationColumn::Selector,
+        DeclarationColumn::SubtreeEnd,
+        DeclarationColumn::Owner,
+    ];
+
     /// How many columns of a row it is read from.
     pub(crate) const WIDTH: usize = 13;
 
@@ -80,7 +204,7 @@ impl Declaration {
     #[must_use]
     pub fn place(&self) -> String {
         match &self.selector.named {
-            Some(name) => format!("{}:{}", self.path, escape(name)),
+            Some(name) => format!("{}:{}", self.path, Selector::escape(name)),
             None => format!("{}:{}", self.path, self.body.first),
         }
     }

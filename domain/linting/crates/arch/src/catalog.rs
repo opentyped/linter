@@ -25,7 +25,49 @@ pub struct Catalog {
     pub entries: Vec<Entry>,
 }
 
+/// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
+const RULES: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
+
+/// What a person does next, as comments below what holds already.
+const STEPS: &str = "\
+// Layers come next, after `stopslop add uses`: the most generic first, and each says what it may use.
+//
+//     layer \"packages\" \"packages/*\" { uses }
+//     layer \"apps\" \"apps/*\" { uses \"packages\" }
+//
+// `stopslop catalog` lists what else can be held, and `stopslop add <name>` takes it in. `stopslop lock` after a change.
+//
+// Run `stopslop check` to see current findings. For a justified exception, name the rule and reason in
+// a `stopslop:allow <rule> -- <why>` comment or use `except` in the check. Firm findings must be fixed.
+";
+
 impl Catalog {
+    /// Start with languages used by tracked files and the checks shared by every project.
+    pub(crate) fn initial_spec(&self, files: &[source::Entry]) -> Result<String> {
+        let paths: Vec<_> = files.iter().filter_map(source::Entry::file).collect();
+        let languages: Vec<_> = self
+            .entries
+            .iter()
+            .filter_map(|entry| {
+                let Kind::Language(language) = &entry.kind else { return None };
+                paths.iter().any(|path| language.reads(path)).then(|| entry.module().to_string())
+            })
+            .collect();
+        ensure!(
+            !languages.is_empty(),
+            error::Kind::FailedPrecondition
+                .message(format!("no file here is in a language of {}", self.version))
+        );
+        let language_lines = languages.join("\n");
+        let mut rules = Vec::new();
+        for (name, _) in RULES {
+            rules.push(self.get(name)?.module().to_string());
+        }
+        let rule_lines = rules.join("\n");
+        let checks = RULES.map(|(_, check)| check).join("\n");
+        Ok(format!("{language_lines}\n\n{rule_lines}\n\n{checks}\n\n{STEPS}"))
+    }
+
     /// An exact release URL identifies a language while drafting an unlocked spec.
     fn language_name(&self, url: &str) -> Option<&str> {
         self.entries.iter().find_map(|entry| match &entry.kind {

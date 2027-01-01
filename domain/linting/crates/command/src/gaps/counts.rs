@@ -9,7 +9,17 @@ use std::{
 #[derive(Debug)]
 pub(super) struct CountMap<K>(BTreeMap<K, usize>);
 
+impl<K> Default for CountMap<K> {
+    fn default() -> Self {
+        Self(BTreeMap::new())
+    }
+}
+
 impl<K: Ord> CountMap<K> {
+    pub(super) fn add(&mut self, key: K) {
+        *self.0.entry(key).or_default() += 1;
+    }
+
     /// Whether it counts nothing.
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -44,11 +54,11 @@ impl<'a, K: Ord> IntoIterator for &'a CountMap<K> {
 
 impl<K: Ord> FromIterator<K> for CountMap<K> {
     fn from_iter<T: IntoIterator<Item = K>>(iter: T) -> Self {
-        let mut counts = BTreeMap::new();
+        let mut counts = Self::default();
         for key in iter {
-            *counts.entry(key).or_default() += 1;
+            counts.add(key);
         }
-        Self(counts)
+        counts
     }
 }
 

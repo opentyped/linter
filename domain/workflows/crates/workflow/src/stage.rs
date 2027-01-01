@@ -1,8 +1,12 @@
 //! Validate stage boundaries before allocating resources or starting delegates.
-use crate::{Task, builtin, builtin::INDEPENDENT, paths::identifier};
+use crate::{
+    Task,
+    embedded::{Execution, Role},
+    paths::identifier,
+};
 use anyhow::{Result, ensure};
 use error::Error;
-use globset::{Glob, GlobBuilder, GlobSet, GlobSetBuilder};
+use globset::{Glob, GlobBuilder, GlobSetBuilder};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -56,17 +60,17 @@ impl TaskRef {
         }
     }
 
-    fn resolve<'a>(&self, catalog: &'a [Task], context: Context) -> Result<&'a Task> {
-        let task = Task::find(catalog, self.id())?;
+    fn check_context(&self, context: Context, rules: &Execution) -> Result<()> {
+        let id = self.id();
         ensure!(
-            task.id != builtin::CONSOLIDATE,
+            !rules.has(Role::LeadReview, id),
             Error::invalid_argument("consolidation runs automatically")
         );
         ensure!(
-            task.id != INDEPENDENT || context == Context::Blind,
+            !rules.has(Role::Independent, id) || context == Context::Blind,
             Error::invalid_argument("independent design needs a blind group")
         );
-        Ok(task)
+        Ok(())
     }
 
     fn bind<'a>(&'a self, task: &'a Task, tasks: &mut BTreeMap<&'a str, &'a Task>) -> Result<()> {
@@ -174,12 +178,12 @@ pub struct Stage {
 }
 
 impl Stage {
-    pub(crate) fn lead_review(&self) -> Group {
+    pub(crate) fn lead_review(&self, task: &str) -> Group {
         Group {
             name: COORDINATOR.into(),
             objective: self.coordinator_objective().into(),
             context: Context::Report,
-            tasks: vec![TaskRef::Id(builtin::CONSOLIDATE.into())],
+            tasks: vec![TaskRef::Id(task.into())],
             scope: Vec::new(),
             publish: None,
         }
@@ -199,14 +203,14 @@ impl Stage {
         }
     }
 
-    pub(super) fn validate_condition(&self, prior: &[Self]) -> Result<()> {
+    pub(super) fn validate_condition(&self, prior: &[Self], rules: &Execution) -> Result<()> {
         if self.when == Some(Condition::PolicyChanged) {
-            let proposals =
-                prior.last().map(|s| s.tasks().filter(|&id| id == builtin::PROPOSAL).count());
+            let proposes = |id: &&str| rules.has(Role::ProposePolicy, id);
+            let proposals = prior.last().map(|stage| stage.tasks().filter(proposes).count());
             ensure!(
-                self.tasks().eq([builtin::APPROVAL])
+                self.tasks().eq([rules.task(Role::Consent)?])
                     && proposals == Some(1)
-                    && !prior.iter().flat_map(Self::tasks).any(|t| t == builtin::GOAL_DRAFT),
+                    && !prior.iter().flat_map(Self::tasks).any(|t| rules.has(Role::DraftGoal, t)),
                 Error::invalid_argument(
                     "policy_changed requires a policy proposal immediately before a policy-only approval"
                 )
@@ -215,20 +219,24 @@ impl Stage {
         Ok(())
     }
 
-    pub(super) fn publishes_brief(&self) -> bool {
+    pub(super) fn publishes_brief(&self, brief: &str) -> bool {
         let [group] = self.groups.as_slice() else { return false };
         let [task] = group.tasks.as_slice() else { return false };
-        task.id() == builtin::REQUIREMENTS
+        task.id() == brief
             && group
                 .publish
                 .as_ref()
                 .is_none_or(|names| names.contains(&format!("{}.brief", task.alias())))
     }
 
-    pub(super) fn blind_pair(&self, primary: &[&str]) -> bool {
+    pub(super) fn report_group(&self) -> bool {
+        matches!(self.groups.as_slice(), [group] if group.context == Context::Report)
+    }
+
+    pub(super) fn blind_pair(&self, independent: &str, primary: &[&str]) -> bool {
         self.consolidation == Consolidation::Combine
             && self.groups.len() == 2
-            && self.groups.iter().any(|g| g.blind(&[INDEPENDENT]))
+            && self.groups.iter().any(|g| g.blind(&[independent]))
             && self.groups.iter().any(|g| g.blind(primary))
     }
 
@@ -260,21 +268,21 @@ impl Stage {
         self.groups.iter().flat_map(|group| group.tasks.iter().map(TaskRef::id))
     }
 
-    pub(super) fn validate(&self, catalog: &[Task]) -> Result<()> {
+    pub(super) fn validate(&self, catalog: &[Task], rules: &Execution) -> Result<()> {
         ensure!(!self.groups.is_empty(), Error::invalid_argument("a stage needs a group"));
         ensure!(
             self.consolidation != Consolidation::Compare || self.groups.len() > 1,
             Error::invalid_argument("compare requires at least two alternatives")
         );
-        self.validate_groups(catalog)
+        self.validate_groups(catalog, rules)
     }
 
-    fn validate_groups(&self, catalog: &[Task]) -> Result<()> {
+    fn validate_groups(&self, catalog: &[Task], rules: &Execution) -> Result<()> {
         let mut names = BTreeSet::new();
         let mut approval = false;
         for group in &self.groups {
             group.validate_declaration(&mut names)?;
-            let tasks = group.resolve(catalog)?;
+            let tasks = group.resolve(catalog, rules)?;
             approval |= tasks.values().any(|task| task.approval());
         }
         ensure!(
@@ -302,14 +310,18 @@ impl Group {
             !self.tasks.is_empty() && !self.objective.trim().is_empty(),
             Error::invalid_argument("a group needs an objective and tasks")
         );
-        self.paths()?;
-        Ok(())
+        self.matcher().map(|_| ())
     }
 
-    fn resolve<'a>(&'a self, catalog: &'a [Task]) -> Result<BTreeMap<&'a str, &'a Task>> {
+    fn resolve<'a>(
+        &'a self,
+        catalog: &'a [Task],
+        rules: &Execution,
+    ) -> Result<BTreeMap<&'a str, &'a Task>> {
         let mut tasks = BTreeMap::new();
         for reference in &self.tasks {
-            let task = reference.resolve(catalog, self.context)?;
+            let task = Task::find(catalog, reference.id())?;
+            reference.check_context(self.context, rules)?;
             reference.bind(task, &mut tasks)?;
             ensure!(
                 self.context == Context::Project || !task.needs_checkout(),
@@ -335,12 +347,14 @@ impl Group {
         Ok(())
     }
 
-    pub(crate) fn paths(&self) -> Result<GlobSet> {
+    /// Coverage and edits use the same scope. An empty scope allows every path.
+    pub(crate) fn matcher(&self) -> Result<impl Fn(&str) -> bool> {
         let mut globs = GlobSetBuilder::new();
         for path in &self.scope {
             globs.add(Self::scope_glob(path)?);
         }
-        Ok(globs.build()?)
+        let paths = globs.build()?;
+        Ok(move |path: &str| paths.is_empty() || paths.is_match(path))
     }
 
     fn scope_glob(path: &str) -> Result<Glob> {

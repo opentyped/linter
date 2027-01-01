@@ -72,6 +72,14 @@ impl<'a> Site<'a> {
         around.map(|one| QualifiedMap::name(self.units, one.id)).unwrap_or_default()
     }
 
+    /// A path split with this language's separator, including its selected member.
+    pub(super) fn path_parts(self, path: &Name) -> Vec<String> {
+        let system = &self.language.definition.modules;
+        let mut parts = system.split(&path.text, &system.separator);
+        parts.extend(path.member.iter().cloned());
+        parts
+    }
+
     /// The qualified name of the namespace it is in, in its parts.
     pub(crate) fn namespace(self) -> Vec<String> {
         let separator = self.language.definition.modules.separator.as_str();

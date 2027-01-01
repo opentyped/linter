@@ -4,7 +4,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -18,8 +18,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -35,8 +35,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -50,8 +50,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -64,8 +64,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_file` records the unique path, language and test flag of an indexed `File`."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1345
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1520
       senses: {}
       triple:
         mode: descriptive
@@ -81,8 +81,8 @@ graph:
           SQLite validates the run definition and verification JSON. Log fields must be a
           JSON object and vector origins a JSON array. A digest in embedding takes 32
           bytes and a vector takes 1,024.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1109
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1373
       senses: {}
       triple:
         mode: descriptive
@@ -100,8 +100,8 @@ graph:
         start: 1142
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -122,8 +122,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -138,8 +138,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -152,8 +152,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_mention` records a possible mention and whether it looks like a call."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1707
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1882
       senses: {}
       triple:
         mode: descriptive
@@ -167,8 +167,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -185,8 +185,8 @@ graph:
           A stage position is unique within a run, an assignment name within a stage and
           an output name within a submission. The integrated count and output size cannot
           be negative. Assignment roles are group and coordinator.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 892
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1084
       senses: {}
       triple:
         mode: descriptive
@@ -200,8 +200,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -214,7 +214,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -228,8 +228,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_submission` records one attempt, its task position, time, verdict and verification JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 753
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 928
       senses: {}
       triple:
         mode: descriptive
@@ -238,12 +238,28 @@ graph:
         roles:
           column: position
         subject: workflow_submission
+    18e5bddb676e8d4ed68c7eeca1d430259dcfd5f3a35809c0727bae55cb811816:
+      evidence:
+      - document: store/constraints
+        quote: >-
+          In workflow_instruction, assignment_id and position form the primary key.
+          Positions start at 1. Each row requires the Markdown for that task.
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 423
+      senses: {}
+      triple:
+        mode: descriptive
+        object: workflow_instruction.position
+        predicate: have
+        roles:
+          column: position
+        subject: workflow_instruction
     19c8b68c35f94ac479baf53601c641e586e595d3324c17be3ce10e0d11cfd860:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -256,8 +272,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -269,8 +285,8 @@ graph:
     1ace727b672a007b8ce0e35b0e9c245cb5ceb4c7602af9d2a488e097a0a5a6e8:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection. `Assignment` includes its saved checkpoint."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection. `Assignment` includes its saved checkpoint."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -301,8 +317,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_file` records the unique path, language and test flag of an indexed `File`."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1345
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1520
       senses: {}
       triple:
         mode: descriptive
@@ -315,7 +331,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -332,8 +348,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -350,8 +366,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -367,8 +383,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -380,8 +396,8 @@ graph:
     23b265ae184471dd4ed3b6b609c4a861e669ba282e95e023f30d780135606f57:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -395,8 +411,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -409,8 +425,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -420,8 +436,8 @@ graph:
     2a6b740499b3048ca40ecd1ef761e6fab667ffe1ef53bd62673084adacaf933f:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -435,7 +451,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -452,8 +468,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -468,8 +484,8 @@ graph:
       evidence:
       - document: store/constraints
         quote: code_declaration.file references code_file.id.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1900
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2259
       senses: {}
       triple:
         mode: descriptive
@@ -487,8 +503,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_file` records the unique path, language and test flag of an indexed `File`."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1345
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1520
       senses: {}
       triple:
         mode: descriptive
@@ -501,8 +517,8 @@ graph:
       evidence:
       - document: store/constraints
         quote: code_mention.by references code_declaration.id.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2167
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2526
       senses: {}
       triple:
         mode: descriptive
@@ -520,8 +536,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`embedding` stores the exact input text, its SHA-256 digest, a 256-dimensional vector and all origins as JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 2112
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2287
       senses: {}
       triple:
         mode: descriptive
@@ -534,8 +550,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -548,8 +564,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -562,8 +578,8 @@ graph:
       evidence:
       - document: store/constraints
         quote: code_reference.file references code_file.id.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2120
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2479
       senses: {}
       triple:
         mode: descriptive
@@ -577,12 +593,24 @@ graph:
           target:
           - id
         subject: code_reference
+    3838777b1ec12a6cb19720d496a4c292552d0a19769dcf3c26bfabb1349da3c2:
+      evidence:
+      - document: store/records
+        quote: "`workflow_instruction` preserves the Markdown returned to a delegate by assignment and task position. A later claim can update that position. A preview never overwrites it."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 753
+      senses: {}
+      triple:
+        mode: descriptive
+        object: workflow_instruction
+        predicate: contain
+        subject: stopslop.db
     390dccfda20c14bee5994b6a8fd64c46c104d22a0e1ed87c42a6ff34184530a9:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -595,8 +623,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_file` records the unique path, language and test flag of an indexed `File`."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1345
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1520
       senses: {}
       triple:
         mode: descriptive
@@ -612,6 +640,22 @@ graph:
           - language
           - test
         subject: File
+    3d06b20fb21a1aeb3cdc55fffd516cbb26e958512aa3feb674f6b8b413bbf65b:
+      evidence:
+      - document: store/constraints
+        quote: >-
+          In workflow_instruction, assignment_id and position form the primary key.
+          Positions start at 1. Each row requires the Markdown for that task.
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 423
+      senses: {}
+      triple:
+        mode: descriptive
+        object: workflow_instruction.assignment_id
+        predicate: have
+        roles:
+          column: assignment_id
+        subject: workflow_instruction
     3d2629b3ae9af429d39dd45dd7d6ad0bc675f0d88ffe7825d53804dc2a839b63:
       evidence:
       - document: store/constraints
@@ -619,8 +663,8 @@ graph:
           A stage position is unique within a run, an assignment name within a stage and
           an output name within a submission. The integrated count and output size cannot
           be negative. Assignment roles are group and coordinator.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 892
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1084
       senses: {}
       triple:
         mode: descriptive
@@ -635,8 +679,8 @@ graph:
       evidence:
       - document: store/constraints
         quote: code_reference.by references code_declaration.id.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2007
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2366
       senses: {}
       triple:
         mode: descriptive
@@ -654,8 +698,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`embedding` stores the exact input text, its SHA-256 digest, a 256-dimensional vector and all origins as JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 2112
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2287
       senses: {}
       triple:
         mode: descriptive
@@ -669,8 +713,8 @@ graph:
           SQLite validates the run definition and verification JSON. Log fields must be a
           JSON object and vector origins a JSON array. A digest in embedding takes 32
           bytes and a vector takes 1,024.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1109
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1373
       senses: {}
       triple:
         mode: descriptive
@@ -684,8 +728,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -698,8 +742,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_fingerprint` records the inputs that produced the current code index. `Fingerprint` compares these inputs before reusing it."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1841
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2016
       senses: {}
       triple:
         mode: descriptive
@@ -715,7 +759,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -729,7 +773,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -742,8 +786,8 @@ graph:
     41af4b92a0794c84bfbf797804404c58583c6241dccd997ed2493890232c91b0:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -757,8 +801,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_submission` records one attempt, its task position, time, verdict and verification JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 753
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 928
       senses: {}
       triple:
         mode: descriptive
@@ -771,8 +815,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -788,8 +832,8 @@ graph:
           A stage position is unique within a run, an assignment name within a stage and
           an output name within a submission. The integrated count and output size cannot
           be negative. Assignment roles are group and coordinator.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 892
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1084
       senses: {}
       triple:
         mode: descriptive
@@ -804,8 +848,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_fingerprint` records the inputs that produced the current code index."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1841
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2016
       senses: {}
       triple:
         mode: descriptive
@@ -818,8 +862,8 @@ graph:
       evidence:
       - document: store/constraints
         quote: workflow_stage.run_id references workflow_run.id with ON DELETE CASCADE.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1557
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1821
       senses: {}
       triple:
         mode: descriptive
@@ -840,8 +884,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -855,8 +899,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_posting` indexes search terms for declarations outside tests."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1974
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2149
       senses: {}
       triple:
         mode: descriptive
@@ -869,7 +913,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -883,7 +927,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -897,7 +941,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -911,8 +955,8 @@ graph:
         quote: >-
           Rust uses code_declaration.id as the implicit code_posting.rowid for full-text
           search.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2391
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2750
       senses: {}
       triple:
         mode: descriptive
@@ -925,8 +969,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_submission` records one attempt, its task position, time, verdict and verification JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 753
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 928
       senses: {}
       triple:
         mode: descriptive
@@ -939,8 +983,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_submission` records one attempt, its task position, time, verdict and verification JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 753
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 928
       senses: {}
       triple:
         mode: descriptive
@@ -953,8 +997,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -970,8 +1014,8 @@ graph:
           SQLite validates the run definition and verification JSON. Log fields must be a
           JSON object and vector origins a JSON array. A digest in embedding takes 32
           bytes and a vector takes 1,024.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1109
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1373
       senses: {}
       triple:
         mode: descriptive
@@ -985,8 +1029,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_mention` records a possible mention and whether it looks like a call."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1707
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1882
       senses: {}
       triple:
         mode: descriptive
@@ -999,8 +1043,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -1016,8 +1060,8 @@ graph:
           SQLite validates the run definition and verification JSON. Log fields must be a
           JSON object and vector origins a JSON array. A digest in embedding takes 32
           bytes and a vector takes 1,024.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1109
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1373
       senses: {}
       triple:
         mode: descriptive
@@ -1031,7 +1075,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -1045,8 +1089,8 @@ graph:
       evidence:
       - document: store/constraints
         quote: code_declaration.parent references code_declaration.id.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1949
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2308
       senses: {}
       triple:
         mode: descriptive
@@ -1064,7 +1108,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -1078,8 +1122,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1093,8 +1137,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -1108,8 +1152,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_mention` records a possible mention and whether it looks like a call."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1707
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1882
       senses: {}
       triple:
         mode: descriptive
@@ -1122,7 +1166,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status. `StageState` adds the assignments."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -1147,8 +1191,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1161,8 +1205,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1178,8 +1222,8 @@ graph:
           A stage position is unique within a run, an assignment name within a stage and
           an output name within a submission. The integrated count and output size cannot
           be negative. Assignment roles are group and coordinator.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 892
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1084
       senses: {}
       triple:
         mode: descriptive
@@ -1197,8 +1241,8 @@ graph:
         start: 992
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -1213,8 +1257,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -1227,8 +1271,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -1241,8 +1285,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_posting` indexes search terms for declarations outside tests."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1974
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2149
       senses: {}
       triple:
         mode: descriptive
@@ -1256,8 +1300,8 @@ graph:
           SQLite validates the run definition and verification JSON. Log fields must be a
           JSON object and vector origins a JSON array. A digest in embedding takes 32
           bytes and a vector takes 1,024.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1109
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1373
       senses: {}
       triple:
         mode: descriptive
@@ -1271,8 +1315,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known. A `Reference` can identify a declaration, a file or an external dependency."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -1292,8 +1336,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1306,8 +1350,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -1318,8 +1362,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_submission` records one attempt, its task position, time, verdict and verification JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 753
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 928
       senses: {}
       triple:
         mode: descriptive
@@ -1334,8 +1378,8 @@ graph:
         quote: >-
           workflow_output.submission_id references workflow_submission.id with ON DELETE
           CASCADE.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1810
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2169
       senses: {}
       triple:
         mode: descriptive
@@ -1353,10 +1397,10 @@ graph:
       evidence:
       - document: store/constraints
         quote: >-
-          A comparison coordinator saves the selected group name in
-          workflow_assignment.selected. It must match workflow_assignment.name within the same stage_id.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2763
+          For a comparison, the main agent records the chosen group in
+          workflow_assignment.selected on the review assignment. The name must belong to the same stage.
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 3122
       senses: {}
       triple:
         mode: descriptive
@@ -1377,8 +1421,8 @@ graph:
         quote: >-
           workflow_submission.assignment_id references workflow_assignment.id with ON
           DELETE CASCADE.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1716
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2075
       senses: {}
       triple:
         mode: descriptive
@@ -1396,8 +1440,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1410,8 +1454,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_file` records the unique path, language and test flag of an indexed `File`."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1345
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1520
       senses: {}
       triple:
         mode: descriptive
@@ -1421,8 +1465,8 @@ graph:
     86a266cecfcaec993a8e24b2c734c487094af97f874a45ba59a9feb9728c2271:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -1436,8 +1480,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`embedding` stores the exact input text, its SHA-256 digest, a 256-dimensional vector and all origins as JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 2112
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2287
       senses: {}
       triple:
         mode: descriptive
@@ -1453,8 +1497,8 @@ graph:
           SQLite validates the run definition and verification JSON. Log fields must be a
           JSON object and vector origins a JSON array. A digest in embedding takes 32
           bytes and a vector takes 1,024.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1109
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1373
       senses: {}
       triple:
         mode: descriptive
@@ -1468,8 +1512,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`embedding` stores the exact input text, its SHA-256 digest, a 256-dimensional vector and all origins as JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 2112
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2287
       senses: {}
       triple:
         mode: descriptive
@@ -1482,8 +1526,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1499,8 +1543,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -1513,8 +1557,8 @@ graph:
     93a302c794e79033d384c44eea8601ce5c1c4fc3ca2504bc09fdaacbb9c321fd:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -1532,8 +1576,8 @@ graph:
           is optional. A code_reference can keep the calling declaration even when the
           target is unresolved. The text column of code_fingerprint identifies the inputs of the
           current code index.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 629
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 821
       senses: {}
       triple:
         mode: descriptive
@@ -1547,8 +1591,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_file` records the unique path, language and test flag of an indexed `File`."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1345
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1520
       senses: {}
       triple:
         mode: descriptive
@@ -1561,8 +1605,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`embedding` stores the exact input text, its SHA-256 digest, a 256-dimensional vector and all origins as JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 2112
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2287
       senses: {}
       triple:
         mode: descriptive
@@ -1575,8 +1619,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`embedding` stores the exact input text, its SHA-256 digest, a 256-dimensional vector and all origins as JSON. Code, documents, annotations and catalog entries can share one vector. A ranked `Member` exposes the digest, text and origins."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 2112
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2287
       senses: {}
       triple:
         mode: descriptive
@@ -1596,8 +1640,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1606,12 +1650,28 @@ graph:
         roles:
           column: file
         subject: code_declaration
+    9c2b7b4acf7c30b8f4a63fbd323764349e23c4a8ae23a8fc55f7d0baaa92796a:
+      evidence:
+      - document: store/constraints
+        quote: >-
+          In workflow_instruction, assignment_id and position form the primary key.
+          Positions start at 1. Each row requires the Markdown for that task.
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 423
+      senses: {}
+      triple:
+        mode: descriptive
+        object: workflow_instruction.markdown
+        predicate: have
+        roles:
+          column: markdown
+        subject: workflow_instruction
     9c43d4a752abbabf29bae0de6bc337e19b21d54142ed00564e66b8747d5ed0c3:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -1624,8 +1684,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_submission` records one attempt, its task position, time, verdict and verification JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 753
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 928
       senses: {}
       triple:
         mode: descriptive
@@ -1635,8 +1695,8 @@ graph:
     a78d478e6c90f6d464fc38b618bfdebe8fcac7635fb4478c29fda8af830d2c54:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -1650,11 +1710,12 @@ graph:
       evidence:
       - document: store/constraints
         quote: >-
-          The unique workflow_stage_coordinator index allows only one coordinator per
-          stage. A stage can have many groups. workflow_submission.verdict records passed,
-          rejected or blocked. Only a passing attempt can publish an output.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 404
+          The unique workflow_stage_coordinator index permits one lead review per stage.
+          A new stage with one group has none. Parallel groups share one.
+          workflow_submission.verdict records passed, rejected or blocked. Only a passing attempt can
+          publish an output.
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 566
       senses: {}
       triple:
         mode: descriptive
@@ -1668,8 +1729,8 @@ graph:
       evidence:
       - document: store/constraints
         quote: code_reference.declaration references code_declaration.id.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2059
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2418
       senses: {}
       triple:
         mode: descriptive
@@ -1687,7 +1748,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -1704,8 +1765,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -1722,8 +1783,8 @@ graph:
         quote: >-
           Rust joins code_declaration.digest to embedding.digest for ranking. A digest
           can exist without a cached vector.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2277
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2636
       senses: {}
       triple:
         mode: descriptive
@@ -1742,8 +1803,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -1758,8 +1819,8 @@ graph:
         quote: >-
           log.run_id can correlate an event with workflow_run.id even after the run is
           removed.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2918
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 3280
       senses: {}
       triple:
         mode: descriptive
@@ -1776,8 +1837,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_reference` connects a use site to its target when known."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1566
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1741
       senses: {}
       triple:
         mode: descriptive
@@ -1790,8 +1851,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_submission` records one attempt, its task position, time, verdict and verification JSON. `Submission` includes its accepted outputs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 753
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 928
       senses: {}
       triple:
         mode: descriptive
@@ -1813,7 +1874,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -1825,8 +1886,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -1838,8 +1899,8 @@ graph:
     c596e86259e3b252372d459c0f295fc8086ea30e39409865667528cf0cc07eaf:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -1853,8 +1914,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1867,8 +1928,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -1881,8 +1942,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1914,8 +1975,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -1931,8 +1992,8 @@ graph:
           A stage position is unique within a run, an assignment name within a stage and
           an output name within a submission. The integrated count and output size cannot
           be negative. Assignment roles are group and coordinator.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 892
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1084
       senses: {}
       triple:
         mode: descriptive
@@ -1946,8 +2007,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -1963,8 +2024,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -1978,8 +2039,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size. JSON artifacts live under `.stopslop/local/outputs/`. A patch refers to a Git diff between snapshots."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -2005,8 +2066,8 @@ graph:
         quote: >-
           log.assignment_id can correlate an event with workflow_assignment.id without
           requiring a matching row.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 3006
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 3368
       senses: {}
       triple:
         mode: descriptive
@@ -2028,8 +2089,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -2046,8 +2107,8 @@ graph:
         quote: >-
           workflow_assignment.stage_id references workflow_stage.id with ON DELETE
           CASCADE.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1632
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1896
       senses: {}
       triple:
         mode: descriptive
@@ -2064,8 +2125,8 @@ graph:
     d36ef2436cc95483747123af9ebc28e551db8037756867d690bc1a67b0d396f2:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -2079,8 +2140,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -2093,7 +2154,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -2107,8 +2168,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -2124,8 +2185,8 @@ graph:
           A stage position is unique within a run, an assignment name within a stage and
           an output name within a submission. The integrated count and output size cannot
           be negative. Assignment roles are group and coordinator.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 892
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1084
       senses: {}
       triple:
         mode: descriptive
@@ -2140,8 +2201,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_mention` records a possible mention and whether it looks like a call. A `Mention` locates the enclosing declaration and line."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1707
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1882
       senses: {}
       triple:
         mode: descriptive
@@ -2159,8 +2220,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -2173,8 +2234,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_mention` records a possible mention and whether it looks like a call."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1707
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1882
       senses: {}
       triple:
         mode: descriptive
@@ -2190,8 +2251,8 @@ graph:
           Explicit indexes cover submission attempts by assignment and task, activity by
           target, level, run and assignment, declarations by name, file and parent,
           references by caller and target, and mentions by name and caller.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 1298
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1562
       senses: {}
       triple:
         mode: descriptive
@@ -2207,8 +2268,8 @@ graph:
         quote: >-
           code_declaration.owner identifies a resolved type by code_declaration.id. The
           parent records syntactic nesting. The subtree_end value bounds a range of IDs.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2480
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2839
       senses: {}
       triple:
         mode: descriptive
@@ -2227,8 +2288,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_fingerprint` records the inputs that produced the current code index."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1841
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 2016
       senses: {}
       triple:
         mode: descriptive
@@ -2238,8 +2299,8 @@ graph:
     eeb01f0e7ea4d5a036986b68dccb90fb82661161010ed5f9fcc2fdd589189af4:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -2251,8 +2312,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs. The activity feed keeps at most 5,000 events. A full queue can drop events."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -2282,7 +2343,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -2296,8 +2357,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
@@ -2310,8 +2371,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_mention` records a possible mention and whether it looks like a call."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1707
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1882
       senses: {}
       triple:
         mode: descriptive
@@ -2326,8 +2387,8 @@ graph:
         quote: >-
           Rust uses code_declaration.id as the implicit code_posting.rowid for full-text
           search.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2391
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2750
       senses: {}
       triple:
         mode: descriptive
@@ -2344,8 +2405,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_output` points to an accepted `Artifact` by name, kind, object and size."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 898
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1073
       senses: {}
       triple:
         mode: descriptive
@@ -2354,12 +2415,29 @@ graph:
         roles:
           column: submission_id
         subject: workflow_output
+    f68557c7a3b8b90aac5f13333a36096d311704d172df0082b285bc1d10e0e7b3:
+      evidence:
+      - document: store/constraints
+        quote: >-
+          In workflow_instruction, assignment_id and position form the primary key.
+          Positions start at 1. Each row requires the Markdown for that task.
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 423
+      senses: {}
+      triple:
+        mode: descriptive
+        object: workflow_instruction
+        predicate: constrain
+        roles:
+          columns:
+          - position
+        subject: workflow_instruction check position
     f720cb8c0abb77b8da72ae09f003b0624ad0f6d12ddadce6fb334a86e4b82960:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -2374,8 +2452,8 @@ graph:
         quote: >-
           Matching code_mention.name to code_declaration.name finds possible callers.
           Names alone cannot establish a resolved call.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 2639
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 2998
       senses: {}
       triple:
         mode: descriptive
@@ -2392,20 +2470,41 @@ graph:
       evidence:
       - document: store/records
         quote: "`log` stores an `Entry` with an event time, level, target, optional message, structured fields and optional run and assignment IDs."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1107
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1282
       senses: {}
       triple:
         mode: descriptive
         object: log
         predicate: contain
         subject: stopslop.db
+    f8b5598da60182b0374a562dc16027aa12e599dfec79fc4a3ddfa3fbe7f0fcc0:
+      evidence:
+      - document: store/constraints
+        quote: >-
+          workflow_instruction.assignment_id references workflow_assignment.id with ON
+          DELETE CASCADE.
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 1980
+      senses: {}
+      triple:
+        mode: descriptive
+        object: workflow_assignment
+        predicate: reference
+        roles:
+          columns:
+          - assignment_id
+          on_delete: CASCADE
+          on_update: NO ACTION
+          target:
+          - id
+        subject: workflow_instruction
     f8b63c057a8b29022243dc9e55ac93a7316af6c06cb2ef5e5d11df493f5e4225:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -2418,7 +2517,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -2432,7 +2531,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_run` stores one request, its frozen definition, baseline, status and times. Rust builds a `Run` from its header and ordered stages."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 332
       senses: {}
       triple:
@@ -2461,11 +2560,12 @@ graph:
       evidence:
       - document: store/constraints
         quote: >-
-          The unique workflow_stage_coordinator index allows only one coordinator per
-          stage. A stage can have many groups. workflow_submission.verdict records passed,
-          rejected or blocked. Only a passing attempt can publish an output.
-        revision: b9a9007e018eb90ba22853df55f0ded230ce83f36dccbbdeb9c57148b9460afd
-        start: 404
+          The unique workflow_stage_coordinator index permits one lead review per stage.
+          A new stage with one group has none. Parallel groups share one.
+          workflow_submission.verdict records passed, rejected or blocked. Only a passing attempt can
+          publish an output.
+        revision: b1a1ba9099d191f114838e78f98996aeafce486a81ab3604ebdf5ac8579a4973
+        start: 566
       senses: {}
       triple:
         mode: descriptive
@@ -2479,8 +2579,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`code_declaration` records a `Declaration` with its file, name, signature, line range, nesting, type owner and optional search digest."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 1429
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 1604
       senses: {}
       triple:
         mode: descriptive
@@ -2493,7 +2593,7 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 476
       senses: {}
       triple:
@@ -2507,8 +2607,8 @@ graph:
       evidence:
       - document: store/records
         quote: "`workflow_submission` records one attempt, its task position, time, verdict and verification JSON."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
-        start: 753
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
+        start: 928
       senses: {}
       triple:
         mode: descriptive
@@ -2520,8 +2620,8 @@ graph:
     fe9e7884555bd02be295d31fc83b7e595a69486a876281df6b7946ff3e998ef0:
       evidence:
       - document: store/records
-        quote: "`workflow_assignment` records a group or coordinator, agent, progress and selection."
-        revision: 161045986c96a68435ff78b418cf854e57fd8ac2c1ab2fa18776c18009914896
+        quote: "`workflow_assignment` records a group or lead review, agent, progress and selection."
+        revision: 1128ef525c32b2c3172677c0bf0accb9ff4cf599447b4b587afc7ec7f558c472
         start: 622
       senses: {}
       triple:
@@ -2610,6 +2710,11 @@ graph:
     - workflow_assignment.snapshot
     - workflow_assignment.stage_id
     - workflow_assignment.status
+    - workflow_instruction
+    - workflow_instruction check position
+    - workflow_instruction.assignment_id
+    - workflow_instruction.markdown
+    - workflow_instruction.position
     - workflow_output
     - workflow_output check size
     - workflow_output unique submission_id, name
@@ -3206,7 +3311,7 @@ graph:
         - integrated
         primary_key:
         - id
-        purpose: A group or coordinator working on one stage.
+        purpose: A group working on a stage or the main agent reviewing parallel results.
         storage: STRICT
       type: Table
     workflow_assignment check integrated:
@@ -3268,6 +3373,38 @@ graph:
     workflow_assignment.status:
       properties:
         data_type: TEXT
+        nullable: false
+      type: Column
+    workflow_instruction:
+      properties:
+        columns:
+        - assignment_id
+        - position
+        - markdown
+        primary_key:
+        - assignment_id
+        - position
+        purpose: The agent’s Markdown for one task position in an assignment.
+        storage: STRICT
+      type: Table
+    workflow_instruction check position:
+      properties:
+        expression: CHECK (position >= 1)
+        kind: check
+      type: Constraint
+    workflow_instruction.assignment_id:
+      properties:
+        data_type: TEXT
+        nullable: false
+      type: Column
+    workflow_instruction.markdown:
+      properties:
+        data_type: TEXT
+        nullable: false
+      type: Column
+    workflow_instruction.position:
+      properties:
+        data_type: INTEGER
         nullable: false
       type: Column
     workflow_output:
@@ -3541,6 +3678,17 @@ references:
       signature: 3ff5f25e43fe5612bcc836e468e9745a878acdae49cb88b8997489284be20a50
     target:
       concept: 64c338e79aa3a8b1dc52a0cd8c8b58aa97e82ade5882eee39ac34dc104ecaf17
+  0ffbb82f56471ccb6549e13bf3675980204de8eb28db31e3217e8b4ae00aff2c:
+    anchor:
+      declaration: null
+      end_line: 49
+      fingerprint: f221f62dfb6f462beba5926a6c54c1163507e35f4fe9d617c2017bc482936915
+      line: 44
+      path: schema.sql
+      repeated: false
+      signature: b6a2d79b02d3cdbfece1dc8fac4edc532c1313567fd4caab5624e0a59dfa1b35
+    target:
+      concept: 78958e5c7026b8eb568f04c92f682d2ca0d31a6433ea37f532f5e3dc00d78ffb
   127fb26ad13fe29cc0c11fdf1d29ee2712376cfc567c4690eaf4a0771ff022d0:
     anchor:
       declaration: null
@@ -3573,6 +3721,16 @@ references:
       signature: 6169eff54829d4252283ad4e301b30bcf1c5b47335f882f174495cb4f8d8239d
     target:
       concept: 9e1e20aaf6627b3b51b54dd998adc24105545c2bc5927371816bbb2e5cae8b2c
+  14f3a5927443d6bcdfaf58898e958e4f8bfeee43e5321e2837d34cdfeb8a67ee:
+    anchor:
+      declaration: StageState
+      fingerprint: f86aa7d0323d838385e92421cc7c2e5d4f5dd2759aa074d019ef9a1c2ee19493
+      line: 12
+      path: domain/workflows/crates/workflow/src/run/stage.rs
+      repeated: false
+      signature: a51b0f39dc65e8f76fc510c6d2758237e70828b58eec0c8198082b2e0b736b45
+    target:
+      concept: 1c56bfcc9779d6273c225931def01e5fe1e044b4fae9417c4575a878fc672a83
   15c67a5177ecd5749ac503be39a29c0031607150f14cc3b27711e6546fd2c358:
     anchor:
       declaration: insert
@@ -3709,6 +3867,27 @@ references:
       signature: 875be1d6600d4ae2c9aac0318d567500ccb2b29da9f3377f188276ced5af2f5a
     target:
       concept: b31ada31f7119a15f05d4bed032c8847ae49d5b188a99dbc257d66c2ee2c5748
+  3196ff92fef1ac0e482f82157c8e27b96e42f7b6127a00e981bb10204a5e3ac4:
+    anchor:
+      declaration: Assignment
+      fingerprint: f2c3429b62598daab67e308f90b8e84b5c1a000274e10daec32f951b1beff42c
+      line: 135
+      path: domain/workflows/crates/workflow/src/run/stage.rs
+      repeated: false
+      signature: c46376d9f6dbe8964d20bbf1a69600214d973a56cf2ace627015d0e0430bd167
+    target:
+      concept: 84941ce79a884b9a3ed12b4bfb9d93903c7a802fdee6a503db49c2abe9172f79
+  33dc820b2db3b6abd4c85c7d9b6fde726cddd9a45893e882714980f5cb9d8ad1:
+    anchor:
+      declaration: null
+      end_line: 53
+      fingerprint: 40834c411e3dfb5aea0ee4bcb42c8910c055a4ba8351072fa0f45995253e8d16
+      line: 51
+      path: schema.sql
+      repeated: false
+      signature: 30be15d834e08c4f8a849f9e33bc401baef373f8cd7123ee9d3b0aa72ea18b4e
+    target:
+      assertion: 838e46a10f4e7fe626c05f721b3b96f703dbd8d7b57195512765a6ead30511ae
   33fc320c2aeb4ad28469e3debfb467be594ae6b72d4bfeeb10096ce345441fcd:
     anchor:
       declaration: null
@@ -3723,8 +3902,8 @@ references:
   34d9e80629789aba77422a66ef8637acd04d78dec8208cb5f380ebd43bda8189:
     anchor:
       declaration: Declarations.replace
-      fingerprint: 502b0c40d302d140820ae38d72cb5a3bb3500748d5e3b5402d9204ea6cc53a62
-      line: 347
+      fingerprint: 7a177c7f74f873de929eaefe36bee78115562cfd66a4d429dc5e57ac5fdc223f
+      line: 278
       path: domain/indexing/crates/store/src/code/declarations.rs
       repeated: false
       signature: 15f8860833f0220bf53a258a3462b477f818354be265b53a1358e635a4ddaa0c
@@ -3793,20 +3972,10 @@ references:
       signature: 583c7909b1fcba4c9cf2e05014ceb5e047812f8ef5099424a2b5cf1f8348640b
     target:
       concept: 918e08fee348f121a565d2d9de1f66cf16565c2d6d7c968f2d5ae16052f212b0
-  3e0d8c4788d62ebaf198af25e7dbf363c31c0b644c97aa4739aac537ec8a1d9d:
-    anchor:
-      declaration: Submission
-      fingerprint: 62244e198fdf2e40d87bf35cb0225d0aa17e7b49b6e7d876519c932289aa1634
-      line: 325
-      path: domain/workflows/crates/workflow/src/run.rs
-      repeated: false
-      signature: ebd67c898d635ad286dbbd091a101ae735dc7c711e42bad32c6b68ce51a14b01
-    target:
-      concept: 2dbac9ff17b9295d6e188d42ae672b6766b6f1eda5ca34fb44f8b9d7f125f16f
   3f4a6aa6beeec04e16a53b0da026f47c34b5f2f7d888128006b3436b01bb6847:
     anchor:
       declaration: begin
-      fingerprint: 95efdc2e63029bda536252be4e63a2b2c632301192b49bdce96e0f59461716fc
+      fingerprint: 1882b110afedd1c195dddd871e2e832fd0bd8b651e2a8ca8ff5eabaceedfeac9
       line: 7
       path: domain/workflows/crates/workflow/src/database/lifecycle.rs
       repeated: false
@@ -3834,6 +4003,16 @@ references:
       signature: 2d90f84962fe2ac9e41ed2d85560852ee4bc428004d55051628c0323d93bc96e
     target:
       assertion: b0e5b9df84c80d20d276b082f86693ff5e875ade4e5bff5182cba5269f780ee2
+  496bbe2d25fa890190916ff5de6e219d25bbbe1aeece8443f07150af665382d3:
+    anchor:
+      declaration: Progress.claim
+      fingerprint: ebb8468301f6e38a18f299af8a392e47dd817e26b849f218a04f3bf92691efe0
+      line: 21
+      path: domain/workflows/crates/workflow/src/database/assignments.rs
+      repeated: false
+      signature: af3f4c77cecdf6801f8e28936e3e2df3564f0835ecfa8c380f71e614cb8d73c0
+    target:
+      concept: 918e08fee348f121a565d2d9de1f66cf16565c2d6d7c968f2d5ae16052f212b0
   4a5e48655aebcee7a864d071fdd689a4f564150557babd38e9aec222c0046ae7:
     anchor:
       declaration: Claim.check_selection
@@ -3865,6 +4044,16 @@ references:
       signature: 5ecd3d15bc8b9b548ea7b9e0a83c638788df3f119538164dd428884325d74cde
     target:
       concept: 9d171d3e4ce3b192d586b38abf08daf703ec4cebeb54eb6a502c2f853518a21d
+  4c940ca806e2827f7121dd328db8f631d3f67a719a52488d8e4bd287b5d84c3b:
+    anchor:
+      declaration: Submission
+      fingerprint: 62244e198fdf2e40d87bf35cb0225d0aa17e7b49b6e7d876519c932289aa1634
+      line: 243
+      path: domain/workflows/crates/workflow/src/task.rs
+      repeated: false
+      signature: ebd67c898d635ad286dbbd091a101ae735dc7c711e42bad32c6b68ce51a14b01
+    target:
+      concept: 2dbac9ff17b9295d6e188d42ae672b6766b6f1eda5ca34fb44f8b9d7f125f16f
   53f37fd1bddb64142e32fc86e065271056929dd832abe482e3f8c44ff9d4da6b:
     anchor:
       declaration: null
@@ -3929,6 +4118,26 @@ references:
       signature: 84be796c5242b65b3cf7acc8561fa6e9208e64c5945c834ddc1fe0da8ea3d95c
     target:
       concept: c7f85de7517c8be6887d606d1256d5c010203fac7d7288aedd3024c1760f89b7
+  5d818489c15ad79a6759f9ccdec85ca4a6704767a42d18c8c8787fda0a24ee1d:
+    anchor:
+      declaration: InstructionHistory.record
+      fingerprint: 2861220cf6df7c18b404eaeabf5b770da3f1470306f7b4226863f177c7fd7e81
+      line: 288
+      path: domain/workflows/crates/workflow/src/database.rs
+      repeated: false
+      signature: 1f5d2059e98f89a38427d25ba7481188b2cc307aaae5977e5737e0a502abbeb7
+    target:
+      concept: 78958e5c7026b8eb568f04c92f682d2ca0d31a6433ea37f532f5e3dc00d78ffb
+  61832832a7e6b5d8d85b3a28b54ea5f5113042b20f8f90d7235c9c9b88495843:
+    anchor:
+      declaration: create_stage
+      fingerprint: dfe1083049dd84d69095d54dce9e96af9f7e612f40e99fde6af4b91f8080216b
+      line: 176
+      path: domain/workflows/crates/workflow/src/database.rs
+      repeated: false
+      signature: 36b1d13677737d4ce5541e34bebd3f7bbc5c3907c3a55f1247281c090be1391a
+    target:
+      concept: c4a6a170d926c5e59007183e473726a6927f505db00c6017b26f1e93d34f2400
   64a816f451201f26881441013d147ce39152ee04da3c1b44f45133d9dddb5102:
     anchor:
       declaration: Reference
@@ -3949,16 +4158,6 @@ references:
       signature: 04a01992ebad65ede565e6d443ac06e33bc04973d9c6163c0e865efdb5957d6d
     target:
       concept: 4b10fba8134f62694d92fca89415e6848d9a4838ee1e6fc7289ebee295f13bcf
-  68d309c909bfef784419c27e4a36d18e3b7aa77b0846503605f3ba9bc144812a:
-    anchor:
-      declaration: create_stage
-      fingerprint: 12d6b065cc42b6642a9ba6e36d3d768145c70d0c98944b8ec2cf3201753bcd2f
-      line: 169
-      path: domain/workflows/crates/workflow/src/database.rs
-      repeated: false
-      signature: 29d38a8eda3cb6952ede14532b243b132850c4be2d6ab61215440ef48e8f018a
-    target:
-      concept: c4a6a170d926c5e59007183e473726a6927f505db00c6017b26f1e93d34f2400
   6cb45cc6889f41ffae98780278c24d317583b11f6ef2e56f365fe6d33ccfce22:
     anchor:
       declaration: null
@@ -3970,6 +4169,17 @@ references:
       signature: 0ed17de701df01448a224db7e488b14bf027d80d1d1a9d1df3dd91a93b43e329
     target:
       assertion: 3e13110099dd334c4189fe243e24f38fdd6852c3401d72f1c99aeac730674cef
+  6ce75b57acad86c45eedabe5914e779a7cba14d7885c90273014c964a8498ea7:
+    anchor:
+      declaration: null
+      end_line: 45
+      fingerprint: cc381d8d190debb36f5ce07bf61fe508efea3bfa7ffc0b0868bd096952a785bc
+      line: 44
+      path: schema.sql
+      repeated: false
+      signature: b6a2d79b02d3cdbfece1dc8fac4edc532c1313567fd4caab5624e0a59dfa1b35
+    target:
+      assertion: f8b5598da60182b0374a562dc16027aa12e599dfec79fc4a3ddfa3fbe7f0fcc0
   6fce1690a8e1417b5ad212fcdf620382f314cd5f1dcddfa01e6d666b80ea00b1:
     anchor:
       declaration: Fingerprint.is_kept
@@ -4002,16 +4212,6 @@ references:
       signature: 30be15d834e08c4f8a849f9e33bc401baef373f8cd7123ee9d3b0aa72ea18b4e
     target:
       concept: 1b5e44959e760557c9becb3a8b1bcad975a5e8575b128ba866b1d4242448fb11
-  7888f56e8e4c54d8ebc2bfc8beeccd9bc12517a334168c2a0b7b7c6655a3db67:
-    anchor:
-      declaration: claim
-      fingerprint: c8a093ae6890d8791f30c3319f9e89fea3ca5d68a18cd93bd448fecfd2051f92
-      line: 5
-      path: domain/workflows/crates/workflow/src/database/assignments.rs
-      repeated: false
-      signature: f8304284451dac6d25ddbda5da042cfb94751ffaebaa06c68c801c4734034f3f
-    target:
-      concept: 918e08fee348f121a565d2d9de1f66cf16565c2d6d7c968f2d5ae16052f212b0
   7905e74d9f8c97f77aeaa6291351c9124ada971fb57ed9e47d2b5b7c1d7672b1:
     anchor:
       declaration: null
@@ -4045,6 +4245,16 @@ references:
       signature: 8901d6d7e988c59a9b961247cf7bbce8791cbc3e1a489d3d3060d5d8e0ac3baf
     target:
       concept: 1800ae00eb09206ea2e85b498819981b747cae5592f508187f22b4ed03ad4803
+  8757e2108b0903d052f3ab21fc0efad0b8ca06fb32ae25c4ed3faf8b250a4f51:
+    anchor:
+      declaration: Entry.insert
+      fingerprint: 8f8fa02cb6b54662b47cd4f4016008543e7da498011a5e3fdf82b67892a8ed54
+      line: 45
+      path: domain/workflows/crates/workflow/src/database/submission.rs
+      repeated: false
+      signature: fd8adbef444c9e2a98878e77c6b6e14ec62e97b370d9d4c353b09239fa5dd583
+    target:
+      concept: 1b5e44959e760557c9becb3a8b1bcad975a5e8575b128ba866b1d4242448fb11
   89ebca77b8385e9f576132abea74c19070145ab5fb5f9b4d6d5884a6abe06126:
     anchor:
       declaration: null
@@ -4089,17 +4299,27 @@ references:
       signature: 766d9ecc04709d3e4ad57c2151d74c4df89ad90f535c38a9ce7d68c43cc3b04f
     target:
       assertion: 2f0a36beb28fe3cf7da4c649220ef78fbd6dbb62660abe344192f25d96dc3f84
-  96605466f5828292a3ac24b405c5d798acfb2d494faf715b35505d4eee46d7d8:
+  90fca180f0762ea3e561df6e45fc502bdedd48c64ae30e46c5bb2c49bd75cf33:
+    anchor:
+      declaration: InstructionHistory.messages
+      fingerprint: 54f027a8c00159aad8ab53da824bd87625ba19241ec1d121bf1fbe7f08abf22c
+      line: 315
+      path: domain/workflows/crates/workflow/src/database.rs
+      repeated: false
+      signature: 1e6a4b06242f59c0f71f40bb7d9c345f9a07408ebf30c945902dd4d561cd1782
+    target:
+      concept: 78958e5c7026b8eb568f04c92f682d2ca0d31a6433ea37f532f5e3dc00d78ffb
+  989286ebd4a199135160123d92403f7b23d30b9f307c754b16dd0bc0d0f2fae0:
     anchor:
       declaration: null
-      end_line: 45
-      fingerprint: 7a6f73a531799e56e6aa76dfffd04f0b64bc2fdd0b2775162338ed34fe69088e
-      line: 45
+      end_line: 46
+      fingerprint: 88da6e8e47d048e558cbc1851b399736c538c00d32cc2fab13d71ddf9bb37deb
+      line: 46
       path: schema.sql
       repeated: false
-      signature: 2f02ff26c41825bba2c1830febfc95bc3b62cb04eabf6e3405323316dc187008
+      signature: 20c1649438321290f79b892b05cb711125fb131c632a65dbef90c3ec30c24c16
     target:
-      assertion: 838e46a10f4e7fe626c05f721b3b96f703dbd8d7b57195512765a6ead30511ae
+      concept: 289bd15c83e96f6f09c8d0b8b3ed4ff5678125d52c7d7ec2025259d050c24e55
   9a212d2ab30eb55bfeb64ea964776767b1314d3740d08fe69668a0be21636583:
     anchor:
       declaration: null
@@ -4111,16 +4331,6 @@ references:
       signature: 9610d007b1595a2bd6384083eda06f6f42f6d1d2f5837960398cd82395474de9
     target:
       concept: 62ae768bcebb64c18214d54157d6d56e7cf15e07d47daa6500506c268b5fbc21
-  9c89ed3526ce301502769c60a6a43bf40297e14ea26c1c66e1faf32787cc9a3d:
-    anchor:
-      declaration: Entry.insert
-      fingerprint: 8f8fa02cb6b54662b47cd4f4016008543e7da498011a5e3fdf82b67892a8ed54
-      line: 27
-      path: domain/workflows/crates/workflow/src/database/submission.rs
-      repeated: false
-      signature: e1be3d666848d4d7c5397811d5210efd27497453801cc7f44be2bc26fa585104
-    target:
-      concept: 1b5e44959e760557c9becb3a8b1bcad975a5e8575b128ba866b1d4242448fb11
   9da3be0b4daba5e22a1d508335be70d90b101744461954c9d1c27dfc49b814dd:
     anchor:
       declaration: null
@@ -4185,14 +4395,14 @@ references:
       signature: 401ee3f9db220b1f1c2ca0623ee436dcd229d7e494769534a6e0574bb28beb5e
     target:
       concept: 34f7e413b27fe0e2c3828c73cc55195fb78cc0ff1f3caba45fb1583bfd0c5a5b
-  a7b19dd7e4ec4e7390bb1ee317b9d872c723945eb9c334fa9fb436404f6a3865:
+  a7cc18a3b0ddc46c448b0297953d20a08ee640a7420b629757f01379dd215cfb:
     anchor:
       declaration: read
-      fingerprint: f3dfba31d63566a8f32bdca9a13d9fe1980e2e75c523e224256cc85c56ec0372
+      fingerprint: e225364132a045492d877d24a6aa277d2b2643147cdd8f2bad5fef0eb2be8d9c
       line: 37
       path: domain/workflows/crates/workflow/src/database/stages.rs
       repeated: false
-      signature: 1e3ab6faaf28ada1678076832e203226286d28b718435ba677fd552e384ecd68
+      signature: 27cb6716bfdab82df0557eeac9e7cd4d2cf1190b876fffd9728dc2551f33e644
     target:
       concept: c4a6a170d926c5e59007183e473726a6927f505db00c6017b26f1e93d34f2400
   a7f2b5df987aaf1461937866571180776f8ae35d461cd832ae92a280e7e78525:
@@ -4329,16 +4539,6 @@ references:
       signature: 09e7ed592307d8efc440af0ba363094415fa1878401da234644ee219c3eef9de
     target:
       concept: 08055b08a7cbf2cd74ac26f80c150ecaeaf13182d954676ecd794279b16b4c81
-  c004e2e77d2be5b2994cfb046c11f96e797ba6474094a54b1ef6c40d6bb3f886:
-    anchor:
-      declaration: StageState
-      fingerprint: 44196db13097a18f65bd56d275592db34ec75dfafe028837ba7c9b6e9d678007
-      line: 168
-      path: domain/workflows/crates/workflow/src/run.rs
-      repeated: false
-      signature: a51b0f39dc65e8f76fc510c6d2758237e70828b58eec0c8198082b2e0b736b45
-    target:
-      concept: 1c56bfcc9779d6273c225931def01e5fe1e044b4fae9417c4575a878fc672a83
   c40a7de1bf9638214c8d7e5e0d53526e7782b0fc5afe05fdaa6efee252bd2a8a:
     anchor:
       declaration: Mentions.replace
@@ -4369,16 +4569,6 @@ references:
       signature: 0cffa120089b2d341be05620ddcdb856f42ad54ca92ff463afc298d961d579c7
     target:
       concept: 42af4fc6faab2bbababe8ea587f247fe71575be4e3f47cde0a6601b3bc2527d0
-  d0227e7caf8e0983e453e2b5fbdf7a00079e4f47b3a1bc6b323b05f81ed39586:
-    anchor:
-      declaration: Assignment
-      fingerprint: f2c3429b62598daab67e308f90b8e84b5c1a000274e10daec32f951b1beff42c
-      line: 254
-      path: domain/workflows/crates/workflow/src/run.rs
-      repeated: false
-      signature: c46376d9f6dbe8964d20bbf1a69600214d973a56cf2ace627015d0e0430bd167
-    target:
-      concept: 84941ce79a884b9a3ed12b4bfb9d93903c7a802fdee6a503db49c2abe9172f79
   d41119facdd71ee588f7d65d8a4166ec279d5c2e7873483669ad024af1ec2f41:
     anchor:
       declaration: null

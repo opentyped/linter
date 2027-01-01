@@ -1,3 +1,4 @@
+execution: [verify]
 title: Test interface clarity
 description: Check whether fresh readers can use each part and explain every exit.
 when: A public contract is under review or any part or composition is extracted or revised.

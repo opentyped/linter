@@ -263,6 +263,9 @@ fn what_is_asked_is_answered() -> Result<()> {
     };
     assert_eq!(paths(String::new())?, ["bank.x", "shop.x"]);
     assert_eq!(paths("shop.x".to_owned())?, ["shop.x"]);
+    // Only the index knows shop.x. Only the filesystem knows a.db.
+    assert!(store.files().contains("shop.x")?);
+    assert!(!store.files().contains("a.db")?);
     let maybe = store.mentions().find_of(&pay)?;
     assert_eq!(
         maybe.into_iter().map(|it| (it.by, it.line.into())).collect::<Vec<(Declaration, u32)>>(),

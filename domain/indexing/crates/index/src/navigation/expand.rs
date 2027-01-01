@@ -5,10 +5,10 @@ use std::{
 };
 
 use anyhow::{Result, ensure};
-use error::Kind as FailureKind;
+use error::{Kind as FailureKind, ResultExt as _};
 use graph::Kind;
 use position::{Line, Lines};
-use store::{Declaration, Directory, reference::Target};
+use store::{Declaration, reference::Target};
 
 use super::{
     Item, page,
@@ -21,7 +21,7 @@ const VISITS: usize = 128;
 
 pub(super) fn answer(index: &Index, targets: &[String], depth: u32) -> Result<(Vec<Item>, bool)> {
     let mut reader = Reader::new(index.root());
-    let Selection { roots, mut items } = selections(index, targets, &mut reader, true)?;
+    let Selection { roots, mut items } = Selection::resolve(index, targets, &mut reader, true)?;
     annotate(index.root(), &mut items)?;
     let limited = dependencies(index, &roots, depth, &mut items, &mut reader)?;
     for one in &roots {
@@ -54,42 +54,42 @@ pub(super) struct Selection {
 
 pub(super) fn resolve(index: &Index, targets: &[String]) -> Result<Selection> {
     let mut reader = Reader::new(index.root());
-    selections(index, targets, &mut reader, false)
+    Selection::resolve(index, targets, &mut reader, false)
 }
 
-fn selections(
-    index: &Index,
-    targets: &[String],
-    reader: &mut Reader<'_>,
-    with_source: bool,
-) -> Result<Selection> {
-    let mut seen = BTreeSet::new();
-    let mut selection = Selection { items: Vec::new(), roots: Vec::new() };
-    for target in targets {
-        let name = target.trim().trim_start_matches("./").replace("::", ".");
-        let (mut item, one) = locate(index, &name)?;
-        if !seen.insert(item.target.clone()) {
-            continue;
+impl Selection {
+    fn resolve(
+        index: &Index,
+        targets: &[String],
+        reader: &mut Reader<'_>,
+        with_source: bool,
+    ) -> Result<Self> {
+        let mut seen = BTreeSet::new();
+        let mut selection = Self { items: Vec::new(), roots: Vec::new() };
+        for target in targets {
+            let name = target.trim().trim_start_matches("./").replace("::", ".");
+            let (mut item, one) = locate(index, &name)?;
+            if !seen.insert(item.target.clone()) {
+                continue;
+            }
+            if with_source || (one.is_none() && item.line.is_some()) {
+                reader.select(&mut item, one.as_ref())?;
+            }
+            selection.items.push(item);
+            selection.roots.extend(one);
         }
-        if with_source || (one.is_none() && item.line.is_some()) {
-            reader.select(&mut item, one.as_ref())?;
-        }
-        selection.items.push(item);
-        selection.roots.extend(one);
+        Ok(selection)
     }
-    Ok(selection)
 }
 
 fn locate(index: &Index, name: &str) -> Result<(Item, Option<Declaration>)> {
     let line = name.rsplit_once(':').and_then(|(path, n)| Some((path, n.parse::<u32>().ok()?)));
     // Only a line without a declaration start may fall back to the enclosing body or file.
     let one = match line {
-        Some((path, n)) => {
-            match crate::lookup::optional(index.store.declarations().get_named(name))? {
-                Some(one) => Some(one),
-                None => containing(index, path, n)?,
-            }
-        }
+        Some((path, n)) => match index.store.declarations().get_named(name).optional()? {
+            Some(one) => Some(one),
+            None => containing(index, path, n)?,
+        },
         None => named(index, name)?,
     };
     let item = selection_item(name, one.as_ref(), line);
@@ -99,7 +99,9 @@ fn locate(index: &Index, name: &str) -> Result<(Item, Option<Declaration>)> {
 fn named(index: &Index, name: &str) -> Result<Option<Declaration>> {
     match index.store.declarations().get_named(name) {
         Ok(one) => Ok(Some(one)),
-        Err(error) if crate::lookup::missing(&error) && indexed(index, name)? => Ok(None),
+        Err(error) if crate::lookup::missing(&error) && index.store.files().contains(name)? => {
+            Ok(None)
+        }
         Err(error) => Err(error),
     }
 }
@@ -117,17 +119,12 @@ fn selection_item(name: &str, one: Option<&Declaration>, line: Option<(&str, u32
     item
 }
 
-fn indexed(index: &Index, path: &str) -> Result<bool> {
-    let files = index.store.files().find_under(&Directory::from(path.to_owned()))?;
-    Ok(files.iter().any(|file| file.path == path))
-}
-
 /// Search can return a literal inside a body or between declarations.
 fn containing(index: &Index, path: &str, n: u32) -> Result<Option<Declaration>> {
     ensure!(n > 0, FailureKind::InvalidArgument.message(INVALID_LINE));
     let all = index.store.declarations().find_in_file(path)?;
     ensure!(
-        !all.is_empty() || indexed(index, path)?,
+        !all.is_empty() || index.store.files().contains(path)?,
         FailureKind::NotFound.message(format!("unknown indexed file `{path}`"))
     );
     let line = Line::from(n);

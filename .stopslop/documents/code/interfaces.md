@@ -19,6 +19,7 @@ dependencies:
   - apps/stopslop/src/api/routes/tools.rs
   - apps/stopslop/src/api/server.rs
   - apps/stopslop/src/cli.rs
+  - apps/stopslop/src/cli/render.rs
   - apps/stopslop/src/cli/search.rs
   - apps/stopslop/src/main.rs
   - apps/stopslop/ui/openapi.json
@@ -45,7 +46,7 @@ reviewed:
   apps/mcp/src/main.rs: 4c76e8480d0ad281
   apps/mcp/src/reply.rs: 201ea4ddd1f739b1
   apps/mcp/src/server.rs: da3f0172b4a151f0
-  apps/mcp/src/ui.rs: 515cc862ecaa98e6
+  apps/mcp/src/ui.rs: b3ef5081bec58d46
   apps/stopslop/Cargo.toml: 137e2865031ca406
   apps/stopslop/build.rs: 1bbb16bd55b3c8b0
   apps/stopslop/src/api/assets.rs: ef75080fb78c8cc0
@@ -55,16 +56,17 @@ reviewed:
   apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
   apps/stopslop/src/api/routes/tools.rs: 07a7ecf65839087d
   apps/stopslop/src/api/server.rs: 99a91e83f401edab
-  apps/stopslop/src/cli.rs: ad9718f069dd831c
-  apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
+  apps/stopslop/src/cli.rs: 1add20bc81abe1be
+  apps/stopslop/src/cli/render.rs: 56b8ef40c80edfda
+  apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: a027f1f6e516c8c0
+  apps/stopslop/ui/openapi.json: ab8361581bb79d64
   apps/stopslop/ui/package.json: b2fdb0969e30612c
   apps/stopslop/ui/src/api/http.ts: 3f1ce141f7d0930b
   apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
   apps/stopslop/ui/src/layout.tsx: 2c906455c7c02594
   apps/stopslop/ui/src/main.tsx: bcffbc20913230cf
-  apps/stopslop/ui/src/pages/design/schema: 7b1c53ea24cda299
+  apps/stopslop/ui/src/pages/design/schema: 3599f620a9a1a447
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   apps/stopslop/vscode/src/cli.ts: 8ffd6bea3d92d446
   apps/stopslop/vscode/src/extension.ts: 03bd052d4ead1795
@@ -73,8 +75,8 @@ reviewed:
   domain/parsing/crates/packaging/src/pack.rs: 8ae8f4a72f10061b
   domain/workflows/crates/toolbox/src/registry.rs: 4b417ecca9c63a68
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
-  domain/workflows/crates/workflow/src/lib.rs: 75ffc109d066f3f9
-  domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
+  domain/workflows/crates/workflow/src/lib.rs: a8bd146e4b639131
+  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
 ---
 # Which callers would a change affect?
 
@@ -98,7 +100,7 @@ A program decides behavior specific to its host. The extension schedules checks.
 | Decision owner | Operation | Implementation | Result and limits |
 | --- | --- | --- | --- |
 | Stopslop executable | Serve the web UI | `stopslop (Cargo)` | Make the web application and project API available on a local address. |
-| MCP server | Open the project UI | `mcp` | Start or reuse a management UI for this project. |
+| MCP server | Open the project UI | `mcp` | Start the local UI or return the existing URL. Only the session that started a managed server closes it. |
 | Stopslop executable | Describe the HTTP API | `stopslop (Cargo)` | Return the machine-readable contract for the local web server. |
 | Stopslop executable | List project tools | `stopslop (Cargo)` | Return the tools and input schemas available to the web application. |
 | Workflow execution | Dispatch a tool | `toolbox` | Resolve the requested tool and scope it to the correct project or assignment. |
@@ -153,7 +155,7 @@ MCP returns a single text block for each result or error. `workflow_claim` and `
 
 `workflow_output` formats structured results before splitting the text into pages. Continue with the offset returned by the same tool. Patch pages preserve the original diff.
 
-The HTTP tool explorer uses the structured result directly. CLI callers can request JSON with `--json`. Keep structured callers independent of the wording in the MCP reply.
+The HTTP tool explorer uses the structured result directly. Use `--json` to read a complete CLI result. For example, `search clusters` prints one excerpt per group by default. Keep structured callers independent of the wording in the MCP reply.
 
 ### Browser availability
 
@@ -163,9 +165,9 @@ See the [entry points for each operation](#/docs/documents/code/entry-points) an
 
 ### Read the Code graph
 
-Open [Code](#/graph?graph=Code) to see all entities and their connections. Point to **Start a run** to highlight its callers and effects. Select it for sources and notes. Select a connection to read its evidence. A flow explains the order of steps.
+Open [Code](#/graph?graph=Code) to see all entities and their connections. Point to **Start a run** or focus it with Tab to highlight its callers and effects. Select it for sources and notes. Select a connection to read its evidence. A flow explains the order of steps.
 
-Choose **Packages** to see how packages depend on one another. Each card shows a package with a sample operation when one exists. Select a card for its operations and connections. Choose **Full graph** to return to all entities.
+Choose **Packages** for dependencies. Cards show one sample operation when available. Select a card for its operations and connections. Its highlight stays as the pointer moves. **Fit to view** keeps **Packages** selected. **Full graph** restores every entity and relationship.
 
 For an agent, `knowledge_read(graph="Code", focus="Start a run")` reaches the same evidence. Add `summary=true` for immediate connections. To check a specific caller, search for the exact route or command and compare it with the entries the caller uses. An unlisted caller means we have no evidence of that use.
 
@@ -176,3 +178,5 @@ Removing a button only changes access through the browser. Check API, CLI and ag
 The browser gets each skill’s selected tags from `GET /api/catalog` and the allowed domains from the generated API client. **By intent** calls the catalog search tool. Try the same domain and question from MCP. Check that both callers show only matching skills and that an older project skill without tags still opens.
 
 Open a graph and choose a stored container label to edit it. A group inferred from a relationship has a label and count but no edit button. The same distinction holds in the card view.
+
+If another submission wins while a check runs, the assignment can advance before the result is saved. Read its status again. Evidence for the old position cannot satisfy the new task.

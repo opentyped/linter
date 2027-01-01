@@ -23,7 +23,8 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 pub use catalog::{
-    EditTemplate, TemplateComparison, TemplateOrigin, delete_template, edit_template,
+    EditTemplate, TemplateComparison, TemplateOrigin, all_templates, create_template,
+    delete_template, edit_template,
 };
 pub use create::CreateTemplate;
 use evidence::Sources;
@@ -86,10 +87,9 @@ impl Markdown {
     pub fn read(root: &Path, id: &str) -> Result<Self> {
         let id = input::slug(id)?;
         let mut doc = storage::open(root, id)?.1.with_context(|| missing(id))?;
-        let templates = all_templates(root)?;
-        doc.check_template(templates.iter().find(|t| t.id == doc.header.template));
+        doc.check_catalog(&all_templates(root)?);
         let mut sources = Sources::new(root, !doc.evidence.links.folders.is_empty())?;
-        let live = sources.observe(&doc.evidence);
+        let live = sources.observe(&doc.evidence.links);
         Ok(Self { summary: doc.summary(&live)?, body: doc.body })
     }
 }
@@ -120,14 +120,6 @@ pub fn templates(root: &Path, id: Option<&str>) -> Result<Value> {
         Some(id) => Ok(json!(Template::named(templates, id)?)),
         None => Ok(json!({"templates":templates})),
     }
-}
-
-/// Return bundled and project templates in display order.
-///
-/// # Errors
-/// Unreadable or invalid project template.
-pub fn all_templates(root: &Path) -> Result<Vec<Template>> {
-    catalog::list(root)
 }
 
 /// Check the proposed project goal before asking the owner to approve it.
@@ -225,7 +217,7 @@ pub(crate) fn index(
     let mut sources = Sources::new(root, folders)?;
     let mut records = Vec::with_capacity(docs.len());
     for doc in docs {
-        let live = sources.observe(&doc.evidence);
+        let live = sources.observe(&doc.evidence.links);
         let stale = doc.template_violation.is_some() || live != doc.evidence.hashes;
         let source = json!({
             "kind": DOCUMENT, "id": doc.header.id, "path": path(&doc.header.id),
@@ -244,7 +236,7 @@ fn load(root: &Path, workflow_id: Option<i64>) -> Result<Vec<ReviewedDoc>> {
     for id in storage::ids(root)? {
         let Some(mut doc) = storage::open(root, &id)?.1 else { continue };
         if workflow_id.is_none() || doc.workflow_id == workflow_id {
-            doc.check_template(templates.iter().find(|t| t.id == doc.header.template));
+            doc.check_catalog(&templates);
             docs.push(doc);
         }
     }
@@ -301,7 +293,7 @@ impl Filters<'_> {
         if self.path.is_some_and(|path| !sources.covers(&doc.evidence.links, path)) {
             return Ok(None);
         }
-        let summary = doc.summary(&sources.observe(&doc.evidence))?;
+        let summary = doc.summary(&sources.observe(&doc.evidence.links))?;
         Ok(self.stale.is_none_or(|wanted| wanted == summary.stale).then_some(summary))
     }
 }
@@ -378,7 +370,7 @@ pub fn stale(root: &Path) -> Result<Vec<Stale>> {
 
 impl Stale {
     fn observe(doc: ReviewedDoc, sources: &mut Sources<'_>) -> Option<Self> {
-        let changed = doc.evidence.changed(&sources.observe(&doc.evidence));
+        let changed = doc.evidence.changed(&sources.observe(&doc.evidence.links));
         let template_violation = doc.template_violation;
         (!changed.is_empty() || template_violation.is_some()).then_some(Self {
             id: doc.header.id,
@@ -386,15 +378,4 @@ impl Stale {
             template_violation,
         })
     }
-}
-
-/// Add an outline without replacing an existing template.
-///
-/// # Errors
-/// Invalid outline, duplicate id, invalid catalog or storage failure.
-pub fn create_template(root: &Path, input: CreateTemplate) -> Result<Template> {
-    let template = Template::from_input(input);
-    template.validate_definition()?;
-    catalog::create(root, &template)?;
-    Ok(template)
 }

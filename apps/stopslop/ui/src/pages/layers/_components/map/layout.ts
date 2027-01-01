@@ -4,7 +4,7 @@ import { hierarchy, treemap, treemapBinary, treemapSquarify } from 'd3-hierarchy
 
 import type { File, Repo } from '@/api';
 
-import { type Box, type Flow, type Grouping, plain, type Tree, tree } from './tree';
+import { type Box, type Flow, type Grouping, plain, rank, type Tree, tree } from './tree';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -51,23 +51,6 @@ export function arrange(
   const spacing = Math.max(0.24, Math.min(1, density / 62));
   placeGroups(root, rank(all.boxes, down), cells, spacing);
   return { ...all, cells, up, plain: plain(all.flows) };
-}
-
-/** How far above the last thing each box uses it is. Break cycles on the way down. */
-function rank(boxes: Box[], flows: Flow[]): Map<Box, number> {
-  const uses = Map.groupBy(flows, (flow) => flow.from);
-  const ranks = new Map<Box, number>();
-  const visit = (box: Box, around: ReadonlySet<Box>): number => {
-    const known = ranks.get(box);
-    if (known !== undefined) return known;
-    const inside = new Set([...around, box]);
-    const below = (uses.get(box) ?? []).filter((flow) => !inside.has(flow.to));
-    const rank = Math.max(0, ...below.map((flow) => visit(flow.to, inside) + 1));
-    ranks.set(box, rank);
-    return rank;
-  };
-  for (const box of boxes) visit(box, new Set());
-  return ranks;
 }
 
 type Part = { box?: Box; weight: number; children?: Part[] };

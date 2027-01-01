@@ -1,26 +1,18 @@
+use std::collections::BTreeMap;
+
+use pack::{Dependency, Line, Name, Purpose, Requirement, Source};
 use roxmltree::{Document, Node};
 
 use crate::pom::Element;
 
-/// A project and those it inherits from, the nearest first: what is said in one is filled in
-/// with what the first says. Where the project's end and more is above, or a profile says
-/// otherwise when it is on, nothing is known.
+/// The child project followed by its supplied parents, nearest first.
+/// Resolve inherited properties in the child's context. A profile that could
+/// change a value keeps it unknown.
 pub(crate) struct Chain<'a, 'i> {
     projects: Vec<Node<'a, 'i>>,
 }
 
-/// What a project says of everything that needs something.
-pub(crate) enum Managed {
-    As {
-        version: Option<String>,
-        scope: Option<String>,
-    },
-    /// Something else may say it.
-    Unknown,
-    Nowhere,
-}
-
-/// How many `${…}` may be made of one another.
+/// Maximum nesting of property references.
 const DEPTH: usize = 16;
 
 const MANAGEMENT: &str = "dependencyManagement";
@@ -30,7 +22,7 @@ impl<'a, 'i> Chain<'a, 'i> {
         Self { projects: documents.iter().map(Document::root_element).collect() }
     }
 
-    /// What the first is itself, or has from its parent: its group and its version.
+    /// Resolve the child's coordinate, including an inherited group or version.
     pub(crate) fn own(&self, name: &'static str) -> Option<String> {
         self.filled(self.raw(name)?)
     }
@@ -42,20 +34,32 @@ impl<'a, 'i> Chain<'a, 'i> {
     }
 
     /// `text` with each `${…}` filled in, when all of them are known.
-    pub(crate) fn filled(&self, text: &str) -> Option<String> {
-        self.fill(text, DEPTH)
+    fn filled(&self, text: &str) -> Option<String> {
+        let mut value = String::with_capacity(text.len());
+        self.expand(text, DEPTH, &mut value)?;
+        Some(value)
     }
 
-    /// The same, and as written when not.
-    pub(crate) fn told(&self, text: &str) -> String {
+    /// Keep unresolved names as written so callers can still identify the dependency.
+    fn told(&self, text: &str) -> String {
         self.filled(text).unwrap_or_else(|| text.to_owned())
     }
 
-    fn fill(&self, text: &str, depth: usize) -> Option<String> {
-        let Some((before, rest)) = text.split_once("${") else { return Some(text.to_owned()) };
-        let (name, after) = rest.split_once('}')?;
+    fn expand(&self, mut text: &str, depth: usize, output: &mut String) -> Option<()> {
+        while let Some((before, rest)) = text.split_once("${") {
+            let (name, after) = rest.split_once('}')?;
+            output.push_str(before);
+            // Bound nested references, including cycles. Adjacent references share the same depth.
+            self.expand(self.value(name)?, depth.checked_sub(1)?, output)?;
+            text = after;
+        }
+        output.push_str(text);
+        Some(())
+    }
+
+    fn value(&self, name: &str) -> Option<&'a str> {
         let parent = || self.projects.first()?.child("parent");
-        let value = match name {
+        match name {
             "project.groupId" => self.raw("groupId"),
             "project.artifactId" => self.raw("artifactId"),
             "project.version" => self.raw("version"),
@@ -63,10 +67,7 @@ impl<'a, 'i> Chain<'a, 'i> {
             "project.parent.artifactId" => parent()?.text_of("artifactId"),
             "project.parent.version" => parent()?.text_of("version"),
             _ => self.property(name),
-        };
-        // One may be made of others, and by mistake of itself.
-        let value = self.fill(value?, depth.checked_sub(1)?)?;
-        Some(format!("{before}{value}{}", self.fill(after, depth)?))
+        }
     }
 
     fn property(&self, name: &str) -> Option<&'a str> {
@@ -75,34 +76,81 @@ impl<'a, 'i> Chain<'a, 'i> {
             let mut all = all.children().filter(Node::is_element);
             Some(all.find(|one| one.tag_name().name() == name)?.text().unwrap_or_default().trim())
         };
-        let mut profiles = self.projects.iter().flat_map(Element::profiles);
+        let mut profiles = self.projects.iter().copied().flat_map(Element::profiles);
         let varies = profiles.any(|profile| of(&profile).is_some());
         self.projects.iter().find_map(of).filter(|_| !varies)
     }
 
-    /// What is said of everything that needs what `one` does.
-    pub(crate) fn managed(&self, one: Node) -> Managed {
-        let key = self.key(one);
-        for project in &self.projects {
-            let all =
-                project.child(MANAGEMENT).map(|all| Element::needed(&all)).unwrap_or_default();
-            // One in scope `import` stands for all that another file manages.
-            let more = all.iter().any(|it| it.text_of("scope") == Some("import"));
-            let varies = project.profiles().iter().any(|one| one.child(MANAGEMENT).is_some());
-            let same = all.iter().find(|it| self.key(**it) == key);
-            if varies || (more && same.is_none()) {
-                return Managed::Unknown;
+    /// Index defaults as they are visited. One early match does not require resolving every key.
+    pub(crate) fn dependencies(
+        &self,
+        text: &pack::Text,
+        declarations: impl Iterator<Item = Node<'a, 'i>>,
+    ) -> Vec<Dependency> {
+        // Each miss must stop at the same profile or import, including later lookups.
+        let mut defaults = self.management().fuse();
+        let mut seen = BTreeMap::new();
+        let mut find = |one| {
+            let key = self.key(one);
+            if let Some(&known) = seen.get(&key) {
+                return Some(known);
             }
-            if let Some(same) = same {
-                let text = |name| self.filled(same.text_of(name)?);
-                return Managed::As { version: text("version"), scope: text("scope") };
-            }
-        }
-        let more = self.projects.last().is_some_and(|last| last.child("parent").is_some());
-        if more { Managed::Unknown } else { Managed::Nowhere }
+            defaults.find(|entry| {
+                let other = self.key(*entry);
+                let found = key == other;
+                seen.entry(other).or_insert(*entry);
+                found
+            })
+        };
+        declarations
+            .map(|one| self.dependency(one, text.line_of(one.range().start), find(one)))
+            .collect()
     }
 
-    /// What tells one from another: <https://maven.apache.org/pom.html#dependencies>.
+    /// Resolve one dependency in the child project's context.
+    fn dependency(&self, one: Node, line: Line, managed: Option<Node>) -> Dependency {
+        // An explicit version wins even when its property cannot be resolved.
+        let part = |name| self.told(one.text_of(name).unwrap_or_default());
+        let inherited = |name| self.filled(managed?.text_of(name)?);
+        let version = match one.text_of("version") {
+            Some(text) => self.filled(text),
+            None => inherited("version"),
+        };
+        let scope = one.text_of("scope").map(str::to_owned).or_else(|| inherited("scope"));
+        Dependency {
+            called: Name::Namespaced,
+            requirement: Requirement::written(version.as_deref()).unwrap_or(Requirement::Unknown),
+            purpose: Some(match scope.as_deref() {
+                Some("test") => Purpose::Development,
+                _ => Purpose::Use,
+            }),
+            source: match scope.as_deref() {
+                Some("system") => Source::Address(part("systemPath")),
+                _ => Source::Linked,
+            },
+            ..Dependency::on(&format!("{}:{}", part("groupId"), part("artifactId")), line)
+        }
+    }
+
+    /// A profile can replace this project's choices. An import can supply any missing
+    /// key before the next parent gets a say.
+    fn management(&self) -> impl Iterator<Item = Node<'a, 'i>> {
+        let mut imports = false;
+        self.projects
+            .iter()
+            .map_while(move |project| {
+                if imports || project.profiles().any(|profile| profile.child(MANAGEMENT).is_some())
+                {
+                    return None;
+                }
+                let entries = || project.child(MANAGEMENT).into_iter().flat_map(Element::needed);
+                imports = entries().any(|entry| entry.text_of("scope") == Some("import"));
+                Some(entries())
+            })
+            .flatten()
+    }
+
+    /// Maven identifies a dependency by group, artifact, type and classifier.
     fn key(&self, one: Node) -> [Option<String>; 4] {
         let text = |name| one.text_of(name).map(|text| self.told(text));
         let kind = text("type").or_else(|| Some("jar".to_owned()));

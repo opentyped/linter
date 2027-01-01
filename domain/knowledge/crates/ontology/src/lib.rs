@@ -10,6 +10,7 @@ pub mod logic;
 mod projection;
 mod review;
 mod rule;
+mod scenario;
 mod schema;
 mod triple;
 pub mod vocabulary;

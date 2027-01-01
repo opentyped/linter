@@ -21,30 +21,32 @@ dependencies:
   - domain/workflows/crates/workflow/src/stage.rs
   - domain/workflows/crates/workflow/src/submission.rs
   - domain/workflows/crates/workflow/src/task.rs
+  - domain/workflows/crates/workflow/src/verify/graph.rs
   - domain/workflows/crates/workflow/src/workflow.rs
   directories:
   - domain/workflows/workflow/workflows
 reviewed:
   apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
-  apps/stopslop/ui/src/_components/studio/editor.tsx: 09b7026ffad37e26
+  apps/stopslop/ui/src/_components/studio/editor.tsx: 1e7aed9a80e9d47d
   apps/stopslop/ui/src/_components/studio/fields.tsx: ce96b0fe326cb82d
   apps/stopslop/ui/src/_components/studio/library.tsx: 7a3923ddc0d946f0
   apps/stopslop/ui/src/_components/studio/picker.tsx: f63c16246916bfcb
   apps/stopslop/ui/src/_components/studio/runs.tsx: 1d0152c2ee0df3b3
   apps/stopslop/ui/src/_components/studio/runs/instructions.tsx: 6ed3c8618778b75e
   apps/stopslop/ui/src/_components/studio/runs/review.tsx: 333d4134d6e9f108
-  apps/stopslop/ui/src/_components/studio/runs/stage.tsx: 5b3b978b4f5bb7b6
+  apps/stopslop/ui/src/_components/studio/runs/stage.tsx: 58788e1419800da8
   apps/stopslop/ui/src/_components/studio/search.tsx: c41c1caee715de65
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
-  domain/workflows/crates/workflow/src/brief.rs: e8e8ee4fbb74812a
-  domain/workflows/crates/workflow/src/claim.rs: 369ad403fadce6a8
+  domain/workflows/crates/workflow/src/brief.rs: a2d7d2334b746cc1
+  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/integration.rs: ad230ca7196da80b
-  domain/workflows/crates/workflow/src/stage.rs: f2c80e32ec3b5b18
-  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
-  domain/workflows/crates/workflow/src/task.rs: 2e855cb185d22e39
-  domain/workflows/crates/workflow/src/workflow.rs: df444f2865fb3c9a
-  domain/workflows/workflow/workflows: 7f6ae5b63189e31d
+  domain/workflows/crates/workflow/src/integration.rs: 8fae5b80bcff90f1
+  domain/workflows/crates/workflow/src/stage.rs: ec53eeb695149558
+  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
+  domain/workflows/crates/workflow/src/task.rs: dc91c154b5e5a957
+  domain/workflows/crates/workflow/src/verify/graph.rs: 278fa1583b58bcf9
+  domain/workflows/crates/workflow/src/workflow.rs: 7d8fe038e9b902ba
+  domain/workflows/workflow/workflows: 675a025dfada78d0
 ---
 # Choosing and running a workflow
 
@@ -74,9 +76,11 @@ Run `stopslop workflow start private_functions --mode plan "Inspect private func
 
 Start `knowledge` with one question and the relevant Goal passages. Name the graph if you know it. Run `plan` to list gaps or `full` to edit and verify the design. Give two readers the same brief before showing them the existing models. Compare their predictions with an ordinary case and an exception. Choose the graph and its ontology before adding relationships.
 
-Connect the supported claims. Choose a short overview. Store each process independently. Point each step to a named entity in a graph. A flow can cross graphs and ontologies. Replay every scenario of each flow visiting the chosen graph. Ask a fresh reader to explain the result. Inspect the separate ontology, graph and flow files in the diff. Copying a graph leaves flow references alone. Save named revisions outside the workflow.
+Connect the supported claims. Choose a short overview. Store each process independently. Point each step to a named entity in a graph. A flow can cross graphs and ontologies. Replay every scenario of each flow visiting the chosen graph. The flow check uses the published overview. The final review checks the outcomes against the last edited revision. A read-only review leaves that revision in place. Ask a fresh reader to explain the result. Inspect the separate ontology, graph and flow files in the diff. Copying a graph leaves flow references alone. Save named revisions outside the workflow.
 
 ### Write a task
+
+Choose an ID, write the task and reference it from the group that needs it. A new task needs no change to the runner. To override a built-in, open **Compare with built-in** and copy the editable definition. Its ID retains any execution rules supplied by the release. Preview the workflow before starting a new run.
 
 Finish “The caller gets ___.” Split independent deliverables. Keep evidence with its result. Take the first match.
 
@@ -139,9 +143,9 @@ For example, saving an order and scheduling a job together belongs to `database`
 ### Coordinate a run
 
 1. Read the Goal. Confirm obligations, exclusions and uncertainties. A removal note asks which behavior must survive.
-2. Preview and edit definitions in **Workflows**. When the owner selects a workflow, the agent starts it through MCP. The run freezes the request, definitions and Git-visible edits. Check `workflow_status` for ready groups. Assign one agent per group. Run ready groups in parallel and tasks within each group in order. **Project files** gives writers isolated checkouts and readers a shared clean checkout. **Shared results** gives a delegate published inputs without a checkout.
+2. Preview and edit definitions in **Workflows**. When the owner selects a workflow, the agent starts it through MCP. The run freezes the request, definitions and Git-visible edits. Check `workflow_status` for ready groups. Assign one agent per group. Run ready groups in parallel and tasks within each group in order. If a submission loses a race, read the current position before doing more work. **Project files** gives writers isolated checkouts and readers a shared clean checkout. **Shared results** gives a delegate published inputs without a checkout.
 3. Use **Brief only** for fresh designers. Give them only the latest published requirements, assigned tasks and skills. Before opening source, derive domains, concepts, dependencies, signatures and examples. Freeze both designs before comparing the same addition and removal. Changed requirements require a fresh run linked by `previous_run`.
-4. Submit named outputs at the current position. Explain optional omissions. Leave edits in the checkout for capture. Rejected evidence keeps the task pending.
+4. Submit named outputs at the current position. Explain optional omissions. Edit only during a task that permits writes. Leave changes in the assigned checkout for capture. For coverage, list every tracked path in the group’s scope once. An empty scope includes the whole snapshot. Rejected evidence keeps the task pending.
 5. A single group advances when its last task passes. After parallel groups finish, the main agent claims the lead review. With **Compare**, choose a proposal when claiming. With **Combine**, review the integrated contributions and resolve conflicts. Record the decision and next step with `workflow_consolidate`. Older saved runs retain their original review steps.
 6. The next brief lists results from the preceding completed stage and earlier tasks in its own group. To find an older result, search `workflow_inputs` by name and pass its numeric ID to `workflow_output`. For a long result, request the next page with the returned offset. Selection, each group’s `publish` list and blind access still apply. Review the final diff before applying. Application keeps the index intact and checks documents and notes against the merged files.
 
@@ -149,7 +153,7 @@ For example, saving an order and scheduling a job together belongs to `database`
 
 **Runs** opens on the current stage. Check its task and blocker first. **Agent instructions** shows the Markdown returned by `workflow_claim` or `workflow_brief`. Opening a ready task leaves it unclaimed. After a claim, use **Refresh status** to see its checkout. **Copy Markdown** includes the entire message. The agent can request a worked example or a named skill separately.
 
-Use **Instructions** to browse the frozen tasks. A completed task shows the recorded message when available. If no message was recorded, **Task preview** shows the frozen definition. The preview and its copy describe the same required fields. Expand results to see checks and previous attempts. **Run details** holds the ID, timestamps and baseline. **Run diff** opens the patch. Switch to **Files** to scan changed paths. Use **Review and apply** to review the full patch before accepting it.
+Use **Instructions** to browse the frozen tasks. A completed task shows the recorded message when available. If no message was recorded, **Task preview** shows the frozen definition. The preview and its copy describe the same required fields. Expand **Tasks and results** to see checks. When an agent resumes, the old blocker moves to **Previous attempts**. If the latest submission was rejected, the task shows the reason. **Run details** holds the ID, timestamps and baseline. **Run diff** opens the patch. Switch to **Files** to scan changed paths. Use **Review and apply** to review the full patch before accepting it.
 
 ## Checks
 

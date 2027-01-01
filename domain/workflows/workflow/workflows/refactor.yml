@@ -1,3 +1,4 @@
+execution: {sequence: design, review_through: assessment, allow_unchanged_policy: true}
 description: Review architecture without edits in review mode, or restructure code while preserving behavior.
 stages:
   - name: requirements

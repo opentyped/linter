@@ -100,7 +100,7 @@ impl Store {
             Ok(fusion)
         })?;
         let found =
-            fusion.ranked().into_iter().filter(|it| !Declarations::CONTAINERS.contains(&it.kind));
+            fusion.ranked().into_iter().filter(|it| !Declaration::CONTAINERS.contains(&it.kind));
         Ok(found.take(max).collect())
     }
 

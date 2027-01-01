@@ -9,7 +9,7 @@ dependencies:
   - domain/linting/crates/sdk
 reviewed:
   domain/linting/crates/arch/tests/rules.rs: a9f113bc378f8bdc
-  domain/linting/crates/sdk: 8b760e6b2ba369a4
+  domain/linting/crates/sdk: 25fe837d2685c6a8
   domain/linting/rule.wit: 269218b3923e6f7c
 ---
 # The rule SDK contract
@@ -36,7 +36,7 @@ Use slash-separated paths with empty root. Compare whole layer components. Files
 
 **Path selection**
 
-An absent filter selects everything. Split alternatives on `|`. Match whole paths in input order. `*` stays within a component. `**` spans directories. Report invalid and unmatched patterns in written order.
+An absent filter selects everything. Split alternatives on `|`. Match whole paths in input order. `*` stays within a component. `**` spans directories. Report invalid and unmatched patterns in written order, including duplicates. If `*.rs` misses but `src/lib.rs` exists, suggest `**/*.rs`. Keep a pattern with its own directory as written.
 
 Module selection refuses the first invalid glob. Try directories outermost first, shared stem, then unit. First match wins. Root unit `.` makes no claim.
 
@@ -46,7 +46,7 @@ Reject unknown kinds and, in areas with sources, kinds unsupported project-wide.
 
 `Code::sites` numbers production references from zero, including imports. Record positions before filtering. Missing evidence differs from an explicitly local empty list. Group per file and key, keeping the first finding and all implicated positions.
 
-Preserve immediate targets, defining files and re-export origins. Namespace conclusions must hold for every candidate. Use the first name pattern matching a qualified prefix, package or origin. Exempt bare names targeting project files. Distinguish calls from value uses and retain repeated sites.
+Preserve immediate targets, defining files and re-export origins. Namespace conclusions must hold for every candidate. Use the first name pattern matching a qualified prefix, package or origin. In a name, `*` can cross `/`. Match the fixed parts in order without overlap. For example, `a*a` matches `aa` and rejects `a`. Exempt bare names targeting project files. Distinguish calls from value uses and retain repeated sites.
 
 **Packages**
 

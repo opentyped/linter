@@ -1,3 +1,4 @@
+execution: [save_goal]
 title: Save the approved goal
 description: Save the exact approved Goal and use cases and verify every revision.
 when: The owner approved this run's Goal and complete set of use-case drafts.

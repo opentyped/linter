@@ -15,7 +15,12 @@ const TABLES: [(&str, Purpose); 3] = [
     ("dev-dependencies", Purpose::Development),
 ];
 
-/// What the manifest that is `text` says.
+/// Cargo exposes hyphenated package names as underscore-separated identifiers.
+fn crate_name(name: &str) -> String {
+    name.replace('-', "_")
+}
+
+/// Read a package or virtual workspace without resolving its dependencies.
 fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
     let document = Root::read(text)?;
     let document = document.item();
@@ -34,8 +39,7 @@ fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let all = listed(document, table).chain(some);
         all.map(|one| Dependency { purpose: Some(purpose(*of)), ..one }).collect::<Vec<_>>()
     });
-    // Cargo exposes hyphenated package names as underscore-separated identifiers.
-    let name = text_at(&["package", "name"]).map(|name| name.replace('-', "_"));
+    let name = text_at(&["package", "name"]).map(crate_name);
     let library = text_at(&["lib", "name"]).map(str::to_owned);
     let workspace = document.at(&["workspace"]);
     let inherits = match text_at(&["package", "workspace"]) {
@@ -80,10 +84,8 @@ fn together(workspace: Item) -> Workspace {
     let patterns = std::iter::once(Pattern::Include("**".to_owned()));
     let patterns = patterns.chain(out.map(Pattern::Exclude)).chain(members);
     let offers = workspace.at(&[TABLES[0].0]).into_iter().flat_map(Item::entries);
-    let offers = offers.map(|(key, how)| Offer {
-        name: key.name.replace('-', "_"),
-        dependency: dependency(key, how),
-    });
+    let offers = offers
+        .map(|(key, how)| Offer { name: crate_name(key.name), dependency: dependency(key, how) });
     Workspace { offers: Offers::Known(offers.collect()), ..Workspace::of(Members::of(patterns)) }
 }
 
@@ -126,7 +128,7 @@ fn listed<'a>(value: Item<'a>, table: &str) -> impl Iterator<Item = Dependency> 
 fn dependency(key: Key, how: Item) -> Dependency {
     let said = |name: &str| how.at(&[name]).and_then(Item::text);
     let inherits = how.at(&["workspace"]).and_then(Item::boolean) == Some(true);
-    let name = key.name.replace('-', "_");
+    let name = crate_name(key.name);
     let source = match (said("git"), said("path")) {
         _ if inherits => Source::Inherited(name.clone()),
         (Some(address), _) => Source::Address(address.to_owned()),
@@ -209,9 +211,11 @@ mod tests {
 
     #[test]
     fn shares_what_a_workspace_has() -> Result<()> {
-        let said = manifest(&Text::from("[workspace.dependencies]\nserde = \"1\""), &[])?;
+        let said = manifest(&Text::from("[workspace.dependencies]\nmy-lib = \"1\""), &[])?;
         let shared = said.workspace.context("is no workspace")?;
         let Offers::Known(offers) = shared.offers else { anyhow::bail!("offers more") };
+        assert_eq!(offers[0].name, "my_lib");
+        assert_eq!(offers[0].dependency.package, "my-lib");
         assert_eq!(offers[0].dependency.requirement, Requirement::Said("1".to_owned()));
         assert_eq!(said.inherits, None);
         Ok(())

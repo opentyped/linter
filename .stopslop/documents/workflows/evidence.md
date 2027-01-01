@@ -5,9 +5,11 @@ dependencies:
   files:
   - domain/workflows/crates/workflow/src/submission.rs
   - domain/workflows/crates/workflow/src/verify.rs
+  - domain/workflows/crates/workflow/src/verify/graph.rs
 reviewed:
-  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
-  domain/workflows/crates/workflow/src/verify.rs: 1479f16c9b148fa6
+  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
+  domain/workflows/crates/workflow/src/verify.rs: be56b5d744b7174b
+  domain/workflows/crates/workflow/src/verify/graph.rs: 278fa1583b58bcf9
 ---
 # Require evidence before advancing
 
@@ -17,9 +19,9 @@ A reviewer can tell what the agent delivered and why the task advanced or stoppe
 
 ## How
 
-The agent submits named outputs at the current task position. Stopslop checks the values and the files. A failed check leaves the task pending. Before a read-only task takes over, the last writer must pass earlier checks and preserve required changes. A single group advances after the final check. The main agent reviews parallel contributions together.
+Stopslop checks outputs and scoped paths, then confirms the task position. A repeated path fails. Record rejections with a reason and no outputs. Retry at the same position. Before read-only work, recheck the last writer’s work and required changes. The next reader can inspect those edits. One group advances after its final check. The main agent reviews parallel contributions together.
 
-For a knowledge workflow, compare the graph name and ontology with the planning decision. Check the revision and the order of the overview. Replay the scenarios of every related flow. If the agent reports a different outcome or skips a case, return the task for correction.
+Check the graph and ontology chosen in planning. Verify the starting revision and overview order against the last published edit. Replay every related flow. Return the task for correction if a case is missing or its outcome differs.
 
 ## Why
 

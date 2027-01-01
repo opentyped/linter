@@ -1,3 +1,4 @@
+execution: [draft_goal]
 title: Draft the project Goal in the owner’s words
 description: Show who can do what, which outcomes matter now and where the agreed scope ends.
 when: Setup or a scope review needs an initial or revised product decision.

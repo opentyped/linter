@@ -117,22 +117,33 @@ type PanelProps = Selection & {
   saved: (id: string | undefined, message: string) => void;
 };
 
-function CatalogPanel({
-  catalog,
-  view,
-  id,
-  group = '',
-  saving,
-  edit,
-  busy,
-  pick,
-  saved,
-}: PanelProps) {
+function CatalogPanel(props: PanelProps) {
+  const { catalog, view, id, group = '', saving, edit, pick } = props;
   const item = records(catalog, view).find((record) => record.id === id);
   const [error, fail] = useState('');
   const [revision, bump] = useState(0);
 
-  const write = definitionWriter({ view, catalog, busy, saved }, fail);
+  async function write(value: Document, remove = false) {
+    props.busy(true);
+    fail('');
+    try {
+      if (remove) {
+        const origin = originOf(catalog, view, value.id);
+        if (origin !== 'override' && origin !== 'project') return;
+        await deleteCatalogItem(view, value.id);
+        if (origin === 'override') props.saved(value.id, 'Restored built-in ' + value.id);
+        else props.saved(undefined, 'Deleted ' + value.id);
+      } else {
+        const result = await saveCatalogItem(view, value);
+        props.saved(result.id, 'Saved ' + result.id);
+      }
+    } catch (reason) {
+      fail(loadError(reason));
+    } finally {
+      props.busy(false);
+    }
+  }
+
   return (
     <>
       {saving && (
@@ -193,30 +204,4 @@ function CatalogStatus({ error, retry }: { error?: string; retry: () => void }) 
       {error}
     </Alert>
   );
-}
-
-function definitionWriter(
-  { view, catalog, busy, saved }: Pick<PanelProps, 'view' | 'catalog' | 'busy' | 'saved'>,
-  fail: (message: string) => void,
-) {
-  return async function write(value: Document, remove = false) {
-    busy(true);
-    fail('');
-    try {
-      if (remove) {
-        const origin = originOf(catalog, view, value.id);
-        if (origin !== 'override' && origin !== 'project') return;
-        await deleteCatalogItem(view, value.id);
-        if (origin === 'override') saved(value.id, 'Restored built-in ' + value.id);
-        else saved(undefined, 'Deleted ' + value.id);
-      } else {
-        const result = await saveCatalogItem(view, value);
-        saved(result.id, 'Saved ' + result.id);
-      }
-    } catch (reason) {
-      fail(loadError(reason));
-    } finally {
-      busy(false);
-    }
-  };
 }

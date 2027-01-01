@@ -12,7 +12,6 @@ export type { Display };
 type Values = Record<string, unknown>;
 type Item = { id: string; name: string; type: string; properties: Values; container?: string };
 type Related = { item: Item; link: Relationship };
-type Diagram = { items: Map<string, Item>; cards: Map<string, Card>; display: Display };
 type Row = {
   key: string;
   item?: Item;
@@ -126,33 +125,6 @@ function connect(
   });
 }
 
-function project(from: Card, related: Related, { cards, display }: Diagram) {
-  const { item, link } = related;
-  const relation = link.signature;
-  const to = cards.get(item.id);
-  if (relation && isUnconditionalClaim(link)) {
-    const { rows, links = {} } = display;
-    if (rows?.verb === relation.verb && rows.type === item.type) {
-      addRow(from, related, rows);
-      if (!to) return;
-    }
-    const style = Object.hasOwn(links, relation.verb) && links[relation.verb];
-    if (to && style) connect(from, to, { link, style });
-  }
-  from.related.push(related);
-}
-
-function attach(diagram: Diagram, link: Relationship) {
-  const { items, cards } = diagram;
-  const source = items.get(link.from);
-  const target = items.get(link.to);
-  if (!source || !target) return;
-  const from = cards.get(link.from);
-  const to = cards.get(link.to);
-  if (from) project(from, { item: target, link }, diagram);
-  if (to && to !== from) to.related.push({ item: source, link });
-}
-
 function rowList(view: View, display: Display) {
   const { rows, card } = display;
   if (!rows?.name) return;
@@ -196,8 +168,34 @@ export function cardsFor(view: View, display: Display) {
     items.set(id, item);
     if (item.type === display.card) cards.set(id, cardFor(item, display, list));
   }
-  const diagram = { items, cards, display };
-  for (const link of links) attach(diagram, link);
+
+  function project(from: Card, related: Related) {
+    const { item, link } = related;
+    const relation = link.signature;
+    const to = cards.get(item.id);
+    if (relation && isUnconditionalClaim(link)) {
+      const { rows, links: styles = {} } = display;
+      if (rows?.verb === relation.verb && rows.type === item.type) {
+        addRow(from, related, rows);
+        if (!to) return;
+      }
+      const style = Object.hasOwn(styles, relation.verb) && styles[relation.verb];
+      if (to && style) connect(from, to, { link, style });
+    }
+    from.related.push(related);
+  }
+
+  function attach(link: Relationship) {
+    const source = items.get(link.from);
+    const target = items.get(link.to);
+    if (!source || !target) return;
+    const from = cards.get(link.from);
+    const to = cards.get(link.to);
+    if (from) project(from, { item: target, link });
+    if (to && to !== from) to.related.push({ item: source, link });
+  }
+
+  for (const link of links) attach(link);
   for (const card of cards.values()) order(card);
   return cards;
 }

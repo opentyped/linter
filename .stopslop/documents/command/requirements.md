@@ -4,14 +4,16 @@ directory: domain/linting/crates/command
 dependencies:
   files:
   - apps/stopslop/src/cli.rs
+  - apps/stopslop/src/cli/render.rs
   - apps/stopslop/src/main.rs
   - domain/workflows/crates/toolbox/src/architecture.rs
   directories:
   - domain/linting/crates/command
 reviewed:
-  apps/stopslop/src/cli.rs: ad9718f069dd831c
+  apps/stopslop/src/cli.rs: 1add20bc81abe1be
+  apps/stopslop/src/cli/render.rs: 56b8ef40c80edfda
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  domain/linting/crates/command: "9887451418087004"
+  domain/linting/crates/command: 417eb0c093465b3c
   domain/workflows/crates/toolbox/src/architecture.rs: 0d5cf226b356b3c4
 ---
 # Using Stopslop architecture commands
@@ -22,7 +24,7 @@ Supply a `Command`, starting directory and module cache. Keep paths inside the p
 
 ## What it gives back
 
-Report project-relative paths. JSON returns structured data for `check`, `place`, `catalog`, `describe` and `add`, strings otherwise. Exit 1 for open `check` findings, 2 for errors and 0 otherwise, including dependency violations.
+Report project-relative paths. JSON returns structured data for `check`, `place`, `catalog`, `describe` and `add`, strings otherwise. A reader closing the output pipe early leaves the exit code unchanged. Exit 1 for open `check` findings, 2 for errors and 0 otherwise, including dependency violations.
 
 ## Rules
 
@@ -44,7 +46,7 @@ For a path show incoming and outgoing pairs with earliest caller lines. Keep vio
 
 `check` runs project-wide before filtering findings and exceptions to selected paths, ancestors, descendants, root and spec. `--no-run` skips rules with program permissions. Deserialization defaults to `no_run=true`. JSON separates `findings`, `excepted` and `unasked`, preserving document IDs and known file revisions for positive lines.
 
-`gaps` groups unplaced files and files matching no child. Collapse directories sharing one gap. Flag missing descriptions, levels, checks, languages, vacant patterns and unresolved or manifest-only imports. Skip ignored files. Exclude spec and lock from placement and language gaps. `--max` defaults to 100 lines per section. Report omissions even at zero.
+`gaps` groups unplaced files and files matching no child. Show the outermost directory whose files all share that gap. If only `src/a` and `src/b` are unplaced and `src/c` has a layer, list the first two files separately. Flag missing descriptions, levels, checks, languages, vacant patterns and unresolved or manifest-only imports. Skip ignored files. Exclude spec and lock from placement and language gaps. `--max` defaults to 100 lines per section. Report omissions even at zero.
 
 **Catalog and edits**
 

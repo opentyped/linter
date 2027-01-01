@@ -19,49 +19,62 @@ const INDENT: &str = "    ";
 /// When the KDL is malformed.
 pub fn format(text: &str) -> Result<String, Mistake> {
     let document = Document::read(text)?;
-    let nodes = document.nodes();
+    let (header, directives) = Directive::ordered(&document);
     let mut form = Form::default();
-    let first = nodes.first().map_or("", |node| leading(node.kdl));
-    let (header, own) = split_header(first);
-    let footer = text.len() - document.footer().len();
-    let mut nodes: Vec<_> = nodes
-        .iter()
-        .enumerate()
-        .map(|(at, node)| {
-            let section = node.keyword().map_or(Section::Checks, Keyword::section);
-            let above = if at == 0 { own } else { leading(node.kdl) };
-            // KDL can omit a comment after a closing brace from the parsed terminator.
-            let end = nodes
-                .get(at + 1)
-                .map_or(footer, |next| next.kdl.span().offset() - leading(next.kdl).len());
-            let span = node.kdl.span();
-            (section, above, *node, &text[span.offset() + span.len()..end])
-        })
-        .collect();
-    nodes.sort_by_key(|(section, ..)| *section);
     form.comments(header, 0);
-    for (at, &(section, above, node, end)) in nodes.iter().enumerate() {
-        // A section is apart from the one before it, and the comments above its first line go with that line.
-        if at > 0 && nodes[at - 1].0 != section {
+    for (at, directive) in directives.iter().enumerate() {
+        if at > 0 && directives[at - 1].section != directive.section {
             form.gap();
         }
-        form.comments(above, 0);
-        form.node(node, end, 0);
+        form.comments(directive.above, 0);
+        form.node(directive.node, directive.end, 0);
     }
-    form.comments(if nodes.is_empty() { text } else { document.footer() }, 0);
+    form.comments(if directives.is_empty() { text } else { document.footer() }, 0);
     let formatted = form.text();
     if formatted == text {
         return Ok(formatted);
     }
     // A continuation can consume a newly adjacent line, even when every word survived.
     let same = KdlDocument::parse(&formatted).is_ok_and(|parsed| {
-        parsed.nodes().len() == nodes.len()
-            && nodes
+        parsed.nodes().len() == directives.len()
+            && directives
                 .iter()
                 .zip(parsed.nodes())
-                .all(|((_, _, node, _), other)| same_node(node.kdl, other))
+                .all(|(directive, other)| same_node(directive.node.kdl, other))
     });
     Ok(if same { formatted } else { text.to_owned() })
+}
+
+/// A top-level directive moves with the comments above it and at the end of its line.
+struct Directive<'a> {
+    section: Section,
+    node: Node<'a>,
+    above: &'a str,
+    end: &'a str,
+}
+
+impl<'a> Directive<'a> {
+    fn ordered(document: &'a Document) -> (&'a str, Vec<Self>) {
+        let mut nodes = document.nodes().peekable();
+        let (header, first) = split_header(nodes.peek().map_or("", |node| leading(node.kdl)));
+        let mut directives = Vec::with_capacity(nodes.size_hint().0);
+        while let Some(node) = nodes.next() {
+            // KDL can omit a comment after a closing brace from the parsed terminator.
+            let end = nodes.peek().map_or_else(
+                || node.text.len() - document.footer().len(),
+                |next| next.kdl.span().offset() - leading(next.kdl).len(),
+            );
+            let span = node.kdl.span();
+            directives.push(Self {
+                section: node.keyword().map_or(Section::Checks, Keyword::section),
+                node,
+                above: if directives.is_empty() { first } else { leading(node.kdl) },
+                end: &node.text[span.offset() + span.len()..end],
+            });
+        }
+        directives.sort_by_key(|directive| directive.section);
+        (header, directives)
+    }
 }
 
 /// Check the last blank line and, if it cuts a comment or disabled node, try the first.
@@ -124,14 +137,13 @@ struct Form {
 impl Form {
     /// Adds `node`, `depth` blocks in.
     fn node(&mut self, node: Node, end: &str, depth: usize) {
-        let (head, indent) = (words(node.kdl), INDENT.repeat(depth));
+        let indent = INDENT.repeat(depth);
         self.start(&indent);
         let start = self.text.len();
-        self.text.push_str(&wrapped(&head, &indent));
+        self.head(node.kdl, &indent);
         if let Some(children) = node.kdl.children() {
-            let line = head.join(" ");
-            let width =
-                |inner: &str| indent.len() + line.len() + " { ".len() + inner.len() + " }".len();
+            let line = indent.len() + (self.text.len() - start);
+            let width = |inner: &str| line + " { ".len() + inner.len() + " }".len();
             match inline(children).filter(|inner| width(inner) <= WIDE) {
                 Some(inner) => self.text.extend([" { ", &inner, " }"]),
                 None if children.nodes().is_empty() => self.text.push_str(" {}"),
@@ -155,10 +167,26 @@ impl Form {
         self.text.push('\n');
     }
 
+    /// Wrap between words. Indent a continued line one level further.
+    fn head(&mut self, node: &KdlNode, indent: &str) {
+        let mut width = indent.len();
+        for (at, word) in words(node).enumerate() {
+            if at > 0 && width + 1 + word.len() + 2 > WIDE {
+                self.text.extend([" \\\n", indent, INDENT]);
+                width = indent.len() + INDENT.len();
+            } else if at > 0 {
+                self.text.push(' ');
+                width += 1;
+            }
+            self.text.push_str(&word);
+            width += word.len();
+        }
+    }
+
     /// Adds `children`, the lines inside a line `depth` blocks in, each on its own line, in braces.
     fn block(&mut self, node: Node, children: &KdlDocument, depth: usize) {
         self.text.push_str(" {\n");
-        for (at, child) in node.inside().into_iter().enumerate() {
+        for (at, child) in node.inside().enumerate() {
             let above = leading(child.kdl);
             self.comments(if at == 0 { above.trim_start() } else { above }, depth + 1);
             let end = child.kdl.format().map(|it| it.terminator.as_str()).unwrap_or_default();
@@ -218,28 +246,9 @@ fn leading(node: &KdlNode) -> &str {
 }
 
 /// `node` without what is in it, in words: its name, and each of its entries as it is written.
-fn words(node: &KdlNode) -> Vec<String> {
+fn words(node: &KdlNode) -> impl Iterator<Item = String> + '_ {
     let entries = node.entries().iter().map(entry_text);
-    std::iter::once(node.name().to_string()).chain(entries).collect()
-}
-
-/// The `words` of a node, `indent` in, in lines no wider than there is room for: what goes on is a level
-/// further in, after a `\`. A word is never broken.
-fn wrapped(words: &[String], indent: &str) -> String {
-    let mut out = String::new();
-    let mut width = indent.len();
-    for (at, word) in words.iter().enumerate() {
-        if at > 0 && width + 1 + word.len() + 2 > WIDE {
-            out.extend([" \\\n", indent, INDENT]);
-            width = indent.len() + INDENT.len();
-        } else if at > 0 {
-            out.push(' ');
-            width += 1;
-        }
-        out.push_str(word);
-        width += word.len();
-    }
-    out
+    std::iter::once(node.name().to_string()).chain(entries)
 }
 
 /// `entry` as written: its value, after its name and `=` when it is a property.
@@ -265,7 +274,7 @@ fn inline(children: &KdlDocument) -> Option<String> {
         if leading(node).contains('\n') {
             return None;
         }
-        let head = words(node).join(" ");
+        let head = words(node).collect::<Vec<_>>().join(" ");
         match node.children() {
             Some(inner) => Some(format!("{head} {{ {} }}", inline(inner)?)),
             None => Some(head),

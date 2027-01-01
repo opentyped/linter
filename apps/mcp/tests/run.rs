@@ -187,6 +187,8 @@ fn empty_repository(name: &str) -> Result<PathBuf> {
         remove_dir_all(&place)?;
     }
     create_dir_all(&place)?;
+    // Compare checkout paths against the same physical root even when Cargo uses a symlink.
+    let place = place.canonicalize()?;
     Repository::init(&place)?;
     workflow::Project::init(&place)?;
     Ok(place)
