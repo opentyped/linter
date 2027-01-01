@@ -1,7 +1,106 @@
 //! Evidence and instructions survive retries, catalog changes and fresh MCP processes.
-use super::{Agent, made, task};
+use super::{Agent, Client, checkout, made, only_group, task};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
+
+#[test]
+fn a_long_request_leaves_room_for_the_task_and_resumes_at_exact_byte_offsets() -> Result<()> {
+    let place = made("long-request")?;
+    let mut owner = Agent::at(&place)?;
+    let report = task(
+        "audit/summary",
+        &json!({"summary":{
+            "type":"data","description":"Summary.","schema":{"type":"string"}
+        }}),
+    );
+    let plan = json!({"id":"audit","description":"Review payments.","stages":[
+        {"name":"audit","groups":[{"name":"calls","objective":"Trace amount.","tasks":["audit/summary"]}]}
+    ]});
+    save_catalog(&mut owner, &[&report, &plan])?;
+    let request = format!("{}last item", "🧩 case\n".repeat(10_000));
+    let run = owner.reply("workflow_start", &json!({"name":"audit","request":request}))?;
+    let id = &only_group(&run["stages"][0])?["id"];
+    let mut lead = Client::at(&place)?;
+    let status = lead.reply("workflow_status", &json!({"run":run["id"]}))?;
+    assert!(status.len() < 1500 && !status.contains("last item"));
+    let mut page = lead.reply("workflow_claim", &json!({"assignment":id,"agent":"analyst"}))?;
+    assert!(page.contains("Trace amount.") && page.contains("## How to submit"));
+    assert!(page.contains("## Full request") && page.contains("**Continued.**"));
+    let mut delegate = Client::assigned(&place, id)?;
+    assert_eq!(page, delegate.reply("workflow_brief", &json!({}))?);
+    let mut assembled = String::new();
+    loop {
+        assert!(page.lines().count() <= 144 && page.len() < 12600);
+        let Some((head, footer)) = page.rsplit_once("\n\n**Continued.**") else {
+            assembled.push_str(&page);
+            break;
+        };
+        assembled.push_str(head);
+        let offset = footer
+            .split_once("offset=")
+            .context("offset")?
+            .1
+            .split_once('`')
+            .context("end of offset")?
+            .0
+            .parse::<usize>()?;
+        assert_eq!(assembled.len(), offset);
+        page = delegate.reply("workflow_brief", &json!({"offset":offset}))?;
+    }
+    assert!(assembled.ends_with(&request));
+    Ok(())
+}
+
+#[test]
+fn the_last_writer_can_repair_a_broken_build_before_a_read_only_task_finishes_the_stage()
+-> Result<()> {
+    let place = made("last-writer")?;
+    let mut lead = Agent::at(&place)?;
+    let build = task(
+        "change/build",
+        &json!({"copy":{
+            "type":"patch", "description":"Copy the payment module.", "verify":["build"]
+        }}),
+    );
+    let edit = task(
+        "change/edit",
+        &json!({"fix":{
+            "type":"patch", "description":"Update the payment module."
+        }}),
+    );
+    let report = task(
+        "audit/summary",
+        &json!({"count":{
+            "type":"data", "description":"Number of files.", "schema":{"type":"integer"}
+        }}),
+    );
+    save_catalog(&mut lead, &[&build, &edit, &report])?;
+    let run = lead.start_flow(&json!([{"name":"update","groups":[
+        {"name":"bank","objective":"Keep both copies identical.","tasks":["change/build","change/edit","audit/summary"]}
+    ]}]))?;
+    let id = &only_group(&run["stages"][0])?["id"];
+    let claim = lead.claim(id, "editor")?;
+    let root = checkout(&claim)?;
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_mcp"));
+    command.arg("-C").arg(&place).env(
+        "STOPSLOP_BUILD",
+        json!(["git", "diff", "--no-index", "--exit-code", "bank.py", "copy.py"]).to_string(),
+    );
+    let mut editor = Client::start(&mut command)?;
+    std::fs::copy(root.join("bank.py"), root.join("copy.py"))?;
+    let send = |position| json!({"assignment":id, "position":position});
+    editor.reply("workflow_submit", &send(1))?;
+    std::fs::write(root.join("bank.py"), "def pay(): return 42\n")?;
+    editor.refused("workflow_submit", &send(2), "STOPSLOP_BUILD failed")?;
+    assert_eq!(lead.reply("workflow_brief", &json!({"assignment":id}))?["position"], 2);
+    std::fs::copy(root.join("bank.py"), root.join("copy.py"))?;
+    editor.reply("workflow_submit", &send(2))?;
+    let done = lead
+        .reply("workflow_submit", &json!({"assignment":id, "position":3,"outputs":{"count":2}}))?;
+    assert_eq!(done["status"], "review");
+    assert_eq!(done["stages"][0]["status"], "complete");
+    Ok(())
+}
 
 #[test]
 fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Result<()> {
@@ -21,8 +120,7 @@ fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Res
             "review/bank",{"task":"review/bank","as":"recheck"}
         ]}
     ]}]))?;
-    let stage = &run["stages"][0];
-    let id = &stage["assignments"][0]["id"];
+    let id = &only_group(&run["stages"][0])?["id"];
     change_catalog(&mut agent, &run, &original)?;
     drop(agent);
 
@@ -30,10 +128,7 @@ fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Res
     assert_eq!(agent.reply("workflow_status", &json!({"run":run["id"]}))?, run);
     let first = agent.claim(id, "reader")?;
     assert_eq!(first["task"], original);
-    let lessons = first["skills"].as_array().context("missing skills")?;
-    assert_eq!(lessons.first(), Some(&skill));
-    assert_eq!(lessons.iter().filter(|s| *s == &skill).count(), 1);
-    assert!(lessons.contains(&guidance));
+    check_lessons(&first, &skill, &guidance)?;
     let mut submit = json!({"assignment":id, "position":first["position"],
                             "outputs":{"count":1}});
     agent.refused("workflow_submit", &submit, "missing output risks")?;
@@ -42,6 +137,8 @@ fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Res
     agent.refused("workflow_submit", &submit, "count")?;
     submit["outputs"]["count"] = json!(1);
     let progress = agent.reply("workflow_submit", &submit)?;
+    assert_eq!(progress["stages"][0]["status"], "active");
+    assert_eq!(only_group(&progress["stages"][0])?["id"], *id);
     let second = agent.reply("workflow_brief", &json!({"assignment":id}))?;
     assert_eq!(second["position"], 2);
     assert_eq!(second["task"], original);
@@ -50,21 +147,34 @@ fn a_run_keeps_its_instructions_and_output_contract_after_catalog_edits() -> Res
     agent.refused("workflow_submit", &submit, "position")?;
     assert_eq!(agent.reply("workflow_status", &json!({"run":run["id"]}))?, progress);
     submit["position"].clone_from(&second["position"]);
-    agent.reply("workflow_submit", &submit)?;
-    let lead = &stage["assignments"][1]["id"];
-    let coordination = agent.reply("workflow_brief", &json!({"assignment":lead}))?;
-    assert_eq!(coordination["coordination"]["groups"], json!({"calls":id}));
-    assert_eq!(
-        coordination["coordination"]["omitted"],
-        json!({
-            "calls.review/bank.risks":"No other callers.",
-            "calls.recheck.risks":"No other callers."
-        })
-    );
-    let finished = agent.finish_stage(stage, &json!({"calls":"Verified both counts."}))?;
+    let finished = agent.reply("workflow_submit", &submit)?;
     assert_eq!(finished["status"], "complete");
+    check_accepted_tasks(&finished, &submit)?;
     agent.refused("workflow_submit", &submit, "no active stage")?;
     assert_eq!(agent.reply("workflow_status", &json!({"run":run["id"]}))?, finished);
+    Ok(())
+}
+
+fn check_accepted_tasks(finished: &Value, submit: &Value) -> Result<()> {
+    let tasks = only_group(&finished["stages"][0])?["tasks"].as_array().context("tasks")?;
+    assert_eq!(tasks.len(), 2);
+    for (task, alias) in tasks.iter().zip(["review/bank", "recheck"]) {
+        assert_eq!(task["alias"], alias);
+        let accepted = task["attempts"].as_array().and_then(|a| a.last()).context("attempt")?;
+        assert_eq!(accepted["verdict"], "passed");
+        assert_eq!(accepted["verification"]["omitted"], submit["omitted"]);
+    }
+    Ok(())
+}
+
+fn check_lessons(first: &Value, skill: &Value, guidance: &Value) -> Result<()> {
+    let steps = first["instruction"].as_str().context("missing instruction")?;
+    assert!(steps.contains("workflow_submit") && steps.contains("blocked"), "{steps}");
+    assert!(steps.contains("preload/subagent"), "{steps}");
+    let lessons = first["skills"].as_array().context("missing skills")?;
+    assert_eq!(lessons.first(), Some(skill));
+    assert_eq!(lessons.iter().filter(|s| *s == skill).count(), 1);
+    assert!(lessons.contains(guidance));
     Ok(())
 }
 
@@ -157,8 +267,7 @@ fn restarted_reviews_give_blind_designers_only_the_new_requirements() -> Result<
         "superseded",
     )?;
 
-    let stage = &next["stages"][0];
-    let id = &stage["assignments"][0]["id"];
+    let id = &only_group(&next["stages"][0])?["id"];
     let brief = agent.claim(id, "analyst")?;
     let requirements = json!({"outcomes":[{
         "person":"Sender","decision":"Retry a transfer after a lost receipt",
@@ -171,9 +280,11 @@ fn restarted_reviews_give_blind_designers_only_the_new_requirements() -> Result<
         "brief":requirements,"evidence":{"obligations":[{"outcome":"Reject duplicates.",
             "sources":["bank.py:2"]}],"questions":[]}
     }});
-    agent.reply("workflow_submit", &submit)?;
-    let progress = agent.finish_stage(stage, &json!({"brief":"Verified bank.py."}))?;
+    let progress = agent.reply("workflow_submit", &submit)?;
+    assert_eq!(progress["stages"][0]["status"], "complete");
     let groups = &progress["stages"][1]["assignments"];
+    assert_eq!(groups[2]["role"], "coordinator");
+    assert_eq!(groups[2]["status"], "waiting");
     drop(agent);
 
     check_designers(&place, groups, &requirements)
@@ -244,8 +355,7 @@ fn blind_design_sees_only_the_last_published_revision_in_stage_order() -> Result
             "tasks":["design/independent"],"context":"blind"}]}
     ]))?;
     for (index, delay) in ["Two days", "Five days"].into_iter().enumerate() {
-        let stage = &run["stages"][index];
-        let id = &stage["assignments"][0]["id"];
+        let id = &only_group(&run["stages"][index])?["id"];
         agent.claim(id, "analyst")?;
         let submit = json!({"assignment":id, "position":1, "outputs":{
             "brief":{"outcomes":[{"person":"Buyer","decision":"Claim refund",
@@ -254,10 +364,11 @@ fn blind_design_sees_only_the_last_published_revision_in_stage_order() -> Result
                 "constraints":[],"exclusions":[]},
             "evidence":{"obligations":[{"outcome":delay,"sources":["Return policy"]}],"questions":[]}
         }});
-        agent.reply("workflow_submit", &submit)?;
-        run = agent.finish_stage(stage, &json!({"terms":"Confirmed."}))?;
+        run = agent.reply("workflow_submit", &submit)?;
+        assert_eq!(run["stages"][index]["status"], "complete");
+        assert_eq!(run["stages"][index + 1]["status"], "active");
     }
-    let id = &run["stages"][2]["assignments"][0]["id"];
+    let id = &only_group(&run["stages"][2])?["id"];
     let design = agent.claim(id, "designer")?;
     let inputs = design["inputs"].as_object().context("missing requirements")?;
     assert_eq!(inputs.len(), 1);

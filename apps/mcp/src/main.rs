@@ -1,7 +1,8 @@
 //! Everything here for agents: what finds code, what holds it to its `stopslop.spec`, and who judges that, as
 //! tools of the Model Context Protocol.
 
-mod preload;
+mod guide;
+mod reply;
 mod server;
 mod ui;
 
@@ -42,7 +43,7 @@ async fn main() -> Result<()> {
         let fixed = if anywhere { None } else { Some(directory.canonicalize()?) };
         Toolbox::new(fixed, cache)
     };
-    let server = Server::new(toolbox, (!anywhere).then_some(directory.as_path()));
+    let server = Server::new(toolbox);
     server.serve(stdio()).await?.waiting().await?;
     Ok(())
 }

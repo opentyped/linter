@@ -15,7 +15,7 @@ instructions: |-
      and variable values. Include the error class and what the caller does next.
      Classify each case as required, observed only, a requested change or unreachable.
      Cite evidence and flag conflicts or limits on comparison.
-  4. If the brief missed a material case, stop and resolve it. Give fresh readers the revised sanitized brief and repeat blind design and concept work separately. Keep evidence with the coordinator.
+  4. If the brief missed a material case, stop and resolve it. Give fresh readers the revised sanitized brief and repeat blind design and concept work separately. Keep evidence with the main agent.
 done: |-
   - **Deliverable** A baseline by case with supporting evidence, discrepancies and any gaps in reproduction.
   - **Check** Each observation can be repeated or has a documented limit. Every material omission has been resolved and the blind work repeated.

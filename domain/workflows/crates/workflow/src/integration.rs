@@ -27,14 +27,39 @@ impl<'a> Integration<'a> {
         attempt: &'a Attempt<'a>,
         task: &Task,
         evidence: &'a Evidence,
+        checks: &mut BTreeSet<Check>,
     ) -> Result<()> {
-        // The first delta is already measured against the stage baseline.
-        if evidence.proposal.is_none() || attempt.prior() == attempt.stage.baseline {
+        let position = attempt.item.pending()?.position;
+        if position == 1 || evidence.proposal.is_none() {
             return Ok(());
         }
         let candidate = Self::new(attempt, &evidence.snapshot)?;
-        candidate.check_patches(attempt.item)?;
+        candidate.previous(candidate.last_writer(task, position), checks)?;
         candidate.check_patch(task, &evidence.artifacts)
+    }
+
+    fn last_writer(&self, task: &Task, position: usize) -> bool {
+        let attempt = self.attempt;
+        // Reject broken earlier work while this writer can still fix it. Later
+        // read-only tasks cannot repair the checkpoint they will publish.
+        task.writes()
+            && attempt.stage.direct()
+            && !attempt.item.tasks[position..].iter().any(|next| {
+                Task::find(&attempt.frozen.catalog.tasks, &next.task).is_ok_and(Task::writes)
+            })
+    }
+
+    fn previous(&self, last_writer: bool, checks: &mut BTreeSet<Check>) -> Result<()> {
+        let attempt = self.attempt;
+        for occurrence in &attempt.item.tasks {
+            let Some(result) = occurrence.accepted() else { continue };
+            let original = Task::find(&attempt.frozen.catalog.tasks, &occurrence.task)?;
+            self.check_patch(original, &result.outputs)?;
+            if last_writer {
+                self.recheck_outputs(original, &result.outputs, checks)?;
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn patch(&self) -> Result<Option<Artifact>> {

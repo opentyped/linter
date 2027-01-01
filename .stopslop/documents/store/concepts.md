@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/store
 reviewed:
-  domain/indexing/crates/store: 3e24800e19658f9e
+  domain/indexing/crates/store: 598661cbdaf90f09
 ---
 # Code snapshots and project records
 
@@ -13,7 +13,7 @@ reviewed:
 
 | Entity | Definition | Parts |
 | --- | --- | --- |
-| `Database` | Coordinates access to one SQLite connection. Other connections can open the same file. | — |
+| `Database` | Owns one SQLite connection. The code index, workflow history and logs can share a file through separate connections. | — |
 | `Store` | The searchable code index. | `Database` |
 | `Fingerprint` | The identity of a snapshot’s inputs. | — |
 | `resources::Resource` | A project file with its original bytes and decoded text for guarded replacement. | — |

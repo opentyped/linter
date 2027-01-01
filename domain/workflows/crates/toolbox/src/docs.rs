@@ -11,7 +11,7 @@ use store::docs::{self, Input};
 #[derive(Deserialize, JsonSchema, clap::Subcommand)]
 #[serde(deny_unknown_fields)]
 pub enum Docs {
-    /// List documents with word counts and source links. Supply id for the body and revision. Use stale=true to review changed paths and template violations.
+    /// List document IDs and titles. Supply an ID for the body, source links, revision and changed paths. Use stale=true to find documents needing review.
     #[serde(rename = "docs_read")]
     #[command(
         about = "List documents or read one by ID. Use --stale to list documents needing review. \

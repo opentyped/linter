@@ -3,17 +3,15 @@ description: Correct misleading documents and cut text that obscures a decision.
 when: Documentation needs review, a correction or an update after a code change.
 skills:
   - representation/documentation
-  - representation/requirements
-  - representation/examples
-  - representation/bearing
 instructions: |-
-  1. Review all agreed documents, including current ones. Trace changed files and folders to linked documents. Check project-wide staleness and flag out-of-scope corrections as blockers.
-  2. Check one document at a time against its template, example and source changes, including additions and deletions. Verify each owned entity and its parts.
+  1. Read each agreed document with `docs_read`. Record its revision and word count. Trace changed paths to linked documents and flag out-of-scope corrections as blockers.
+  2. Check each document against its template, example and source changes. Verify entity fields only when the document describes them.
      Give each changed business or domain outcome its own `use-case` document. Connect it to
      the Goal. Keep detailed package contracts in `requirements`.
   3. Fix template errors, examples and links. Place guarantees and procedures in their own documents as needed. Explain failures and migrations. Cut repetition, restated code and volatile detail. Keep concise, accurate text.
-  4. Save the full text under the same identifier with its template, location, links and current revision. Link a note to one file. Reread and reconcile conflicts. Never drop links or change whitespace to clear staleness.
-  5. Run the public examples of every affected std and external package. Report missing examples and keep code edits within the approved scope. Test formatting and generation where applicable. Reread saved documents and recheck staleness across the project.
+  4. Save the full text under the same identifier with its template, location, links and current revision. Link a note to one file. Reread and reconcile conflicts. Use the saved word count. Never drop links or change whitespace to clear staleness.
+  5. Reread saved documents and recheck project staleness. If the change affects a reusable package, run its public examples and report gaps. Test formatting and generation where applicable.
+  For use cases, consult `representation/requirements`. For package examples, consult `representation/examples`.
 done: |-
   - **Deliverable** Corrected documents, word counts before and after, changed usage and a list of unchanged or blocked documents.
   - **Check** Verify each revision against its template and sources. Report check results. Each stale document blocks completion even when no substantive correction is possible. List its identifier and changed paths.

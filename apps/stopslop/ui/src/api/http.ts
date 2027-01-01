@@ -152,6 +152,11 @@ export const cancelRun = (id: number): Promise<Schema['Run']> =>
 export const previewRun = (id: number, stage: string): Promise<Schema['StagePreview']> =>
   responseBody(client.GET('/api/runs/{id}/previews/{stage}', { params: { path: { id, stage } } }));
 
+export const assignmentInstructions = (assignment: string) =>
+  responseBody(
+    client.GET('/api/assignments/{assignment}/instructions', { params: { path: { assignment } } }),
+  );
+
 export const runBrief = (assignment: string): Promise<Schema['Brief']> =>
   responseBody(
     client.GET('/api/assignments/{assignment}/brief', { params: { path: { assignment } } }),

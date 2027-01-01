@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import type { Run } from '@/_components/studio/model';
 import type { OutputRequest, Schema } from '@/api/http';
-import { toolLabel, workflowTools } from '@/api/tools';
+import { allAcceptedStages, toolLabel, workflowTools } from '@/api/tools';
 
 import type { Controls } from './model';
 import * as S from './styles';
@@ -116,7 +116,7 @@ export function Changes({ run, ...props }: Props & { run: Run }) {
           choose(event.target.value);
         }}
       >
-        <MenuItem value="">All accepted stages</MenuItem>
+        <MenuItem value="">{allAcceptedStages}</MenuItem>
         {options.map(({ label }, i) => (
           <MenuItem key={i} value={String(i + 1)}>
             {label}

@@ -1,11 +1,16 @@
+import Check from '@mui/icons-material/Check';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import { Alert, Button, Tooltip } from '@mui/material';
 import { useState } from 'react';
 
+import { liveAssignment, pendingTask } from '../history';
 import type { Assignment, Run, StageState, Submission, TaskState } from '../model';
 import { Actions } from '../styles';
-import { coordinator } from '../workflow';
-import { Reference } from './evidence';
-import { Next, Preview, RunName } from './instructions';
-import { Diff, Output } from './output';
+import { coordinator, readableName } from '../workflow';
+import { Reference, Verification } from './evidence';
+import { Next } from './instructions';
+import { Output } from './output';
+import { ReviewActions } from './review';
 import * as S from './styles';
 
 export function State({ value }: { value: string }) {
@@ -15,37 +20,33 @@ export function State({ value }: { value: string }) {
 function Attempt({ attempt }: { attempt: Submission }) {
   return (
     <>
-      <Actions>
-        {attempt.outputs.map((output) => (
-          <Output
-            key={output.id}
-            output={output}
-            label={output.name === 'handoff' ? 'Handoff' : output.name}
-          />
-        ))}
-      </Actions>
+      {attempt.outputs.length > 0 && (
+        <Actions>
+          {attempt.outputs.map((output) => (
+            <Output key={output.id} output={output} />
+          ))}
+        </Actions>
+      )}
       <details open={attempt.verdict !== 'passed'}>
         <summary>Verification · {new Date(attempt.at).toLocaleString()}</summary>
-        <S.Text>{JSON.stringify(attempt.verification, null, 2)}</S.Text>
+        <Verification value={attempt.verification} />
       </details>
     </>
   );
 }
 
-function Task({ task, current }: { task: TaskState; current: boolean }) {
-  const last = task.attempts.at(-1);
-  const name = task.title?.trim() ?? task.alias;
+function TaskName({ task }: { task: TaskState }) {
+  const hint = task.task === task.alias ? task.task : task.task + ' · ' + task.alias;
   return (
-    <section>
-      <Actions>
-        <strong>
-          {task.position}. {name}
-        </strong>
-        {name !== task.task && <small>{task.task}</small>}
-        {task.alias !== task.task && task.alias !== name && <small>as {task.alias}</small>}
-        <State value={last?.verdict ?? (current ? 'current' : 'pending')} />
-      </Actions>
-      {last && <Attempt attempt={last} />}
+    <Tooltip describeChild title={hint}>
+      <strong tabIndex={0}>{task.title?.trim() ?? readableName(task.alias)}</strong>
+    </Tooltip>
+  );
+}
+
+function PastAttempts({ task }: { task: TaskState }) {
+  return (
+    <>
       {task.attempts.length > 1 && (
         <details>
           <summary>Previous attempts ({task.attempts.length - 1})</summary>
@@ -57,74 +58,198 @@ function Task({ task, current }: { task: TaskState; current: boolean }) {
           ))}
         </details>
       )}
-    </section>
+    </>
   );
 }
 
 type Props = { run: Run; stage: StageState; accept: (run: Run) => void };
+type GroupProps = Props & { item: Assignment };
 
-function assignee(item: Assignment) {
-  if (item.agent) return item.agent;
-  if (item.role === coordinator.role) {
-    if (item.status === 'waiting') return 'Awaiting groups';
-    if (item.status === 'ready') return 'Awaiting reviewer';
-  }
-  return item.context;
+function groupName(item: Assignment) {
+  return item.role === coordinator.role ? coordinator.label : readableName(item.name);
 }
 
-function Group({ run, stage, item, accept }: Props & { item: Assignment }) {
-  const live =
-    run.status === 'active' &&
-    stage.status === 'active' &&
-    ['ready', 'active', 'blocked', 'conflict'].includes(item.status);
-  const pending = item.tasks.find((task) => task.attempts.at(-1)?.verdict !== 'passed');
+function AssignmentDetails({ run, stage, item }: GroupProps) {
   return (
-    <S.Group data-live={live}>
-      <Actions>
-        <strong>{item.role === coordinator.role ? coordinator.label : item.name}</strong>
-        <State value={item.status} />
-        <small>{assignee(item)}</small>
-        {item.snapshot && (
-          <Diff
-            name={item.name}
-            label={item.role === coordinator.role ? coordinator.label : 'Group'}
-            changes={{ run: run.id, assignment: item.id }}
-          />
-        )}
-      </Actions>
+    <details>
+      <summary>Assignment details</summary>
+      <S.Row>
+        <span>
+          {groupName(item)} · <code>#{item.id}</code> · {item.context}
+        </span>
+        {item.snapshot && <ReviewActions run={run} stage={stage} item={item} />}
+      </S.Row>
       <div>{item.objective}</div>
-      {item.selected && <strong>Selected group · {item.selected}</strong>}
-      <details>
-        <summary>Assignment details</summary>
+      {item.agent && <div>Agent · {item.agent}</div>}
+      {item.scope.length > 0 && <div>Scope · {item.scope.join(', ')}</div>}
+      {item.worktree && (
         <div>
-          Assignment #<code>{item.id}</code>
+          Checkout · <code>{item.worktree}</code>
         </div>
-        <div>Context · {item.context}</div>
-        {item.scope.length > 0 && <div>Scope · {item.scope.join(', ')}</div>}
-        {item.worktree && (
-          <div>
-            Checkout · <code>{item.worktree}</code>
-          </div>
+      )}
+      {item.snapshot && <Reference label="Snapshot" value={item.snapshot} />}
+    </details>
+  );
+}
+
+function Current(props: GroupProps & { task: TaskState }) {
+  const { item, task } = props;
+  const last = task.attempts.at(-1);
+  return (
+    <S.Current data-live="true">
+      <S.Row>
+        <div>
+          <Actions>
+            <Tooltip
+              describeChild
+              title={[groupName(item), item.agent, item.objective].filter(Boolean).join(' · ')}
+            >
+              <small tabIndex={0}>
+                Task {task.position} of {item.tasks.length}
+              </small>
+            </Tooltip>
+            {item.status !== 'active' && <State value={item.status} />}
+          </Actions>
+          <TaskName task={task} />
+        </div>
+        <Next {...props} />
+      </S.Row>
+      {last && (
+        <Alert severity="warning">
+          {last.verdict === 'rejected' && <strong>Last attempt rejected</strong>}
+          <Verification value={last.verification} />
+        </Alert>
+      )}
+    </S.Current>
+  );
+}
+
+type ListProps = GroupProps & { expanded: boolean };
+
+function Step({ task, current, ...props }: ListProps & { task: TaskState; current: boolean }) {
+  const last = task.attempts.at(-1);
+  const passed = last?.verdict === 'passed';
+  const state = current ? 'current' : (last?.verdict ?? 'pending');
+  return (
+    <S.Step aria-current={current ? 'step' : undefined} data-step={state}>
+      <S.Marker title={state} aria-label={state}>
+        {passed ? <Check fontSize="inherit" /> : task.position}
+      </S.Marker>
+      <div>
+        {current ? (
+          <Current {...props} task={task} />
+        ) : (
+          <>
+            <TaskName task={task} />
+            {last && <Attempt attempt={last} />}
+          </>
         )}
-        {item.snapshot && (
-          <div>
-            Snapshot · <code>{item.snapshot}</code>
-          </div>
-        )}
-      </details>
-      {item.tasks.map((task) => (
-        <Task key={task.position} task={task} current={live && task === pending} />
-      ))}
-      {live && <Next {...{ run, stage, item, accept }} />}
+        {props.expanded && <PastAttempts task={task} />}
+      </div>
+    </S.Step>
+  );
+}
+
+function Group({ parallel, ...props }: ListProps & { parallel: boolean }) {
+  const { item, expanded, run, stage } = props;
+  const live = run.status === 'active' && stage.status === 'active' && liveAssignment(item);
+  if (!live && !expanded) return null;
+  const pending = live && pendingTask(item);
+  const lead = item.role === coordinator.role;
+  return (
+    <S.Group>
+      {(parallel || lead) && (
+        <S.Row>
+          <Actions>
+            <strong>{groupName(item)}</strong>
+            {!live && <State value={item.status} />}
+          </Actions>
+          {item.selected && <span>Selected group · {item.selected}</span>}
+        </S.Row>
+      )}
+      {item.tasks.map(
+        (task) =>
+          (expanded || task === pending) && (
+            <Step key={task.position} task={task} current={task === pending} {...props} />
+          ),
+      )}
+      {expanded && <AssignmentDetails {...props} />}
     </S.Group>
   );
 }
 
-export function Stage(props: Props & { expanded: boolean }) {
-  const { run, stage, expanded } = props;
-  const [open, show] = useState(expanded);
+function LeadReview({ item, expanded, ...props }: ListProps) {
+  const { run, stage } = props;
+  if (run.status === 'active' && stage.status === 'active' && liveAssignment(item)) {
+    return <Group {...props} item={item} expanded={expanded} parallel={false} />;
+  }
+  if (!expanded || item.status === 'waiting') return null;
+  return (
+    <S.PastReview>
+      <summary>Review details{item.selected && ' · Selected group · ' + item.selected}</summary>
+      <Group {...props} item={item} expanded parallel={false} />
+    </S.PastReview>
+  );
+}
+
+function StageBody(props: Props) {
+  const { run, stage } = props;
+  const [results, toggle] = useState(false);
   const groups = stage.assignments.filter((item) => item.role === 'group');
   const lead = stage.assignments.find((item) => item.role === coordinator.role);
+  const handoff = lead?.tasks
+    .at(-1)
+    ?.attempts.at(-1)
+    ?.outputs.find((out) => out.name === 'handoff');
+  const parallel = groups.length > 1;
+  return (
+    <S.Stack>
+      {stage.status === 'unchanged' && (
+        <small>Policy and lock unchanged · No approval needed</small>
+      )}
+      <S.Groups>
+        {groups.map((item) => (
+          <Group key={item.id} {...props} item={item} expanded={results} parallel={parallel} />
+        ))}
+      </S.Groups>
+      {lead && <LeadReview {...props} item={lead} expanded={results} />}
+      <S.Row>
+        {stage.assignments.length > 0 && (
+          <Button
+            size="small"
+            color="inherit"
+            aria-expanded={results}
+            onClick={() => {
+              toggle(!results);
+            }}
+            startIcon={<ExpandMore sx={{ transform: results ? 'rotate(180deg)' : 'none' }} />}
+          >
+            Tasks and results
+          </Button>
+        )}
+        <Actions>
+          {handoff && <Output output={handoff} />}
+          <ReviewActions run={run} stage={stage} />
+        </Actions>
+      </S.Row>
+      {results && stage.snapshot && (
+        <Reference label="Integrated snapshot" value={stage.snapshot} />
+      )}
+    </S.Stack>
+  );
+}
+
+export function Stage(props: Props & { expanded: boolean }) {
+  const { stage, expanded } = props;
+  const [open, show] = useState(expanded);
+  const count = stage.assignments.filter((item) => item.role === 'group').length;
+  const hint = [
+    stage.name,
+    stage.description,
+    count > 1 && String(count) + ' parallel groups · ' + stage.consolidation,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <S.Stage
       open={open}
@@ -132,45 +257,16 @@ export function Stage(props: Props & { expanded: boolean }) {
         show(event.currentTarget.open);
       }}
     >
-      <summary>
-        <RunName id={stage.name} title={stage.title} position={stage.position} />
-        {stage.status === 'unchanged' ? (
-          <small>Policy and lock unchanged · No approval needed</small>
-        ) : (
-          <State value={stage.status} />
-        )}
-        {groups.length > 1 && (
-          <small>
-            {groups.length} parallel groups · {stage.consolidation}
-          </small>
-        )}
-      </summary>
-      {open && (
-        <S.Stack>
-          {stage.description?.trim() && <div>{stage.description}</div>}
-          <Actions>
-            <Preview run={run.id} stage={stage} />
-            {stage.snapshot && (
-              <>
-                <Diff
-                  label="Stage"
-                  name={stage.name}
-                  changes={{ run: run.id, stage: stage.position }}
-                />
-                <Reference label="Integrated snapshot" value={stage.snapshot} />
-              </>
-            )}
-          </Actions>
-          {groups.length > 0 && (
-            <S.Groups>
-              {groups.map((item) => (
-                <Group key={item.id} {...props} item={item} />
-              ))}
-            </S.Groups>
-          )}
-          {lead && <Group {...props} item={lead} />}
-        </S.Stack>
-      )}
+      <Tooltip describeChild title={hint}>
+        <summary>
+          <strong>
+            {!expanded && String(stage.position) + '. '}
+            {stage.title?.trim() ?? readableName(stage.name)}
+          </strong>
+          {(!expanded || stage.status !== 'active') && <State value={stage.status} />}
+        </summary>
+      </Tooltip>
+      {open && <StageBody {...props} />}
     </S.Stage>
   );
 }

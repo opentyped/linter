@@ -60,12 +60,7 @@ export const Message = styled.div`
   text-align: center;
 `;
 
-export const Body = styled.div`
-  display: grid;
-  grid-template-columns: 242px minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  > nav button,
-  [role='group'] button {
+const toggle = `
     border: 0;
     color: inherit;
     cursor: pointer;
@@ -79,6 +74,14 @@ export const Body = styled.div`
       background: var(--selected);
       color: var(--accent);
     }
+`;
+
+export const Body = styled.div`
+  display: grid;
+  grid-template-columns: 242px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  > nav button {
+    ${toggle}
   }
   @media (max-width: 740px) {
     grid-template-columns: minmax(0, 1fr);
@@ -141,6 +144,7 @@ export const Toolbar = styled.div`
     display: flex;
     gap: 3px;
     button {
+      ${toggle}
       padding: 6px 9px;
       font-weight: 600;
     }
@@ -155,6 +159,30 @@ export const Scroll = styled.div`
   overflow: auto;
   padding: clamp(14px, 3vw, 32px);
   overflow-wrap: anywhere;
+  line-height: 1.55;
+  h1 + p {
+    color: var(--soft);
+    font-size: 13px;
+  }
+  h2 {
+    padding-top: 8px;
+  }
+  details {
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+  }
+  summary {
+    cursor: pointer;
+    padding-block: 10px;
+    font-weight: 600;
+  }
+  details[open] {
+    padding-bottom: 12px;
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   > small {
     display: block;
     margin-bottom: 18px;

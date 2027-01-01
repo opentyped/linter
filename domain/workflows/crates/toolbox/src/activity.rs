@@ -54,7 +54,8 @@ impl Target {
                 self.run = *run;
                 None
             }
-            Question::WorkflowBrief { assignment } => Some(assignment),
+            Question::WorkflowBrief { assignment, .. }
+            | Question::WorkflowInputs { assignment, .. } => Some(assignment),
             Question::WorkflowClaim(claim) => Some(&claim.assignment),
             Question::WorkflowSubmit(submit) => {
                 self.position = i64::try_from(submit.position).ok();

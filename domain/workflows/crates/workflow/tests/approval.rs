@@ -60,7 +60,11 @@ fn checkout(brief: &Brief) -> Result<&Path> {
 fn review(brief: &Brief) -> Consolidate {
     Consolidate {
         assignment: brief.assignment.clone(),
-        reviews: [("desk".into(), "Checked reservations at both desks.".into())].into(),
+        reviews: [
+            ("desk".into(), "Checked reservations at both desks.".into()),
+            ("policy".into(), "Checked the approved lock.".into()),
+        ]
+        .into(),
         handoff: Handoff {
             decision: "Use one ledger.".into(),
             action: "Checked the last seat.".into(),
@@ -88,15 +92,19 @@ fn repository(root: &Path) -> Result<Project> {
     Ok(project)
 }
 
-fn project(root: &Path, publish: &Value) -> Result<Project> {
+fn one_writer() -> Value {
+    json!([{"name":"desk","objective":"Install approved files.",
+        "tasks":["change/goal","change/specification"]}])
+}
+
+fn project(root: &Path, publish: &Value, writers: &Value) -> Result<Project> {
     let project = repository(root)?;
     let definition = json!({"id":"seating","description":"Review the last seat.","stages":[
         {"name":"draft","groups":[{"name":"desk","objective":"Draft the complete decision.",
             "tasks":["design/goal","design/specification"],"publish":publish,"context":"report"}]},
         {"name":"owner","groups":[{"name":"desk","objective":"Review all proposed changes.",
             "tasks":["design/approval"],"context":"report"}]},
-        {"name":"save","groups":[{"name":"desk","objective":"Install approved files.",
-            "tasks":["change/goal","change/specification"]}]}
+        {"name":"save","groups":writers}
     ]});
     project.library().save(&serde_json::from_value(definition)?)?;
     Ok(project)
@@ -115,15 +123,29 @@ fn start(project: &Project, policy: &Value) -> Result<Run> {
         "what":"A clerk can reserve the last seat.",
         "how":"Confirm the first request. Refuse the next.",
         "why":"Two people cannot occupy one seat."});
-    submit(&draft, json!({"goal":{"text":GOAL},"drafts":{"cases":[case]}}))?.execute(project)?;
-    let policy_task = project.brief(&draft.assignment)?;
-    submit(&policy_task, json!({"specification":policy,"coverage":{"rules":[],"gaps":[]}}))?
+    let drafting = submit(&draft, json!({"goal":{"text":GOAL},"drafts":{"cases":[case]}}))?
         .execute(project)?;
-    let ready = review(&claim(project, &run, 1)?).execute(project)?;
-    let owner = claim(project, &ready, 0)?;
+    assert_eq!(drafting.stages[0].assignments.len(), 1);
+    assert_eq!(drafting.stages[0].status, "active");
+    assert_eq!(drafting.stages[1].status, "queued");
+    let policy_task = project.brief(&draft.assignment)?;
+    let ready =
+        submit(&policy_task, json!({"specification":policy,"coverage":{"rules":[],"gaps":[]}}))?
+            .execute(project)?;
+    approve(project, &ready)
+}
+
+fn approve(project: &Project, ready: &Run) -> Result<Run> {
+    assert_eq!(ready.stages[0].status, "complete");
+    assert_eq!(ready.stages[1].assignments.len(), 1);
+    let owner = claim(project, ready, 0)?;
+    assert!(owner.inputs.contains_key("draft.desk.design/specification.specification"));
+    assert!(!owner.inputs.keys().any(|key| key.ends_with(".reviews") || key.ends_with(".handoff")));
     let digest = owner.current.approval.context("missing owner digest")?;
-    Approve { assignment: owner.assignment, digest }.execute(project)?;
-    review(&claim(project, &ready, 1)?).execute(project)
+    let install = Approve { assignment: owner.assignment, digest }.execute(project)?;
+    assert_eq!(install.stages[1].status, "complete");
+    assert_eq!(install.stages[2].status, "active");
+    Ok(install)
 }
 
 fn documents(brief: &Brief, goal: &str, case: &str) -> Result<Submit> {
@@ -165,7 +187,11 @@ fn install_documents(project: &Project, brief: &Brief, old: &str) -> Result<()> 
 fn the_owner_approves_complete_documents_and_a_lock_only_revision() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path();
-    let project = project(root, &Value::Null)?;
+    let writers = json!([
+        {"name":"desk","objective":"Save the Goal and use cases.","tasks":["change/goal"]},
+        {"name":"policy","objective":"Install the approved lock.","tasks":["change/specification"]}
+    ]);
+    let project = project(root, &Value::Null, &writers)?;
     let old = save(root, "goal", &GOAL.replace("once.", "twice."), None)?;
     let pins = Lock::new(Sha256::of(SPEC.as_bytes()), spec::DigestMap::default()).to_string();
     fs::write(root.join(Spec::FILE), SPEC)?;
@@ -173,8 +199,9 @@ fn the_owner_approves_complete_documents_and_a_lock_only_revision() -> Result<()
     let run = start(&project, &json!({"text":SPEC,"lock":pins}))?;
     let writer = claim(&project, &run, 0)?;
     install_documents(&project, &writer, &old)?;
-    let dir = checkout(&writer)?;
-    let mut input = policy(&project.brief(&writer.assignment)?)?;
+    let installer = claim(&project, &run, 1)?;
+    let dir = checkout(&installer)?;
+    let mut input = policy(&installer)?;
     input.omitted.insert("specification".into(), "Already current.".into());
     input.execute(&project).unwrap_err();
     input.omitted.clear();
@@ -185,7 +212,7 @@ fn the_owner_approves_complete_documents_and_a_lock_only_revision() -> Result<()
     input.execute(&project).unwrap_err();
     fs::remove_file(dir.join("extra.txt"))?;
     input.execute(&project)?;
-    let coordinator = claim(&project, &run, 1)?;
+    let coordinator = claim(&project, &run, 2)?;
     let combined = checkout(&coordinator)?;
     let path = combined.join(".stopslop/documents/desk/seat.md");
     let saved = fs::read_to_string(&path)?;
@@ -228,7 +255,7 @@ fn apply_approved(project: &Project, root: &Path, ready: &Run) -> Result<()> {
 fn a_hidden_draft_cannot_inherit_consent_even_when_the_files_match() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let publish = json!(["design/goal.goal", "design/specification.specification"]);
-    let project = project(tmp.path(), &publish)?;
+    let project = project(tmp.path(), &publish, &one_writer())?;
     let goal = save(tmp.path(), "goal", GOAL, None)?;
     let case = save(tmp.path(), "desk/seat", CASE, None)?;
     let run = start(&project, &json!({"text":SPEC}))?;
@@ -242,7 +269,7 @@ fn a_hidden_draft_cannot_inherit_consent_even_when_the_files_match() -> Result<(
 fn matching_revisions_need_no_rewrite_or_lock_refresh() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path();
-    let project = project(root, &Value::Null)?;
+    let project = project(root, &Value::Null, &one_writer())?;
     let goal = save(root, "goal", GOAL, None)?;
     let case = save(root, "desk/seat", CASE, None)?;
     let lock = Lock::new(Sha256::of(SPEC.as_bytes()), spec::DigestMap::default());
@@ -259,8 +286,9 @@ fn matching_revisions_need_no_rewrite_or_lock_refresh() -> Result<()> {
     fs::write(dir.join(Lock::FILE), &pins)?;
     input.execute(&project).unwrap_err();
     input.omitted.insert("specification".into(), "Both files match the baseline.".into());
-    input.execute(&project)?;
-    let complete = review(&claim(&project, &run, 1)?).execute(&project)?;
+    let complete = input.execute(&project)?;
+    assert_eq!(complete.stages[2].assignments.len(), 1);
+    assert_eq!(complete.stages[2].snapshot.as_ref(), Some(&complete.baseline));
     assert_eq!(complete.header.status, "complete");
     assert_eq!(fs::read_to_string(root.join(Lock::FILE))?, pins);
     Ok(())
@@ -276,16 +304,22 @@ fn propose_policy(project: &Project) -> Result<Run> {
     .execute(project)?;
     let draft = claim(project, &run, 0)?;
     let outputs = json!({"specification":{"text":SPEC},"coverage":{"rules":[],"gaps":[]}});
-    submit(&draft, outputs)?.execute(project)?;
-    review(&claim(project, &run, 1)?).execute(project)
+    submit(&draft, outputs)?.execute(project)
 }
 
 fn install_policy(project: &Project) -> Result<()> {
     let run = propose_policy(project)?;
-    let owner = claim(project, &run, 0)?;
-    let digest = owner.current.approval.context("missing owner digest")?;
-    Approve { assignment: owner.assignment, digest }.execute(project)?;
-    let install = review(&claim(project, &run, 1)?).execute(project)?;
+    let assignment = run.stages[1].assignments[0].id.clone();
+    let stale = Approve { assignment, digest: "stale".into() }
+        .execute(project)
+        .err()
+        .context("stale policy digest accepted")?;
+    assert_eq!(error::Error::from(stale).kind, error::Kind::Aborted);
+    let pending = project.status(Some(run.header.id))?;
+    assert_eq!(pending.stages[1].status, "active");
+    assert!(pending.stages[1].assignments[0].tasks[0].attempts.is_empty());
+    assert_eq!(pending.stages[2].status, "queued");
+    let install = approve(project, &run)?;
     let writer = claim(project, &install, 0)?;
     let dir = checkout(&writer)?;
     let input = policy(&writer)?;
@@ -294,10 +328,11 @@ fn install_policy(project: &Project) -> Result<()> {
     assert_eq!(error::Error::from(err).kind, error::Kind::FailedPrecondition);
     let lock = Lock::new(Sha256::of(SPEC.as_bytes()), spec::DigestMap::default());
     fs::write(dir.join(Lock::FILE), lock.to_string())?;
-    input.execute(project)?;
-    let complete = review(&claim(project, &install, 1)?).execute(project)?;
-    let snapshot = complete.stages[2].snapshot.clone().context("missing policy snapshot")?;
-    Apply { run: complete.header.id, snapshot }.execute(project)?;
+    let ready = input.execute(project)?;
+    assert_eq!(ready.header.status, "review");
+    assert_eq!(ready.stages[2].assignments.len(), 1);
+    let snapshot = ready.stages[2].snapshot.clone().context("missing policy snapshot")?;
+    Apply { run: ready.header.id, snapshot }.execute(project)?;
     Ok(())
 }
 
@@ -318,6 +353,8 @@ fn a_repeat_policy_proposal_skips_only_the_decision_and_still_verifies_both_file
     let repeat = propose_policy(&project)?;
     assert_eq!(repeat.stages[1].status, "unchanged");
     assert!(repeat.stages[1].assignments.is_empty());
+    assert_eq!(repeat.stages[1].snapshot, repeat.stages[0].snapshot);
+    assert_eq!(repeat.stages[2].status, "active");
     let writer = claim(&project, &repeat, 0)?;
     let dir = checkout(&writer)?;
     let pins = fs::read_to_string(dir.join(Lock::FILE))?;
@@ -331,8 +368,7 @@ fn a_repeat_policy_proposal_skips_only_the_decision_and_still_verifies_both_file
     input.execute(&project).unwrap_err();
     fs::write(dir.join(Lock::FILE), pins)?;
     input.omitted.insert("specification".into(), "Both files match the existing policy.".into());
-    input.execute(&project)?;
-    let complete = review(&claim(&project, &repeat, 1)?).execute(&project)?;
+    let complete = input.execute(&project)?;
     assert_eq!(complete.header.status, "complete");
     Ok(())
 }

@@ -8,7 +8,7 @@ instructions: |-
      and queues. Name the writer of each shared record and which copies can be rebuilt.
      List each unit once per map, including units with no outgoing links. Cite each
      edge and mark name matches as unconfirmed.
-  3. Keep the maps and source evidence with the coordinator, separate from blind input. Leave redesign for later.
+  3. Keep the maps and source evidence with the main agent, separate from blind input. Leave redesign for later.
 done: |-
   - **Deliverable** Dependency maps showing declared and observed links, isolated units and unresolved references.
   - **Check** Each confirmed link leads to source evidence. A reader can trace each entrypoint through intermediate units and identify outside consumers.

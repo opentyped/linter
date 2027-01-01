@@ -175,7 +175,7 @@ Verify each check with a valid addition, its removal and a deliberate violation.
 
 ### 11. Find relevant project guidance
 
-[`process/guidance`](../../../domain/workflows/workflow/skills/process/guidance.yml)
+[`preload/main`](../../../domain/workflows/workflow/skills/preload/main.yml) and [`preload/subagent`](../../../domain/workflows/workflow/skills/preload/subagent.yml), section “Finding guidance”
 
 **Always preload this skill.** Keep it in every agent's context, including subagents working on workflow tasks and agents working outside workflows.
 

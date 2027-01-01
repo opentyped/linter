@@ -5,7 +5,7 @@ stages:
     description: Describe what the selected code must do for its callers, including failures.
     groups:
       - name: brief
-        objective: Keep the file or package selection with the coordinator. Publish only observable behavior and limits.
+        objective: Keep the file or package selection with the main agent. Publish only observable behavior and limits.
         context: project
         tasks: [describe/requirements]
         publish: [describe/requirements.brief]

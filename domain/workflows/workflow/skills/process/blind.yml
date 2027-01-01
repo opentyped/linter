@@ -10,7 +10,7 @@ body: |
 
   Keep source, current names and paths, saved graphs, flow definitions, findings,
   implementation advice and competing plans outside the brief. Use fresh contexts.
-  Have the coordinator resolve missing requirements without revealing a solution.
+  Have the main agent resolve missing requirements without revealing a solution.
 
   **Example.** Give the designer “A group gets all requested seats or none. If A8
   is taken, A7 must remain free.” Withhold the current database layout, a proposed

@@ -2,7 +2,6 @@ title: Model the core concepts
 description: "Derive the primary model from requirements and confirmed ownership."
 when: "After agreeing on domain responsibilities, before comparing proposals or reading implementation."
 skills:
-  - process/guidance
   - structure/concepts
   - representation/code
   - structure/responsibility

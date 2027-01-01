@@ -17,7 +17,7 @@ reviewed:
   Cargo.toml: 8e283f1a24691f13
   apps/stopslop/ui/package.json: b2fdb0969e30612c
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
-  schema.sql: 9d746c021438fdce
+  schema.sql: e399f0eac1267fdf
 ---
 # Changing Stopslop
 
@@ -31,7 +31,7 @@ Start with the Goal and the caller's expected result. Identify the smallest owne
 - Before writing an adapter, exercise an available library against real cases. For Git changes, verify the staged index stays byte-identical and a missing index stays absent.
 - Preserve project language definitions on upgrade. Pin remote modules by SHA-256. Keep Wasmtime and WASI compatible across grammars, packs and rules. Rules have read-only project access, no network and no inherited environment. External programs run outside that sandbox. Reject unknown settings.
 - Base findings on syntax, manifests or the spec. Record a possible reference separately when its target is uncertain. Try adding and removing a feature. Its contracts should go with it. Shared data and other consumers must still work.
-- Keep authored resources under `.stopslop/`. Keep one YAML file for each project ontology in `ontologies/`, each graph in `kg/` and each flow in `flows/`. Link a flow step to an entity by graph name and entity name. Graph revisions are compressed snapshots under `kg/`. The Database vocabulary ships in `domain/knowledge/ontologies/`. Workflow definitions ship in `domain/workflows/workflow/`. Keep the disposable database schema in `schema.sql`. Verify a fresh checkout can load project definitions and documents without local state.
+- Keep authored resources under `.stopslop/`. Keep one YAML file for each project ontology in `ontologies/`, each graph in `kg/` and each flow in `flows/`. Link a flow step to an entity by graph name and entity name. Graph revisions are compressed snapshots under `kg/`. The Database vocabulary ships in `domain/knowledge/ontologies/`. Workflow definitions ship in `domain/workflows/workflow/`. Keep the disposable database schema in `schema.sql`. Check both a fresh database and an older one with saved runs. Project definitions and documents must also load without local state.
 
 ## Checks
 

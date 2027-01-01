@@ -8,7 +8,7 @@ instructions: |-
      their sources. For a reliability promise, identify the action, eligible attempts,
      success criteria and measurement window. Mark unconfirmed targets as open.
      Leave solution choices open.
-  3. Keep evidence and internal restrictions with the coordinator. Only unavoidable external constraints belong in the sanitized blind brief.
+  3. Keep evidence and internal restrictions with the main agent. Only unavoidable external constraints belong in the sanitized blind brief.
 done: |-
   - **Deliverable** One row per case and limit. Distinguish binding limits from assumptions and open decisions.
   - **Check** Each binding limit names the affected case, its source and what would violate it. Leave undecided limits open.

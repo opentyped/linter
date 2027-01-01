@@ -22,6 +22,19 @@ pub enum Kind {
     Annotations,
 }
 
+impl Kind {
+    /// How an agent supplies this output. Patches are captured automatically.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Data => "data",
+            Self::Patch => "patch captured from the checkout",
+            Self::Document => "document ID",
+            Self::Annotations => "list of annotation IDs",
+        }
+    }
+}
+
 /// Additional evidence enforced by the runner.
 #[derive(
     Clone,
@@ -56,7 +69,7 @@ pub enum Check {
     Build,
     /// Execute the project's trusted test command.
     Tests,
-    /// Require a separate reviewer for the submission.
+    /// Include the result in the lead's review of parallel groups.
     Review,
     /// Require the owner to approve the exact proposed content.
     Approval,
@@ -143,12 +156,29 @@ impl Output {
         self.validate_schema()
     }
 
+    /// What a caller supplies for this name. The runner captures patches itself.
+    pub(crate) fn argument_type(&self) -> Option<&str> {
+        match self.kind {
+            Kind::Data => Some(
+                self.schema.as_ref().and_then(|schema| schema["type"].as_str()).unwrap_or("value"),
+            ),
+            Kind::Document | Kind::Annotations => Some(self.kind.label()),
+            Kind::Patch => None,
+        }
+    }
+
     pub(crate) fn validate_value(&self, name: &str, value: &Value) -> Result<()> {
         let schema = self.schema.as_ref().context("missing frozen schema")?;
         let validator = jsonschema::validator_for(schema)?;
         if let Err(e) = validator.validate(value) {
-            let reason =
-                format!("output {name}{} does not satisfy {}", e.instance_path(), e.schema_path());
+            let path = e.schema_path().to_string();
+            let reason = if let Some(parent) = path.strip_suffix("/type")
+                && let Some(kind) = schema.pointer(parent).and_then(|rule| rule["type"].as_str())
+            {
+                format!("expected {kind} at outputs.{name}{}", e.instance_path())
+            } else {
+                format!("output {name}{} does not satisfy {path}", e.instance_path())
+            };
             return Err(Error::invalid_argument(reason).at(name).into());
         }
         Ok(())

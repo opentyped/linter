@@ -106,26 +106,35 @@ const catalog = {
 };
 const scope = workflow.description + ' · full';
 
-function preview(stage) {
+const callerGuide =
+  '## Outputs\n- `callers` (data) — Caller locations\n\n## Output format\n```text\ncallers: array\n  Item: string\n```';
+const leadGuide =
+  '## Outputs\n- `handoff` (data) — Reconciled result\n\n## Output format\n```text\nhandoff: object · required: decision, action, next\n```';
+
+function preview(stage, tasks = catalog.tasks) {
   const assignments = stage.groups.flatMap((group) =>
     group.tasks.map((ref, i) => {
-      const task = catalog.tasks.find((t) => t.id === (ref.task ?? ref));
+      const task = tasks.find((t) => t.id === (ref.task ?? ref));
       return {
         group: group.name,
         objective: group.objective,
         position: i + 1,
         task,
+        output_guide: task.id === review.id ? callerGuide : undefined,
         lessons: task.skills.length ? lessons : [],
       };
     }),
   );
-  assignments.push({
-    group: 'coordinator',
-    objective: 'Review the contributions and settle the stage.',
-    position: 1,
-    task: coordinator,
-    lessons: [],
-  });
+  if (stage.groups.length > 1) {
+    assignments.push({
+      group: 'coordinator',
+      objective: 'Review the contributions and settle the stage.',
+      position: 1,
+      task: coordinator,
+      output_guide: leadGuide,
+      lessons: [],
+    });
+  }
   return { scope, assignments };
 }
 
@@ -176,12 +185,14 @@ test('direct previews distinguish groups with the same name across stages while 
   assert.equal(button('Start run', diagram()), undefined);
   for (const stage of stages) await click(control('Outputs of ' + stage.name));
   assert.match(diagram().textContent, /Run result/);
+  assert.equal(button('Preview lead review for scope'), undefined);
+  assert.equal(button('Preview lead review for evidence'), undefined);
+  assert.doesNotMatch(diagram().textContent, /separate reviewer|coordinator/i);
   for (const label of [
     'Add stage',
     'Edit stage scope',
     'Edit group moves in scope',
     'Preview Plan an extraction in moves of scope',
-    'Preview coordinator for scope',
     'Edit stage review',
     'Edit group callers in review',
     'Preview Find reusable behavior in callers of review',
@@ -189,11 +200,10 @@ test('direct previews distinguish groups with the same name across stages while 
     'Preview first in moves of review',
     'Preview Plan an extraction in moves of review',
     'Preview second in moves of review',
-    'Preview coordinator for review',
+    'Preview lead review for review',
     'Edit stage evidence',
     'Edit group record in evidence',
     'Preview Record findings in record of evidence',
-    'Preview coordinator for evidence',
   ]) {
     assert.equal(control(label).disabled, false, label);
   }
@@ -248,6 +258,7 @@ test('stage opens the first assignment with rendered lessons and copies its exac
   const firstRule = /^1\. \*\*(.+?)\*\*/m.exec(lessons[0].body)[1];
   assert.equal(find('dialog ol li strong').textContent, firstRule);
   assert.match(dialog.textContent, /Worked example/);
+  assert.match(dialog.textContent, /callers: array/);
   assert.match(dialog.textContent, /Only src\/editor\.ts:24 calls read/);
   await inDialog('Copy Markdown');
   assert.equal(find('dialog [role=status]').textContent, 'Copied');
@@ -261,7 +272,7 @@ test('stage opens the first assignment with rendered lessons and copies its exac
     review.description,
     callers.objective,
     '## Outputs',
-    JSON.stringify(review.outputs, null, 2),
+    callerGuide,
     scope,
     review.when,
     review.instructions,
@@ -272,12 +283,16 @@ test('stage opens the first assignment with rendered lessons and copies its exac
   ])
     assert.ok(raw.includes(text), text);
   assert.ok(!raw.includes(design.instructions) && !raw.includes('Old catalog text'));
+  assert.doesNotMatch(raw, /```json|"schema"/);
   await inDialog('Preview');
   assert.ok(find('dialog ol li strong'));
   assert.deepEqual(
-    tasks().map((b) => b.querySelector('small').textContent),
-    ['Callers · 1', 'Moves · 1', 'Moves · 2', 'Moves · 3', 'Coordinator · 1'],
+    tasks()
+      .slice(0, -1)
+      .map((b) => b.querySelector('small').textContent),
+    ['Callers · 1', 'Moves · 1', 'Moves · 2', 'Moves · 3'],
   );
+  assert.equal(tasks().at(-1).querySelector('strong').title, coordinator.id);
   await click(tasks()[2]);
   assert.equal(selected(), 2);
   assert.equal(find('dialog h1').textContent, design.title);
@@ -294,20 +309,60 @@ test('stage opens the first assignment with rendered lessons and copies its exac
   assert.deepEqual(requests, [post(workflow)]);
 });
 
-test('the automatic coordinator opens after the last group with its own output contract', async (t) => {
+test('lead review opens after the last parallel group with its own output contract', async (t) => {
   const requests = await mount(t);
   await click(control('Outputs of review'));
-  await click(control('Preview coordinator for review'));
+  const lead = control('Preview lead review for review');
+  assert.equal(lead.textContent, 'Lead review');
+  await click(lead);
   await until(() => find('dialog h1'));
   assert.equal(selected(), 4);
   assert.equal(find('dialog h1').textContent, coordinator.title);
-  assert.match(find('dialog').textContent, /5 of 5 · Coordinator/);
+  assert.match(find('dialog').textContent, /5 of 5 ·/);
   await inDialog('Copy Markdown');
   const raw = await navigator.clipboard.readText();
   assert.ok(raw.includes(coordinator.instructions));
-  assert.ok(raw.includes(JSON.stringify(coordinator.outputs, null, 2)));
+  assert.ok(raw.includes(leadGuide));
+  assert.doesNotMatch(raw, /```json|"schema"/);
   assert.ok(!raw.includes(review.instructions));
   assert.deepEqual(requests, [post(workflow)]);
+});
+
+test('removing a parallel group ends the stage at the remaining group’s last task', async (t) => {
+  const requests = await mount(t);
+  await click(control('Outputs of review'));
+  await click(control('Edit stage review'));
+  assert.match(inspector().textContent, /main agent compares/);
+  assert.match(diagram().textContent, /review decision/);
+  await inEditor('Preview lead review');
+  await until(() => find('dialog h1'));
+  assert.equal(selected(), 4);
+  assert.equal(find('dialog h1').textContent, coordinator.title);
+  await inDialog('Close instructions');
+  t.mock.method(window, 'confirm', () => true);
+  await inEditor('Remove group callers');
+  assert.match(diagram().textContent, /3 stages · 3 groups · 5 tasks/);
+  assert.match(inspector().textContent, /last task/);
+  assert.match(find('[aria-label="Stages"]').textContent, /last task/);
+  assert.doesNotMatch(
+    diagram().textContent,
+    /coordinator|lead review|review decision|if selected/i,
+  );
+  assert.equal(button('Preview lead review for review'), undefined);
+  assert.equal(inspector().querySelector('a[href*="evaluate/consolidation"]'), null);
+  await click(control('Preview second in moves of review'));
+  await until(() => find('dialog h1'));
+  assert.match(find('dialog').textContent, /3 of 3 · Moves/);
+  assert.equal(selected(), 2);
+  await inDialog('Close instructions');
+  const single = { ...stages[1], groups: [moves], consolidation: 'combine' };
+  assert.deepEqual(requests, [
+    post(workflow),
+    post({ ...workflow, stages: stages.with(1, single) }),
+  ]);
+  await inEditor('+ Add group');
+  assert.match(inspector().textContent, /main agent reviews the combined result/);
+  assert.ok(button('Preview lead review for review'));
 });
 
 test('preview follows repeated tasks across groups, moves and alias changes without saving', async (t) => {
@@ -387,6 +442,7 @@ test('retry keeps the chosen mode and distinguishes an excluded stage from an er
   await previewStage('evidence');
   await until(() => find('dialog h1'));
   assert.equal(find('dialog h1').textContent, evidence.title);
+  assert.match(find('dialog').textContent, /1 of 1 · Record/);
   await change(find('select[aria-label="Preview mode"]'), 'plan', 'change');
   await until(() => button('Retry'));
   assert.match(find('dialog [role=alert]').textContent, /Missing task/);
@@ -429,25 +485,10 @@ test('a custom approval is labeled for the owner and cannot share its stage with
     if (path === '/api/catalog' && method === 'GET')
       return { ...catalog, workflows: [current], tasks: [...catalog.tasks, approval] };
     if (path === '/api/workflow-previews')
-      return {
-        scope,
-        assignments: [
-          {
-            group: 'owner',
-            objective: decision.groups[0].objective,
-            position: 1,
-            task: approval,
-            lessons: [],
-          },
-          {
-            group: 'coordinator',
-            objective: 'Confirm consent.',
-            position: 1,
-            task: coordinator,
-            lessons: [],
-          },
-        ],
-      };
+      return preview(
+        body.workflow.stages.find((s) => s.name === body.stage),
+        [...catalog.tasks, approval],
+      );
     if (path === '/api/catalog/workflow/package-review' && method === 'PUT') {
       writes.push(body);
       current = body;
@@ -484,7 +525,10 @@ test('a custom approval is labeled for the owner and cannot share its stage with
   assert.ok(find('[aria-label="Owner approval"]'));
   await inDialog('Copy Markdown');
   assert.match(await navigator.clipboard.readText(), /Only the owner can approve/);
-  await click(tasks()[1]);
+  assert.equal(tasks().length, 1);
+  await inDialog('Close instructions');
+  await click(control('Preview Plan an extraction in moves of scope'));
+  await until(() => find('dialog h1'));
   assert.ok(find('[aria-label="Agent instructions"]'));
   assert.doesNotMatch(find('dialog').textContent, /Only the owner can approve/);
 });

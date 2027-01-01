@@ -21,6 +21,10 @@ export const templateActions = {
   delete: 'Delete template',
 };
 
+export const completedStages = 'Completed stages';
+
+export const allAcceptedStages = 'All accepted stages';
+
 export const workflowTools = {
   status: 'workflow_status',
   brief: 'workflow_brief',

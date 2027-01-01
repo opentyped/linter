@@ -1,4 +1,4 @@
-//! The program, asked as an agent does, of a repository of its own.
+//! Exercise the public MCP session and the underlying tool results separately.
 
 #[path = "run/annotations.rs"]
 mod annotations;
@@ -20,6 +20,8 @@ mod navigation;
 mod submissions;
 #[path = "run/templates.rs"]
 mod templates;
+#[path = "run/text.rs"]
+mod text;
 #[path = "run/tools.rs"]
 mod tools;
 #[path = "run/ui.rs"]
@@ -35,14 +37,14 @@ use anyhow::{Context as _, Result};
 use git2::Repository;
 use serde_json::{Value, json};
 
-/// A conversation.
-struct Agent {
+/// A real stdio client. Only the protocol envelope and arguments are JSON.
+struct Client {
     program: Child,
     output: Lines<BufReader<ChildStdout>>,
     asked: u32,
 }
 
-impl Agent {
+impl Client {
     fn at(place: &Path) -> Result<Self> {
         Self::start(Command::new(env!("CARGO_BIN_EXE_mcp")).arg("-C").arg(place))
     }
@@ -72,11 +74,8 @@ impl Agent {
             assert!(intro.contains(id) && intro.contains("workflow_brief"), "{intro}");
             assert!(!intro.contains("workflow_status") && !intro.contains("ui_start"));
         } else {
-            assert!(
-                intro.contains("fresh context") && intro.contains("without repository access"),
-                "{intro}"
-            );
-            assert!(intro.contains("code_search") && intro.contains("code_expand"), "{intro}");
+            assert!(intro.contains("workflow_claim"), "{intro}");
+            assert!(intro.contains(r#"catalog_read(kind="skill", id="preload/main")"#), "{intro}");
         }
         let ready = json!({"jsonrpc":"2.0","method":"notifications/initialized"});
         writeln!(agent.program.stdin.as_mut().context("no input")?, "{ready}")?;
@@ -97,11 +96,13 @@ impl Agent {
     fn call(&mut self, name: &str, arguments: &Value) -> Result<(String, bool)> {
         let answer = self.ask("tools/call", &json!({ "name": name, "arguments": arguments }))?;
         let text = answer["content"][0]["text"].as_str().context("it says nothing")?;
-        if answer["isError"] == true {
-            let failure = &answer["structuredContent"];
-            assert_eq!(failure, &serde_json::from_str::<Value>(text)?);
-            assert!(failure["kind"].is_string() && failure["message"].is_string());
-        }
+        assert_eq!(answer["content"], json!([{"type":"text", "text":text}]));
+        assert!(answer.get("structuredContent").is_none(), "{name}: {answer}");
+        assert!(!text.is_empty(), "{name}: empty reply");
+        assert!(
+            !matches!(serde_json::from_str::<Value>(text), Ok(Value::Object(_) | Value::Array(_))),
+            "{name}: {text}"
+        );
         Ok((text.to_owned(), answer["isError"] == true))
     }
 
@@ -111,16 +112,72 @@ impl Agent {
         Ok(())
     }
 
-    fn reply(&mut self, name: &str, arguments: &Value) -> Result<Value> {
+    fn reply(&mut self, name: &str, arguments: &Value) -> Result<String> {
         let (text, failed) = self.call(name, arguments)?;
         assert!(!failed, "{name}: {text}");
-        serde_json::from_str(&text).with_context(|| format!("{name} returned incomplete JSON"))
+        Ok(text)
     }
 }
 
-impl Drop for Agent {
+impl Drop for Client {
     fn drop(&mut self) {
         drop(self.program.kill().and_then(|()| self.program.wait()));
+    }
+}
+
+/// Inspect business results at the same registry used by MCP and the HTTP explorer.
+/// These tests can compare whole records, including fields omitted from the agent's text.
+struct Agent {
+    tools: toolbox::Toolbox,
+    asked: usize,
+}
+
+impl Agent {
+    fn at(place: &Path) -> Result<Self> {
+        Self::with_cache(place, download::Cache::locate()?)
+    }
+
+    fn with_cache(place: &Path, cache: download::Cache) -> Result<Self> {
+        let tools = toolbox::Toolbox::new(Some(place.canonicalize()?), cache);
+        Ok(Self { tools, asked: 0 })
+    }
+
+    fn anywhere() -> Result<Self> {
+        let tools = toolbox::Toolbox::new(None, download::Cache::locate()?);
+        Ok(Self { tools, asked: 0 })
+    }
+
+    fn assigned(place: &Path, id: &Value) -> Result<Self> {
+        let id = id.as_str().context("missing assignment")?;
+        let tools = toolbox::Toolbox::assigned(place, download::Cache::locate()?, id.to_owned())?;
+        Ok(Self { tools, asked: 0 })
+    }
+
+    fn invoke(&mut self, name: &str, args: &Value) -> Result<error::Result<String>> {
+        self.asked += 1;
+        let Some(tool) = self.tools.lookup(name) else {
+            return Ok(Err(error::Error::not_found(format!("unknown tool {name}"))));
+        };
+        Ok(tool(args.as_object().context("arguments")?.clone()))
+    }
+
+    fn reply(&mut self, name: &str, args: &Value) -> Result<Value> {
+        let body =
+            self.invoke(name, args)?.with_context(|| format!("call {} to {name}", self.asked))?;
+        Ok(serde_json::from_str(&body)?)
+    }
+
+    fn call(&mut self, name: &str, args: &Value) -> Result<(String, bool)> {
+        Ok(match self.invoke(name, args)? {
+            Ok(body) => (body, false),
+            Err(error) => (serde_json::to_string(&error)?, true),
+        })
+    }
+
+    fn refused(&mut self, name: &str, args: &Value, reason: &str) -> Result<()> {
+        let (error, failed) = self.call(name, args)?;
+        assert!(failed && error.contains(reason), "call {} to {name}: {error}", self.asked);
+        Ok(())
     }
 }
 
@@ -152,7 +209,7 @@ fn made(name: &str) -> Result<PathBuf> {
 
 #[test]
 fn only_the_public_contract_is_offered() -> Result<()> {
-    let mut agent = Agent::at(&made("offered")?)?;
+    let mut agent = Client::at(&made("offered")?)?;
     let list = agent.ask("tools/list", &json!({}))?;
     let tools = list["tools"].as_array().context("no tools")?;
     let contract = [
@@ -187,7 +244,8 @@ fn only_the_public_contract_is_offered() -> Result<()> {
         ("arch_check", "paths"),
         ("workflow_start", "mode name previous_run request"),
         ("workflow_status", "run"),
-        ("workflow_brief", "assignment"),
+        ("workflow_brief", "assignment example offset skill"),
+        ("workflow_inputs", "assignment offset query"),
         ("workflow_claim", "agent assignment select"),
         ("workflow_submit", "assignment blocked omitted outputs position"),
         ("workflow_consolidate", "assignment handoff reviews"),
@@ -236,7 +294,7 @@ fn only_the_public_contract_is_offered() -> Result<()> {
 #[test]
 fn invalid_arguments_identify_only_the_public_field() -> Result<()> {
     let place = made("arguments")?;
-    let mut agent = Agent::at(&place)?;
+    let mut agent = Client::at(&place)?;
     for (tool, args, field) in [
         (annotations::READ, json!({"stale": "private-value"}), "stale"),
         (annotations::READ, json!({"scope": "private-value"}), "scope"),
@@ -245,7 +303,7 @@ fn invalid_arguments_identify_only_the_public_field() -> Result<()> {
         ("docs_read", json!({"stale": "private-value"}), "stale"),
         ("code_search", json!({"query": ["private-value"]}), "query"),
         ("code_search", json!({}), "query"),
-        ("knowledge_read", json!({}), "graph"),
+        ("knowledge_read", json!({}), "knowledge_graphs"),
         ("knowledge_save", json!({"revision":"private-value"}), "graph"),
         ("workflow_diff", json!({"run": -1.5}), "run"),
         (
@@ -257,14 +315,12 @@ fn invalid_arguments_identify_only_the_public_field() -> Result<()> {
     ] {
         let (text, failed) = agent.call(tool, &args)?;
         assert!(failed && !text.contains("private"), "{text}");
-        let error: Value = serde_json::from_str(&text)?;
-        assert_eq!(error["kind"], "invalid_argument");
-        assert_eq!(error["details"]["fields"][0]["field"], field, "{text}");
+        assert!(text.starts_with("Invalid argument") && text.contains(field), "{text}");
         if field == "files[1]" {
-            assert_eq!(error["details"]["fields"][0]["message"], "expected string");
+            assert!(text.contains("files[1]: expected string"), "{text}");
         }
         if field == "stale" {
-            assert_eq!(error["details"]["fields"][0]["message"], "expected boolean or null");
+            assert!(text.contains("stale: expected boolean or null"), "{text}");
         }
     }
     Ok(())
@@ -273,7 +329,7 @@ fn invalid_arguments_identify_only_the_public_field() -> Result<()> {
 #[test]
 fn hidden_tools_and_repository_overrides_are_refused() -> Result<()> {
     let place = made("decided")?;
-    let mut agent = Agent::at(&place)?;
+    let mut agent = Client::at(&place)?;
     let retired = "search outline expand impact architecture rules check catalog save
         explore find callers files status overview place architects plan init add
         workflow_catalog workflow_save workflow_delete accept forget upgrade lock seed workflow_seed workflow_approve workflow_mark workflow_apply";
@@ -391,6 +447,13 @@ fn checkout(brief: &Value) -> Result<&Path> {
     Ok(Path::new(brief["worktree"].as_str().context("missing worktree")?))
 }
 
+fn only_group(stage: &Value) -> Result<&Value> {
+    let assignments = stage["assignments"].as_array().context("missing assignments")?;
+    assert_eq!(assignments.len(), 1, "{stage}");
+    assert_eq!(assignments[0]["role"], "group");
+    Ok(&assignments[0])
+}
+
 fn handoff(id: &Value, reviews: &Value) -> Value {
     json!({
         "assignment":id, "reviews":reviews,
@@ -404,15 +467,6 @@ impl Agent {
         let brief = self.reply("workflow_claim", &json!({"assignment":id, "agent":agent}))?;
         assert_eq!(brief["assignment"], *id);
         Ok(brief)
-    }
-
-    fn finish_stage(&mut self, stage: &Value, reviews: &Value) -> Result<Value> {
-        let assignments = stage["assignments"].as_array().context("missing assignments")?;
-        let coordinator = assignments.last().context("missing coordinator")?;
-        assert_eq!(coordinator["role"], "coordinator");
-        let id = &coordinator["id"];
-        self.claim(id, "lead")?;
-        self.reply("workflow_consolidate", &handoff(id, reviews))
     }
 
     fn start_flow(&mut self, stages: &Value) -> Result<Value> {
@@ -435,21 +489,21 @@ fn approval_requires_the_owner_even_with_the_exact_proposal_digest() -> Result<(
             "context":"report","tasks":["design/specification"]}]},
         approval
     ]))?;
-    let stage = &run["stages"][0];
-    let writer = &stage["assignments"][0]["id"];
+    let writer = &only_group(&run["stages"][0])?["id"];
     let draft = agent.claim(writer, "designer")?;
     let proposal = r#"layer "low" "low" { describe std "Payments" }"#;
     let submit = json!({"assignment":writer,"position":draft["position"],"outputs":{
         "specification":{"text":proposal},"coverage":{"rules":[],"gaps":["No source yet."]}
     }});
-    agent.reply("workflow_submit", &submit)?;
-    let next = agent.finish_stage(stage, &json!({"policy":"Verified the layer."}))?;
-    let groups = &next["stages"][1]["assignments"];
-    let id = &groups[0]["id"];
+    let next = agent.reply("workflow_submit", &submit)?;
+    assert_eq!(next["stages"][0]["status"], "complete");
+    let id = &only_group(&next["stages"][1])?["id"];
     let brief = agent.claim(id, "presenter")?;
     let digest = brief["approval"].as_str().context("missing approval digest")?;
     assert!(!digest.is_empty());
-    assert!(brief["instruction"].as_str().is_some_and(|s| s.contains("owner")));
+    assert!(brief["instruction"].as_str().is_some_and(|s| s.contains("Only the user can approve")));
+    let inputs = brief["inputs"].as_object().context("proposal inputs")?;
+    assert!(!inputs.keys().any(|key| key.ends_with(".handoff") || key.ends_with(".reviews")));
     let output = &brief["inputs"]["proposal.policy.design/specification.specification"]["id"];
     let page = agent.reply("workflow_output", &json!({"output":output}))?;
     let body = page["text"].as_str().context("missing proposal")?;
@@ -462,8 +516,6 @@ fn approval_requires_the_owner_even_with_the_exact_proposal_digest() -> Result<(
     agent.refused("workflow_approve", &json!({"assignment":id,"digest":digest}), "unknown tool")?;
     let legacy = json!({"workflow_id":run["id"],"position":brief["position"],"body":"Approved"});
     agent.refused("docs_append", &legacy, "invalid_argument")?;
-    let claim = json!({"assignment":groups[1]["id"],"agent":"lead"});
-    agent.refused("workflow_claim", &claim, "not ready")?;
     agent.refused("workflow_apply", &args, "unknown tool")?;
     let cli = Path::new(env!("CARGO_BIN_EXE_mcp"))
         .with_file_name(format!("stopslop{}", std::env::consts::EXE_SUFFIX));
@@ -475,6 +527,13 @@ fn approval_requires_the_owner_even_with_the_exact_proposal_digest() -> Result<(
     let message = String::from_utf8(attempt.stderr)?;
     assert!(!attempt.status.success() && message.contains("terminal"), "{message}");
     assert_eq!(agent.reply("workflow_status", &args)?, before);
+    let approval = workflow::Approve {
+        assignment: id.as_str().context("assignment")?.to_owned(),
+        digest: digest.to_owned(),
+    };
+    let approved = approval.execute(&workflow::Project::open(&place)?)?;
+    assert_eq!(approved.header.status, "complete");
+    assert_eq!(agent.reply("workflow_status", &args)?, serde_json::to_value(approved)?);
     assert!(!place.join(".stopslop/stopslop.spec").try_exists()?);
     assert!(!place.join(".stopslop/stopslop.lock").try_exists()?);
     Ok(())

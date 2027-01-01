@@ -2,7 +2,6 @@ title: Define public interfaces
 description: "Define the smallest public contract that answers each caller's question."
 when: "Before source inspection, after the extension and removal checks pass."
 skills:
-  - process/guidance
   - structure/interfaces
   - structure/isolation
   - structure/ports

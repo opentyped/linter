@@ -4,7 +4,9 @@ use anyhow::{Context as _, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 use store::annotations;
-use workflow::{Brief, Changes, Claim, Consolidate, Handoff, Project, Run, Start, Submit};
+use workflow::{
+    Assignment, Brief, Changes, Claim, Consolidate, Handoff, Project, Run, Start, Submit,
+};
 
 const ORDER: &str = "orders/quote.py";
 const INVOICE: &str = "invoices/price.py";
@@ -92,26 +94,21 @@ impl Review<'_> {
 
     fn run_stages(&mut self, mut run: Run) -> Result<Run> {
         while let Some(stage) = run.stages.iter().find(|s| s.status == "active") {
+            if let [group] = stage.assignments.as_slice() {
+                let position = stage.position;
+                run = self.run_group(group)?;
+                assert_eq!(run.stages[position - 1].status, "complete");
+                continue;
+            }
             let mut reviews = BTreeMap::new();
             for item in stage.assignments.iter().filter(|a| a.role == "group") {
-                Claim { assignment: item.id.clone(), agent: item.name.clone(), select: None }
-                    .execute(self.project)?;
-                for task in &item.tasks {
-                    let brief = self.project.brief(&item.id)?;
-                    let outputs = match task.task.as_str() {
-                        "describe/inventory" => self.inventory(&brief)?,
-                        "evaluate/generality" => self.ledger(&brief)?,
-                        "change/annotations" => self.annotate(&brief)?,
-                        "design/extraction" => self.decide(&brief)?,
-                        id => supporting_output(id)?,
-                    };
-                    submit(&brief, outputs)?.execute(self.project)?;
-                }
+                self.run_group(item)?;
                 reviews.insert(
                     item.name.clone(),
                     format!("Reviewed {} for pricing and file access.", item.name),
                 );
             }
+            assert!(reviews.len() > 1, "unexpected coordinator in {}", stage.name);
             let lead = stage
                 .assignments
                 .iter()
@@ -128,6 +125,25 @@ impl Review<'_> {
                 .execute(self.project)?;
         }
         Ok(run)
+    }
+
+    fn run_group(&mut self, item: &Assignment) -> Result<Run> {
+        Claim { assignment: item.id.clone(), agent: item.name.clone(), select: None }
+            .execute(self.project)?;
+        let mut result = None;
+        for task in &item.tasks {
+            let brief = self.project.brief(&item.id)?;
+            assert_eq!(brief.current.position, task.position);
+            let outputs = match task.task.as_str() {
+                "describe/inventory" => self.inventory(&brief)?,
+                "evaluate/generality" => self.ledger(&brief)?,
+                "change/annotations" => self.annotate(&brief)?,
+                "design/extraction" => self.decide(&brief)?,
+                id => supporting_output(id)?,
+            };
+            result = Some(submit(&brief, outputs)?.execute(self.project)?);
+        }
+        result.context("group has no tasks")
     }
 
     fn inventory(&self, brief: &Brief) -> Result<Value> {

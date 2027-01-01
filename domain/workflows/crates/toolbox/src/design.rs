@@ -29,16 +29,16 @@ pub(super) enum Design {
     /// Define a reusable vocabulary independently of graphs. Supply a complete definition with description, construction guidance, types and allowed relations. Existing graphs must still fit. Removing a local override restores the built-in.
     #[serde(rename = "ontology_save")]
     Define(OntologyEdit),
-    /// Read discussion on concrete concepts, relationships and flow steps. Use author="user" to locate feedback. Follow next as offset for more notes, including when a graph or flow says `notes_truncated`.
+    /// Read discussion on concrete concepts, relationships and flow steps. Use author="user" to locate feedback. Use the continuation offset to read more notes.
     #[serde(rename = "knowledge_notes")]
     Notes(knowledge::NoteQuery),
     /// Create a graph with name, purpose and ontology. Copy a graph without its flows, use `save_revision` for compressed YAML, or restore after user confirmation. For restore, read both the saved version (`revision`) and the working graph (`head_revision`).
     #[serde(rename = "knowledge_manage")]
     Manage(GraphRequest),
-    /// Reply on a concept, assertion or flow step. Supply target and text to add, id and text to edit, or id and delete to remove your own note. Returns `note_id` and the new revision. Notes never establish requirements.
+    /// Reply on a concept, assertion or flow step. Supply target and text to add, id and text to edit, or id and delete to remove your own note. Returns the note ID and new revision. Notes never establish requirements.
     #[serde(rename = "knowledge_note")]
     Note(NoteEdit),
-    /// Explore one graph. Start with summary=true and overview=true or query a term. Set focus to an entity name or ID for direct relationships. Omit summary for evidence, code, flow steps and the complete container map. Follow next as offset.
+    /// Explore a named graph. Call `knowledge_graphs` first for available names. Pass graph with summary=true and overview=true or query a term. Set focus to an entity name or ID for direct relationships. Omit summary for evidence, code and flow steps. Use overview=true without summary or offset for the complete container map. Follow the continuation offset for more matches.
     #[serde(rename = "knowledge_read")]
     Read(Browse),
     /// Look up nouns or verbs before choosing types. Repeat with selected sense IDs to inspect `WordNet` ancestry and shared parents. Leave an unsuitable meaning unresolved. Only sourced claims can use a broader noun match.
@@ -87,7 +87,7 @@ pub(super) enum Design {
 }
 
 impl Design {
-    pub(super) fn answer(self, scope: &Scope<'_>, target: &mut Target) -> Result<String> {
+    pub(super) fn answer(self, scope: &Scope<'_>, target: &mut Target) -> Result<Value> {
         let write = matches!(
             self,
             Self::Define(_)
@@ -122,7 +122,7 @@ impl Design {
                 trace_page(&trace, offset)?
             }
         };
-        Ok(serde_json::to_string(&answer)?)
+        Ok(answer)
     }
 }
 

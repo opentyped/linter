@@ -1,8 +1,8 @@
-//! Parallel work over independent stdio connections, from claim to the owner's review.
+//! Parallel work over independent sessions, from claim to the owner's review.
 use super::{Agent, checkout, handoff, item, made, task};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
-use std::{fs, path::Path, process::Command, sync::Barrier, thread};
+use std::{fs, path::Path, sync::Barrier, thread};
 
 pub(super) fn parallel(agent: &mut Agent) -> Result<Value> {
     let outputs = json!({
@@ -50,7 +50,7 @@ fn assignments_isolate_reads_and_writes_until_coordinator_review() -> Result<()>
         assert!(root.join(".git").is_file());
     }
     edit_checkouts(&mut agent, &place, &left, &right)?;
-    let mut anywhere = Agent::start(Command::new(env!("CARGO_BIN_EXE_mcp")).arg("--anywhere"))?;
+    let mut anywhere = Agent::anywhere()?;
     anywhere.refused("code_expand", &query(a), "workflow_brief")?;
     let locate = json!({"directory":place,"assignment":a});
     assert_eq!(anywhere.reply("workflow_brief", &locate)?, left);
@@ -150,8 +150,7 @@ fn concurrent_submissions_reload_once_in_task_order() -> Result<()> {
     let mut first = Agent::at(&place)?;
     let mut second = Agent::at(&place)?;
     let run = parallel(&mut first)?;
-    let stage = &run["stages"][0];
-    let groups = &stage["assignments"];
+    let groups = &run["stages"][0]["assignments"];
     let left = first.claim(&groups[0]["id"], "one")?;
     let right = second.claim(&groups[1]["id"], "two")?;
     fs::write(checkout(&left)?.join("bank.py"), "amount = 2")?;
@@ -173,6 +172,8 @@ fn concurrent_submissions_reload_once_in_task_order() -> Result<()> {
     let mut fresh = Agent::at(&place)?;
     let progress = fresh.reply("workflow_status", &json!({"run":run["id"]}))?;
     let results = &progress["stages"][0]["assignments"];
+    assert_eq!(progress["stages"][0]["status"], "active");
+    assert_eq!(results[2]["role"], "coordinator");
     assert_eq!(results[2]["status"], "ready");
     for (index, expected) in [bank, fees].iter().enumerate() {
         let result = &results[index];
@@ -198,7 +199,12 @@ fn concurrent_submissions_reload_once_in_task_order() -> Result<()> {
         }
         assert_eq!(serde_json::from_str::<Value>(&body)?, expected["outputs"]["reason"]);
     }
-    let done = fresh.finish_stage(stage, &json!({"bank":"Two units.","fees":"One unit."}))?;
+    let lead = &results[2]["id"];
+    let review = fresh.claim(lead, "lead")?;
+    let steps = review["instruction"].as_str().context("missing instruction")?;
+    assert!(steps.contains("workflow_diff") && steps.contains("workflow_consolidate"), "{steps}");
+    let reviews = json!({"bank":"Two units.","fees":"One unit."});
+    let done = fresh.reply("workflow_consolidate", &handoff(lead, &reviews))?;
     assert_eq!(done["status"], "review");
     Ok(())
 }

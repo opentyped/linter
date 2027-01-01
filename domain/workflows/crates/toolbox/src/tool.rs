@@ -22,6 +22,7 @@ pub struct Tool {
 impl Tool {
     /// JSON Schema field describing a tool or argument.
     pub(super) const DESCRIPTION: &str = "description";
+    pub(super) const EXTRA_FIELDS: &str = "additionalProperties";
 
     /// An operation with no inputs beyond the server's project selection.
     #[must_use]
@@ -32,7 +33,7 @@ impl Tool {
             takes: Map::from_iter([
                 ("type".into(), json!("object")),
                 (PROPERTIES.into(), json!({})),
-                ("additionalProperties".into(), json!(false)),
+                (Self::EXTRA_FIELDS.into(), json!(false)),
             ]),
         }
     }

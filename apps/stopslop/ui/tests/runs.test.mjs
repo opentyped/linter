@@ -81,22 +81,27 @@ void test('trace a changed path to the exact patch and coordinator handoff witho
   const files = 'A\tnew file\nM\tx\nD\told file\nR091\tfrom\tto\n';
   const handoff = JSON.stringify({ next: 'Owner', action: 'Ran checks', decision: 'Keep <x>' });
   await mount(t, (path, body) => {
-    if (path === '/api/runs/7/diffs' && body.summary && body.stage === 1) return { text: files };
+    if (path === '/api/runs/7/diffs' && body.stage === 1)
+      return { text: body.summary ? files : first };
     if (path === '/api/outputs/23/pages') return { text: first + second };
     if (path === '/api/outputs/25/pages') return { text: handoff };
   });
-  await click('Stage files');
+  await click('Stage diff');
   await until(code);
+  await click('Files');
+  await until(() => code()?.textContent === files);
   assert.equal(code().textContent, files);
   assert.match(dialog().textContent, /Added 1 · Modified 1 · Deleted 1 · Renamed 1/);
   await click('Close');
-  await click('fixes · patch');
+  await click('Tasks and results');
+  await click('Fixes');
   await until(code);
   assert.equal(code().textContent, first + second);
   assert.equal(code().querySelectorAll('[data-tone=A]').length, 2);
   assert.ok(!button('Apply unstaged'));
   await click('Close');
-  await click('Handoff · data');
+  await click('Tasks and results');
+  await click('Handoff');
   await until(() => dialog()?.querySelector('dl'));
   assert.deepEqual(
     [...dialog().querySelectorAll('dt, dd')].map((node) => node.textContent),

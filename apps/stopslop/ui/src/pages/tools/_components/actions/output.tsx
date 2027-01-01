@@ -21,6 +21,7 @@ import {
 import { taskId } from '@/_components/studio/workflow';
 import { catalogSave } from '@/api/http';
 import { documentLink, runLink, workflowsLink } from '@/api/routes';
+import { completedStages } from '@/api/tools';
 
 import { docsAppend } from './docs';
 import { catalogRead, isWorkflow, type Submit } from './model';
@@ -124,7 +125,7 @@ function RunResult({ run }: { run: Run }) {
       <small>
         {count}/{run.stages.length} stages complete
       </small>
-      <progress aria-label="Completed stages" max={run.stages.length || 1} value={count} />
+      <progress aria-label={completedStages} max={run.stages.length || 1} value={count} />
       {run.stages.map((stage) => (
         <details key={stage.position} open={stage.status === 'active'}>
           <summary>
@@ -252,7 +253,8 @@ function Definition({ item, saved }: { item: Document; saved: boolean }) {
         item.stages.map((stage, i) => (
           <details key={i} open>
             <summary>
-              {i + 1} · {stage.name} · {stage.consolidation ?? 'combine'}
+              {i + 1} · {stage.title ?? stage.name}
+              {stage.groups.length > 1 && ' · ' + (stage.consolidation ?? 'combine')}
             </summary>
             {stage.groups.map((group) => (
               <S.Row key={group.name}>

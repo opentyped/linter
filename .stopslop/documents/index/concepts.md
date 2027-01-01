@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: c9431b11128d8adf
+  domain/indexing/crates/index: a7be57bd1925b372
 ---
 # Code search and navigation
 
@@ -20,10 +20,10 @@ reviewed:
 | `Index` | A project’s searchable snapshot and database connection. | `Storage`, `Identity`, `Embeddings` |
 | `Navigator` | A handle to the last index opened for navigation. | `Index` |
 | `Watcher` | A live index that follows source edits and storage replacements. | `Index` |
-| `Navigation` | A paged request with root-relative targets. | — |
+| `Navigation` | A code search, outline, expansion or impact request that can resume at a page offset. | — |
 | `Item` | One target with a role and optional source. | — |
 | `Group` | Navigation items for one path. | `Item` |
-| `CodePage` | Path groups with an optional continuation and notice. | `Group` |
+| `CodePage` | Navigation results grouped by path, with an optional offset for the next page and a notice when results are limited. | `Group` |
 | `Query` | A command-line request with caller-relative paths. | — |
 | `Declaration` | A location and one-line signature. | — |
 | `Declarations` | Declaration summaries with a truncation flag. | `Declaration` |

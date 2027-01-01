@@ -7,7 +7,9 @@ dependencies:
   - apps/stopslop/src/api/router.rs
   - apps/stopslop/src/api/routes.rs
   - apps/stopslop/src/api/routes/openapi.rs
+  - apps/stopslop/src/api/routes/run/instructions.rs
   - apps/stopslop/src/cli.rs
+  - apps/stopslop/tests/run/setup.rs
   - apps/stopslop/tests/run/workflow.rs
   - apps/stopslop/ui/generate.mjs
   - apps/stopslop/ui/openapi.json
@@ -19,13 +21,15 @@ reviewed:
   apps/stopslop/src/api/router.rs: 6670b0130109916a
   apps/stopslop/src/api/routes.rs: 0991ee2a933f385b
   apps/stopslop/src/api/routes/openapi.rs: 3b01d6460b25b5a3
+  apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
   apps/stopslop/src/cli.rs: ad9718f069dd831c
-  apps/stopslop/tests/run/workflow.rs: 8deb47d6f40d006e
+  apps/stopslop/tests/run/setup.rs: 2017a22c2280ad11
+  apps/stopslop/tests/run/workflow.rs: 398f997b59635e64
   apps/stopslop/ui/generate.mjs: 583f9345563f5f14
-  apps/stopslop/ui/openapi.json: 0eead3961bc44d5a
+  apps/stopslop/ui/openapi.json: a027f1f6e516c8c0
   apps/stopslop/ui/package.json: b2fdb0969e30612c
   apps/stopslop/ui/src/api/error.ts: 7a2c5f5507ed4acb
-  apps/stopslop/ui/src/api/http.ts: c1e2cd7f355ba941
+  apps/stopslop/ui/src/api/http.ts: 3f1ce141f7d0930b
 ---
 # What breaks when the HTTP contract changes?
 
@@ -45,6 +49,8 @@ Both commands produce `ui/src/api/generated.ts`. TypeScript checks client reques
 When a request fails, the browser uses the error kind in a valid response. If the body is invalid, the browser uses the generated table only when the status identifies exactly one kind. Otherwise it reports `unknown`.
 
 ## Checks
+
+- **Changed agent instructions?** Preview `GET /api/assignments/{assignment}/instructions` and check that the group stays ready. After the claim, compare `markdown` byte for byte with `workflow_claim` and the current `workflow_brief`. Check the stage preview again after submission. The saved position should still show the same text. For an unclaimed task with outputs, check that `output_guide` describes the expected fields and `markdown` is absent.
 
 - **Changed a skill field?** Refresh the contract. The generator reads the allowed domains from the enum on `Skill.tags.items`. Compare the generated `skillDomains` choices with the MCP search and save schemas. Open an older skill with no tags. Edit the title of a skill with two tags and verify both survive.
 - **Changed error handling?** Check that the shared error package supplies the status, `kind` and a short public `message`. Preserve any `reason`, validation errors in `details.fields` and extra key-value pairs in `details.metadata`. Keep the original cause on the server.

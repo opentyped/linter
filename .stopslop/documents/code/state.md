@@ -89,7 +89,7 @@ reviewed:
   domain/indexing/crates/graph/src/linking.rs: 0a1a3bb26fa294b0
   domain/indexing/crates/index/src/embedding.rs: 0690355dc88c8f3a
   domain/indexing/crates/index/src/index.rs: 327e2ae025332bf2
-  domain/indexing/crates/index/src/navigation.rs: 21cde46e07bd53a0
+  domain/indexing/crates/index/src/navigation.rs: 1bfed5a007353d35
   domain/indexing/crates/index/src/search.rs: b98aff9ab75a6153
   domain/indexing/crates/index/src/search/status.rs: 02c5a759b2202533
   domain/indexing/crates/index/src/watcher.rs: edde5ba263f44164
@@ -128,28 +128,28 @@ reviewed:
   domain/parsing/crates/lang/src/parser.rs: 394b6ca83e5fd459
   domain/parsing/crates/source/src/code.rs: f590333fac588e54
   domain/parsing/crates/source/src/code/file.rs: ee8171dd59f62620
-  domain/workflows/crates/toolbox/src/activity.rs: 812dc43a44a91049
-  domain/workflows/crates/toolbox/src/registry.rs: ffaadd34e3eac9e2
+  domain/workflows/crates/toolbox/src/activity.rs: bd58104f54840c74
+  domain/workflows/crates/toolbox/src/registry.rs: 4b417ecca9c63a68
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
-  domain/workflows/crates/workflow/src/claim.rs: 7f17c4920465ddd0
+  domain/workflows/crates/workflow/src/claim.rs: 369ad403fadce6a8
   domain/workflows/crates/workflow/src/cleanup.rs: 6f9cd15e4112cd17
-  domain/workflows/crates/workflow/src/command.rs: e70ef9f231c1058a
+  domain/workflows/crates/workflow/src/command.rs: 4227d5b210bf67f6
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/database.rs: e6536f73c1622bc7
-  domain/workflows/crates/workflow/src/database/lifecycle.rs: e4ffab137c9a6d75
+  domain/workflows/crates/workflow/src/database.rs: 75d5552bc529df49
+  domain/workflows/crates/workflow/src/database/lifecycle.rs: 7fe48941d9f8adf6
   domain/workflows/crates/workflow/src/database/outputs.rs: 637fbab1703a6716
-  domain/workflows/crates/workflow/src/integration.rs: df94007bbf5375ca
-  domain/workflows/crates/workflow/src/library.rs: 91b5f85a5902e299
-  domain/workflows/crates/workflow/src/output.rs: cd5d1d12d4372073
+  domain/workflows/crates/workflow/src/integration.rs: ad230ca7196da80b
+  domain/workflows/crates/workflow/src/library.rs: 5b0da1d4de9243b1
+  domain/workflows/crates/workflow/src/output.rs: 4f84180afcb5c1ae
   domain/workflows/crates/workflow/src/paths.rs: a0e44861c623ee17
   domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
-  domain/workflows/crates/workflow/src/submission.rs: f35291fe17c1a990
-  domain/workflows/crates/workflow/src/verify.rs: 49b3453db807bca1
+  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
+  domain/workflows/crates/workflow/src/verify.rs: 1479f16c9b148fa6
   packages/git/src/repository.rs: 9e21f08cf9030611
   packages/git/src/snapshot.rs: b555fa0295011486
   packages/git/src/worktree.rs: f9971d84f2be3a8d
-  schema.sql: 9d746c021438fdce
+  schema.sql: e399f0eac1267fdf
 ---
 # What survives a change?
 
@@ -195,9 +195,9 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Record the run | creates | Run history | Commit the run and its first stage together. |
 | List runs | reads | Run history | — |
 | Read run status | reads | Run history | — |
-| Inspect an assignment | reads | Run history | — |
+| Inspect an assignment | reads | Run history | A preview leaves the assignment and checkout unchanged. Recorded instructions remain available after the checkout is released. |
 | Inspect a diff | reads | Run history | — |
-| Read an output | reads | Run history | — |
+| Read an output | reads | Run history | Enforce publication, selection and blind access for both result names and contents. |
 | Apply reviewed changes | reads | Run history | — |
 | Read frozen instructions | reads | Run history | — |
 | Forget a run | reads | Run history | — |
@@ -205,8 +205,8 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Isolate changes | reads | Run snapshots | — |
 | Isolate changes | creates | Assignment checkout | — |
 | Release a checkout | releases | Assignment checkout | Only after checking that no unexpected edits would be lost. |
-| Claim an assignment | writes | Run history | — |
-| Submit task evidence | writes | Run history | — |
+| Claim an assignment | writes | Run history | Keep the scoped Markdown for the claimed task position. A new claim can update conflict instructions. |
+| Submit task evidence | writes | Run history | Save the verdict, outputs and any transition together. A single group advances after its last verified task. |
 | Record approval | writes | Run history | — |
 | Consolidate a stage | writes | Run history | — |
 | Cancel a run | writes | Run history | — |
@@ -215,7 +215,7 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Submit task evidence | uses | Describe a patch | For an output that records file changes. |
 | Submit task evidence | uses | Release a checkout | After the final task in a checked out assignment. |
 | Consolidate a stage | uses | Run required checks | Verify the integrated result against the required checks. |
-| Consolidate a stage | uses | Retain structured output | Keep the shared handoff and review decisions. |
+| Consolidate a stage | uses | Retain structured output | Keep the main agent’s decision and handoff for parallel groups. |
 | Consolidate a stage | uses | Describe a patch | If integration produces a change. |
 | Retain structured output | writes | Output objects | Reuse identical object contents by digest. |
 | Describe a patch | reads | Run snapshots | — |

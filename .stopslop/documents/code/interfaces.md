@@ -6,6 +6,7 @@ dependencies:
   - action.yml
   - apps/mcp/Cargo.toml
   - apps/mcp/src/main.rs
+  - apps/mcp/src/reply.rs
   - apps/mcp/src/server.rs
   - apps/mcp/src/ui.rs
   - apps/stopslop/Cargo.toml
@@ -14,6 +15,7 @@ dependencies:
   - apps/stopslop/src/api/routes.rs
   - apps/stopslop/src/api/routes/architecture.rs
   - apps/stopslop/src/api/routes/map.rs
+  - apps/stopslop/src/api/routes/run/instructions.rs
   - apps/stopslop/src/api/routes/tools.rs
   - apps/stopslop/src/api/server.rs
   - apps/stopslop/src/cli.rs
@@ -32,6 +34,7 @@ dependencies:
   - domain/linting/crates/host/src/module.rs
   - domain/parsing/crates/packaging/src/pack.rs
   - domain/workflows/crates/toolbox/src/registry.rs
+  - domain/workflows/crates/toolbox/src/reply.rs
   - domain/workflows/crates/workflow/src/lib.rs
   - domain/workflows/crates/workflow/src/start.rs
   directories:
@@ -39,23 +42,25 @@ dependencies:
 reviewed:
   action.yml: 226b23725f2064c5
   apps/mcp/Cargo.toml: 7754bbb1a68cbec3
-  apps/mcp/src/main.rs: 7f60e908cdf868e5
-  apps/mcp/src/server.rs: fcb523ef5ee627db
-  apps/mcp/src/ui.rs: 63d14fb3ca8aa773
+  apps/mcp/src/main.rs: 4c76e8480d0ad281
+  apps/mcp/src/reply.rs: 201ea4ddd1f739b1
+  apps/mcp/src/server.rs: da3f0172b4a151f0
+  apps/mcp/src/ui.rs: 515cc862ecaa98e6
   apps/stopslop/Cargo.toml: 137e2865031ca406
   apps/stopslop/build.rs: 1bbb16bd55b3c8b0
   apps/stopslop/src/api/assets.rs: ef75080fb78c8cc0
   apps/stopslop/src/api/routes.rs: 0991ee2a933f385b
   apps/stopslop/src/api/routes/architecture.rs: 1c647c0c3f1a4fa5
   apps/stopslop/src/api/routes/map.rs: 6057e5d4d84ee4a6
+  apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
   apps/stopslop/src/api/routes/tools.rs: 07a7ecf65839087d
   apps/stopslop/src/api/server.rs: 99a91e83f401edab
   apps/stopslop/src/cli.rs: ad9718f069dd831c
   apps/stopslop/src/cli/search.rs: 645d7af363cee7ce
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: 0eead3961bc44d5a
+  apps/stopslop/ui/openapi.json: a027f1f6e516c8c0
   apps/stopslop/ui/package.json: b2fdb0969e30612c
-  apps/stopslop/ui/src/api/http.ts: c1e2cd7f355ba941
+  apps/stopslop/ui/src/api/http.ts: 3f1ce141f7d0930b
   apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
   apps/stopslop/ui/src/layout.tsx: 2c906455c7c02594
   apps/stopslop/ui/src/main.tsx: bcffbc20913230cf
@@ -66,8 +71,9 @@ reviewed:
   domain/linting/crates/command/src/command.rs: bd1ba96ef7e4cbd1
   domain/linting/crates/host/src/module.rs: 827d2c3e9d4f7f5d
   domain/parsing/crates/packaging/src/pack.rs: 8ae8f4a72f10061b
-  domain/workflows/crates/toolbox/src/registry.rs: ffaadd34e3eac9e2
-  domain/workflows/crates/workflow/src/lib.rs: 043cb3eacdd94bd6
+  domain/workflows/crates/toolbox/src/registry.rs: 4b417ecca9c63a68
+  domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
+  domain/workflows/crates/workflow/src/lib.rs: 75ffc109d066f3f9
   domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
 ---
 # Which callers would a change affect?
@@ -140,6 +146,14 @@ A program decides behavior specific to its host. The extension schedules checks.
 | Read rule documentation | Rule interface | Read the documentation embedded by the rule author. |
 | Evaluate a rule | Rule interface | Run the selected rule over the configured repository facts. |
 | Evaluate a rule | Rule interface | Collect reference positions so the host can filter incoming violations. |
+
+### Tool replies
+
+MCP returns a single text block for each result or error. `workflow_claim` and `workflow_brief` share one Markdown renderer with **Agent instructions** in **Runs**. Draft previews use the same formatter for output names, checks and required fields. An unusually long brief includes a byte offset for the next page. Examples, individual skills and earlier results are available on request.
+
+`workflow_output` formats structured results before splitting the text into pages. Continue with the offset returned by the same tool. Patch pages preserve the original diff.
+
+The HTTP tool explorer uses the structured result directly. CLI callers can request JSON with `--json`. Keep structured callers independent of the wording in the MCP reply.
 
 ### Browser availability
 

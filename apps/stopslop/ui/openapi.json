@@ -1679,6 +1679,154 @@
         }
       }
     },
+    "/api/assignments/{assignment}/instructions": {
+      "get": {
+        "summary": "Preview the current agent instructions without claiming or modifying the assignment.",
+        "operationId": "assignmentInstructions",
+        "parameters": [
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentInstructions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument or out_of_range — correct the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated — provide bearer credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied — check access, host, origin, method and media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found — select an existing resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_exists — choose another ID. aborted — refresh stale state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "failed_precondition — change project state first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted — quota or rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "cancelled — caller cancelled the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal, unknown or data_loss — server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unimplemented — operation unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable — retry when the dependency recovers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "deadline_exceeded — operation timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/assignments/{assignment}/submissions": {
       "post": {
         "summary": "Submit evidence for one task position or record a blocker.",
@@ -7492,6 +7640,27 @@
   },
   "components": {
     "schemas": {
+      "AgentInstructions": {
+        "type": "object",
+        "description": "Markdown shared with the agent, identified by its exact task occurrence.",
+        "required": [
+          "position",
+          "task",
+          "markdown"
+        ],
+        "properties": {
+          "markdown": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "task": {
+            "type": "string"
+          }
+        }
+      },
       "Anchor": {
         "allOf": [
           {
@@ -8079,13 +8248,13 @@
                   },
                   {
                     "$ref": "#/components/schemas/Coordination",
-                    "description": "Group assignments and declared omissions, for the coordinator only."
+                    "description": "Group assignments and declared omissions, for the lead review only."
                   }
                 ]
               },
               "inputs": {
                 "type": "object",
-                "description": "Prior stage and task results by qualified output name.",
+                "description": "Previous stage and this group's completed tasks, by output name.",
                 "additionalProperties": {
                   "$ref": "#/components/schemas/Artifact"
                 },
@@ -10328,9 +10497,23 @@
             },
             "description": "Required skills."
           },
+          "markdown": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Actual instructions sent to the agent. Absent for drafts and tasks with no recorded claim."
+          },
           "objective": {
             "type": "string",
             "description": "Work assigned to this agent."
+          },
+          "output_guide": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Compact output requirements for a preview without a recorded message."
           },
           "position": {
             "type": "integer",
@@ -11050,14 +11233,14 @@
         "oneOf": [
           {
             "type": "object",
-            "description": "Find code by symbol, path or intent (for example, \"entry point\"). Use a qualified name for one exact target. Pass targets to `code_expand` for source. Use next as offset.",
+            "description": "Find code by symbol, path or intent (for example, \"entry point\"). Use a qualified name for one exact target. Pass targets to `code_expand` for source.",
             "required": [
               "code_search"
             ],
             "properties": {
               "code_search": {
                 "type": "object",
-                "description": "Find code by symbol, path or intent (for example, \"entry point\"). Use a qualified name for one exact target. Pass targets to `code_expand` for source. Use next as offset.",
+                "description": "Find code by symbol, path or intent (for example, \"entry point\"). Use a qualified name for one exact target. Pass targets to `code_expand` for source.",
                 "required": [
                   "query"
                 ],
@@ -11076,7 +11259,7 @@
                       "integer",
                       "null"
                     ],
-                    "description": "Previous page's next value.",
+                    "description": "Continuation offset from the previous page. Keep all other arguments unchanged.",
                     "maximum": 100000,
                     "minimum": 0
                   },
@@ -11097,14 +11280,14 @@
           },
           {
             "type": "object",
-            "description": "Browse directories, files or types without source. Use `[\".\"]` for the root or kind=\"function\" for package functions. Use next as offset.",
+            "description": "Browse directories, files or types without source. Use `[\".\"]` for the root or kind=\"function\" for package functions.",
             "required": [
               "code_outline"
             ],
             "properties": {
               "code_outline": {
                 "type": "object",
-                "description": "Browse directories, files or types without source. Use `[\".\"]` for the root or kind=\"function\" for package functions. Use next as offset.",
+                "description": "Browse directories, files or types without source. Use `[\".\"]` for the root or kind=\"function\" for package functions.",
                 "required": [
                   "targets"
                 ],
@@ -11130,7 +11313,7 @@
                       "integer",
                       "null"
                     ],
-                    "description": "Previous page's next value.",
+                    "description": "Continuation offset from the previous page. Keep all other arguments unchanged.",
                     "minimum": 0
                   },
                   "targets": {
@@ -11148,14 +11331,14 @@
           },
           {
             "type": "object",
-            "description": "Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches. Use next as offset.",
+            "description": "Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches.",
             "required": [
               "code_expand"
             ],
             "properties": {
               "code_expand": {
                 "type": "object",
-                "description": "Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches. Use next as offset.",
+                "description": "Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches.",
                 "required": [
                   "targets"
                 ],
@@ -11185,7 +11368,7 @@
                       "integer",
                       "null"
                     ],
-                    "description": "Previous page's next value.",
+                    "description": "Continuation offset from the previous page. Keep all other arguments unchanged.",
                     "minimum": 0
                   },
                   "targets": {
@@ -11203,14 +11386,14 @@
           },
           {
             "type": "object",
-            "description": "Trace downstream consumers and affected tests before changing selected files or symbols. Use next as offset.",
+            "description": "Trace downstream consumers and affected tests before changing selected files or symbols.",
             "required": [
               "code_impact"
             ],
             "properties": {
               "code_impact": {
                 "type": "object",
-                "description": "Trace downstream consumers and affected tests before changing selected files or symbols. Use next as offset.",
+                "description": "Trace downstream consumers and affected tests before changing selected files or symbols.",
                 "required": [
                   "targets"
                 ],
@@ -11230,7 +11413,7 @@
                       "integer",
                       "null"
                     ],
-                    "description": "Previous page's next value.",
+                    "description": "Continuation offset from the previous page. Keep all other arguments unchanged.",
                     "minimum": 0
                   },
                   "targets": {
@@ -12411,7 +12594,7 @@
             }
           }
         ],
-        "description": "Parallel groups sharing a single baseline and a coordinator."
+        "description": "A group runs its tasks in order. Only parallel groups need a lead review."
       },
       "StageHeading": {
         "type": "object",
@@ -12446,7 +12629,7 @@
             "items": {
               "$ref": "#/components/schemas/Instruction"
             },
-            "description": "Ordered task previews grouped by delegate, then the coordinator."
+            "description": "Ordered tasks per group, followed by the lead review when required."
           },
           "scope": {
             "type": "string",
@@ -12476,7 +12659,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Assignment"
                 },
-                "description": "Groups and their coordinator, ordered as in the definition."
+                "description": "Ordered groups followed by the lead's review for parallel work."
               },
               "baseline": {
                 "type": "string",
@@ -12769,6 +12952,10 @@
             ],
             "description": "Required exact owner approval, when applicable."
           },
+          "earlier_inputs": {
+            "type": "boolean",
+            "description": "The delegate can find older published results through `workflow_inputs`."
+          },
           "instruction": {
             "type": "string",
             "description": "The next action or any blockers."
@@ -12831,6 +13018,10 @@
           "alias": {
             "type": "string",
             "description": "Occurrence name."
+          },
+          "approval": {
+            "type": "boolean",
+            "description": "Only the owner can approve this task."
           },
           "attempts": {
             "type": "array",

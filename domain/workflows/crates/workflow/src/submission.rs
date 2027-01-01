@@ -134,7 +134,7 @@ fn entry<'a>(attempt: &'a Attempt<'a>, run: &'a Run) -> Result<Entry<'a>> {
         run_id: run.header.id,
         stage,
         item,
-        flow: attempt.frozen.flow()?,
+        frozen: attempt.frozen,
         complete: item.tasks.len() == item.pending()?.position,
     })
 }
@@ -149,12 +149,13 @@ fn reject(attempt: &Attempt<'_>, verdict: &str, message: &str) -> Result<()> {
     )
 }
 
-fn transition(attempt: &Attempt<'_>, snapshot: &str) -> Result<Advance> {
+fn transition(attempt: &Attempt<'_>, evidence: &Evidence) -> Result<Advance> {
+    let snapshot = &evidence.snapshot;
     let stages = &attempt.frozen.flow()?.stages;
     let next = attempt.stage.position;
     let skip_approval =
         stages.get(next).is_some_and(|s| s.when == Some(crate::Condition::PolicyChanged))
-            && attempt.policy_unchanged(snapshot)?;
+            && attempt.policy_unchanged(evidence)?;
     let review = next + usize::from(skip_approval) == stages.len()
         && attempt.run.header.mode == "full"
         && !attempt.git.changes(&attempt.run.baseline, snapshot)?.changed()?.is_empty();
@@ -211,10 +212,12 @@ impl Publication<'_> {
         if self.entry.complete {
             self.finish()?;
         }
-        let next = if self.entry.item.coordinator() {
-            transition(self.attempt, &self.evidence.snapshot)?
+        let next = if self.entry.complete
+            && (self.entry.stage.direct() || self.entry.item.coordinator())
+        {
+            Some(transition(self.attempt, &self.evidence)?)
         } else {
-            Advance::default()
+            None
         };
         let tx = self.attempt.project.db.unchecked_transaction()?;
         self.entry.accept(&tx, &self.evidence, next)?;
@@ -238,9 +241,9 @@ impl Publication<'_> {
 impl Submit {
     fn verify(&self, attempt: &Attempt<'_>, task: &Task) -> Result<Evidence> {
         self.validate(task)?;
-        let evidence = attempt.verify(task, &self.outputs, &self.omitted)?;
-        Integration::check_writer(attempt, task, &evidence)?;
-        Ok(evidence)
+        let mut delivery = attempt.prepare(task, &self.outputs, &self.omitted)?;
+        Integration::check_writer(attempt, task, &delivery.result, &mut delivery.queued)?;
+        delivery.finish(task, &self.omitted)
     }
     fn validate(&self, task: &Task) -> Result<()> {
         for name in self.outputs.keys().chain(self.omitted.keys()) {

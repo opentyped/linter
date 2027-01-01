@@ -8,10 +8,10 @@ dependencies:
   - domain/workflows/crates/workflow/src/start.rs
   - domain/workflows/crates/workflow/src/submission.rs
 reviewed:
-  domain/workflows/crates/workflow/src/claim.rs: 7f17c4920465ddd0
+  domain/workflows/crates/workflow/src/claim.rs: 369ad403fadce6a8
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
   domain/workflows/crates/workflow/src/start.rs: 372e850e979ccb5f
-  domain/workflows/crates/workflow/src/submission.rs: f35291fe17c1a990
+  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
 ---
 # Review a change before applying it
 
@@ -21,7 +21,9 @@ The owner can inspect a proposed change without giving up the current checkout.
 
 ## How
 
-The owner selects a workflow. The host assigns agents to groups. Each editing group works in a separate worktree. The agent submits evidence. Stopslop checks each task output and captures a Git snapshot. A coordinator consolidates the stage. If contributions conflict, resolve them in the coordinator’s checkout. Resuming records that resolution before merging the next contribution. The owner inspects the final diff. If the owner declines, the checkout stays unchanged. Otherwise the owner requests application. If a local change conflicts, Stopslop stops. A clean application leaves the changes unstaged.
+The host assigns one agent per group. Writers edit isolated checkouts. Stopslop verifies each task and captures the changes. A single group finishes the stage directly. After parallel work the main agent selects a proposal or reviews the combined patch. If a merge stops, resolve the conflict in the review checkout. Reclaim it with the same agent to resume.
+
+The owner inspects the final diff. Declining leaves the checkout unchanged. Applying stops on conflicting local edits. A clean application leaves changes unstaged.
 
 ## Why
 

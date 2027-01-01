@@ -6,13 +6,14 @@ pub(crate) mod outputs;
 mod stages;
 pub(crate) mod submission;
 
-use crate::{Run, RunSummary, run::Frozen};
+use crate::{Run, RunSummary, StagePreview, run::Frozen};
 use crate::{Setup, builtin::NAMES, setup::INIT};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
-use rusqlite::{Connection, OptionalExtension as _};
+use rusqlite::{Connection, OptionalExtension as _, params};
 use snapshots::Repository;
 use std::{
+    collections::BTreeMap,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -177,23 +178,26 @@ pub(crate) fn create_stage(
     id: i64,
     position: usize,
     base: &str,
-    stage: &crate::Stage,
+    frozen: &Frozen,
 ) -> Result<()> {
+    let stage = frozen.flow()?.stages.get(position - 1).context("missing scheduled stage")?;
     db.execute("INSERT INTO workflow_stage(run_id,position,name,baseline,status) VALUES (?1,?2,?3,?4,'active')",
-        rusqlite::params![id.to_string(),i64::try_from(position)?,stage.name,base])?;
+        params![id.to_string(),i64::try_from(position)?,stage.name,base])?;
     let key = db.last_insert_rowid();
     for group in &stage.groups {
         db.execute(
             "INSERT INTO workflow_assignment(id,stage_id,name,role,status)
                     VALUES (?1,?2,?3,'group','ready')",
-            rusqlite::params![random_id()?.to_string(), key, group.name],
+            params![random_id()?.to_string(), key, group.name],
         )?;
     }
-    db.execute(
-        "INSERT INTO workflow_assignment(id,stage_id,name,role,status)
-                VALUES (?1,?2,?3,'coordinator','waiting')",
-        rusqlite::params![random_id()?.to_string(), key, crate::stage::COORDINATOR],
-    )?;
+    if frozen.review.required(stage) {
+        db.execute(
+            "INSERT INTO workflow_assignment(id,stage_id,name,role,status)
+                    VALUES (?1,?2,?3,'coordinator','waiting')",
+            params![random_id()?.to_string(), key, crate::stage::COORDINATOR],
+        )?;
+    }
     Ok(())
 }
 
@@ -213,9 +217,17 @@ impl Project {
     ///
     /// # Errors
     /// Unknown run or stage.
-    pub fn preview_run(&self, run: i64, stage: &str) -> Result<crate::StagePreview> {
+    pub fn preview_run(&self, run: i64, stage: &str) -> Result<StagePreview> {
         let (_, frozen) = history::load(&self.db, &self.root, Some(run))?;
-        crate::StagePreview::frozen(&frozen.catalog, frozen.flow()?, stage, &frozen.mode)
+        let mut preview = StagePreview::frozen(
+            &frozen.catalog,
+            frozen.flow()?,
+            stage,
+            &frozen.mode,
+            frozen.review,
+        )?;
+        InstructionHistory(self).restore(run, stage, &mut preview)?;
+        Ok(preview)
     }
 }
 
@@ -250,13 +262,7 @@ impl Project {
     /// The assignment is unknown, completed or still waiting for other groups.
     pub fn brief(&self, id: &str) -> Result<crate::Brief> {
         let (run, frozen) = self.locate(id)?;
-        let current = run.current()?;
-        let item = current.assignment(id)?;
-        ensure!(
-            run.header.status == "active"
-                && !matches!(item.status.as_str(), "waiting" | "complete"),
-            Error::failed_precondition("assignment is not available")
-        );
+        let (_, item) = run.active_assignment(id)?;
 
         let conflicts = if item.status == "conflict" {
             self.git()?.worktree(&crate::paths::checkout(&self.root, &item.id)?).conflicts()?
@@ -265,5 +271,60 @@ impl Project {
         };
 
         crate::Brief::build(&self.root, &run, &frozen, item, conflicts)
+    }
+}
+
+const INSTRUCTIONS: &str = "workflow_instruction";
+
+/// Exact agent instructions retained with each task occurrence.
+pub struct InstructionHistory<'a>(pub &'a Project);
+
+impl InstructionHistory<'_> {
+    /// Save only the scoped Markdown a claimed task receives. A new claim can
+    /// update conflict instructions. Ordinary reads never replace a claim.
+    ///
+    /// # Errors
+    /// The local run database cannot retain the instructions.
+    pub fn record(&self, id: &str, position: u64, markdown: &str, claimed: bool) -> Result<()> {
+        // Existing checkouts predate the optional history table.
+        if !self.0.db.table_exists(None, INSTRUCTIONS)? {
+            self.0.db.execute_batch(store::Schema::Workflows.sql()?)?;
+        }
+        self.0.db.execute(
+            "INSERT INTO workflow_instruction(assignment_id, position, markdown)
+             SELECT id, ?2, ?3 FROM workflow_assignment
+             WHERE id=?1 AND status IN ('active', 'conflict') AND agent IS NOT NULL
+             ON CONFLICT(assignment_id,position) DO UPDATE SET markdown=excluded.markdown
+             WHERE ?4 AND markdown != excluded.markdown",
+            params![id, i64::try_from(position)?, markdown, claimed],
+        )?;
+        Ok(())
+    }
+
+    fn restore(&self, run: i64, stage: &str, preview: &mut StagePreview) -> Result<()> {
+        if !self.0.db.table_exists(None, INSTRUCTIONS)? {
+            return Ok(());
+        }
+        let mut messages = self.messages(run, stage)?;
+        for task in &mut preview.assignments {
+            task.markdown = messages.remove(&(task.group.clone(), task.position));
+        }
+        Ok(())
+    }
+
+    fn messages(&self, run: i64, stage: &str) -> Result<BTreeMap<(String, usize), String>> {
+        let mut query = self.0.db.prepare(
+            "SELECT a.name, i.position, i.markdown FROM workflow_stage s
+             JOIN workflow_assignment a ON a.stage_id = s.id
+             JOIN workflow_instruction i ON i.assignment_id = a.id
+             WHERE s.run_id = ?1 AND s.name = ?2",
+        )?;
+        let mut rows = query.query(params![run.to_string(), stage])?;
+        let mut messages = BTreeMap::new();
+        while let Some(row) = rows.next()? {
+            let position = usize::try_from(row.get::<_, i64>(1)?)?;
+            messages.insert((row.get(0)?, position), row.get(2)?);
+        }
+        Ok(messages)
     }
 }

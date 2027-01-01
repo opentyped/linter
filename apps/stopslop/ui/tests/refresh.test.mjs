@@ -133,7 +133,7 @@ test('retry refreshes the requested run and ignores late details for the same ID
   await until(() => reads.length === 3);
   await act(async () => reads[2].resolve(Response.json({ ...run, request: 'Updated request' })));
   await act(async () => reads[1].resolve(Response.json({ ...run, request: 'Late request' })));
-  assert.equal(document.querySelector('h2').textContent, 'dialogs · #7');
+  assert.equal(document.querySelector('h2').textContent, 'Dialogs');
   assert.match(document.body.textContent, /Updated request/);
   assert.doesNotMatch(document.body.textContent, /Late request|Missing #7/);
   assert.equal(select.mock.callCount(), 0);

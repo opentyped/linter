@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS workflow_assignment (
 CREATE UNIQUE INDEX IF NOT EXISTS workflow_stage_coordinator
     ON workflow_assignment (stage_id) WHERE role = 'coordinator';
 
+-- A claim can outlive its checkout. Keep the delegate's Markdown per task occurrence.
+CREATE TABLE IF NOT EXISTS workflow_instruction (
+    assignment_id TEXT NOT NULL REFERENCES workflow_assignment(id) ON DELETE CASCADE,
+    position      INTEGER NOT NULL CHECK (position >= 1),
+    markdown      TEXT NOT NULL,
+    PRIMARY KEY (assignment_id, position)
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS workflow_submission (
     id            INTEGER PRIMARY KEY,
     assignment_id TEXT NOT NULL REFERENCES workflow_assignment(id) ON DELETE CASCADE,

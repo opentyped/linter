@@ -55,6 +55,7 @@ impl Family {
 struct Invocation<'a> {
     tool: &'a Tool,
     family: Family,
+    agent: bool,
     scope: Scope<'a>,
     arguments: Map<String, Value>,
 }
@@ -90,7 +91,7 @@ pub fn validate_task_prose(item: &Definition) -> error::Result<()> {
     [
         (Tool::DESCRIPTION, &task.description),
         ("when", &task.when),
-        ("instructions", &task.instructions),
+        (crate::reply::INSTRUCTIONS, &task.instructions),
         ("done", &task.done),
         ("example", &task.example),
     ]
@@ -204,22 +205,34 @@ impl Toolbox {
         self.projects.directory(arguments)
     }
 
-    /// Execute exactly one advertised tool. JSON pages must never be truncated as text.
+    /// Execute an advertised tool before formatting the result for its reader.
     ///
     /// # Errors
     /// Unknown tool, invalid arguments, or a failed project operation.
-    pub fn call(&self, name: &str, arguments: Map<String, Value>) -> error::Result<String> {
+    pub fn call(&self, name: &str, arguments: Map<String, Value>) -> error::Result<Value> {
         let call = self
-            .lookup(name)
+            .resolve(name, true)
             .ok_or_else(|| error::Error::not_found(format!("unknown tool {name}")))?;
         call(arguments)
     }
 
-    /// Resolve an advertised tool before decoding its arguments.
+    /// Resolve the HTTP tool explorer's text or serialized response before decoding arguments.
     pub fn lookup(
         &self,
         name: &str,
     ) -> Option<impl FnOnce(Map<String, Value>) -> error::Result<String> + '_> {
+        let run = self.resolve(name, false)?;
+        Some(move |arguments| match run(arguments)? {
+            Value::String(text) => Ok(fitting(text)),
+            value => Ok(value.to_string()),
+        })
+    }
+
+    fn resolve(
+        &self,
+        name: &str,
+        agent: bool,
+    ) -> Option<impl FnOnce(Map<String, Value>) -> error::Result<Value> + '_> {
         let (tool, family) = PUBLIC.iter().find(|(tool, _)| tool.name == name)?;
         if self.projects.access().ok()?.is_some_and(|access| !access.allows(name)) {
             return None;
@@ -231,26 +244,26 @@ impl Toolbox {
             let (directory, assignment) =
                 self.projects.select(&mut arguments, family.uses_checkout())?;
             let scope = Scope { directory: &directory, assignment: assignment.as_deref() };
-            let invocation = Invocation { tool, family: *family, scope, arguments };
+            let invocation = Invocation { tool, family: *family, scope, arguments, agent };
             self.journal.record(&directory, &tool.name, |target| {
                 self.dispatch(invocation, target).map_err(error::Error::from)
             })
         })
     }
 
-    fn dispatch(&self, invocation: Invocation<'_>, target: &mut Target) -> Result<String> {
-        let Invocation { tool, family, scope, arguments } = invocation;
+    fn dispatch(&self, invocation: Invocation<'_>, target: &mut Target) -> Result<Value> {
+        let Invocation { tool, family, scope, arguments, agent } = invocation;
         target.assignment = scope.assignment.and_then(|id| id.parse().ok());
         match family {
             Family::Code => {
                 let query: Navigation = tool.decode(arguments)?;
                 let directory = scope.resolve(false)?;
                 let page = self.navigator.answer(&directory, &self.cache, query)?;
-                Ok(serde_json::to_string(&page)?)
+                Ok(serde_json::to_value(page)?)
             }
             Family::Spec => {
                 let query: Inquiry = tool.decode(arguments)?;
-                query.answer(&scope.resolve(false)?, &self.cache).map(fitting)
+                query.answer(&scope.resolve(false)?, &self.cache).map(Value::String)
             }
             Family::Docs => {
                 let query: Docs = tool.decode(arguments)?;
@@ -259,7 +272,7 @@ impl Toolbox {
                 target.run = run;
                 let answer = query.in_run(&root, run)?;
                 target.link(&answer);
-                Ok(serde_json::to_string(&answer)?)
+                Ok(answer)
             }
             Family::Annotations => {
                 let query: Annotations = tool.decode(arguments)?;
@@ -268,7 +281,7 @@ impl Toolbox {
             Family::Design => tool.decode::<Design>(arguments)?.answer(&scope, target),
             Family::Workflow => {
                 let query = tool.decode(arguments)?;
-                self.workflow(query, &scope, target)
+                self.workflow(query, &scope, target, agent)
             }
             Family::Catalog => {
                 let action: Operation = tool.decode(arguments)?;
@@ -276,31 +289,61 @@ impl Toolbox {
                     validate_task_prose(item)?;
                 }
                 let write = !matches!(action, Operation::Read { .. });
-                Ok(serde_json::to_string(&action.answer(&scope.resolve(write)?)?)?)
+                action.answer(&scope.resolve(write)?)
             }
             Family::Search => {
                 let search = tool.decode(arguments)?;
                 let directory = scope.resolve(false)?;
-                Ok(serde_json::to_string(&self.search.answer(&directory, &self.cache, search)?)?)
+                self.search.answer(&directory, &self.cache, search)
             }
         }
     }
 
-    fn workflow(&self, query: Question, scope: &Scope<'_>, target: &mut Target) -> Result<String> {
+    fn workflow(
+        &self,
+        query: Question,
+        scope: &Scope<'_>,
+        target: &mut Target,
+        agent: bool,
+    ) -> Result<Value> {
         target.question(&query);
+        let claimed = matches!(query, Question::WorkflowClaim(_));
+        let instructions = claimed
+            || matches!(
+                query,
+                Question::WorkflowBrief {
+                    skill: None,
+                    example: None | Some(false),
+                    offset: None | Some(0),
+                    ..
+                }
+            );
         let root = workflow::root(scope.directory)?;
-        let answer = if let Some(id) = scope.assignment {
+        let answer = if let Question::WorkflowOutput(read) = &query
+            && agent
+        {
+            let project = Project::open(&root)?;
+            if let Some(id) = scope.assignment {
+                Question::delegate(&project, id)?.require_output(read.output)?;
+            }
+            serde_json::to_value(read.rendered(&project, crate::reply::result)?)?
+        } else if let Some(id) = scope.assignment {
             let project = Project::open(&root)?;
             Question::delegate(&project, id)?.answer(query)?
         } else {
             query.answer(&root)?
         };
         if let Some(assignment) = answer[Question::ASSIGNMENT].as_str() {
+            if instructions && let Some(position) = answer["position"].as_u64() {
+                let markdown = crate::reply::instructions(&answer);
+                workflow::InstructionHistory(&Project::open(&root)?)
+                    .record(assignment, position, &markdown, claimed)?;
+            }
             self.projects.remember(root, assignment);
         }
         target.run = answer["id"].as_i64().or(target.run);
         target.link(&answer);
-        Ok(serde_json::to_string(&answer)?)
+        Ok(answer)
     }
 
     /// Navigate the server's fixed project, sharing the MCP index and refresh policy.

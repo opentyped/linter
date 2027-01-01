@@ -29,7 +29,8 @@ pub(super) const POLICY_OUTPUT: &str = "specification";
 pub(super) const GOAL_FILE: &str = ".stopslop/documents/goal.md";
 
 /// References in tasks copied from earlier releases. Only the current IDs are bundled.
-pub(super) const RENAMED_SKILLS: [(&str, &str); 3] = [
+pub(super) const RENAMED_SKILLS: [(&str, &str); 4] = [
+    ("process/guidance", "preload/subagent"),
     ("purpose/business", "purpose/goal"),
     ("process/refactoring", "process/testing"),
     ("structure/removal", "structure/extension"),

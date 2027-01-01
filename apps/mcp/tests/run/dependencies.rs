@@ -136,7 +136,7 @@ fn dependencies_require_a_locked_spec() -> Result<()> {
     agent.refused(TOOL, &json!({}), "stopslop lock")
 }
 
-fn lock(place: &Path) -> Result<()> {
+pub(super) fn lock(place: &Path) -> Result<()> {
     let arch = Arch::open(place, &Cache::locate()?)?;
     let known = Catalog::own()?.as_ref().map(Catalog::digests).unwrap_or_default();
     arch.save(&arch.pin(&known)?)?;

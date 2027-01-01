@@ -10,8 +10,10 @@ import * as S from './styles';
 import { approvalTask, consolidation } from './task';
 import {
   consolidationLink,
+  coordinator,
   coordinatorPosition,
   policyChanged,
+  stageOutcome,
   stageTitle,
   taskId,
 } from './workflow';
@@ -82,13 +84,6 @@ function StageFields({ stage, update }: { stage: Stage; update: (stage: Stage) =
           <MenuItem value={policyChanged}>Only if the policy or lock changes</MenuItem>
         </TextField>
       )}
-      {stage.groups.length > 1 && (
-        <small>
-          {stage.consolidation === 'compare'
-            ? 'Keep one group’s result. The coordinator reviews all alternatives and explains the choice.'
-            : 'Keep all groups’ results. The coordinator resolves conflicts before the next stage.'}
-        </small>
-      )}
     </>
   );
 }
@@ -113,6 +108,7 @@ export function StageEditor(props: Props) {
     panel.current?.focus({ preventScroll: true });
   }, [index]);
   if (!stage) return null;
+  const position = coordinatorPosition(stage);
   const update = (value: Stage) => {
     change(stages.with(index, value));
   };
@@ -140,25 +136,26 @@ export function StageEditor(props: Props) {
             edit(index, g);
           }}
         />
-        <Review>
-          <strong>Coordinator</strong>
-          <span>
-            When every group finishes, the agent running this workflow assigns a separate reviewer.
-            The reviewer checks the results and records what to do next.
-          </span>
-          <S.Actions>
-            <Button
-              onClick={() => {
-                props.preview(coordinatorPosition(stage));
-              }}
-            >
-              Preview coordinator
-            </Button>
-            <a href={consolidationLink} target="_blank" rel="noreferrer">
-              {consolidation} ↗
-            </a>
-          </S.Actions>
-        </Review>
+        {position === undefined ? (
+          <small>{stageOutcome(stage)}</small>
+        ) : (
+          <Review>
+            <strong>{coordinator.label}</strong>
+            <span>{stageOutcome(stage)}</span>
+            <S.Actions>
+              <Button
+                onClick={() => {
+                  preview(position);
+                }}
+              >
+                Preview lead review
+              </Button>
+              <a href={consolidationLink} target="_blank" rel="noreferrer">
+                {consolidation} ↗
+              </a>
+            </S.Actions>
+          </Review>
+        )}
       </Details>
     </Inspector>
   );

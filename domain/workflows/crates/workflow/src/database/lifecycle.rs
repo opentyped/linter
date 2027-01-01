@@ -1,7 +1,7 @@
 //! Run status changes commit together with all affected assignments.
 use super::{create_stage, now};
 use crate::run::{Frozen, SUPERSEDED};
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use rusqlite::{Connection, params};
 
 pub(crate) fn begin(
@@ -21,7 +21,7 @@ pub(crate) fn begin(
     if let Some(previous) = definition.previous_run {
         close(&tx, previous, SUPERSEDED)?;
     }
-    create_stage(&tx, id, 1, base, flow.stages.first().context("missing initial stage")?)?;
+    create_stage(&tx, id, 1, base, definition)?;
     Ok(tx.commit()?)
 }
 

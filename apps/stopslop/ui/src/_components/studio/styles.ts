@@ -23,7 +23,8 @@ export const Root = styled.div`
     display: flex;
     flex-direction: column;
     min-height: 780px;
-    &[data-catalog='workflow'] {
+    &[data-catalog='workflow'],
+    &[data-catalog='run'] {
       min-height: 0;
     }
   }
@@ -66,6 +67,9 @@ export const Side = styled(Column)`
   border-right: 1px solid var(--line);
   @media (max-width: 760px) {
     height: 216px;
+    [data-catalog='run'] > & {
+      flex: 0 0 min(35dvh, 230px);
+    }
     [data-catalog='skill'] > &:has(.MuiAutocomplete-root) {
       height: 268px;
     }

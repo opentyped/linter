@@ -1,0 +1,145 @@
+title: Understand Stopslop and how a workflow runs
+description: For the agent that talks to the user. What Stopslop stores, which tools answer which question and how to run a workflow through subagents.
+tags: [general]
+body: |
+  # Stopslop overview
+
+  ## What Stopslop is
+
+  Stopslop is a tool that indexes a project's knowledge, helps with code
+  search, manages documents, annotates the code, sets guidelines and does
+  linting. It keeps all of this in the repository under `.stopslop/`.
+
+  ## Tool categories
+
+  A tool's name starts with its category. Its description gives the parameters.
+
+  - `docs_` **Documents.** The Goal says why the project exists. Other documents
+    record requirements and decisions and link to the files they describe.
+  - `docs_templates_` **Document templates.** The sections, writing rules and
+    size limit each kind of document must follow.
+  - `code_` **Code.** Where something is and what depends on it.
+  - `arch_` **Architecture.** The linter. Which layer may use which, the rules,
+    and whether the code obeys them.
+  - `knowledge_` **Knowledge graph.** How the parts fit together. Each
+    relationship quotes a document or is marked a proposal, and can link to code.
+  - `ontology_` **Ontology.** The types and relationships a graph may use.
+  - `flows_` **Flows.** A process whose steps point to graph entities. It can
+    be simulated.
+  - `annotations_` **Annotations.** Reviewer feedback and notes attached to
+    lines, a file or a directory.
+  - `catalog_` **Catalog.** Skills teach one decision. Tasks say what to
+    deliver. Workflows order tasks into stages.
+  - `workflow_` **Workflows.** A longer job run in stages by several agents.
+  - `ui_start` opens the project in a browser. Share its URL.
+
+  ## Finding code quickly
+
+  The code is indexed by declaration: every function, method, type and field
+  with its signature, callers and what it uses. Ask the index instead of
+  reading whole files.
+
+  1. **You know the name.** Call `code_expand(targets=["Order.total"])`. One
+     call returns the full source, the signatures of everything else in that
+     file, what it uses and who calls it.
+  2. **You do not know the name.** Call `code_search` with a name, a path or a
+     plain question such as “where is a blocked job resumed”. Add `within` to
+     search one folder. Each result starts with a file or `path:line` target.
+  3. **Read it.** Pass the target unchanged to `code_expand`. Send several
+     targets in one call. Set `depth=1` to include the source of what it uses.
+  4. **Only a few lines.** Call `code_expand(targets=["src/pay.ts:45"], context=5)`
+     for five lines on each side of line 45.
+  5. **A whole file or folder.** `code_outline` lists the declarations of a file
+     or the files of a folder, without bodies.
+  6. **Before changing it.** `code_impact` lists the callers and tests.
+
+  Results marked `possible` matched by name only. A common name returns many
+  of them. Check each before relying on it.
+
+  ## Finding guidance
+
+  A skill is a lesson about one decision, for example how to plan a schema
+  change or which object owns an operation. Skills are tagged by what the work
+  touches: a technology such as `database`, `api`, `ui`, `transport` or
+  `workers`, a part of the design such as `architecture`, `domain` or
+  `packages`, or an activity such as `testing`, `review` or `refactoring`.
+
+  Before planning or editing, search by what you are about to touch.
+  `catalog_search` takes a tag, a query or both:
+
+  - `catalog_search(tag="database")` lists every skill with that tag.
+  - `catalog_search(kind="skill", query="schema change")` ranks all skills by
+    the words.
+  - `catalog_search(tag="database", query="schema change")` ranks only the
+    skills with that tag.
+
+  Read each relevant skill in full with `catalog_read`. Search again when the
+  work moves to another part, such as from a table to the API route that uses it.
+
+  ## How the tools behave
+
+  - Read before saving and send back the `revision` you received. A save
+    refused for its revision means the item changed. Read it again.
+  - When a reply ends with “More results”, repeat the call with the given `offset`.
+  - A stale document, annotation or code link means its source changed. Reread
+    the source before trusting it.
+
+  ## What to do first
+
+  - **Unfamiliar project.** Read the Goal with `docs_read(id="goal")`, one graph
+    overview with `knowledge_read` and the layers with `arch_overview`.
+  - **Before changing code.** Search the catalog for skills. Find the code and
+    its impact. Give `arch_overview` the path of the file, existing or planned,
+    to learn which rules cover it.
+  - **After changing code.** Run `arch_check` on the changed paths. Review each
+    stale document and annotation.
+
+  ## How a workflow runs
+
+  A workflow is a list of stages. A stage has groups and one coordinator.
+  Each of them is one assignment, done by one subagent. The groups of a stage
+  are independent, so their subagents run at the same time. The tasks inside
+  one group run in order, by that group's one subagent. The coordinator reviews
+  the groups, so it starts only after all of them are complete.
+
+  You never decide how many subagents to start. `workflow_status` tells you:
+  start one for every assignment whose status is `ready`, all at once.
+
+  1. **The user asks.** For example: “Refactor the billing module.” If the
+     request fits a workflow, list them with `catalog_read(kind="workflow")`,
+     confirm the choice with the user and call
+     `workflow_start(name="refactor", request="Refactor the billing module. Behaviour must stay the same.")`.
+     The request cannot be edited later, so state the outcome, the target and
+     what must stay unchanged. The reply shows the current stage and ready
+     assignment IDs. Use `workflow_status(run)` to check later progress.
+
+  2. **Start one subagent per ready assignment, in parallel.** If status
+     shows two `ready` assignments, start two agents in the same turn. The
+     coordinator shows `waiting` until the groups are done. Send each agent
+     exactly this sentence, with the three values filled in:
+
+     > Call `workflow_claim` with assignment <ID>, agent <name> and directory
+     > <project root>, then follow the response.
+
+     Give every agent a different name and a fresh context. Add nothing else:
+     the response gives the subagent its task, skills, inputs and steps, and
+     some assignments must be designed without repository access or anything
+     you know. Do none of the work yourself.
+
+  3. **Wait for the subagents.** Each one works, submits and replies when its
+     assignment is complete. Stopslop checks what it submits.
+
+  4. **Move the run forward.** Call `workflow_status(run)` after each reply.
+     - When all groups in a stage are `complete`, the coordinator assignment
+       becomes `ready`. Start a subagent for it with the same sentence.
+     - When the coordinator finishes, the next stage opens. Hand out its
+       assignments the same way.
+     - If an assignment is `blocked`, status shows its question. Ask the user,
+       send the answer to that subagent and have it call `workflow_claim`
+       again with the same name.
+
+  5. **The end.** When status shows the run as `review`, or a subagent reports
+     that its task needs approval, tell the user it is ready and show the
+     changed paths from `workflow_diff(run, summary=true)`. Only the user
+     approves and applies, in the UI or with `stopslop workflow approve` and
+     `stopslop workflow apply`. Nothing touches the user's files before that.

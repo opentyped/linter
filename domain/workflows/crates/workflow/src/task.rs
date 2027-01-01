@@ -1,9 +1,10 @@
 //! One task defines its instructions, evidence and output contracts.
-use crate::{Check, Kind, Output, builtin, paths::identifier};
+use crate::{Artifact, Check, Kind, Output, builtin, paths::identifier};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 const DONE_HINT: &str = "write - **Deliverable** and - **Check** on separate Markdown lines";
@@ -170,4 +171,63 @@ impl Task {
             .find(|task| task.id == id)
             .with_context(|| Error::failed_precondition(format!("missing task {id}")))
     }
+}
+
+/// Attempts for one task occurrence. Positions restart in each assignment.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct TaskState {
+    /// One-based position.
+    pub position: usize,
+    /// Task ID.
+    pub task: String,
+    /// Display name from the frozen task.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Only the owner can approve this task.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub approval: bool,
+    /// Occurrence name.
+    pub alias: String,
+    /// All attempts in chronological order.
+    pub attempts: Vec<Submission>,
+}
+
+impl TaskState {
+    pub(crate) fn describe(&mut self, tasks: &[Task]) {
+        if let Some(definition) = tasks.iter().find(|t| t.id == self.task) {
+            self.title.clone_from(&definition.title);
+            self.approval = definition.approval();
+        }
+    }
+
+    pub(crate) fn passed(&self) -> bool {
+        self.accepted().is_some()
+    }
+
+    pub(crate) fn omissions(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.accepted()
+            .and_then(|a| a.verification["omitted"].as_object())
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, reason)| Some((name.as_str(), reason.as_str()?)))
+    }
+
+    pub(crate) fn accepted(&self) -> Option<&Submission> {
+        self.attempts.last().filter(|attempt| attempt.verdict == "passed")
+    }
+}
+
+/// Recorded verification of one attempt.
+#[derive(Serialize, Debug, utoipa::ToSchema)]
+pub struct Submission {
+    /// Attempt ID.
+    pub id: i64,
+    /// Time of submission.
+    pub at: i64,
+    /// Passed, rejected or blocked.
+    pub verdict: String,
+    /// Checks, exclusions and small diagnostics.
+    pub verification: Value,
+    /// References to the submitted data and changes.
+    pub outputs: Vec<Artifact>,
 }

@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: c9431b11128d8adf
+  domain/indexing/crates/index: a7be57bd1925b372
 ---
 # Code search and navigation
 
@@ -21,7 +21,7 @@ Supply a Git checkout directory, cache and request. Resolve CLI paths from the c
 - Allow 24,000 characters of numbered source in rank order. If a body does not fit, mark it `cut` and try the next one.
 - `show` includes callers, callees and current notes. Only a lookup miss permits indexed file or exact-line fallback.
 - Separate confirmed uses and affected tests from name matches. Count distinct lines per caller. If `pay` starts on line 7 and calls `save` on line 8, `at` points to 8 and `target` to 7. Report dependents by shortest distance.
-- Navigation groups reusable targets by path. Resume with `next` as `offset`. Offer distinct choices on ambiguity.
+- Navigation groups reusable targets by path. Resume with `next` as `offset` and keep the original targets and filters. Offer distinct choices on ambiguity.
 
 ## Rules
 

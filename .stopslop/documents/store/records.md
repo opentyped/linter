@@ -5,7 +5,7 @@ dependencies:
   files:
   - schema.sql
 reviewed:
-  schema.sql: 9d746c021438fdce
+  schema.sql: e399f0eac1267fdf
 ---
 # What lives in the local database
 
@@ -21,7 +21,8 @@ The local database at `.stopslop/local/stopslop.db` separates three kinds of dat
 
 - `workflow_run` stores one request, its frozen definition, baseline, status and times. Rust builds a `Run` from its header and ordered stages.
 - `workflow_stage` stores a stage’s position within a run, name, starting point, result snapshot and status. `StageState` adds the assignments.
-- `workflow_assignment` records a group or coordinator, agent, progress and selection. `Assignment` includes its saved checkpoint.
+- `workflow_assignment` records a group or lead review, agent, progress and selection. `Assignment` includes its saved checkpoint.
+- `workflow_instruction` preserves the Markdown returned to a delegate by assignment and task position. A later claim can update that position. A preview never overwrites it.
 - `workflow_submission` records one attempt, its task position, time, verdict and verification JSON. `Submission` includes its accepted outputs.
 - `workflow_output` points to an accepted `Artifact` by name, kind, object and size. JSON artifacts live under `.stopslop/local/outputs/`. A patch refers to a Git diff between snapshots.
 

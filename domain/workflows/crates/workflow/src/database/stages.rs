@@ -1,8 +1,8 @@
 //! Fold ordered rows into the frozen schedule. An unchanged stage has no assignments,
 //! a fresh assignment has no submissions and unsuccessful attempts have no outputs.
 use crate::{
-    Artifact, Assignment, Checkpoint, Context, Mandate, Stage, StageState, Submission, TaskRef,
-    TaskState, builtin::CONSOLIDATE, run::Frozen, stage::COORDINATOR,
+    Artifact, Assignment, Checkpoint, Mandate, Stage, StageState, Submission, TaskRef, TaskState,
+    run::Frozen, stage::COORDINATOR,
 };
 use anyhow::{Context as _, Result, ensure};
 use rusqlite::{Connection, Row};
@@ -34,7 +34,8 @@ pub(super) fn counts(row: &Row<'_>) -> Result<(usize, usize)> {
     Ok((completed, total))
 }
 
-pub(super) fn read(db: &Connection, run: i64, schedule: &[Stage]) -> Result<Vec<StageState>> {
+pub(super) fn read(db: &Connection, run: i64, frozen: &Frozen) -> Result<Vec<StageState>> {
+    let schedule = &frozen.flow()?.stages;
     let mut states: Vec<_> = schedule.iter().enumerate().map(|(i, s)| queued(i + 1, s)).collect();
     let mut query = db.prepare_cached(PROGRESS)?;
     let mut rows = query.query([run.to_string()])?;
@@ -45,7 +46,9 @@ pub(super) fn read(db: &Connection, run: i64, schedule: &[Stage]) -> Result<Vec<
         row.add_assignment(state, &schedule[i])?;
     }
     let last = states.iter().rposition(|s| s.id != 0).context("stored run has no stages")?;
-    states[..=last].iter().try_for_each(validate)?;
+    for (state, stage) in states[..=last].iter().zip(schedule) {
+        validate(state, stage.groups.len() + usize::from(frozen.review.required(stage)))?;
+    }
     Ok(states)
 }
 
@@ -63,14 +66,16 @@ fn queued(position: usize, stage: &Stage) -> StageState {
     }
 }
 
-fn validate(stage: &StageState) -> Result<()> {
+fn validate(stage: &StageState, expected: usize) -> Result<()> {
     ensure!(stage.id > 0, "gap in workflow stages");
     if stage.status == "unchanged" {
         ensure!(stage.assignments.is_empty(), "assignments on an unchanged stage");
         return Ok(());
     }
-    let last = stage.assignments.last().context("stage has no assignments")?;
-    ensure!(last.coordinator(), "missing coordinator");
+    ensure!(
+        stage.assignments.len() == expected,
+        "stage assignments differ from the frozen schedule"
+    );
     for item in &stage.assignments {
         let passed = item.tasks.iter().all(TaskState::passed);
         ensure!(passed == (item.status == "complete"), "inconsistent assignment {}", item.id);
@@ -141,22 +146,19 @@ impl ProgressRow for Row<'_> {
 
     fn assignment(&self, id: &str, stage: &Stage, index: usize) -> Result<Assignment> {
         let (name, role): (String, String) = (self.get("assignment_name")?, self.get("role")?);
-        let (mandate, tasks) = if let Some(group) = stage.groups.get(index) {
+        let review;
+        let group = if let Some(group) = stage.groups.get(index) {
             ensure!(role == "group" && name == group.name, "unexpected workflow group");
-            let mandate = Mandate {
-                objective: group.objective.clone(),
-                context: group.context,
-                scope: group.scope.clone(),
-            };
-            (mandate, occurrences(&group.tasks))
+            group
         } else {
             ensure!(role == COORDINATOR && name == COORDINATOR, "expected stage coordinator");
-            let mandate = Mandate {
-                objective: stage.coordinator_objective().into(),
-                context: Context::Report,
-                scope: Vec::new(),
-            };
-            (mandate, occurrences(&[TaskRef::Id(CONSOLIDATE.into())]))
+            review = stage.lead_review();
+            &review
+        };
+        let mandate = Mandate {
+            objective: group.objective.clone(),
+            context: group.context,
+            scope: group.scope.clone(),
         };
         Ok(Assignment {
             id: id.into(),
@@ -167,7 +169,7 @@ impl ProgressRow for Row<'_> {
             status: self.get("assignment_status")?,
             checkpoint: self.checkpoint()?,
             worktree: None,
-            tasks,
+            tasks: occurrences(&group.tasks),
         })
     }
 
@@ -232,6 +234,7 @@ fn occurrences(tasks: &[TaskRef]) -> Vec<TaskState> {
             position: i + 1,
             task: task.id().into(),
             title: None,
+            approval: false,
             alias: task.alias().into(),
             attempts: Vec::new(),
         })

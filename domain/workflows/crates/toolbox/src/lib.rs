@@ -17,6 +17,7 @@ mod catalog;
 mod delegation;
 mod design;
 mod registry;
+pub mod reply;
 mod scope;
 pub mod search;
 pub use registry::{Toolbox, UI_START, validate_task_prose};

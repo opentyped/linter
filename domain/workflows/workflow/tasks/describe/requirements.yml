@@ -2,7 +2,6 @@ title: Confirm user requirements
 description: Write the requirements for a blind design.
 when: A project or change needs a brief before blind design and concept work.
 skills:
-  - process/guidance
   - purpose/requirements
   - purpose/perspective
   - representation/requirements
@@ -15,15 +14,15 @@ instructions: |-
      closed through the blind design, concept model and contract review.
   2. Identify who decides whether to proceed, who does the work and who verifies or recovers it. For each distinct decision, record what that person knows at the time. Describe each user's inputs, outcomes, side effects, failures, exclusions and unavoidable constraints in domain terms. Give examples on both sides of each boundary.
      Draft What, How and Why for each distinct outcome in the run. Keep open questions separate.
-  3. A removal note challenges a responsibility. Ask which outcome can disappear and what must survive. Keep its target and revision with the coordinator. Do not infer consent to retire behavior.
+  3. A removal note challenges a responsibility. Ask which outcome can disappear and what must survive. Keep its target and revision with the main agent. Do not infer consent to retire behavior.
   4. Ask about gaps or conflicts. For undocumented gaps, an isolated reader may extract only observable obligations. Block if material questions remain or isolation is unavailable.
-  5. Keep evidence with the coordinator. Give each designer the same sanitized brief separately. Exclude filenames, internal names, code, architecture, algorithms and proposed solutions.
+  5. Keep evidence with the main agent. Publish one sanitized brief for the designers to read independently. Exclude filenames, internal names, code, architecture, algorithms and proposed solutions.
 done: |-
-  - **Deliverable** One row per user decision in the blind brief. Supply sources and open questions separately for the coordinator.
+  - **Deliverable** One row per user decision in the blind brief. Supply sources and open questions separately for the main agent.
   - **Check** Each obligation has a concrete case and a source. The brief stands alone and all questions that could change the design are settled.
 example: |-
   - **Input** `docs/cancellation.md` promises full refunds through 6 pm. A customer reports a $45 refund one minute later.
-  - **Action** Compare cancellation of a $45 ticket at the cutoff and a minute later. Keep the terms and receipt with the coordinator.
+  - **Action** Compare cancellation of a $45 ticket at the cutoff and a minute later. Keep the terms and receipt with the main agent.
   - **Result** The brief requires a $45 refund at 6 pm. The later refund is an observation only. Design waits for a decision on the grace period.
 outputs:
   brief:
@@ -55,7 +54,7 @@ outputs:
         exclusions: {type: array, items: {type: string, pattern: '\S'}}
   evidence:
     type: data
-    description: Coordinator record of sources for each obligation and questions that could change the brief.
+    description: Give the main agent the sources for each obligation and any questions that could change the brief.
     schema:
       type: object
       additionalProperties: false

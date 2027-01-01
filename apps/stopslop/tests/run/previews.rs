@@ -7,8 +7,8 @@ const PREVIEWS: &str = "workflow-previews";
 
 fn check_repeated_assignments(draft: &Value) -> Result<()> {
     let items = draft["assignments"].as_array().context("draft tasks")?;
-    assert_eq!(items.len(), 6);
-    assert_eq!(items[5]["task"]["id"], "evaluate/consolidation");
+    assert_eq!(items.len(), 5);
+    assert!(items.iter().all(|item| item["group"] == "combined"));
     let items = &items[2..];
     assert_eq!(items[0]["position"], 3);
     assert_eq!(items[0]["task"]["id"], "evaluate/duplication");
@@ -36,6 +36,11 @@ fn preview_matches_the_agent_and_leaves_no_run_or_draft() -> Result<()> {
         .context("packages workflow")?;
     let mut input = json!({"workflow":workflow, "stage":"requirements", "mode":"full"});
     let preview = api.ask("POST", PREVIEWS, &input, 200)?;
+    let task = &preview["assignments"][0];
+    let guide = task["output_guide"].as_str().context("preview output requirements")?;
+    assert!(guide.contains("## Output format") && guide.contains("outcomes: array"), "{guide}");
+    assert!(!guide.contains("additionalProperties") && !guide.contains("```json"));
+    assert!(task.get("markdown").is_none());
 
     input["stage"] = json!("review");
     let stages = input["workflow"]["stages"].as_array().context("stages")?;

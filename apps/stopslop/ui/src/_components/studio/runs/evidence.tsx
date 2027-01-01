@@ -1,6 +1,7 @@
 import styled from '@emotion/styled';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 
+import { readableName } from '../workflow';
 import { Text } from './styles';
 import { cell, table } from './table';
 
@@ -60,6 +61,35 @@ function fields(entries: Iterable<readonly [string, ReactNode]>) {
         </Fragment>
       ))}
     </Fields>
+  );
+}
+
+export function Verification({ value }: { value: unknown }) {
+  if (value == null) return null;
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+    return <span>{String(value)}</span>;
+  if (typeof value !== 'object') return null;
+  if (Array.isArray(value))
+    return (
+      <ul>
+        {value.map((item: unknown, index) => (
+          <li key={index}>
+            <Verification value={item} />
+          </li>
+        ))}
+      </ul>
+    );
+  const values: [string, unknown][] = Object.entries(value);
+  const entries = values.filter(
+    ([, item]) => item != null && (typeof item !== 'object' || Object.keys(item).length > 0),
+  );
+  if (entries.length === 1 && entries[0]?.[0] === 'reason')
+    return <Verification value={entries[0][1]} />;
+  if (!entries.length) return <small>No additional checks</small>;
+  return fields(
+    entries.map(
+      ([key, item]) => [readableName(key), <Verification key={key} value={item} />] as const,
+    ),
   );
 }
 

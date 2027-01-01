@@ -3,14 +3,11 @@ description: Find safe cuts and verify that revised documents preserve meaning.
 when: Project documents need review or a rewrite needs verification.
 skills:
   - representation/documentation
-  - representation/requirements
-  - representation/examples
-  - representation/bearing
 instructions: |-
-  1. Inventory all documents and revisions, including fresh ones, unless the request narrows scope.
-     Read one document at a time with its template rules and examples.
-  2. Check claims against linked sources, tests and recorded decisions. For each named entity, verify
-     its parts in fields, members or variants. Flag missing evidence and template violations.
+  1. Review the requested documents, or all revisions if the request gives no scope.
+     Use the revision and word count from `docs_read`. Check the document against its template.
+  2. Check claims against linked sources, tests and recorded decisions. Flag missing evidence
+     and template violations. Check only the examples and entity fields the document covers.
      For each use case, read the title and What alone. Identify the outcome, then check
      that How explains the decision and Why names the promise in the Goal.
   3. Record each document’s ID, word count, decisions, exceptions and failure cases. Propose specific
@@ -21,6 +18,7 @@ instructions: |-
      unfinished reviews. Leave edits to a change task.
   Compare document and comment edits with the Goal. Record which decisions or constraints
   they preserve. Flag churn, repeated implementation details and conflicting sources of truth.
+  For use cases, consult `representation/requirements`. For package examples, consult `representation/examples`.
 done: |-
   - **Deliverable** Account for every scoped ID, including unchanged and blocked documents. Give word counts, proposed cuts or verified savings, retained guarantees and open risks.
   - **Check** Confirm each decision and edge case still has support. Identify any revision, template or source change that prevents verification.

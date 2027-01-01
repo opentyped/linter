@@ -1,6 +1,7 @@
 //! Read models for a run. Large bodies stay behind output references.
 use crate::{
-    Artifact, Catalog, Consolidation, Context, StageHeading, Workflow, builtin, stage::COORDINATOR,
+    Artifact, Catalog, Consolidation, Context, StageHeading, TaskState, Workflow, builtin,
+    stage::{COORDINATOR, ReviewPolicy},
 };
 use anyhow::{Context as _, Result};
 use error::Error;
@@ -13,6 +14,8 @@ pub(crate) const SUPERSEDED: &str = "superseded";
 /// Frozen, reachable definitions. Local edits affect subsequent runs only.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Frozen {
+    #[serde(default)]
+    pub review: ReviewPolicy,
     pub catalog: Catalog,
     pub mode: String,
     pub previous_run: Option<i64>,
@@ -28,14 +31,17 @@ impl Frozen {
         templates: Value,
     ) -> Self {
         let mut tasks = flow.stages.iter().flat_map(crate::Stage::tasks).collect::<BTreeSet<_>>();
-        tasks.insert(builtin::CONSOLIDATE);
+        let review = ReviewPolicy::ParallelGroups;
+        if flow.stages.iter().any(|stage| review.required(stage)) {
+            tasks.insert(builtin::CONSOLIDATE);
+        }
         catalog.tasks.retain(|task| tasks.contains(task.id.as_str()));
         let skills: BTreeSet<_> =
             catalog.tasks.iter().flat_map(|task| task.skills.iter()).collect();
         catalog.skills.retain(|skill| skill.preload || skills.contains(&skill.id));
         catalog.workflows = vec![flow];
         catalog.origins.clear();
-        Self { catalog, mode, previous_run, templates }
+        Self { review, catalog, mode, previous_run, templates }
     }
 
     pub(crate) fn template(&self, id: &str) -> Result<&Value> {
@@ -115,6 +121,17 @@ impl Run {
         })
     }
 
+    pub(crate) fn active_assignment(&self, id: &str) -> Result<(&StageState, &Assignment)> {
+        let stage = self.current()?;
+        let item = stage.assignment(id)?;
+        anyhow::ensure!(
+            self.header.status == "active"
+                && !matches!(item.status.as_str(), "waiting" | "complete"),
+            Error::failed_precondition("assignment is not available")
+        );
+        Ok((stage, item))
+    }
+
     pub(crate) fn assignment_range(&self, id: &str) -> Result<(&str, &str)> {
         let (stage, group) = self
             .stages
@@ -181,13 +198,17 @@ pub struct StageState {
     pub baseline: String,
     /// Accepted output snapshot.
     pub snapshot: Option<String>,
-    /// Groups and their coordinator, ordered as in the definition.
+    /// Ordered groups followed by the lead's review for parallel work.
     pub assignments: Vec<Assignment>,
     #[serde(skip)]
     pub(crate) id: i64,
 }
 
 impl StageState {
+    pub(crate) fn direct(&self) -> bool {
+        self.assignments.len() == 1
+    }
+
     pub(crate) fn owner_consent(&self) -> Option<(&Assignment, &Artifact)> {
         self.contributions().find_map(|owner| {
             let task = owner.tasks.first().filter(|task| task.task == builtin::APPROVAL)?;
@@ -284,55 +305,6 @@ impl Assignment {
             .find(|task| !task.passed())
             .context(Error::failed_precondition("all tasks in this assignment are complete"))
     }
-}
-
-/// Attempts for one task occurrence. Positions restart in each assignment.
-#[derive(Serialize, Debug, utoipa::ToSchema)]
-pub struct TaskState {
-    /// One-based position.
-    pub position: usize,
-    /// Task ID.
-    pub task: String,
-    /// Display name from the frozen task.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-    /// Occurrence name.
-    pub alias: String,
-    /// All attempts in chronological order.
-    pub attempts: Vec<Submission>,
-}
-
-impl TaskState {
-    pub(crate) fn passed(&self) -> bool {
-        self.accepted().is_some()
-    }
-
-    pub(crate) fn omissions(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.accepted()
-            .and_then(|a| a.verification["omitted"].as_object())
-            .into_iter()
-            .flatten()
-            .filter_map(|(name, reason)| Some((name.as_str(), reason.as_str()?)))
-    }
-
-    pub(crate) fn accepted(&self) -> Option<&Submission> {
-        self.attempts.last().filter(|attempt| attempt.verdict == "passed")
-    }
-}
-
-/// Recorded verification of one attempt.
-#[derive(Serialize, Debug, utoipa::ToSchema)]
-pub struct Submission {
-    /// Attempt ID.
-    pub id: i64,
-    /// Time of submission.
-    pub at: i64,
-    /// Passed, rejected or blocked.
-    pub verdict: String,
-    /// Checks, exclusions and small diagnostics.
-    pub verification: Value,
-    /// References to the submitted data and changes.
-    pub outputs: Vec<Artifact>,
 }
 
 pub(crate) struct Evidence {

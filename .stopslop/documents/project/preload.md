@@ -3,25 +3,29 @@ template: use-case
 directory: '.'
 dependencies:
   files:
-  - apps/mcp/src/preload.rs
+  - apps/mcp/src/guide.rs
+  - apps/mcp/src/guide.txt
+  - domain/workflows/crates/workflow/src/brief.rs
   - domain/workflows/crates/workflow/src/catalog.rs
   - domain/workflows/crates/workflow/src/run.rs
 reviewed:
-  apps/mcp/src/preload.rs: b3ec26fb3906971e
+  apps/mcp/src/guide.rs: 94c125cfbcc5b33b
+  apps/mcp/src/guide.txt: 987b5c427e4ab889
+  domain/workflows/crates/workflow/src/brief.rs: e8e8ee4fbb74812a
   domain/workflows/crates/workflow/src/catalog.rs: 0a74af440da751c4
-  domain/workflows/crates/workflow/src/run.rs: d5cb25406061e8b8
+  domain/workflows/crates/workflow/src/run.rs: 9f8331932661e013
 ---
 # Give a fresh agent the right skills
 
 ## What
 
-An owner can put a few essential instructions in every project session while keeping specialist guidance available on demand.
+An owner can give every project assignment the same starting instructions and keep specialist guidance available on demand.
 
 ## How
 
-Mark a skill for preload and reconnect MCP. A fixed project sends the selection on connection. A multi-project server sends it on the first ordinary call and when switching projects.
+A lead reads `preload/main` on connection. In **Skills**, mark a convention for **Preload** before starting the next run.
 
-A run freezes its lessons at the start. A project assignment receives assigned and preloaded skills once each. Additional searches read the current catalog in its checkout. Blind and report groups receive only the lessons their tasks name.
+A run freezes its lessons at the start. Project assignments show preloaded skills inline. For a listed skill, call `workflow_brief` with the assignment and skill ID. Search the current catalog for additional guidance. Blind and report groups receive only the lessons their tasks name.
 
 ## Why
 

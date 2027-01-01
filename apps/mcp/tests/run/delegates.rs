@@ -1,14 +1,14 @@
 //! A trusted harness claims work before handing an isolated stdio session to each delegate.
 use super::{
-    Agent, checkout,
+    Agent, Client, checkout,
     contributions::{parallel, source, submission},
-    handoff, made, task,
+    handoff, made, only_group, task,
 };
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
-fn offered(agent: &mut Agent) -> Result<Vec<String>> {
+fn offered(agent: &mut Client) -> Result<Vec<String>> {
     let list = agent.ask("tools/list", &json!({}))?;
     let mut names = Vec::new();
     for tool in list["tools"].as_array().context("missing tools")? {
@@ -38,8 +38,10 @@ fn unclaimed(place: &Path, id: &Value) -> Result<()> {
 fn readers_see_only_their_current_inputs_and_receipts() -> Result<()> {
     let place = made("limited-readers")?;
     let mut owner = Agent::at(&place)?;
-    let output =
-        json!({"count":{"type":"data","description":"Total.","schema":{"type":"integer"}}});
+    let output = json!({
+        "count":{"type":"data","description":"Total.","schema":{"type":"integer"}},
+        "risks":{"type":"data","description":"Counting risks.","schema":{"type":"string"},"optional":true}
+    });
     owner.reply("catalog_save", &json!({"item":task("count/entries", &output)}))?;
     let run = owner.start_flow(&json!([{"name":"audit","groups":[
         {"name":"one","context":"blind","objective":"Count.","tasks":["count/entries"]},
@@ -53,7 +55,15 @@ fn readers_see_only_their_current_inputs_and_receipts() -> Result<()> {
     owner.claim(b, "second")?;
     for (id, other) in [(a, b), (b, a)] {
         let mut reader = Agent::assigned(&place, id)?;
-        assert_eq!(offered(&mut reader)?, ["workflow_brief", "workflow_output", "workflow_submit"]);
+        let mut client = Client::assigned(&place, id)?;
+        assert_eq!(
+            offered(&mut client)?,
+            ["workflow_brief", "workflow_inputs", "workflow_output", "workflow_submit"]
+        );
+        let instructions = client.reply("workflow_brief", &json!({}))?;
+        assert!(instructions.contains(id.as_str().context("id")?));
+        assert!(!instructions.contains(other.as_str().context("id")?));
+        client.refused("workflow_status", &json!({}), "unknown tool")?;
         let brief = reader.reply("workflow_brief", &json!({}))?;
         assert_eq!(brief["assignment"], *id);
         assert_eq!(brief["request"], "");
@@ -80,8 +90,8 @@ fn readers_see_only_their_current_inputs_and_receipts() -> Result<()> {
         reader.refused("workflow_brief", &json!({"assignment":other}), "permission_denied")?;
         let block = json!({"assignment":other,"position":1,"blocked":"Pause."});
         reader.refused("workflow_submit", &block, "permission_denied")?;
-        let reply =
-            reader.reply("workflow_submit", &json!({"position":1,"outputs":{"count":5}}))?;
+        let submit = json!({"position":1,"outputs":{"count":5},"omitted":{"risks":"All counted."}});
+        let reply = reader.reply("workflow_submit", &submit)?;
         assert_eq!(
             reply,
             json!({"assignment":id,"position":1,"verdict":"passed","complete":id==a})
@@ -91,6 +101,7 @@ fn readers_see_only_their_current_inputs_and_receipts() -> Result<()> {
 }
 
 fn resume_report(place: &Path, id: &Value, owner: &mut Agent) -> Result<()> {
+    let mut client = Client::assigned(place, id)?;
     let mut report = Agent::assigned(place, id)?;
     let brief = report.reply("workflow_brief", &json!({}))?;
     assert_eq!(brief["position"], 2);
@@ -102,10 +113,26 @@ fn resume_report(place: &Path, id: &Value, owner: &mut Agent) -> Result<()> {
     report.refused("workflow_output", &json!({"output":sibling}), "permission_denied")?;
     let page = report.reply("workflow_output", &json!({"output":allowed}))?;
     assert_eq!(page["text"], "5");
-    let submit = json!({"assignment":id,"position":2,"outputs":{"count":5}});
+    let submit = json!({"assignment":id,"position":2,"outputs":{"count":5},
+                        "omitted":{"risks":"Count confirmed."}});
     assert_eq!(report.reply("workflow_submit", &submit)?["complete"], true);
-    assert!(offered(&mut report)?.is_empty());
-    report.refused("workflow_output", &json!({"output":allowed}), "unknown tool")
+    assert!(offered(&mut client)?.is_empty());
+    report.refused("workflow_output", &json!({"output":allowed}), "unknown tool")?;
+
+    let lead = &run["stages"][0]["assignments"][2]["id"];
+    let review = owner.claim(lead, "lead")?;
+    assert_eq!(
+        review["coordination"]["omitted"],
+        json!({
+            "one.count/entries.risks":"All counted.",
+            "two.count/entries.risks":"All counted.",
+            "two.again.risks":"Count confirmed."
+        })
+    );
+    let reviews = json!({"one":"Five entries.","two":"Recount matches."});
+    let done = owner.reply("workflow_consolidate", &handoff(lead, &reviews))?;
+    assert_eq!(done["status"], "complete");
+    Ok(())
 }
 
 #[test]
@@ -140,6 +167,7 @@ fn workers_and_coordinator_are_bound_to_their_own_checkouts() -> Result<()> {
 
     owner.claim(lead, "reviewer")?;
     let mut reviewer = Agent::assigned(&place, lead)?;
+    let mut client = Client::assigned(&place, lead)?;
     let brief = reviewer.reply("workflow_brief", &json!({}))?;
     assert_eq!(brief["coordination"]["groups"], json!({"bank":a,"fees":b}));
     assert_eq!(source(&mut reviewer, &query)?, changed);
@@ -147,7 +175,7 @@ fn workers_and_coordinator_are_bound_to_their_own_checkouts() -> Result<()> {
     let submit = handoff(lead, &json!({"bank":"Transfer.","fees":"Fee."}));
     let receipt = reviewer.reply("workflow_consolidate", &submit)?;
     assert_eq!(receipt, json!({"assignment":lead,"position":1,"verdict":"passed","complete":true}));
-    assert!(offered(&mut reviewer)?.is_empty());
+    assert!(offered(&mut client)?.is_empty());
     assert_eq!(owner.reply("workflow_status", &json!({}))?["status"], "review");
     Ok(())
 }
@@ -193,29 +221,41 @@ fn task_transitions_change_permissions_without_restarting_the_delegate() -> Resu
         "name":"calls","objective":"Audit payments.",
         "tasks":["audit/count","audit/edit",{"task":"audit/count","as":"verify"}]
     }]}]))?;
-    let id = &run["stages"][0]["assignments"][0]["id"];
+    let id = &only_group(&run["stages"][0])?["id"];
     let claim = owner.claim(id, "auditor")?;
     let mut agent = Agent::assigned(&place, id)?;
+    let mut client = Client::assigned(&place, id)?;
     let note = json!({"id":"audit","template":"note","files":["bank.py"],"body":"One caller."});
     fs::write(place.join("bank.py"), "def other(): pass")?;
     let original = source(&mut agent, &json!({"targets":["bank.py:1"]}))?;
     assert!(original.contains("save(amount)"));
-    let names = offered(&mut agent)?;
+    assert_read_only(&mut client, &mut agent)?;
+    let count = json!({"position":1,"outputs":{"count":1}});
+    let receipt = client.reply("workflow_submit", &count)?;
+    assert!(receipt.contains("passed") && receipt.contains("workflow_brief"), "{receipt}");
+    assert!(offered(&mut client)?.iter().any(|entry| entry == "docs_save"));
+    let saved = agent.reply("docs_save", &note)?;
+    assert_eq!(saved["workflow_id"], run["id"]);
+    assert!(checkout(&claim)?.join(".stopslop/documents/audit.md").is_file());
+    let written = agent.reply("workflow_submit", &json!({"position":2}))?;
+    assert_eq!(written["complete"], false);
+    agent.refused("docs_save", &note, "unknown tool")?;
+    assert_eq!(agent.reply("docs_read", &json!({"id":"audit"}))?, saved);
+    let verified = agent.reply("workflow_submit", &json!({"position":3,"outputs":{"count":1}}))?;
+    assert_eq!(verified["complete"], true);
+    let finished = owner.reply("workflow_status", &json!({"run":run["id"]}))?;
+    assert_eq!(finished["status"], "review");
+    assert_eq!(finished["stages"][0]["snapshot"], only_group(&finished["stages"][0])?["snapshot"]);
+    assert!(offered(&mut client)?.is_empty());
+    assert!(!place.join(".stopslop/documents/audit.md").exists());
+    Ok(())
+}
+
+fn assert_read_only(client: &mut Client, agent: &mut Agent) -> Result<()> {
+    let names = offered(client)?;
     for name in ["docs_save", "catalog_delete", "annotations_save", "docs_templates_edit"] {
         assert!(!names.iter().any(|entry| entry == name));
         agent.refused(name, &json!({}), "unknown tool")?;
     }
-    let count = json!({"position":1,"outputs":{"count":1}});
-    agent.reply("workflow_submit", &count)?;
-    assert!(offered(&mut agent)?.iter().any(|entry| entry == "docs_save"));
-    let saved = agent.reply("docs_save", &note)?;
-    assert_eq!(saved["workflow_id"], run["id"]);
-    assert!(checkout(&claim)?.join(".stopslop/documents/audit.md").is_file());
-    agent.reply("workflow_submit", &json!({"position":2}))?;
-    agent.refused("docs_save", &note, "unknown tool")?;
-    assert_eq!(agent.reply("docs_read", &json!({"id":"audit"}))?, saved);
-    agent.reply("workflow_submit", &json!({"position":3,"outputs":{"count":1}}))?;
-    assert!(offered(&mut agent)?.is_empty());
-    assert!(!place.join(".stopslop/documents/audit.md").exists());
     Ok(())
 }

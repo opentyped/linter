@@ -54,7 +54,7 @@ impl Navigator {
 #[derive(Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Navigation {
-    /// Find code by symbol, path or intent (for example, "entry point"). Use a qualified name for one exact target. Pass targets to `code_expand` for source. Use next as offset.
+    /// Find code by symbol, path or intent (for example, "entry point"). Use a qualified name for one exact target. Pass targets to `code_expand` for source.
     CodeSearch {
         /// Name, path, text or question.
         query: String,
@@ -64,12 +64,12 @@ pub enum Navigation {
         #[schema(minimum = 1, maximum = 100)]
         #[schemars(range(min = 1, max = 100))]
         limit: Option<usize>,
-        /// Previous page's next value.
+        /// Continuation offset from the previous page. Keep all other arguments unchanged.
         #[schema(minimum = 0, maximum = 100_000)]
         #[schemars(range(min = 0, max = 100_000))]
         offset: Option<usize>,
     },
-    /// Browse directories, files or types without source. Use `["."]` for the root or kind="function" for package functions. Use next as offset.
+    /// Browse directories, files or types without source. Use `["."]` for the root or kind="function" for package functions.
     CodeOutline {
         /// Repository paths or selections from another result.
         #[schema(min_items = 1, max_items = 25)]
@@ -79,10 +79,10 @@ pub enum Navigation {
         kind: Option<String>,
         /// Containment depth.
         depth: Option<u32>,
-        /// Previous page's next value.
+        /// Continuation offset from the previous page. Keep all other arguments unchanged.
         offset: Option<usize>,
     },
-    /// Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches. Use next as offset.
+    /// Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches.
     CodeExpand {
         /// Files, qualified names or path:line selections. Up to 25.
         #[schema(min_items = 1, max_items = 25)]
@@ -97,10 +97,10 @@ pub enum Navigation {
         #[schema(minimum = 0, maximum = 30)]
         #[schemars(range(min = 0, max = 30))]
         context: Option<u32>,
-        /// Previous page's next value.
+        /// Continuation offset from the previous page. Keep all other arguments unchanged.
         offset: Option<usize>,
     },
-    /// Trace downstream consumers and affected tests before changing selected files or symbols. Use next as offset.
+    /// Trace downstream consumers and affected tests before changing selected files or symbols.
     CodeImpact {
         /// Repository paths or selections from another result.
         #[schema(min_items = 1, max_items = 25)]
@@ -110,7 +110,7 @@ pub enum Navigation {
         #[schema(minimum = 1, maximum = 10)]
         #[schemars(range(min = 1, max = 10))]
         depth: Option<u32>,
-        /// Previous page's next value.
+        /// Continuation offset from the previous page. Keep all other arguments unchanged.
         offset: Option<usize>,
     },
 }

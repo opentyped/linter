@@ -2,7 +2,6 @@ title: Agree on domain boundaries
 description: "Agree with the user on where each responsibility belongs."
 when: "Before modeling a feature, correction or refactor, including a request to remove something."
 skills:
-  - process/guidance
   - structure/domains
   - structure/services
   - process/asking

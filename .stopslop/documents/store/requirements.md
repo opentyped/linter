@@ -7,8 +7,8 @@ dependencies:
   directories:
   - domain/indexing/crates/store
 reviewed:
-  domain/indexing/crates/store: 3e24800e19658f9e
-  schema.sql: 9d746c021438fdce
+  domain/indexing/crates/store: 598661cbdaf90f09
+  schema.sql: e399f0eac1267fdf
 ---
 # Project storage and search
 
@@ -44,7 +44,7 @@ Keep up to 5,000 public events. Only a locked UI record identifies the active se
 
 Keep documents in `.stopslop/documents/`, templates in `.stopslop/templates/`, annotations in `.stopslop/annotations/` and designs in `.stopslop/kg/`. Read plain or gzip text without a database. Limit decoded resources to 64 MiB. Serialize writes, check the original bytes and replace atomically.
 
-Import cached data only when `.stopslop/local/stopslop.db` is absent. If the cache is corrupt, leave the destination absent so a later import can retry. Reject linked or foreign databases. Publish code, relationships, postings, vectors and fingerprint atomically. Failure leaves the previous snapshot intact. Preserve workflows and logs.
+Import cached data only when `.stopslop/local/stopslop.db` is absent. If the cache is corrupt, leave the destination absent so a later import can retry. Reject linked or foreign databases. Publish code, relationships, postings, vectors and fingerprint atomically. Failure leaves the previous snapshot intact. Preserve workflow runs, their recorded instructions and logs.
 
 **Shared vectors**
 

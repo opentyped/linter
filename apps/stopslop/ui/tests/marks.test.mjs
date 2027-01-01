@@ -55,14 +55,16 @@ test('run history filters by ID, request, mode and status without losing the ope
   await until(() => button('Agent instructions'));
   assert.equal(entries().length, 2);
   assert.equal(entries()[0].getAttribute('aria-current'), 'true');
-  assert.match(entries()[0].textContent, /dialogs · active#7 · full · 0\/1/);
+  assert.match(entries()[0].textContent, /Dialogsactive.*0\/1 stage/);
+  assert.doesNotMatch(entries()[0].textContent, /#7|full/);
+  assert.match(entries()[0].title, /#7 · full · Repair/);
   const search = (text) => change(field('Find a run'), text);
   await search(' full ');
   assert.equal(entries().length, 2);
   await search('  sEtTings ');
   assert.equal(entries().length, 1);
   assert.equal(entries()[0].getAttribute('aria-current'), 'false');
-  assert.match(entries()[0].textContent, /dialogs · review#6 · full · 1\/1/);
+  assert.match(entries()[0].textContent, /Dialogsreview.*1\/1 stage/);
   assert.ok(button('Agent instructions'));
   await search('review');
   assert.equal(entries().length, 1);
@@ -78,6 +80,135 @@ test('run history filters by ID, request, mode and status without losing the ope
   assert.deepEqual(calls, [list, detail, briefRead, ['GET', '/api/runs/6', null]]);
 });
 
+test('long runs open on the current task and keep the blocker above collapsed history', async (t) => {
+  const fixture = reviewRun();
+  const { run, stage, group } = fixture;
+  run.name = 'private_functions';
+  run.request = 'Review this package. '.repeat(16) + 'Keep the API intact.';
+  stage.position = 7;
+  stage.title = 'Move the approved operations';
+  group.status = 'blocked';
+  group.tasks[1].title = 'Cover untested user outcomes';
+  group.tasks[1].attempts.push({
+    id: 12,
+    at: run.started_at + 1,
+    verdict: 'blocked',
+    verification: { reason: 'Missing database' },
+    outputs: [],
+  });
+  run.stages = Array.from({ length: 8 }, (_, index) =>
+    index === 6
+      ? stage
+      : {
+          position: index + 1,
+          name: 'stage_' + index,
+          status: index < 6 ? 'complete' : 'queued',
+          assignments: [],
+          consolidation: 'combine',
+        },
+  );
+  const { calls } = await mount(t, fixture);
+  await until(() => button('Agent instructions'));
+  assert.equal(document.querySelector('h2').textContent, 'Private functions');
+  const progress = document.querySelector('progress[aria-label="Completed stages"]');
+  assert.equal(progress.value, 6);
+  assert.equal(progress.max, 8);
+  const live = document.querySelector('[data-live=true]');
+  assert.match(live.textContent, /Task 2 of 2.*Cover untested user outcomes/);
+  assert.match(live.querySelector('[role=alert]').textContent, /Missing database/);
+  assert.ok(!live.textContent.includes(group.worktree));
+  assert.equal(button('Tasks and results').getAttribute('aria-expanded'), 'false');
+  const other = [...document.querySelectorAll('summary')].find(
+    (item) => item.textContent === 'Other stages (7)',
+  );
+  assert.equal(other.closest('details').open, false);
+  assert.equal(other.closest('details').querySelectorAll('details').length, 7);
+  const details = document.getElementById(button('Run details').getAttribute('aria-controls'));
+  assert.equal(details.hidden, true);
+  await click('Run details');
+  assert.equal(details.hidden, false);
+  assert.ok(details.textContent.includes(run.baseline));
+  assert.match(details.textContent, /Run #7 · full/);
+  await click('Run details');
+  await click('Full request');
+  assert.ok(button('Show less').parentElement.textContent.includes(run.request));
+  await click('Show less');
+  assert.doesNotMatch(button('Full request').parentElement.textContent, /Keep the API intact/);
+  await click('Tasks and results');
+  assert.equal(button('Tasks and results').getAttribute('aria-expanded'), 'true');
+  assert.ok(document.body.textContent.includes(group.worktree));
+  assert.deepEqual(calls, [list, detail, briefRead]);
+});
+
+test('one group expands into a single ordered list without repeated labels or a waiting reviewer', async (t) => {
+  const fixture = reviewRun();
+  const { stage, group, coordinator } = fixture;
+  group.name = 'increment';
+  stage.assignments = [group, coordinator];
+  stage.consolidation = 'combine';
+  stage.title = 'Move the approved operations';
+  group.tasks[1].title = 'Cover untested user outcomes';
+  group.tasks.push({
+    position: 3,
+    task: 'change/implementation',
+    alias: 'change/implementation',
+    title: 'Implement the change',
+    attempts: [],
+  });
+  const { calls } = await mount(t, fixture);
+  await until(() => button('Agent instructions'));
+  const stageCard = document.querySelector('[data-live=true]').closest('details');
+  assert.match(stageCard.textContent, /Task 2 of 3/);
+  assert.doesNotMatch(
+    stageCard.textContent,
+    /Increment|Coordinator|Lead review|Implement the change/,
+  );
+  await click('Tasks and results');
+  assert.deepEqual(
+    [...stageCard.querySelectorAll('section[data-step]')].map((row) => row.dataset.step),
+    ['passed', 'current', 'pending'],
+  );
+  assert.equal(stageCard.textContent.match(/Cover untested user outcomes/g).length, 1);
+  assert.match(stageCard.textContent, /Implement the change/);
+  assert.doesNotMatch(stageCard.textContent, /Coordinator|Lead review|pending/i);
+  assert.equal(
+    stageCard.querySelector('section[aria-current="step"] strong').textContent,
+    'Cover untested user outcomes',
+  );
+  await click('Tasks and results');
+  assert.deepEqual(calls, [list, detail, briefRead]);
+});
+
+test('run details let the owner back out before cancelling the run', async (t) => {
+  const fixture = reviewRun();
+  const { run, stage } = fixture;
+  const { calls, changed } = await mount(t, fixture, (path, _, method) => {
+    if (path === '/api/runs/7' && method === 'DELETE') {
+      run.status = 'cancelled';
+      stage.status = 'cancelled';
+      return run;
+    }
+  });
+  await until(() => button('Agent instructions'));
+  assert.ok(button('Cancel run').closest('[hidden]'));
+  await click('Run details');
+  await click('Cancel run');
+  assert.ok(button('Confirm cancellation'));
+  await click('Keep run');
+  await until(() => !dialog());
+  assert.equal(changed.mock.callCount(), 0);
+  assert.deepEqual(calls, [list, detail, briefRead]);
+  await click('Cancel run');
+  await click('Confirm cancellation');
+  await until(() => !button('Cancel run') && document.querySelector('[data-state=cancelled]'));
+  assert.ok(!button('Agent instructions'));
+  assert.equal(changed.mock.callCount(), 1);
+  assert.deepEqual(
+    calls.filter(([method]) => method === 'DELETE'),
+    [['DELETE', '/api/runs/7', null]],
+  );
+});
+
 test('an empty run history leads back to workflow selection without loading a detail', async (t) => {
   const calls = api(t, (path) => (path === '/api/runs' ? [] : undefined));
   await renderComponent(t, Studio)({ views: ['run'] });
@@ -88,10 +219,24 @@ test('an empty run history leads back to workflow selection without loading a de
   assert.deepEqual(calls, [list]);
 });
 
-test('delegate only the active brief, inspect frozen instructions and suppress delegation after a stale refresh', async (t) => {
+test('agent, stage and run views render and copy the same Markdown and suppress stale instructions', async (t) => {
   const fixture = reviewRun();
   const { brief, group } = fixture;
+  const instructions = '/api/assignments/dialog-7/instructions';
+  const markdown = [
+    '# Repair the dialog',
+    '## Steps',
+    '1. **Restore focus**.\n2. Test Escape.',
+    '## Outputs',
+    '- `fixes` (patch)',
+    '## Output format',
+    '```text\nresult: object\n## Skills\n```',
+    '## Skills',
+    '### Check the outcome\n\nVerify focus.\n\n## Example check\n\nUse the keyboard.',
+    '',
+  ].join('\n\n');
   const { calls } = await mount(t, fixture, (path) => {
+    if (path === instructions) return { position: brief.position, task: brief.task.id, markdown };
     if (path === '/api/runs/7/previews/repair')
       return {
         scope: 'Repair dialogs · full',
@@ -107,38 +252,42 @@ test('delegate only the active brief, inspect frozen instructions and suppress d
       };
   });
   await until(() => button('Agent instructions'));
-  assert.match(document.body.textContent, /2 parallel groups · compare/);
+  assert.ok(document.querySelector('summary[title*="2 parallel groups · compare"]'));
   assert.equal(document.querySelectorAll('[data-live=true]').length, 1);
   assert.ok(!button('Review and apply'));
   const copy = t.mock.method(navigator.clipboard, 'writeText', async () => {});
-  await click('Agent instructions');
-  await click('Copy trusted harness instructions');
-  await click('Copy isolated delegate instructions');
-  const [harness, delegate] = copy.mock.calls.map((call) => call.arguments[0]);
-  assert.deepEqual(
-    [...dialog().querySelectorAll('pre')].map((pre) => pre.textContent),
-    [harness, delegate],
-  );
-  assert.match(harness, /workflow_claim.*"dialog-7".*same agent "reader"/);
-  assert.match(harness, /mcp -C \/project --assignment dialog-7/);
-  assert.ok(harness.endsWith(JSON.stringify(brief, null, 2)));
-  assert.match(delegate, /^Call workflow_brief with no arguments/);
-  assert.match(delegate, /workflow_submit/);
-  assert.doesNotMatch(
-    delegate,
-    /workflow_claim|workflow_consolidate|--assignment|reader|dialog-7|button-7/,
-  );
-  assert.ok(!delegate.includes(brief.request));
-  assert.ok(!delegate.includes(brief.task.instructions));
-  await click('Close');
-  await click('Stage instructions');
-  await until(
-    () => dialog()?.textContent.includes('Frozen instructions') && dialog().querySelector('pre'),
-  );
-  assert.match(dialog().textContent, /dialog · 2. ui\/repair/);
-  assert.ok(dialog().textContent.includes(brief.task.instructions));
-  assert.ok(dialog().textContent.includes(JSON.stringify(brief.task.outputs, null, 2)));
-  await click('Close');
+  for (const action of ['Agent instructions', 'Stage instructions', 'Instructions']) {
+    await click(action);
+    await until(() => dialog()?.querySelector('h1')?.textContent === 'Repair the dialog');
+    assert.equal(dialog().querySelector('ol strong').textContent, 'Restore focus');
+    const format = dialog().querySelector('pre');
+    assert.equal(format.closest('details'), null);
+    assert.deepEqual(
+      [...dialog().querySelectorAll('[role=region] h2')].map((h) => h.textContent),
+      ['Steps', 'Outputs', 'Output format', 'Skills', 'Example check'],
+    );
+    assert.equal(dialog().querySelector('h3').closest('details'), null);
+    assert.match(format.textContent, /result: object\n## Skills/);
+    assert.equal(dialog().querySelectorAll('h1').length, 1);
+    assert.ok(!dialog().textContent.includes(brief.request));
+    assert.ok(!dialog().textContent.includes('additionalProperties'));
+    await click('Copy Markdown');
+    assert.equal(copy.mock.calls.at(-1).arguments[0], markdown);
+    await click('Markdown');
+    assert.equal(dialog().querySelector('[role=region] > pre').textContent, markdown);
+    if (action === 'Agent instructions') {
+      const setup = button('Copy trusted harness instructions').closest('details');
+      assert.equal(setup.open, false);
+      await click(setup.querySelector('summary'));
+      await click('Copy trusted harness instructions');
+      const harness = copy.mock.calls.at(-1).arguments[0];
+      assert.match(harness, /workflow_claim.*"dialog-7".*same agent "reader"/);
+      assert.match(harness, /mcp -C \/project --assignment dialog-7/);
+      assert.ok(!harness.includes(brief.task.instructions));
+      assert.ok(!harness.includes(brief.request));
+    }
+    await click('Close');
+  }
   brief.position = 1;
   await click('Refresh status');
   await until(() => document.body.textContent.includes('Assignment changed'));
@@ -147,7 +296,11 @@ test('delegate only the active brief, inspect frozen instructions and suppress d
     list,
     detail,
     briefRead,
+    ['GET', instructions, null],
     ['GET', '/api/runs/7/previews/repair', null],
+    ['GET', instructions, null],
+    ['GET', '/api/runs/7/previews/repair', null],
+    ['GET', instructions, null],
     list,
     detail,
     briefRead,
@@ -169,15 +322,81 @@ function reviewed() {
   return fixture;
 }
 
+test('completed tasks show the actual claimed Markdown, even with no live assignment', async (t) => {
+  const fixture = reviewed();
+  const { group, brief } = fixture;
+  const markdown =
+    '# Repair the dialog\n\nUse the assigned checkout only.\n\n## Inputs\nRead result #28.';
+  const { calls } = await mount(t, fixture, (path) => {
+    if (path === '/api/runs/7/previews/repair')
+      return {
+        scope: 'Saved definition',
+        assignments: [{ group: group.name, position: 2, task: brief.task, lessons: [], markdown }],
+      };
+  });
+  const copy = t.mock.method(navigator.clipboard, 'writeText', async () => {});
+  await click('Instructions');
+  await until(() => dialog()?.querySelector('h1')?.textContent === 'Repair the dialog');
+  assert.match(dialog().textContent, /Use the assigned checkout only.*Read result #28/s);
+  assert.doesNotMatch(dialog().textContent, /Saved definition|Task preview/);
+  await click('Copy Markdown');
+  assert.equal(copy.mock.calls.at(-1).arguments[0], markdown);
+  assert.ok(calls.every(([, path]) => !path.startsWith('/api/assignments/')));
+});
+
+test('browse many inputs using one picker and load only the chosen output', async (t) => {
+  const fixture = reviewRun();
+  const values = Array.from({ length: 30 }, (_, index) => [
+    'review.group.task.step_' + index,
+    {
+      id: index + 100,
+      name: 'step_' + index,
+      kind: 'data',
+      object: 'c'.repeat(64),
+      size: 11,
+    },
+  ]);
+  fixture.brief.inputs = Object.fromEntries(values);
+  const { calls } = await mount(t, fixture, (path) => {
+    if (path === '/api/assignments/dialog-7/instructions')
+      return { position: 2, task: 'ui/repair', markdown: '# Repair the dialog' };
+    if (path === '/api/outputs/129/pages') return { text: '{"text":"Found it."}' };
+  });
+  await until(() => button('Agent instructions'));
+  await click('Agent instructions');
+  const input = () => document.querySelector('select[aria-label="Assignment input"]');
+  await until(input);
+  const disclosure = input().closest('details');
+  assert.equal(disclosure.open, false);
+  assert.equal(disclosure.querySelectorAll('button').length, 1);
+  assert.equal(disclosure.querySelector('summary').textContent, 'Open inputs (30)');
+  await click(disclosure.querySelector('summary'));
+  await change(input(), '29', 'change');
+  await click('Open input');
+  await until(() => document.body.textContent.includes('Found it.'));
+  assert.ok(document.body.textContent.includes('Review / Group / Task / Step 29'));
+  assert.deepEqual(
+    calls.filter(([, path]) => path.includes('/outputs/')),
+    [page(129)],
+  );
+});
+
 test('inspect prior rejection, accepted evidence and the exact group and stage snapshots', async (t) => {
   const { calls } = await mount(t, reviewed(), (path, body) => {
     if (path === '/api/outputs/22/pages') return { text: '{"focus":"Help"}' };
     if (path === '/api/runs/7/diffs')
       return { text: body.summary ? 'M\tsrc/help.ts' : '+opener.focus()' };
   });
+  assert.ok(button('Handoff'));
+  assert.ok(!button('Result'));
+  await click('Tasks and results');
   assert.match(document.body.textContent, /Selected group · dialog/);
-  const section = button('result · data').closest('section');
-  assert.match(section.textContent, /2. repairui\/repairpassed/);
+  const section = button('Result').closest('section');
+  assert.match(section.textContent, /Repair/);
+  assert.equal(section.dataset.step, 'passed');
+  assert.ok(section.querySelector('[aria-label="passed"]'));
+  assert.ok(section.querySelector('strong[title*="ui/repair"]'));
+  assert.ok(!section.querySelector('pre'));
   assert.match(section.textContent, /No remaining concerns/);
   const prior = [...section.querySelectorAll('details')].find(
     (el) => el.querySelector('summary').textContent === 'Previous attempts (1)',
@@ -186,12 +405,14 @@ test('inspect prior rejection, accepted evidence and the exact group and stage s
   assert.match(prior.textContent, /rejected/);
   assert.match(prior.textContent, /Missing focus/);
   assert.equal(prior.querySelector('details').open, true);
-  await click('result · data');
+  await click('Result');
   await until(() => dialog()?.querySelector('pre'));
   assert.equal(dialog().querySelector('pre').textContent, '{"focus":"Help"}');
   await click('Close');
-  await click('Group files');
+  await click('Group diff');
   await until(() => dialog()?.querySelector('pre'));
+  await click('Files');
+  await until(() => dialog()?.querySelector('pre')?.textContent === 'M\tsrc/help.ts');
   assert.equal(dialog().querySelector('pre').textContent, 'M\tsrc/help.ts');
   await click('Close');
   await click('Stage diff');
@@ -201,6 +422,7 @@ test('inspect prior rejection, accepted evidence and the exact group and stage s
     list,
     detail,
     page(22),
+    ['POST', '/api/runs/7/diffs', { run: 7, assignment: 'dialog-7', summary: false, offset: 0 }],
     ['POST', '/api/runs/7/diffs', { run: 7, assignment: 'dialog-7', summary: true, offset: 0 }],
     ['POST', '/api/runs/7/diffs', { run: 7, stage: 1, summary: false, offset: 0 }],
   ]);
@@ -306,7 +528,9 @@ test('a custom owner approval requires every page of every input and binds conse
   await click('Next output');
   await until(() => !approve().disabled);
   await click(approve());
-  await until(() => button('consent · data'));
+  await until(() => !button('Review proposal') && button('Tasks and results'));
+  await click('Tasks and results');
+  await until(() => button('Consent'));
   assert.ok(!button('Review proposal'));
   assert.equal(changed.mock.callCount(), 1);
   assert.deepEqual(calls, [
@@ -341,6 +565,13 @@ test('applying requires the full patch and a current final snapshot, with no sil
   });
   const snapshot = fixture.group.snapshot;
   const { calls, changed } = await mount(t, fixture, (path, body) => {
+    if (path === '/api/assignments/' + coordinator.id + '/instructions')
+      return {
+        position: 1,
+        task: brief.task.id,
+        markdown:
+          '# Review the groups\n\n- Omitted `dialog.repair.report` — No remaining concerns.\n\nReview with `workflow_diff`, then use `workflow_consolidate`.',
+      };
     if (path === '/api/runs/7/diffs')
       return body.offset ? { text: '+opener.focus()' } : { text: '-blur()\n', next: 8 };
     if (path === '/api/runs/7/applications') {
@@ -353,21 +584,20 @@ test('applying requires the full patch and a current final snapshot, with no sil
   await until(() => button('Agent instructions'));
   assert.ok(!button('Review and apply'));
   await click('Agent instructions');
-  const [harness, delegate] = dialog().querySelectorAll('pre');
+  await until(() => dialog()?.querySelector('h1'));
+  const harness = button('Copy trusted harness instructions')
+    .closest('details')
+    .querySelector('pre');
   assert.match(harness.textContent, /Keep the selected group "dialog"/);
-  assert.match(dialog().textContent, /Omitted · dialog.repair.report — No remaining concerns/);
-  assert.match(delegate.textContent, /^Call workflow_brief with no arguments/);
-  assert.match(delegate.textContent, /coordination\.selected.*coordination\.omitted/);
-  assert.match(
-    delegate.textContent,
-    /workflow_diff.*run.*assignment.*group ID.*coordination\.groups/,
-  );
-  assert.match(delegate.textContent, /workflow_consolidate/);
-  assert.doesNotMatch(delegate.textContent, /workflow_claim|decision-7|dialog-7|button-7/);
+  assert.match(harness.textContent, /main session/);
+  assert.doesNotMatch(harness.textContent, /fresh MCP session/);
+  assert.match(dialog().textContent, /Omitted dialog.repair.report — No remaining concerns/);
+  assert.match(dialog().textContent, /workflow_diff.*workflow_consolidate/);
   await click('Close');
   finishStage(fixture);
   await click('Refresh status');
   await until(() => button('Review and apply'));
+  await click('Run details');
   assert.equal(
     document.querySelector('a[href="#/workflows/dialogs"]').textContent,
     'Current definition',
@@ -409,6 +639,7 @@ test('applying requires the full patch and a current final snapshot, with no sil
     list,
     detail,
     ['GET', '/api/assignments/decision-7/brief', null],
+    ['GET', '/api/assignments/decision-7/instructions', null],
     list,
     detail,
     ...apply(snapshot),

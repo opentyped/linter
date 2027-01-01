@@ -4,6 +4,7 @@ mod claims;
 mod consolidations;
 mod diffs;
 mod history;
+mod instructions;
 mod outputs;
 mod submissions;
 
@@ -27,6 +28,7 @@ pub(super) fn routes() -> Resources {
         .routes(routes!(apply))
         .merge(approvals::routes())
         .merge(assignments::routes())
+        .merge(instructions::routes())
         .merge(claims::routes())
         .merge(consolidations::routes())
         .merge(diffs::routes())

@@ -13,10 +13,19 @@ import { approvalTask, consolidation, requiresApproval } from './task';
 export const consolidationLink = workflowsLink + '/tasks/' + consolidation;
 
 export function coordinatorPosition(stage: Stage) {
+  if (stage.groups.length < 2) return;
   return stage.groups.reduce((n, g) => n + g.tasks.length, 0);
 }
 
-export const coordinator = { role: 'coordinator', label: 'Coordinator' } as const;
+export const coordinator = { role: 'coordinator', label: 'Lead review' } as const;
+
+export function stageOutcome(stage: Stage) {
+  if (!stage.groups.length) return 'Add a group to this stage.';
+  if (stage.groups.length === 1) return 'The stage ends after the group’s last task.';
+  return stage.consolidation === 'compare'
+    ? 'The main agent compares the proposals, selects one and explains the choice.'
+    : 'The main agent reviews the combined result and resolves conflicts.';
+}
 
 export function strategy(stage: Stage) {
   const count = stage.groups.length;
@@ -116,7 +125,8 @@ function taskProblem(group: Group, ref: TaskRef, tasks: Task[]) {
   const id = taskId(ref);
   const task = tasks.find((task) => task.id === id);
   if (!task) return 'Missing task ' + id + '.';
-  if (id === consolidation) return 'Stopslop assigns this task to the stage coordinator.';
+  if (id === consolidation)
+    return 'This task is reserved for lead review in stages with multiple groups.';
   if (typeof ref !== 'string' && !validName(ref.as))
     return 'Use lowercase letters, digits, - or _ in task aliases.';
   if (id === 'design/independent' && group.context !== 'blind') return id + ' needs blind context.';

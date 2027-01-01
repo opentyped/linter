@@ -5,6 +5,12 @@ export const consolidation = 'evaluate/consolidation';
 
 export const approvalTask = 'design/approval';
 
+export const instructionsLabel = 'Instructions';
+
+export const agentLabel = 'Agent instructions';
+
+export const changedAssignment = 'Assignment changed. Refresh run status.';
+
 export const ownerApproval =
   'Only the owner can approve this proposal. Review every input before approving.';
 
@@ -22,11 +28,13 @@ export const doneStub = doneLabels.join(' \n') + ' ';
 
 export const exampleStub = exampleLabels.join(' \n') + ' ';
 
+export const exampleLabel = 'Worked example';
+
 export const taskSections = [
   { key: 'when', label: 'When' },
-  { key: 'instructions', label: 'Instructions' },
+  { key: 'instructions', label: instructionsLabel },
   { key: 'done', label: 'Done when', template: doneStub },
-  { key: 'example', label: 'Worked example', template: exampleStub },
+  { key: 'example', label: exampleLabel, template: exampleStub },
 ] as const;
 
 // Historic records can omit the worked example. Never backfill the stored task on read.

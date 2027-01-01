@@ -2,7 +2,17 @@ import styled from '@emotion/styled';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 
 import type { Stage, Task } from './model';
-import { groupTitle, localName, readableName, stageTitle, taskId, taskTitle } from './workflow';
+import {
+  coordinator,
+  coordinatorPosition,
+  groupTitle,
+  localName,
+  readableName,
+  stageOutcome,
+  stageTitle,
+  taskId,
+  taskTitle,
+} from './workflow';
 
 export function publications(stage: Stage, tasks: Task[]) {
   return stage.groups.flatMap((group) =>
@@ -52,39 +62,47 @@ type DetailProps = {
   stage: Stage;
   next?: Stage;
   outputs: ReturnType<typeof publications>;
-  preview: () => void;
+  preview: (task: number) => void;
 };
 
+function sharing(next: Stage | undefined, parallel: boolean) {
+  if (!next) return 'The final results appear in Runs.';
+  if (next.groups.every((g) => g.context === 'blind'))
+    return 'Blind designers receive only the requirements brief.';
+  return parallel
+    ? 'Later stages can use the shared outputs and review decision.'
+    : 'Later stages can use the shared outputs.';
+}
+
 export function Details({ stage, next, outputs, preview }: DetailProps) {
-  const compare = stage.consolidation === 'compare';
-  const single = stage.groups.length === 1;
+  const position = coordinatorPosition(stage);
+  const parallel = position !== undefined;
+  const compare = parallel && stage.consolidation === 'compare';
   return (
     <Panel>
       <header>
         <strong>
           {next ? 'Next · ' + stageTitle(next) + (next.when ? ' (conditional)' : '') : 'Run result'}
         </strong>
-        <button aria-label={'Preview coordinator for ' + stage.name} onClick={preview}>
-          Review instructions
-        </button>
+        {parallel && (
+          <button
+            aria-label={'Preview lead review for ' + stage.name}
+            onClick={() => {
+              preview(position);
+            }}
+          >
+            {coordinator.label}
+          </button>
+        )}
       </header>
       <p>
-        {single
-          ? 'A separate reviewer checks the group’s work.'
-          : compare
-            ? 'A separate reviewer compares every proposal and keeps one group’s result.'
-            : 'A separate reviewer combines all groups’ work and resolves conflicts.'}{' '}
-        {next?.groups.every((g) => g.context === 'blind')
-          ? 'Blind designers receive only the requirements brief.'
-          : next
-            ? 'Later stages can use the shared outputs and review decision.'
-            : 'The final results appear in Runs.'}
+        {stageOutcome(stage)} {sharing(next, parallel)}
       </p>
       {outputs.map(({ group, label, key, name, output, shared }, i) => (
         <div key={i}>
           <div title={group + ' · ' + key}>
             <b>{readableName(name)}</b>
-            <small>{single ? label : group + ' · ' + label}</small>
+            <small>{parallel ? group + ' · ' + label : label}</small>
           </div>
           <span>{output.description}</span>
           <small>

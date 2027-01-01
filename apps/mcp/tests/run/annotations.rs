@@ -1,5 +1,5 @@
 //! Source reviews over the public MCP boundary.
-use super::{Agent, item, made};
+use super::{Agent, item, made, only_group};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::fs::{create_dir_all, remove_dir_all, write};
@@ -22,7 +22,7 @@ fn copy_identity(draft: &mut Value, current: &Value) {
     }
 }
 
-fn check_schema(agent: &mut Agent) -> Result<()> {
+fn check_schema(agent: &mut super::Client) -> Result<()> {
     let list = agent.ask("tools/list", &json!({}))?;
     let tools = list["tools"].as_array().context("no tools")?;
     for (name, required) in [(READ, ""), (SAVE, "group note path"), (DELETE, "id revision")] {
@@ -319,9 +319,10 @@ fn package_notes_keep_their_link_after_the_evidence_stage() -> Result<()> {
     let workflow = agent.reply("catalog_read", &json!({"kind":"workflow","id":"packages"}))?;
     let stages = workflow["stages"].as_array().context("stages")?;
     let evidence = stages.iter().find(|s| s["name"] == "evidence").context("evidence stage")?;
-    let run = agent.start_flow(&json!([evidence]))?;
-    let stage = &run["stages"][0];
-    let id = &stage["assignments"][0]["id"];
+    let run = agent.start_flow(&json!([evidence, {"name":"revise","groups":[
+        {"name":"editor","objective":"Clarify the IO note.","tasks":["change/annotations"]}
+    ]}]))?;
+    let id = &only_group(&run["stages"][0])?["id"];
     let mut note = input();
     note["assignment"].clone_from(id);
     note["group"] = json!("std/io");
@@ -343,20 +344,22 @@ fn package_notes_keep_their_link_after_the_evidence_stage() -> Result<()> {
     }});
     agent.refused("workflow_submit", &submit, "duplicate annotation")?;
     submit["outputs"]["notes"] = json!([saved["id"]]);
-    agent.reply("workflow_submit", &submit)?;
-    agent.refused(SAVE, &note, "claim")?;
-    let lead = &stage["assignments"][1]["id"];
-    agent.claim(lead, "lead")?;
-    let query = json!({"assignment":lead,"workflow_id":run["id"]});
+    let next = agent.reply("workflow_submit", &submit)?;
+    assert_eq!(next["stages"][0]["status"], "complete");
+    agent.refused(SAVE, &note, "current stage")?;
+    let editor = &only_group(&next["stages"][1])?["id"];
+    let edit = agent.claim(editor, "editor")?;
+    let query = json!({"assignment":editor,"workflow_id":run["id"]});
     assert_eq!(agent.reply(READ, &query)?, json!({"annotations":[saved]}));
     copy_identity(&mut note, &saved);
-    note["assignment"].clone_from(lead);
+    note["assignment"].clone_from(editor);
     note["note"] = json!("Keep the file operation in io.");
     let edited = agent.reply(SAVE, &note)?;
     assert_eq!(edited["id"], saved["id"]);
     assert_eq!(edited["workflow_id"], run["id"]);
-    let reviews = json!({"annotations":"Checked the IO target."});
-    let result = agent.reply("workflow_consolidate", &super::handoff(lead, &reviews))?;
+    submit["assignment"].clone_from(editor);
+    submit["position"].clone_from(&edit["position"]);
+    let result = agent.reply("workflow_submit", &submit)?;
     assert_eq!(result["status"], "review");
     assert_eq!(agent.reply(READ, &json!({}))?, json!({"annotations":[]}));
     Ok(())
@@ -366,7 +369,7 @@ fn package_notes_keep_their_link_after_the_evidence_stage() -> Result<()> {
 fn annotation_tools_accept_only_their_advertised_arguments() -> Result<()> {
     let place = made("annotation-arguments")?;
     let mut agent = Agent::at(&place)?;
-    check_schema(&mut agent)?;
+    check_schema(&mut super::Client::at(&place)?)?;
     for mut extra in [
         json!({"path":"bank.py"}),
         json!({"group":"payments"}),

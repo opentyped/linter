@@ -15,7 +15,6 @@ import { StageEditor } from './stage';
 import {
   contextDescriptions,
   contextLabels,
-  coordinatorPosition,
   groupTitle,
   localName,
   policyChanged,
@@ -239,14 +238,7 @@ function StageRow({ stage, tasks, next, index, selected, edit, preview }: RowPro
           </Button>
         )}
       </S.Groups>
-      {expanded && (
-        <Outputs.Details
-          {...{ stage, outputs, next }}
-          preview={() => {
-            preview(coordinatorPosition(stage));
-          }}
-        />
-      )}
+      {expanded && <Outputs.Details {...{ stage, outputs, next, preview }} />}
     </S.Row>
   );
 }

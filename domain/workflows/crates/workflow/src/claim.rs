@@ -65,7 +65,9 @@ impl Claim {
             .any(|a| a.agent.as_ref() == Some(&self.agent));
         ensure!(
             !conflict && item.agent.as_ref().is_none_or(|a| a == &self.agent),
-            Error::failed_precondition("each group and coordinator needs a separate delegate")
+            Error::failed_precondition(
+                "use separate identities for each group and the main agent's review"
+            )
         );
         Ok(())
     }

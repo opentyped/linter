@@ -2,7 +2,6 @@ title: Check paths and signatures
 description: "Test the proposed paths and signatures before writing any bodies."
 when: "After selecting an architecture and outlining calls, before inspecting or writing implementations."
 skills:
-  - process/guidance
   - representation/code
   - representation/naming
   - structure/isolation

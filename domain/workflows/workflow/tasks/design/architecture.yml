@@ -2,7 +2,6 @@ title: Propose the system architecture
 description: "Assign every operation and file to an owner with explicit dependency rules."
 when: "Setup, a feature, a fix or a refactor requires a structure decision before edits."
 skills:
-  - process/guidance
   - structure/architecture
   - structure/flow
   - structure/packages

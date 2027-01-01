@@ -137,14 +137,18 @@ impl Artifact {
     }
 
     pub(crate) fn read_json(&self, root: &Path) -> Result<Value> {
-        let path = object_path(root, &self.object)?;
+        Self::verified_json(root, &self.object)
+    }
+
+    pub(crate) fn verified_json(root: &Path, object: &str) -> Result<Value> {
+        let path = object_path(root, object)?;
         ensure!(
             path.symlink_metadata()?.is_file(),
             Error::failed_precondition("invalid workflow output")
         );
         let content = fs::read(path)?;
         ensure!(
-            Sha256::of(&content).to_string() == self.object,
+            Sha256::of(&content).to_string() == object,
             Error::failed_precondition("workflow output changed since verification")
         );
         Ok(serde_json::from_slice(&content)?)

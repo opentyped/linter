@@ -7,7 +7,7 @@ dependencies:
   - schema.sql
 reviewed:
   domain/indexing/crates/store/src/resources.rs: 9c2779121de81666
-  schema.sql: 9d746c021438fdce
+  schema.sql: e399f0eac1267fdf
 ---
 # Hand the project to a fresh agent
 
@@ -21,4 +21,4 @@ Git carries the accepted project knowledge. The developer opens a checkout. Stop
 
 ## Why
 
-Project decisions must survive a change of machine. A rebuild restores navigation. It cannot restore discarded local runs or logs. Finish or cancel active assignments before discarding local state.
+Project decisions must survive a change of machine. Rebuilding the index restores navigation. Discarding the local database loses runs, recorded instructions and logs. Finish or cancel active assignments before discarding local state.

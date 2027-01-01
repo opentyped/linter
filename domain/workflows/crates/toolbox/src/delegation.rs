@@ -4,6 +4,7 @@ use serde_json::{Map, Value, json};
 use workflow::Question;
 
 const BRIEF: &str = "workflow_brief";
+const INPUTS: &str = "workflow_inputs";
 const SUBMIT: &str = "workflow_submit";
 const CONSOLIDATE: &str = "workflow_consolidate";
 const DIFF: &str = "workflow_diff";
@@ -62,7 +63,7 @@ const WRITES: &[&str] = &[
 impl Access {
     pub(super) fn allows(self, name: &str) -> bool {
         match name {
-            BRIEF | SUBMIT | "workflow_output" => true,
+            BRIEF | INPUTS | SUBMIT | "workflow_output" => true,
             CONSOLIDATE | DIFF => self.coordinator,
             _ => {
                 self.checkout && (READS.contains(&name) || self.writable && WRITES.contains(&name))
@@ -72,14 +73,14 @@ impl Access {
 }
 
 pub(super) fn bind(name: &str, id: &str, arguments: &mut Map<String, Value>) {
-    if matches!(name, BRIEF | SUBMIT | CONSOLIDATE) {
+    if matches!(name, BRIEF | INPUTS | SUBMIT | CONSOLIDATE) {
         arguments.entry(ASSIGNMENT).or_insert_with(|| json!(id));
     }
 }
 
 pub(super) fn describe(mut tool: Tool, id: &str) -> Tool {
     let name = tool.name.as_str();
-    if matches!(name, BRIEF | SUBMIT | CONSOLIDATE) {
+    if matches!(name, BRIEF | INPUTS | SUBMIT | CONSOLIDATE) {
         tool.takes[PROPERTIES][ASSIGNMENT] = json!({"type":"string","const":id,"default":id});
         if let Some(fields) = tool.takes.get_mut("required").and_then(Value::as_array_mut) {
             fields.retain(|field| field != ASSIGNMENT);

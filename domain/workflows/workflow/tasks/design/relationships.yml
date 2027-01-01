@@ -1,7 +1,7 @@
 title: Infer types and test relationships
 description: Sketch a reusable vocabulary from the brief, then test it against concrete cases.
 when: The approved brief is ready for an independent reading before opening any graph or code.
-skills: [process/guidance, process/blind, purpose/perspective, structure/concepts]
+skills: [process/blind, purpose/perspective, structure/concepts]
 instructions: |-
   Use only the sanitized brief. Keep graphs, saved ontologies, flows, code, history and other designs closed.
   1. Name the question. Pick similar examples with different effects. Draft a
@@ -27,7 +27,7 @@ done: |-
   - **Deliverable** One table. Show types, allowed edges, properties and roles first, followed by cases with conditions and expected results.
   - **Check** Each case fits the model. Distinguish an allowed edge from a permission and an obligation from an action that took place.
 example: |-
-  - **Input** `.stopslop/documents/goal.md` stays with the coordinator. The brief says checkout software records loans and a librarian must approve loans over 14 days before checkout.
+  - **Input** `.stopslop/documents/goal.md` stays with the main agent. The brief says checkout software records loans and a librarian must approve loans over 14 days before checkout.
   - **Action** Separate recording from approval. Try 14 and 15 days, then test a longer loan with approval.
   - **Result** Return the sketch and cases together in `model`.
 

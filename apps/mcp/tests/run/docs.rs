@@ -1,5 +1,5 @@
 //! Document review through the same tools available to an agent.
-use super::{Agent, empty_repository, item, made};
+use super::{Agent, empty_repository, item, made, only_group};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::{
@@ -320,8 +320,7 @@ fn check_finish(
     let run = agent.start_flow(&json!([{"name":"review","groups":[
         {"name":"guide","objective":"Check the guide.","tasks":["review/bank"]}
     ]}]))?;
-    let review = &run["stages"][0];
-    let assignment = &review["assignments"][0]["id"];
+    let assignment = &only_group(&run["stages"][0])?["id"];
     let brief = agent.claim(assignment, "writer")?;
     let id = args["id"].as_str().context("missing document id")?.to_owned();
     let mut submit = json!({"assignment":assignment,"position":brief["position"],
@@ -346,8 +345,7 @@ fn check_finish(
     assert_eq!(agent.reply("docs_save", &args)?["stale"], false);
     let corrected = json!({"assignment":assignment,"position":brief["position"],
                            "outputs":{"guide":id}});
-    agent.reply("workflow_submit", &corrected)?;
-    let finished = agent.finish_stage(review, &json!({"guide":"Checked the changed source."}))?;
+    let finished = agent.reply("workflow_submit", &corrected)?;
     assert_eq!(finished["status"], "review");
     let untouched = agent.reply("docs_read", &json!({"id":id}))?;
     assert_eq!(untouched["body"], original["body"]);

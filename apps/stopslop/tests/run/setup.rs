@@ -2,7 +2,7 @@
 use super::{
     STOPSLOP,
     http::Api,
-    workflow::{cli, invoke},
+    workflow::{cli, direct_snapshot, invoke},
 };
 use anyhow::{Context as _, Result, ensure};
 use serde_json::{Value, json};
@@ -71,10 +71,56 @@ fn architecture_tracks_setup_without_creating_a_database_or_runs() -> Result<()>
     Ok(())
 }
 
+#[test]
+fn the_ui_shows_the_markdown_received_on_claim_and_in_the_delegate_session() -> Result<()> {
+    let directory = super::repository("assignment-instructions")?;
+    let root = directory.path().canonicalize()?;
+    workflow::Project::init(&root)?;
+    let server = super::http::Server::start(&root)?;
+    let api = server.api();
+    check_markdown(&root, &api, "start_new", false)?;
+    check_markdown(&root, &api, "refactor", true)
+}
+
+fn check_markdown(root: &Path, api: &Api<'_>, workflow: &str, includes_prompt: bool) -> Result<()> {
+    let start = json!({"name":workflow,"request":"Start with invoices","mode":"plan"});
+    let run = api.ask("POST", "runs", &start, 200)?;
+    let group = &run["stages"][0]["assignments"][0];
+    let id = group["id"].as_str().context("missing assignment")?;
+    let route = format!("assignments/{id}/instructions");
+    let before = api.ask("GET", &route, &Value::Null, 200)?;
+    let current = api.ask("GET", &format!("runs/{}", run["id"]), &Value::Null, 200)?;
+    assert_eq!(current["stages"][0]["assignments"][0], *group);
+
+    let tools = toolbox::Toolbox::new(Some(root.to_owned()), download::Cache::locate()?);
+    let args = json!({"assignment":id, "agent":"interviewer"});
+    let claim = tools.call("workflow_claim", args.as_object().context("claim")?.clone())?;
+    let claimed = toolbox::reply::instructions(&claim);
+    let shown = api.ask("GET", &route, &Value::Null, 200)?;
+    assert_eq!(shown["markdown"], claimed);
+    assert_eq!(shown["task"], before["task"]);
+    assert_eq!(shown["position"], 1);
+    assert!(claimed.starts_with("# ") && claimed.contains("## Steps"));
+    assert_eq!(claimed.contains("Start with invoices"), includes_prompt);
+    assert!(claimed.contains("workflow_submit"));
+    assert!(!claimed.contains("additionalProperties") && !claimed.contains("trusted harness"));
+
+    let agent = toolbox::Toolbox::assigned(root, download::Cache::locate()?, id.to_owned())?;
+    let refreshed = agent.call("workflow_brief", serde_json::Map::new())?;
+    assert_eq!(claimed, toolbox::reply::instructions(&refreshed));
+
+    let run_path = format!("runs/{}", run["id"]);
+    api.ask("DELETE", &run_path, &Value::Null, 200)?;
+    let stage = run["stages"][0]["name"].as_str().context("missing stage")?;
+    let saved = api.ask("GET", &format!("{run_path}/previews/{stage}"), &Value::Null, 200)?;
+    assert_eq!(saved["assignments"][0]["markdown"], claimed);
+    Ok(())
+}
+
 fn restart_blocked_setup(api: &Api<'_>, run: &Value, id: i64) -> Result<i64> {
     let restart = json!({"name":"start_new","request":"Start with refunds","previous_run":id});
     api.ask("POST", "runs", &restart, 422)?;
-    let interview = claim(api, run, 0, 0)?;
+    let interview = claim(api, run, 0)?;
     let group = interview["assignment"].as_str().context("interview")?;
     let block = json!({"assignment":group,"position":1,"blocked":"Scope changed"});
     api.ask("POST", &format!("assignments/{group}/submissions"), &block, 200)?;
@@ -89,22 +135,13 @@ fn restart_blocked_setup(api: &Api<'_>, run: &Value, id: i64) -> Result<i64> {
     next["id"].as_i64().context("restarted run")
 }
 
-fn claim(api: &Api<'_>, run: &Value, stage: usize, slot: usize) -> Result<Value> {
-    let group = &run["stages"][stage]["assignments"][slot];
+fn claim(api: &Api<'_>, run: &Value, stage: usize) -> Result<Value> {
+    let group = &run["stages"][stage]["assignments"][0];
     let id = group["id"].as_str().context("missing assignment")?;
     let body = json!({"assignment":id,"agent":group["name"]});
     let brief = api.ask("POST", &format!("assignments/{id}/claims"), &body, 200)?;
     assert_eq!(api.ask("GET", &format!("assignments/{id}/brief"), &Value::Null, 200)?, brief);
     Ok(brief)
-}
-
-fn consolidate(api: &Api<'_>, run: &Value, stage: usize, review: &str) -> Result<Value> {
-    let brief = claim(api, run, stage, 1)?;
-    let id = brief["assignment"].as_str().context("coordinator")?;
-    let group = run["stages"][stage]["assignments"][0]["name"].as_str().context("group")?;
-    let body = json!({"assignment":id,"reviews":{(group):review},
-        "handoff":{"decision":"Keep the library boundary","action":review,"next":"Review the result"}});
-    api.ask("POST", &format!("assignments/{id}/consolidations"), &body, 200)
 }
 
 fn policy_project(name: &str) -> Result<tempfile::TempDir> {
@@ -134,19 +171,23 @@ fn proposal(api: &Api<'_>, spec: &str) -> Result<Value> {
     api.ask("PUT", "catalog/workflow/policy", &flow, 200)?;
     let start = json!({"name":"policy","request":"Keep src in the library"});
     let run = api.ask("POST", "runs", &start, 200)?;
-    let draft = claim(api, &run, 0, 0)?;
+    let draft = claim(api, &run, 0)?;
     let id = draft["assignment"].as_str().context("architect")?;
     let body = json!({"assignment":id,"position":1,"outputs":{
         "specification":{"text":spec},"coverage":{"rules":[],"gaps":["No import rule yet"]}}});
     let saved = api.ask("POST", &format!("assignments/{id}/submissions"), &body, 200)?;
-    consolidate(api, &saved, 0, "Checked the layer and its source directory")
+    assert_eq!(saved["stages"][1]["baseline"], direct_snapshot(&saved["stages"][0])?);
+    assert_eq!(saved["stages"][1]["status"], "active");
+    Ok(saved)
 }
 
 fn approval(api: &Api<'_>, run: &Value, spec: &str) -> Result<Value> {
-    let owner = claim(api, run, 1, 0)?;
+    let owner = claim(api, run, 1)?;
     let id = owner["assignment"].as_str().context("owner")?;
     let digest = owner["approval"].as_str().context("digest")?;
     let artifact = &owner["inputs"]["draft.architect.design/specification.specification"];
+    assert_eq!(owner["inputs"].as_object().context("draft inputs")?.len(), 2);
+    assert!(owner["inputs"]["draft.architect.design/specification.coverage"]["id"].is_i64());
     let output = artifact["id"].as_i64().context("proposal output")?;
     let page =
         api.ask("POST", &format!("outputs/{output}/pages"), &json!({"output":output}), 200)?;
@@ -165,11 +206,16 @@ fn approval(api: &Api<'_>, run: &Value, spec: &str) -> Result<Value> {
     api.foreign_origin().ask("POST", &path, &consent, 403)?;
     assert_eq!(read()?, before);
     let approved = api.ask("POST", &path, &consent, 200)?;
-    consolidate(api, &approved, 1, "Confirmed consent for this policy")
+    assert_eq!(approved["stages"][2]["baseline"], direct_snapshot(&approved["stages"][1])?);
+    assert_eq!(approved["stages"][2]["status"], "active");
+    Ok(approved)
 }
 
 fn install(api: &Api<'_>, run: &Value, root: &Path, spec: &str) -> Result<Value> {
-    let writer = claim(api, run, 2, 0)?;
+    let writer = claim(api, run, 2)?;
+    let consent = &run["stages"][1]["assignments"][0]["tasks"][0]["attempts"][0]["outputs"][0];
+    assert_eq!(writer["inputs"]["review.owner.design/approval.consent"], *consent);
+    assert!(writer["inputs"].get("draft.architect.design/specification.coverage").is_none());
     let checkout = Path::new(writer["worktree"].as_str().context("missing checkout")?);
     assert!(checkout.starts_with(root.canonicalize()?.join(".stopslop/local/worktrees")));
     let id = writer["assignment"].as_str().context("writer")?;
@@ -177,7 +223,7 @@ fn install(api: &Api<'_>, run: &Value, root: &Path, spec: &str) -> Result<Value>
     let block = json!({"assignment":id,"position":1,"blocked":"Waiting for lock review"});
     let paused = api.ask("POST", &path, &block, 200)?;
     assert_eq!(paused["stages"][2]["assignments"][0]["status"], "blocked");
-    assert_eq!(claim(api, &paused, 2, 0)?["worktree"], writer["worktree"]);
+    assert_eq!(claim(api, &paused, 2)?["worktree"], writer["worktree"]);
     fs::write(checkout.join(Spec::FILE), spec)?;
     let submit = json!({"assignment":id,"position":1,"outputs":{"checks":{
         "lock":"Policy locked","layers":[{"layer":"core","active":[],"missing":["uses"]}],"ci":[]}}});
@@ -185,11 +231,9 @@ fn install(api: &Api<'_>, run: &Value, root: &Path, spec: &str) -> Result<Value>
     let locked = Command::new(STOPSLOP).current_dir(checkout).arg("lock").output()?;
     ensure!(locked.status.success(), "{}", String::from_utf8_lossy(&locked.stderr));
     assert!(checkout.join(Lock::FILE).is_file());
-    let saved = api.ask("POST", &path, &submit, 200)?;
+    let reviewed = api.ask("POST", &path, &submit, 200)?;
     assert!(!checkout.exists());
     assert!(!root.join(Spec::FILE).exists());
-    let reviewed = consolidate(api, &saved, 2, "Verified the policy and lock together")?;
-    assert_eq!(reviewed["status"], "review");
     Ok(reviewed)
 }
 
@@ -252,8 +296,11 @@ fn application_conflict_preserves_both_the_review_and_the_local_edit() -> Result
 }
 
 fn application(review: &Value) -> Result<workflow::Apply> {
+    assert_eq!(review["status"], "review");
     let run = review["id"].as_i64().context("missing run")?;
-    let snapshot = review["stages"][2]["snapshot"].as_str().context("missing snapshot")?;
+    let stages = review["stages"].as_array().context("missing stages")?;
+    let snapshot = direct_snapshot(stages.last().context("missing final stage")?)?;
+    assert_ne!(review["baseline"], snapshot);
     Ok(workflow::Apply { run, snapshot: snapshot.to_owned() })
 }
 
@@ -385,9 +432,7 @@ fn cli_checkout_writes_survive_submission_application_and_local_removal() -> Res
     let server = export_review(root)?;
     let run = cli(root, &["start", "exports", "Review pay"], None, 0)?;
     let id = run["id"].as_i64().context("missing run")?;
-    let assignments = &run["stages"][0]["assignments"];
-    let author = assignments[0]["id"].as_str().context("author")?;
-    let lead = assignments[1]["id"].as_str().context("coordinator")?;
+    let author = run["stages"][0]["assignments"][0]["id"].as_str().context("author")?;
     let brief = cli(root, &["claim", author, "writer"], None, 0)?;
     let checkout = Path::new(brief["worktree"].as_str().context("checkout")?);
     let (doc, note) = write_reviews(checkout, id)?;
@@ -407,13 +452,9 @@ fn cli_checkout_writes_survive_submission_application_and_local_removal() -> Res
 
     let submit = json!({"assignment":author,"position":1,
         "outputs":{"decision":"exports","notes":[note["id"]]}});
-    cli(root, &["submit"], Some(&submit.to_string()), 0)?;
+    let reviewed = cli(root, &["submit"], Some(&submit.to_string()), 0)?;
     assert!(!checkout.exists());
-    cli(root, &["claim", lead, "editor"], None, 0)?;
-    let review = json!({"assignment":lead,"reviews":{"author":"Checked the exported function"},
-        "handoff":{"decision":"Keep pay public","action":"Reviewed the API","next":"Release"}});
-    let reviewed = cli(root, &["consolidate"], Some(&review.to_string()), 0)?;
-    let apply = json!({"run":id,"snapshot":reviewed["stages"][0]["snapshot"]});
+    let apply = json!(application(&reviewed)?);
     server.api().ask("POST", &format!("runs/{id}/applications"), &apply, 200)?;
     drop(server);
     fs::remove_dir_all(root.join(".stopslop/local"))?;
@@ -435,7 +476,7 @@ fn assigned_reviews_travel_with_the_code_without_local_run_history() -> Result<(
     let request = json!({"name":"exports","request":"Review pay"});
     let run = api.ask("POST", "runs", &request, 200)?;
     let id = run["id"].as_i64().context("missing run")?;
-    let brief = claim(&api, &run, 0, 0)?;
+    let brief = claim(&api, &run, 0)?;
     let group = brief["assignment"].as_str().context("author")?;
     let checkout = Path::new(brief["worktree"].as_str().context("checkout")?);
     let doc = json!({"assignment":group,"id":"exports","template":"note",
@@ -465,8 +506,7 @@ fn assigned_reviews_travel_with_the_code_without_local_run_history() -> Result<(
     let accepted = api.ask("POST", &path, &submit, 200)?;
     assert!(!checkout.exists());
     api.ask("POST", "tools/docs_save", &doc, 422)?;
-    let reviewed = consolidate(&api, &accepted, 0, "Confirmed that pay is public")?;
-    let apply = json!({"run":id,"snapshot":reviewed["stages"][0]["snapshot"]});
+    let apply = json!(application(&accepted)?);
     api.ask("POST", &format!("runs/{id}/applications"), &apply, 200)?;
     assert_eq!(api.ask("GET", "docs/exports", &Value::Null, 200)?, saved);
 

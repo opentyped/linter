@@ -15,7 +15,7 @@ reviewed:
   domain/knowledge/crates/knowledge/src/flows.rs: b9a254aea2c72754
   domain/knowledge/crates/knowledge/src/ontologies.rs: 6204ea0642a00944
   domain/knowledge/ontologies/database.yaml: bf7d4039d10bbd8f
-  domain/workflows/crates/workflow/src/library.rs: 91b5f85a5902e299
+  domain/workflows/crates/workflow/src/library.rs: 5b0da1d4de9243b1
 ---
 # What another checkout receives
 
@@ -34,7 +34,7 @@ A maintainer commits the reviewed project changes. Another developer checks out 
 
 ## Rules
 
-A skill guides a decision. A task declares the evidence to deliver. A group orders tasks for one agent. A stage runs groups from a common baseline. A workflow orders its stages. Changing a definition affects later runs. An active run keeps its frozen definition.
+A skill guides a decision. A task declares the evidence to deliver. Each group orders tasks for one agent. A stage can run several groups from a common baseline. A workflow orders its stages. Changes apply to new runs. Saved runs keep the definitions and review steps they started with.
 
 ## No requirements
 

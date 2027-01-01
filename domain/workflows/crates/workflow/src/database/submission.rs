@@ -1,14 +1,14 @@
 //! Publication is serial. A verdict, its output references and the next step commit together.
 use crate::{
-    Artifact, Assignment, StageState, Workflow,
+    Artifact, Assignment, StageState,
     database::{create_stage, now},
-    run::Evidence,
+    run::{Evidence, Frozen},
 };
 use anyhow::Result;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub(crate) struct Advance {
     pub skip_approval: bool,
     pub review: bool,
@@ -19,7 +19,7 @@ pub(crate) struct Entry<'a> {
     pub run_id: i64,
     pub stage: &'a StageState,
     pub item: &'a Assignment,
-    pub flow: &'a Workflow,
+    pub frozen: &'a Frozen,
     pub complete: bool,
 }
 
@@ -67,7 +67,7 @@ impl Entry<'_> {
         &self,
         tx: &Connection,
         evidence: &Evidence,
-        advance: Advance,
+        advance: Option<Advance>,
     ) -> Result<()> {
         self.insert(tx, "passed", &evidence.verification, &evidence.artifacts)?;
         let status = if self.complete { "complete" } else { "active" };
@@ -78,7 +78,7 @@ impl Entry<'_> {
         };
         tx.execute("UPDATE workflow_assignment SET status=?1,snapshot=?2,agent=COALESCE(agent,'owner') WHERE id=?3",
             params![status,snapshot,self.item.id])?;
-        if self.item.coordinator() {
+        if let Some(advance) = advance {
             self.advance(tx, &evidence.snapshot, advance)?;
         } else if self.complete {
             tx.execute("UPDATE workflow_assignment SET status='ready' WHERE stage_id=?1 AND role='coordinator'
@@ -93,8 +93,19 @@ impl Entry<'_> {
             "UPDATE workflow_stage SET status='complete',snapshot=?1 WHERE id=?2",
             params![snapshot, self.stage.id],
         )?;
+        let next = self.next_stage(db, snapshot, advance.skip_approval)?;
+        if next < self.frozen.flow()?.stages.len() {
+            create_stage(db, self.run_id, next + 1, snapshot, self.frozen)?;
+        } else {
+            self.finish(db, advance.review)?;
+        }
+        Ok(())
+    }
+
+    fn next_stage(&self, db: &Connection, snapshot: &str, skip_approval: bool) -> Result<usize> {
         let mut next = self.stage.position;
-        if let Some(stage) = self.flow.stages.get(next).filter(|_| advance.skip_approval) {
+        let stages = &self.frozen.flow()?.stages;
+        if let Some(stage) = stages.get(next).filter(|_| skip_approval) {
             next += 1;
             db.execute(
                 "INSERT INTO workflow_stage(run_id,position,name,baseline,snapshot,status)
@@ -102,16 +113,16 @@ impl Entry<'_> {
                 params![self.run_id.to_string(), i64::try_from(next)?, stage.name, snapshot],
             )?;
         }
-        if let Some(stage) = self.flow.stages.get(next) {
-            create_stage(db, self.run_id, next + 1, snapshot, stage)?;
-        } else {
-            let status = if advance.review { "review" } else { "complete" };
-            let ended = if advance.review { None } else { Some(now()?) };
-            db.execute(
-                "UPDATE workflow_run SET status=?1,ended_at=?2 WHERE id=?3",
-                params![status, ended, self.run_id.to_string()],
-            )?;
-        }
+        Ok(next)
+    }
+
+    fn finish(&self, db: &Connection, review: bool) -> Result<()> {
+        let status = if review { "review" } else { "complete" };
+        let ended = if review { None } else { Some(now()?) };
+        db.execute(
+            "UPDATE workflow_run SET status=?1,ended_at=?2 WHERE id=?3",
+            params![status, ended, self.run_id.to_string()],
+        )?;
         Ok(())
     }
 }

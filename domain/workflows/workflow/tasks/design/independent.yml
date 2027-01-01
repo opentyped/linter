@@ -2,7 +2,6 @@ title: Create an independent design
 description: "Design the package from its requirements as if no code existed."
 when: "Before inspecting an unfamiliar codebase, designing a feature or changing existing behavior or structure."
 skills:
-  - process/guidance
   - process/blind
   - process/independence
   - structure/concepts
@@ -28,7 +27,7 @@ done: |-
   - **Deliverable** A self-contained concept design with inventory, public signatures, composition tree, dependency order, flows and variants. Return the full proposal. Keep it sealed until the primary architecture is fixed.
   - **Check** Every concept owns a required decision. Every flow terminates with a defined answer. No question is unresolved. Restart with a fresh agent if context leaked.
 example: |-
-  - **Input** `contracts/group-sales.txt` requires all requested seats or none. The coordinator retains the file.
+  - **Input** `contracts/group-sales.txt` requires all requested seats or none. The main agent retains the file.
   - **Action** Give a fresh designer only the all-or-none rule and the case where A8 is taken.
   - **Result** `SeatNumber` is a value. `Show` owns the seating plan. `show.reserve([A7, A8])` checks both before committing. If A8 is taken, the call identifies A8 and leaves A7 free. The show depends on seats, never the reverse.
 outputs:

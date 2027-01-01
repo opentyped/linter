@@ -3,12 +3,17 @@ template: process
 directory: '.'
 dependencies:
   files:
+  - apps/stopslop/src/api/routes/run/instructions.rs
   - apps/stopslop/ui/src/_components/studio/editor.tsx
   - apps/stopslop/ui/src/_components/studio/fields.tsx
   - apps/stopslop/ui/src/_components/studio/library.tsx
   - apps/stopslop/ui/src/_components/studio/picker.tsx
   - apps/stopslop/ui/src/_components/studio/runs.tsx
+  - apps/stopslop/ui/src/_components/studio/runs/instructions.tsx
+  - apps/stopslop/ui/src/_components/studio/runs/review.tsx
+  - apps/stopslop/ui/src/_components/studio/runs/stage.tsx
   - apps/stopslop/ui/src/_components/studio/search.tsx
+  - domain/workflows/crates/toolbox/src/reply.rs
   - domain/workflows/crates/workflow/src/brief.rs
   - domain/workflows/crates/workflow/src/claim.rs
   - domain/workflows/crates/workflow/src/consolidation.rs
@@ -20,21 +25,26 @@ dependencies:
   directories:
   - domain/workflows/workflow/workflows
 reviewed:
+  apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
   apps/stopslop/ui/src/_components/studio/editor.tsx: 09b7026ffad37e26
-  apps/stopslop/ui/src/_components/studio/fields.tsx: 3f4be1daf5235bf5
+  apps/stopslop/ui/src/_components/studio/fields.tsx: ce96b0fe326cb82d
   apps/stopslop/ui/src/_components/studio/library.tsx: 7a3923ddc0d946f0
   apps/stopslop/ui/src/_components/studio/picker.tsx: f63c16246916bfcb
-  apps/stopslop/ui/src/_components/studio/runs.tsx: db0faf2b6967808c
+  apps/stopslop/ui/src/_components/studio/runs.tsx: 1d0152c2ee0df3b3
+  apps/stopslop/ui/src/_components/studio/runs/instructions.tsx: 6ed3c8618778b75e
+  apps/stopslop/ui/src/_components/studio/runs/review.tsx: 333d4134d6e9f108
+  apps/stopslop/ui/src/_components/studio/runs/stage.tsx: 5b3b978b4f5bb7b6
   apps/stopslop/ui/src/_components/studio/search.tsx: c41c1caee715de65
-  domain/workflows/crates/workflow/src/brief.rs: 45e74931f3c3616e
-  domain/workflows/crates/workflow/src/claim.rs: 7f17c4920465ddd0
+  domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
+  domain/workflows/crates/workflow/src/brief.rs: e8e8ee4fbb74812a
+  domain/workflows/crates/workflow/src/claim.rs: 369ad403fadce6a8
   domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/integration.rs: df94007bbf5375ca
-  domain/workflows/crates/workflow/src/stage.rs: b5cb62a46282b122
-  domain/workflows/crates/workflow/src/submission.rs: f35291fe17c1a990
-  domain/workflows/crates/workflow/src/task.rs: 55ee07b9e4af5799
+  domain/workflows/crates/workflow/src/integration.rs: ad230ca7196da80b
+  domain/workflows/crates/workflow/src/stage.rs: f2c80e32ec3b5b18
+  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
+  domain/workflows/crates/workflow/src/task.rs: 2e855cb185d22e39
   domain/workflows/crates/workflow/src/workflow.rs: df444f2865fb3c9a
-  domain/workflows/workflow/workflows: 83e676638b3ef4ce
+  domain/workflows/workflow/workflows: 7f6ae5b63189e31d
 ---
 # Choosing and running a workflow
 
@@ -129,11 +139,17 @@ For example, saving an order and scheduling a job together belongs to `database`
 ### Coordinate a run
 
 1. Read the Goal. Confirm obligations, exclusions and uncertainties. A removal note asks which behavior must survive.
-2. Use **Workflows** to preview tasks and save definitions. Saving never starts a run. Once the owner chooses a workflow, the agent starts it through MCP, freezing the request, definitions and Git-visible edits. Follow progress in **Runs**. Assign one agent per group. **Project files** gives writers isolated checkouts and readers a shared clean checkout. **Shared results** gives the delegate approved inputs and prior handoffs without a checkout. Include any required context in those handoffs.
+2. Preview and edit definitions in **Workflows**. When the owner selects a workflow, the agent starts it through MCP. The run freezes the request, definitions and Git-visible edits. Check `workflow_status` for ready groups. Assign one agent per group. Run ready groups in parallel and tasks within each group in order. **Project files** gives writers isolated checkouts and readers a shared clean checkout. **Shared results** gives a delegate published inputs without a checkout.
 3. Use **Brief only** for fresh designers. Give them only the latest published requirements, assigned tasks and skills. Before opening source, derive domains, concepts, dependencies, signatures and examples. Freeze both designs before comparing the same addition and removal. Changed requirements require a fresh run linked by `previous_run`.
 4. Submit named outputs at the current position. Explain optional omissions. Leave edits in the checkout for capture. Rejected evidence keeps the task pending.
-5. Stopslop adds `evaluate/consolidation` to each stage. The runner assigns a separate agent to review every group’s outputs, omissions and diff. **Combine** keeps all contributions. **Compare** keeps one alternative. Resolve conflicts, verify the result and record the decision, action and next step.
-6. Later stages use the verified snapshot and shared outputs. Each group’s `publish` list limits what it shares. Blind designers receive only the requirements brief. Review each stage diff. Applying the final snapshot keeps the index intact and rechecks changed documents and notes against the merged files.
+5. A single group advances when its last task passes. After parallel groups finish, the main agent claims the lead review. With **Compare**, choose a proposal when claiming. With **Combine**, review the integrated contributions and resolve conflicts. Record the decision and next step with `workflow_consolidate`. Older saved runs retain their original review steps.
+6. The next brief lists results from the preceding completed stage and earlier tasks in its own group. To find an older result, search `workflow_inputs` by name and pass its numeric ID to `workflow_output`. For a long result, request the next page with the returned offset. Selection, each group’s `publish` list and blind access still apply. Review the final diff before applying. Application keeps the index intact and checks documents and notes against the merged files.
+
+### Review a run
+
+**Runs** opens on the current stage. Check its task and blocker first. **Agent instructions** shows the Markdown returned by `workflow_claim` or `workflow_brief`. Opening a ready task leaves it unclaimed. After a claim, use **Refresh status** to see its checkout. **Copy Markdown** includes the entire message. The agent can request a worked example or a named skill separately.
+
+Use **Instructions** to browse the frozen tasks. A completed task shows the recorded message when available. If no message was recorded, **Task preview** shows the frozen definition. The preview and its copy describe the same required fields. Expand results to see checks and previous attempts. **Run details** holds the ID, timestamps and baseline. **Run diff** opens the patch. Switch to **Files** to scan changed paths. Use **Review and apply** to review the full patch before accepting it.
 
 ## Checks
 

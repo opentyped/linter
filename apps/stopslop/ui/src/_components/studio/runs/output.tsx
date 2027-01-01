@@ -8,8 +8,9 @@ import { DialogButton } from '../dialog-button';
 import { useRunAction } from '../history';
 import type { Artifact, Brief, Run } from '../model';
 import { Actions } from '../styles';
+import { readableName } from '../workflow';
 import { Evidence, Reference } from './evidence';
-import { changedFiles, type Continuation, parsePatch, Patch, PatchTools } from './patch';
+import { type Continuation, parsePatch, Patch, PatchTools } from './patch';
 import { Review, Stack } from './styles';
 
 type Source = { outputs: [string, Artifact][] } | { changes: Schema['Changes'] };
@@ -119,13 +120,27 @@ function OutputPosition({
   return (
     <div>
       {proposal && <strong>{label}</strong>}
-      <Actions>
+      {proposal && (
         <small>
-          Output {proposal && `${index + 1} of ${total} · `}#<code>{output.id}</code> ·{' '}
-          {output.kind} · {output.size} bytes
+          Output {index + 1} of {total} · #<code>{output.id}</code>
         </small>
-        <Reference label="Object" value={output.object} />
-      </Actions>
+      )}
+      <details>
+        <summary>
+          <small>Output details</small>
+        </summary>
+        <Actions>
+          <small>
+            {!proposal && (
+              <>
+                #<code>{output.id}</code> ·{' '}
+              </>
+            )}
+            {output.kind} · {output.size} bytes
+          </small>
+          <Reference label="Object" value={output.object} />
+        </Actions>
+      </details>
     </div>
   );
 }
@@ -141,11 +156,13 @@ function PageView({ page, source, proposal }: PageProps & { source: Source; prop
       )}
       {(paged || patch) && (
         <Actions>
-          <small aria-live="polite">
-            Page {page.number} · Byte offset {offset}
-            {data?.next != null && `–${data.next - 1}`}
-            {patch?.continued && ' · Continued line'}
-          </small>
+          {paged && (
+            <small aria-live="polite">
+              Page {page.number} · Byte offset {offset}
+              {data?.next != null && `–${data.next - 1}`}
+              {patch?.continued && ' · Continued line'}
+            </small>
+          )}
           {patch && <PatchTools patch={patch} wrap={wrap} setWrap={setWrap} />}
         </Actions>
       )}
@@ -177,14 +194,7 @@ function Pages({ source, title, children, consent, close }: Props) {
         <Button disabled={busy} onClick={close} sx={{ mr: 'auto' }}>
           Close
         </Button>
-        <Button disabled={!page.previous || busy} onClick={page.previous}>
-          Previous
-        </Button>
-        {page.advance && (
-          <Button onClick={page.advance} variant="outlined">
-            {page.data?.next != null ? 'Next page' : 'Next output'}
-          </Button>
-        )}
+        <Navigation page={page} busy={busy} />
         {consent && (
           <Button
             loading={busy}
@@ -202,36 +212,49 @@ function Pages({ source, title, children, consent, close }: Props) {
   );
 }
 
-export function Output({ output, label = output.name }: { output: Artifact; label?: string }) {
+export function Output({
+  output,
+  label,
+  title = readableName(output.name),
+}: {
+  output: Artifact;
+  label?: string;
+  title?: string;
+}) {
   return (
-    <DialogButton size="small" label={label + ' · ' + output.kind}>
-      {(close) => <Pages title={label} source={{ outputs: [[label, output]] }} close={close} />}
+    <DialogButton size="small" label={label ?? title}>
+      {(close) => (
+        <Pages title={title} source={{ outputs: [[output.name, output]] }} close={close} />
+      )}
     </DialogButton>
   );
 }
 
-const diffViews = [
-  { action: 'files', title: changedFiles, summary: true },
-  { action: 'diff', title: 'Patch', summary: false },
-];
-
-type DiffProps = { label: string; name: string; changes: Schema['Changes'] };
-
-export function Diff({ label, name, changes }: DiffProps) {
+function Navigation({ page, busy }: PageProps & { busy: boolean }) {
+  if (!page.previous && !page.advance) return null;
   return (
-    <Actions role="group" aria-label={label + ' changes · ' + name}>
-      {diffViews.map(({ action, title, summary }) => (
-        <DialogButton key={action} variant="outlined" size="small" label={label + ' ' + action}>
-          {(close) => (
-            <Pages
-              title={label + ' · ' + name + ' · ' + title}
-              source={{ changes: { ...changes, summary } }}
-              close={close}
-            />
-          )}
-        </DialogButton>
-      ))}
-    </Actions>
+    <>
+      <Button disabled={!page.previous || busy} onClick={page.previous}>
+        Previous
+      </Button>
+      {page.advance && (
+        <Button onClick={page.advance} variant="outlined">
+          {page.data?.next != null ? 'Next page' : 'Next output'}
+        </Button>
+      )}
+    </>
+  );
+}
+
+export function ChangePages({ source }: { source: { changes: Schema['Changes'] } }) {
+  const page = usePage(source);
+  return (
+    <Stack>
+      <PageView page={page} source={source} proposal={false} />
+      <Actions>
+        <Navigation page={page} busy={false} />
+      </Actions>
+    </Stack>
   );
 }
 

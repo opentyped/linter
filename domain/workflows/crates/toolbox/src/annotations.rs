@@ -15,7 +15,7 @@ use store::annotations::{
 pub enum Annotations {
     /// Read by id alone or list notes. Paths match exactly. Use `code_expand` for inherited notes.
     /// For a destination revision instead of notes, supply only `path` and `scope`.
-    /// Continue with `next` as `offset` and the same filters. Restart without `offset` after edits or deletions.
+    /// Keep the same filters when paging. Restart without `offset` after edits or deletions.
     #[serde(rename = "annotations_read")]
     #[command(about = "Read one note by ID or list matching notes. Paths match exactly. \
             After edits or deletions, restart without --offset.")]
@@ -43,7 +43,7 @@ pub enum Annotations {
         /// Match changed or unchanged targets.
         #[arg(long, num_args = 0..=1, default_missing_value = "true")]
         stale: Option<bool>,
-        /// The previous page's next value. Omit after edits or deletions to restart the list.
+        /// Continuation offset from the previous page.
         #[arg(long)]
         offset: Option<usize>,
     },
@@ -123,7 +123,7 @@ impl Annotations {
         self,
         scope: &crate::scope::Scope<'_>,
         target: &mut crate::activity::Target,
-    ) -> Result<String> {
+    ) -> Result<serde_json::Value> {
         let write = !matches!(self, Self::Read { .. });
         let (root, run) = scope.notes(write)?;
         target.run = run;
@@ -131,7 +131,7 @@ impl Annotations {
         if let AnnotationReply::Item(note) = &answer {
             target.run = target.run.or(note.content.workflow_id);
         }
-        Ok(serde_json::to_string(&answer)?)
+        Ok(serde_json::to_value(answer)?)
     }
 
     fn in_run(self, root: &Path, run: Option<i64>) -> Result<AnnotationReply> {

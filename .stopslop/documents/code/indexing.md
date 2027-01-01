@@ -30,7 +30,7 @@ reviewed:
   domain/indexing/crates/index/Cargo.toml: f3032b63896c3063
   domain/indexing/crates/index/src/embedding.rs: 0690355dc88c8f3a
   domain/indexing/crates/index/src/index.rs: 327e2ae025332bf2
-  domain/indexing/crates/index/src/navigation.rs: 21cde46e07bd53a0
+  domain/indexing/crates/index/src/navigation.rs: 1bfed5a007353d35
   domain/indexing/crates/index/src/search.rs: b98aff9ab75a6153
   domain/indexing/crates/index/src/search/status.rs: 02c5a759b2202533
   domain/indexing/crates/index/src/watcher.rs: edde5ba263f44164
@@ -90,3 +90,5 @@ Index the parsed project, resolve references using the available evidence and le
 ## Checks
 
 Keep unresolved mentions separate from confirmed references. Searching for the same spelling can find unrelated declarations. Rebuilding local state must preserve the project’s documents and annotations.
+
+For paged navigation, repeat the same request with the returned offset. MCP prints the continuation as `offset=…`. A structured client reads `next`.

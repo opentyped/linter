@@ -2,7 +2,23 @@ import { useCallback, useState } from 'react';
 
 import { loadError, useResource } from '@/store/app';
 
-import type { Run } from './model';
+import type { Assignment, Run } from './model';
+
+export function focusStage({ stages }: Run) {
+  return (
+    stages.find((stage) => stage.status === 'active') ??
+    stages.findLast((stage) => stage.status !== 'queued') ??
+    stages[0]
+  );
+}
+
+export function liveAssignment(item: Assignment) {
+  return ['ready', 'active', 'blocked', 'conflict'].includes(item.status);
+}
+
+export function pendingTask(item: Assignment) {
+  return item.tasks.find((task) => task.attempts.at(-1)?.verdict !== 'passed');
+}
 
 // Changing the selection invalidates the previous result, including its actions.
 export function useRead<T>(load: (key: number) => Promise<T>, key?: number, revision = 0) {

@@ -474,8 +474,7 @@ fn switching_projects_preserves_isolation_and_recovers_after_failure() -> Result
     let file = "bank.py";
     let body = "def charge(): return 42";
     write(second.join(file), body)?;
-    let mut agent =
-        Agent::start(std::process::Command::new(env!("CARGO_BIN_EXE_mcp")).arg("--anywhere"))?;
+    let mut agent = Agent::anywhere()?;
     let args = |directory: &std::path::Path| json!({"directory":directory,"targets":["bank.py:1"]});
     let expand = "code_expand";
     let initial = agent.reply(expand, &args(&first))?;
@@ -521,8 +520,7 @@ fn anywhere_rechecks_the_search_root_before_reusing_an_index() -> Result<()> {
     let link = super::empty_repository("search-root-link")?.join("current");
     let body = "def charge(): return 42";
     write(second.join("bank.py"), body)?;
-    let mut agent =
-        Agent::start(std::process::Command::new(env!("CARGO_BIN_EXE_mcp")).arg("--anywhere"))?;
+    let mut agent = Agent::anywhere()?;
     let args = json!({"directory": link, "targets": ["bank.py:1"]});
     let expand = "code_expand";
     symlink(&first, &link)?;
@@ -594,15 +592,15 @@ fn search_observes_model_eviction_and_restoration() -> Result<()> {
     let blobs = download::Cache::locate()?.directory().join("content-v2");
     let link = local.join("content-v2");
     symlink(&blobs, &link)?;
-    let mut agent = Agent::start(
+    let mut agent = super::Client::start(
         Command::new(env!("CARGO_BIN_EXE_mcp")).arg("-C").arg(&place).env("XDG_CACHE_HOME", &cache),
     )?;
     let args = json!({"query":"calculate billing cost"});
     let first = agent.reply("code_search", &args)?;
-    assert!(!first["files"].as_array().context("files")?.is_empty());
+    assert!(first.contains("bank.py"), "{first}");
     remove_file(&link)?;
     let offline = agent.reply("code_search", &args)?;
-    assert_eq!(offline["files"], json!([]));
+    assert!(offline.contains("No matches.") && !offline.contains("bank.py"), "{offline}");
     assert!(!link.exists());
     symlink(&blobs, &link)?;
     assert_eq!(agent.reply("code_search", &args)?, first);

@@ -1,5 +1,5 @@
 //! The MCP session owns the local UI process.
-use super::{Agent, made};
+use super::{Client as Agent, made};
 use anyhow::{Context as _, Result, ensure};
 use serde_json::{Value, json};
 use std::{
@@ -64,8 +64,7 @@ fn check_session(mut agent: Agent, args: &Value) -> Result<()> {
     wait_for_shutdown(address)
 }
 
-fn ui_address(reply: &Value) -> Result<SocketAddr> {
-    let url = reply["url"].as_str().context("missing UI URL")?;
+fn ui_address(url: &str) -> Result<SocketAddr> {
     let port =
         url.strip_prefix("http://localhost:").context("expected localhost")?.parse::<u16>()?;
     Ok(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))
@@ -96,14 +95,12 @@ fn wait_for_shutdown(address: SocketAddr) -> Result<()> {
     }
 }
 
-fn check_ui(agent: &mut Agent, args: &Value, reply: &Value, address: SocketAddr) -> Result<()> {
+fn check_ui(agent: &mut Agent, args: &Value, reply: &str, address: SocketAddr) -> Result<()> {
     let port = address.port();
-    let pid = reply["pid"].as_u64().context("missing UI pid")?;
-    ensure!(pid > 0, "invalid UI pid");
-    ensure!(*reply == json!({"url":format!("http://localhost:{port}"),"pid":pid}), "{reply}");
+    ensure!(reply == format!("http://localhost:{port}"), "{reply}");
     let app = get(address, "/")?;
     ensure!(app.contains(r#"id="root""#) && app.contains("<script"), "missing UI app");
-    ensure!(agent.reply("ui_start", args)? == *reply, "UI URL or pid changed");
+    ensure!(agent.reply("ui_start", args)? == reply, "UI URL changed");
     let document: Value = serde_json::from_str(&get(address, "/openapi.json")?)?;
     ensure!(document["openapi"].is_string() && document["info"]["title"] == "Stopslop");
     ensure!(document["paths"]["/openapi.json"]["get"].is_object());

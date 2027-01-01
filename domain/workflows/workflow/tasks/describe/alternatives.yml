@@ -5,7 +5,7 @@ skills: [process/selection, structure/packages, structure/simplicity]
 instructions: |-
   1. Name the operation and its required effects. Check the standard library, installed dependencies and mature alternatives. Cite the supported version or document why no candidate fits.
   2. Compare each option with the current solution on the same cases. Record concrete uses, guarantees, limits, compatibility and adoption costs. Leave installation and selection for later.
-  3. Keep options and evidence with the coordinator. Describe any missing requirement in the blind brief without suggesting a solution.
+  3. Keep options and evidence with the main agent. Describe any missing requirement in the blind brief without suggesting a solution.
 done: |-
   - **Deliverable** A comparison by case, with each option's costs, limits and any unmet requirements.
   - **Check** Every conclusion cites an observed result or identifies the missing evidence. The dependencies are unchanged.

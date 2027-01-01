@@ -208,6 +208,7 @@ fn published_openapi_matches_the_cli_and_server() -> Result<()> {
         ("delete", "/api/runs/{id}", "cancelRun"),
         ("get", "/api/runs/{id}/previews/{stage}", "previewRun"),
         ("get", "/api/assignments/{assignment}/brief", "runBrief"),
+        ("get", "/api/assignments/{assignment}/instructions", "assignmentInstructions"),
         ("post", "/api/assignments/{assignment}/claims", "claimRun"),
         ("post", "/api/assignments/{assignment}/submissions", "submitRun"),
         ("post", "/api/assignments/{assignment}/consolidations", "consolidateRun"),
@@ -503,6 +504,17 @@ pub(super) fn invoke(
     Ok(serde_json::from_slice(bytes)?)
 }
 
+pub(super) fn direct_snapshot(stage: &Value) -> Result<&str> {
+    assert_eq!(stage["status"], "complete");
+    let assignments = stage["assignments"].as_array().context("missing assignments")?;
+    assert_eq!(assignments.len(), 1);
+    let group = &assignments[0];
+    assert_eq!(group["role"], "group");
+    assert_eq!(group["status"], "complete");
+    assert_eq!(stage["snapshot"], group["snapshot"]);
+    stage["snapshot"].as_str().context("missing stage snapshot")
+}
+
 fn report_workflow(api: &Api<'_>) -> Result<()> {
     let task = json!({
         "id":"audit/check","description":"Review the API","when":"Before release",
@@ -513,7 +525,14 @@ fn report_workflow(api: &Api<'_>) -> Result<()> {
     });
     let flow = json!({"id":"audit","description":"Release audit","stages":[
         {"name":"review","groups":[{"name":"api","objective":"Review public names",
-            "context":"report","tasks":["audit/check"]}]}
+            "context":"report","tasks":["audit/check",{"task":"audit/check","as":"recheck"}],
+            "publish":["recheck.report"]}]},
+        {"name":"release","groups":[
+            {"name":"clients","objective":"Check existing callers",
+                "context":"report","tasks":["audit/check"]},
+            {"name":"docs","objective":"Check documented examples",
+                "context":"report","tasks":["audit/check"]}
+        ]}
     ]});
     api.ask("PUT", "catalog/task/audit/check", &task, 200)?;
     api.ask("PUT", "catalog/workflow/audit", &flow, 200)?;
@@ -524,7 +543,9 @@ fn claim_frozen_task(api: &Api<'_>, root: &Path, id: &str, group: &str) -> Resul
     api.ask("DELETE", "catalog/workflow/audit", &Value::Null, 200)?;
     api.ask("DELETE", "catalog/task/audit/check", &Value::Null, 200)?;
     let preview = cli(root, &["preview", id, "review"], None, 0)?;
+    assert_eq!(preview["assignments"].as_array().context("preview tasks")?.len(), 2);
     assert_eq!(preview["assignments"][0]["task"]["id"], "audit/check");
+    assert_eq!(preview["assignments"][1]["position"], 2);
     let brief = cli(root, &["claim", group, "reviewer"], None, 0)?;
     assert_eq!(brief, cli(root, &["brief", group], None, 0)?);
     assert_eq!(brief["task"], preview["assignments"][0]["task"]);
@@ -548,20 +569,11 @@ fn delegates_share_frozen_instructions_and_paged_evidence_across_cli_and_ui() ->
 
     let group = run["stages"][0]["assignments"][0]["id"].as_str().context("missing group")?;
     let brief = claim_frozen_task(&api, root, &id, group)?;
-    let report = "No public names removed";
-    let accepted = submit_report(&api, root, group, &brief["position"], report)?;
-    let assignments = &accepted["stages"][0]["assignments"];
-    assert_eq!(assignments[0]["status"], "complete");
-    assert_eq!(assignments[1]["status"], "ready");
-    let output = &assignments[0]["tasks"][0]["attempts"][0]["outputs"][0];
-    check_report_pages(root, &output["id"].to_string(), report)?;
-
-    let coordinator = assignments[1]["id"].as_str().context("missing coordinator")?;
-    cli(root, &["claim", coordinator, "editor"], None, 0)?;
-    let handoff = json!({"assignment":coordinator,"reviews":{"api":"Checked exports"},
-        "handoff":{"decision":"Release","action":"Checked public names","next":"Ship"}});
-    fs::write(root.join("handoff.json"), serde_json::to_vec(&handoff)?)?;
-    let complete = cli(root, &["consolidate", "handoff.json"], None, 0)?;
+    verify_report(&api, root, group, &brief["position"])?;
+    let recheck = json!({"assignment":group,"position":2,"outputs":{"report":"Exports confirmed"}});
+    let release = api.ask("POST", &format!("assignments/{group}/submissions"), &recheck, 200)?;
+    assert_eq!(run["baseline"], direct_snapshot(&release["stages"][0])?);
+    let complete = review_release(&api, root, &release)?;
     assert_eq!(complete["status"], "complete");
     assert_eq!(cli(root, &["status"], None, 0)?, complete);
     assert_eq!(cli(root, &["diff", &id, "--summary"], None, 0)?["text"], "");
@@ -571,6 +583,53 @@ fn delegates_share_frozen_instructions_and_paged_evidence_across_cli_and_ui() ->
     assert_eq!(missing, api.ask("GET", &format!("runs/{id}"), &Value::Null, 404)?);
     invalid_field(&cli(root, &["status", "0"], None, 2)?, "run");
     Ok(())
+}
+
+fn verify_report(api: &Api<'_>, root: &Path, group: &str, position: &Value) -> Result<()> {
+    let report = "No public names removed";
+    let accepted = submit_report(api, root, group, position, report)?;
+    let stage = &accepted["stages"][0];
+    assert_eq!(stage["assignments"].as_array().context("review group")?.len(), 1);
+    assert_eq!(stage["assignments"][0]["status"], "active");
+    assert!(stage["snapshot"].is_null());
+    assert_eq!(accepted["stages"][1]["status"], "queued");
+    let output = &stage["assignments"][0]["tasks"][0]["attempts"][0]["outputs"][0];
+    check_report_pages(root, &output["id"].to_string(), report)?;
+
+    let next = cli(root, &["brief", group], None, 0)?;
+    assert_eq!(next["position"], 2);
+    assert_eq!(next["inputs"], json!({"review.api.audit/check.report":output}));
+    Ok(())
+}
+
+fn review_release(api: &Api<'_>, root: &Path, run: &Value) -> Result<Value> {
+    let tasks = &run["stages"][0]["assignments"][0]["tasks"];
+    let inputs = json!({"review.api.recheck.report":tasks[1]["attempts"][0]["outputs"][0]});
+    let assignments = run["stages"][1]["assignments"].as_array().context("release groups")?;
+    assert_eq!(assignments.len(), 3);
+    let lead = &assignments[2];
+    assert_eq!(lead["role"], "coordinator");
+    assert_eq!(lead["status"], "waiting");
+    let reports = [("Callers compatible", "waiting"), ("Examples current", "ready")];
+    for (assignment, (report, status)) in assignments.iter().zip(reports) {
+        let group = assignment["id"].as_str().context("release group")?;
+        let agent = assignment["name"].as_str().context("group name")?;
+        let brief = cli(root, &["claim", group, agent], None, 0)?;
+        assert_eq!(brief["inputs"], inputs);
+        let submit = json!({"assignment":group,"position":1,"outputs":{"report":report}});
+        let saved = cli(root, &["submit"], Some(&submit.to_string()), 0)?;
+        let stage = &saved["stages"][1];
+        assert_eq!(stage["status"], "active");
+        assert_eq!(stage["assignments"][2]["status"], status);
+    }
+    let coordinator = lead["id"].as_str().context("missing coordinator")?;
+    cli(root, &["claim", coordinator, "editor"], None, 0)?;
+    let mut handoff = json!({"assignment":coordinator,"reviews":{"clients":"Checked callers"},
+        "handoff":{"decision":"Release","action":"Checked public names","next":"Ship"}});
+    api.ask("POST", &format!("assignments/{coordinator}/consolidations"), &handoff, 400)?;
+    handoff["reviews"]["docs"] = json!("Checked examples");
+    fs::write(root.join("handoff.json"), serde_json::to_vec(&handoff)?)?;
+    cli(root, &["consolidate", "handoff.json"], None, 0)
 }
 
 fn submit_report(
@@ -618,7 +677,8 @@ fn owner_approval_cannot_be_piped_or_submitted_by_a_delegate() -> Result<()> {
         {"name":"decision","groups":[{"name":"owner","objective":"Decide on release",
             "context":"report","tasks":["design/approval"]}]}]});
     api.ask("PUT", "catalog/workflow/delivery", &flow, 200)?;
-    let run = api.ask("POST", "runs", &json!({"name":"delivery","request":"Ship"}), 200)?;
+    let start = json!({"name":"delivery","request":"Ship"});
+    let run = api.ask("POST", "runs", &start, 200)?;
     let id = run["id"].to_string();
     let group = run["stages"][0]["assignments"][0]["id"].as_str().context("missing group")?;
     let brief = cli(root, &["claim", group, "delegate"], None, 0)?;
@@ -633,11 +693,17 @@ fn owner_approval_cannot_be_piped_or_submitted_by_a_delegate() -> Result<()> {
     assert_eq!(cli(root, &["status", &id], None, 0)?, before);
     let approval = json!({"assignment":group,"digest":digest});
     let approved = api.ask("POST", &format!("assignments/{group}/approvals"), &approval, 200)?;
-    assert_eq!(approved["stages"][0]["assignments"][1]["status"], "ready");
+    assert_eq!(approved["status"], "complete");
+    assert_eq!(run["baseline"], direct_snapshot(&approved["stages"][0])?);
     assert_eq!(approved, cli(root, &["status", &id], None, 0)?);
-    let cancel = cli(root, &["cancel", &id], None, 0)?;
-    assert_eq!(cancel["status"], "cancelled");
     assert_eq!(cli(root, &["forget", &id], None, 0)?["forgotten"], run["id"]);
+
+    let pending = api.ask("POST", "runs", &start, 200)?;
+    let pending_id = pending["id"].to_string();
+    let cancel = cli(root, &["cancel", &pending_id], None, 0)?;
+    assert_eq!(cancel["status"], "cancelled");
+    assert_eq!(cancel["stages"][0]["assignments"][0]["status"], "cancelled");
+    assert_eq!(cli(root, &["forget", &pending_id], None, 0)?["forgotten"], pending["id"]);
     assert_eq!(api.ask("GET", "runs", &Value::Null, 200)?, json!([]));
     Ok(())
 }

@@ -44,6 +44,7 @@ fn whole_schema_matches_independent_installers_and_a_fresh_checkout() -> Result<
             "embedding",
             "log",
             "workflow_assignment",
+            "workflow_instruction",
             "workflow_output",
             "workflow_run",
             "workflow_stage",

@@ -143,18 +143,25 @@ function Assignments({
   const item = choices.find((item) => item.id === id);
   const load = useCallback(() => runBrief(id), [id]);
   const brief = useResource(load, 0, !!item && name !== workflow.brief);
-  if (!choices.length)
+  if (!choices.length) {
+    const review = stage.assignments.some((entry) => entry.role === coordinator.role);
+    const help = review
+      ? 'After all groups finish, the main agent reviews the results.'
+      : 'The last verified task finishes this stage automatically.';
     return (
       <Alert severity="info">
         {name === workflow.consolidate
-          ? 'Complete all groups, then claim the coordinator and resolve any conflicts.'
+          ? help
           : 'No eligible assignment. Check the run or claim a ready group.'}
       </Alert>
     );
+  }
   return (
     <>
       <strong>
-        {stage.name} · {stage.consolidation}
+        {stage.title ?? stage.name}
+        {stage.assignments.filter((entry) => entry.role === 'group').length > 1 &&
+          ' · ' + stage.consolidation}
       </strong>
       <TextField
         select
@@ -167,7 +174,8 @@ function Assignments({
       >
         {choices.map((option) => (
           <MenuItem key={option.id} value={option.id}>
-            {option.name} · {option.status} · {option.id}
+            {option.role === coordinator.role ? coordinator.label : option.name} · {option.status} ·{' '}
+            {option.id}
           </MenuItem>
         ))}
       </TextField>

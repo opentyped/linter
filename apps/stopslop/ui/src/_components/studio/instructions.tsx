@@ -2,24 +2,27 @@ import Close from '@mui/icons-material/Close';
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { Loading } from '@/_components/loading';
 import { MarkdownPreview } from '@/_components/markdown';
-import { previewStage, type Schema } from '@/api/http';
+import { assignmentInstructions, previewStage, type Schema } from '@/api/http';
 import { useResource } from '@/store/app';
 
 import * as S from './instruction-styles';
 import { taskInstructions, type Workflow } from './model';
-import { ownerApproval, requiresApproval } from './task';
-import { readableName, taskTitle } from './workflow';
+import { agentLabel, changedAssignment, ownerApproval, requiresApproval } from './task';
+import { coordinator, readableName, taskTitle } from './workflow';
 
 export type Selection = { stage: string; index: number; task: number };
 type Props = { workflow: Workflow; selection: Selection; close: () => void };
 type Stage = Schema['WorkflowPreviewResponse'];
 type Assignment = Stage['assignments'][number];
 
-function markdown({ task, lessons, group, position, objective }: Assignment, scope: string) {
+function markdown(
+  { task, lessons, group, position, objective, output_guide }: Assignment,
+  scope: string,
+) {
   const sections = [
     '# ' + taskTitle(task),
     readableName(group) + ' · Task ' + String(position) + ' · `' + task.id + '`',
@@ -28,8 +31,7 @@ function markdown({ task, lessons, group, position, objective }: Assignment, sco
     objective,
     task.description,
     taskInstructions(task),
-    '## Outputs',
-    '```json\n' + JSON.stringify(task.outputs, null, 2) + '\n```',
+    ...(output_guide ? [output_guide] : []),
   ];
   if (lessons.length) sections.push('## Skills');
   for (const lesson of lessons) sections.push('### ' + lesson.id, lesson.body);
@@ -97,55 +99,176 @@ export function Instructions({ workflow, selection, close }: Props) {
   );
 }
 
-function StageTasks({ data, initial, mode }: { data: Stage; initial: number; mode: string }) {
+function groupLabel(name: string) {
+  return name === coordinator.role ? coordinator.label : readableName(name);
+}
+
+function TaskList({
+  data,
+  selected,
+  preview,
+  choose,
+}: {
+  data: Stage;
+  selected: number;
+  preview: boolean;
+  choose: (index: number) => void;
+}) {
+  const parallel =
+    new Set(
+      data.assignments.map((entry) => entry.group).filter((name) => name !== coordinator.role),
+    ).size > 1;
+  return (
+    <S.Tasks aria-label="Stage tasks">
+      {data.assignments.map(({ group, position, task }, i) => (
+        <button
+          key={i}
+          type="button"
+          aria-pressed={selected === i}
+          onClick={() => {
+            choose(i);
+          }}
+        >
+          <small>
+            {preview || parallel || group === coordinator.role
+              ? groupLabel(group) + ' · '
+              : 'Task '}
+            {position}
+          </small>
+          <strong title={task.id}>{taskTitle(task)}</strong>
+        </button>
+      ))}
+    </S.Tasks>
+  );
+}
+
+export function StageTasks({
+  data,
+  initial,
+  mode,
+  onSelect,
+  current,
+}: {
+  data: Stage;
+  initial: number;
+  mode?: string;
+  onSelect?: (index: number) => void;
+  current?: (entry: Assignment) => string | undefined;
+}) {
   const [index, select] = useState(initial);
-  const [raw, showSource] = useState(false);
   const active = data.assignments[index];
-  const text = active ? markdown(active, data.scope) : '';
+  const live = active && current?.(active);
   return (
     <S.Body>
-      <S.Tasks aria-label="Stage tasks">
-        {data.assignments.map(({ group, position, task }, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-pressed={index === i}
-            onClick={() => {
-              select(i);
-            }}
-          >
-            <small>
-              {readableName(group)} · {position}
-            </small>
-            <strong title={task.id}>{taskTitle(task)}</strong>
-          </button>
-        ))}
-      </S.Tasks>
-      {active ? (
-        <S.Detail>
-          <S.Toolbar>
-            <span>
-              {index + 1} of {data.assignments.length} · {readableName(active.group)}
-            </span>
-            <ViewMode raw={raw} showSource={showSource} />
-            <Copy key={index} text={text} />
-          </S.Toolbar>
-          <S.Scroll
-            key={index}
-            role="region"
-            aria-label={requiresApproval(active.task) ? 'Owner approval' : 'Agent instructions'}
-            tabIndex={0}
-          >
-            <small>The run request and earlier task results are added during the run.</small>
-            <Content text={text} raw={raw} />
-          </S.Scroll>
-        </S.Detail>
+      <TaskList
+        data={data}
+        selected={index}
+        preview={!!mode}
+        choose={(i) => {
+          select(i);
+          onSelect?.(i);
+        }}
+      />
+      {active && live ? (
+        <AgentInstructions
+          key={live + '-' + String(active.position)}
+          assignment={live}
+          position={active.position}
+          task={active.task.id}
+        />
+      ) : active ? (
+        <SavedTask data={data} index={index} active={active} mode={mode} />
       ) : (
         <S.Message role="status">
           This task is excluded in {mode} mode. Choose a task from the list.
         </S.Message>
       )}
     </S.Body>
+  );
+}
+
+function SavedTask({
+  data,
+  index,
+  active,
+  mode,
+}: {
+  data: Stage;
+  index: number;
+  active: Assignment;
+  mode?: string;
+}) {
+  const [raw, showSource] = useState(false);
+  const subtitle = mode ? groupLabel(active.group) : active.markdown ? agentLabel : 'Task preview';
+  const text = active.markdown ?? markdown(active, data.scope);
+  return (
+    <S.Detail>
+      <S.Toolbar>
+        <span>
+          {index + 1} of {data.assignments.length} · {subtitle}
+        </span>
+        <ViewMode raw={raw} showSource={showSource} />
+        <Copy key={index} text={text} />
+      </S.Toolbar>
+      <S.Scroll
+        key={index}
+        role="region"
+        aria-label={requiresApproval(active.task) ? 'Owner approval' : agentLabel}
+        tabIndex={0}
+      >
+        {mode && <small>The run request and earlier task results are added during the run.</small>}
+        {!mode && !active.markdown && (
+          <small>No agent message was recorded. This preview uses the saved task definition.</small>
+        )}
+        <Content text={text} raw={raw} />
+      </S.Scroll>
+    </S.Detail>
+  );
+}
+
+type AgentProps = {
+  assignment: string;
+  position: number;
+  task: string;
+  children?: ReactNode;
+};
+
+// The server renders exactly the Markdown returned by workflow_claim, including visibility limits.
+export function AgentInstructions({ assignment, position, task, children }: AgentProps) {
+  const [attempt, retry] = useState(0);
+  const [raw, showSource] = useState(false);
+  const load = useCallback(() => assignmentInstructions(assignment), [assignment]);
+  const { data, error } = useResource(load, attempt);
+  if (error)
+    return (
+      <S.Message role="alert">
+        {error}{' '}
+        <Button
+          size="small"
+          onClick={() => {
+            retry(attempt + 1);
+          }}
+        >
+          Retry
+        </Button>
+      </S.Message>
+    );
+  if (!data) return <S.Message role="status">Loading agent instructions…</S.Message>;
+  if (data.position !== position || data.task !== task) {
+    return <S.Message role="alert">{changedAssignment}</S.Message>;
+  }
+  return (
+    <S.Detail>
+      <S.Toolbar>
+        <span>{agentLabel}</span>
+        <ViewMode raw={raw} showSource={showSource} />
+        <Copy text={data.markdown} />
+      </S.Toolbar>
+      <S.Scroll role="region" aria-label={agentLabel} tabIndex={0}>
+        {raw ? <pre>{data.markdown}</pre> : <MarkdownPreview value={data.markdown} />}
+        {children}
+      </S.Scroll>
+    </S.Detail>
   );
 }
 

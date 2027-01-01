@@ -87,19 +87,20 @@ impl<'a> Attempt<'a> {
         Ok(Evidence { snapshot, proposal, artifacts: vec![], verification: Value::Null })
     }
 
-    pub(crate) fn verify(
-        &self,
+    pub(crate) fn prepare<'b>(
+        &'b self,
         task: &Task,
-        outputs: &BTreeMap<String, Value>,
+        outputs: &'b BTreeMap<String, Value>,
         omitted: &BTreeMap<String, String>,
-    ) -> Result<Evidence> {
+    ) -> Result<Delivery<'b>> {
         let mut work = Delivery::new(self, outputs)?;
         for (name, output) in &task.outputs {
             if !omitted.contains_key(name) {
                 work.record(name, output)?;
             }
         }
-        work.finish(task, omitted)
+        work.authorize(task)?;
+        Ok(work)
     }
 
     pub(crate) fn verify_value(
@@ -144,25 +145,20 @@ impl<'a> Attempt<'a> {
         }
     }
 
-    pub(crate) fn policy_unchanged(&self, snapshot: &str) -> Result<bool> {
-        let proposal =
-            resources::latest(self.run, crate::builtin::PROPOSAL, crate::builtin::POLICY_OUTPUT)
-                .context(Error::failed_precondition(
-                    "a policy decision needs the proposed specification",
-                ))?;
-        let data = proposal.read_json(&self.project.root)?;
-        let paths = self.git.files(snapshot)?;
-        for (field, path) in [("text", Spec::FILE), ("lock", Lock::FILE)] {
-            if !paths.iter().any(|name| name == path) {
-                return Ok(false);
-            }
-            if let Some(text) = data[field].as_str()
-                && text.as_bytes() != self.git.file(snapshot, path)?
-            {
-                return Ok(false);
-            }
+    pub(crate) fn policy_unchanged(&self, evidence: &Evidence) -> Result<bool> {
+        use crate::builtin::{POLICY_OUTPUT, PROPOSAL};
+        let snapshot = &evidence.snapshot;
+        // A direct proposal advances the stage before its outputs are persisted.
+        let proposal = if self.item.pending()?.task == PROPOSAL {
+            evidence.artifacts.iter().find(|output| output.name == POLICY_OUTPUT)
+        } else {
+            resources::latest(self.run, PROPOSAL, POLICY_OUTPUT)
         }
-        Ok(data["text"].is_string())
+        .context(Error::failed_precondition(
+            "a policy decision needs the proposed specification",
+        ))?;
+        let data = proposal.read_json(&self.project.root)?;
+        approval::Policy::unchanged(&self.git, snapshot, &data)
     }
 
     pub(crate) fn verify_task(
@@ -225,6 +221,7 @@ impl<'a> Attempt<'a> {
                 Check::Tests | Check::Build => {
                     checks::program(&self.project.root, snapshot, check)?
                 }
+                Check::Review if self.stage.direct() => continue,
                 Check::Review => json!({"check":"review","required":crate::stage::COORDINATOR}),
                 Check::Source | Check::Coverage => continue,
                 _ => json!({"check":check}),
@@ -268,14 +265,14 @@ fn inherit(attempt: &Attempt<'_>, (key, field): (&str, &str), proof: &mut Value)
 }
 
 /// Evidence for one task, bounded by the previous accepted snapshot in this group.
-struct Delivery<'a> {
+pub(crate) struct Delivery<'a> {
     attempt: &'a Attempt<'a>,
     values: &'a BTreeMap<String, Value>,
     group: &'a Group,
-    result: Evidence,
+    pub(crate) result: Evidence,
     declared: BTreeSet<String>,
     changed: Vec<String>,
-    queued: BTreeSet<Check>,
+    pub(crate) queued: BTreeSet<Check>,
     passed: Vec<Value>,
 }
 
@@ -371,8 +368,11 @@ impl<'a> Delivery<'a> {
         Ok(())
     }
 
-    fn finish(mut self, task: &Task, omitted: &BTreeMap<String, String>) -> Result<Evidence> {
-        self.authorize(task)?;
+    pub(crate) fn finish(
+        mut self,
+        task: &Task,
+        omitted: &BTreeMap<String, String>,
+    ) -> Result<Evidence> {
         if task.id == "evaluate/compliance" && self.queued.remove(&Check::Architecture) {
             let report = self.values.get("enforcement").context("missing enforcement report")?;
             let a = self.attempt;

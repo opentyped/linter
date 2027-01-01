@@ -56,10 +56,10 @@ impl Sessions {
         let mut owned = session.lock().unwrap_or_else(PoisonError::into_inner);
         drop(owned.take_if(|ui| !ui.running()));
         if let Some(ui) = owned.as_ref() {
-            return Ok(ui.reply());
+            return Ok(ui.url.clone());
         }
         let ui = Ui::launch(root)?;
-        let reply = ui.reply();
+        let reply = ui.url.clone();
         if ui.pid == ui.child.id() {
             *owned = Some(ui);
         }
@@ -89,10 +89,6 @@ impl Ui {
 
     fn running(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
-    }
-
-    fn reply(&self) -> String {
-        json!({"url": self.url,"pid": self.pid}).to_string()
     }
 }
 

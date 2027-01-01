@@ -39,16 +39,11 @@ pub(crate) fn load(db: &Connection, root: &Path, id: Option<i64>) -> Result<(Run
     ensure!(id.is_none_or(|n| n > 0), crate::invalid_run_id("run"));
     let tx = db.unchecked_transaction()?;
     let (mut run, frozen) = read(&tx, id)?;
-    run.stages = stages::read(&tx, run.header.id, &frozen.flow()?.stages)?;
+    run.stages = stages::read(&tx, run.header.id, &frozen)?;
     tx.commit()?;
     for stage in &mut run.stages {
         for task in stage.assignments.iter_mut().flat_map(|item| &mut item.tasks) {
-            task.title = frozen
-                .catalog
-                .tasks
-                .iter()
-                .find(|definition| definition.id == task.task)
-                .and_then(|definition| definition.title.clone());
+            task.describe(&frozen.catalog.tasks);
         }
         stages::checkouts(stage, root, &frozen)?;
     }

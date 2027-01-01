@@ -2,7 +2,6 @@ title: Assign ownership of business rules
 description: "Assign each business guarantee to the part that can enforce it."
 when: "A concept, operation or ownership boundary is proposed or disputed."
 skills:
-  - process/guidance
   - structure/responsibility
   - structure/models
   - structure/domains

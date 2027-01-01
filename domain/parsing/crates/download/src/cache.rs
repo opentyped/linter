@@ -33,7 +33,11 @@ impl Cache {
         Self::under(&cache)
     }
 
-    fn under(root: &Path) -> Result<Self> {
+    /// Resolve a specific cache home without changing the environment of other sessions.
+    ///
+    /// # Errors
+    /// The current or legacy cache directory cannot be checked.
+    pub fn under(root: &Path) -> Result<Self> {
         let current = root.join("opentyped/stopslop");
         let legacy = root.join("opentyped/linter");
         if !current.try_exists()? && legacy.is_dir() {

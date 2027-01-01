@@ -19,7 +19,7 @@ example: |-
   - **Input** `checkout/receipt.rs` and `billing/receipt.rs` disagree on whether a refunded order receives a receipt.
   - **Action** Compare both traces with the approved refund rule. Replay order 42 after its full refund.
   - **Result** `Decision: Refunded orders need a credit note.` `Action: Confirmed order 42 emits a second receipt instead.` `Next: Billing must issue one credit note and verify no receipt is sent.`
-skills: [process/guidance, process/asking]
+skills: [process/asking]
 outputs:
   handoff:
     type: data

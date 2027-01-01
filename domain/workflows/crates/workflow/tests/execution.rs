@@ -185,16 +185,15 @@ fn read_large_result(
 
 fn audit_snapshot(project: &Project, merged: &Run, root: &Path) -> Result<Run> {
     let audit = &merged.stages[1].assignments;
+    assert_eq!(audit.len(), 1);
     let reviewer = claim(project, &audit[0].id, "auditor")?;
     assert!(!reviewer.inputs.keys().any(|k| k.contains("first.change/records.details")));
     assert!(reviewer.inputs.keys().any(|k| k.ends_with(".handoff")));
     assert!(checkout(&reviewer)?.join("b.txt").exists());
     assert!(!root.join("b.txt").exists());
-    submit(&reviewer).execute(project)?;
+    let state = submit(&reviewer).execute(project)?;
     assert!(!checkout(&reviewer)?.exists());
-    let coordinator = claim(project, &audit[1].id, "lead")?;
-    assert!(coordinator.workspace.worktree.is_none());
-    let state = summary(&audit[1].id, &json!({"audit":"Both files checked."}))?.execute(project)?;
+    assert_eq!(state.stages[1].snapshot, merged.stages[0].snapshot);
     assert_eq!(state.header.status, "review");
     Ok(state)
 }
@@ -231,6 +230,110 @@ fn apply_review(project: &Project, state: Run, root: &Path) -> Result<()> {
     workflow::forget(project, state.header.id)?;
     assert!(git(root, &["for-each-ref", "refs/stopslop/"])?.is_empty());
     assert!(project.runs()?.is_empty());
+    Ok(())
+}
+
+fn run_database(root: &Path) -> Result<rusqlite::Connection> {
+    store::open_existing_project(
+        root,
+        store::ProjectAccess::ReadWrite,
+        std::time::Duration::from_secs(5),
+    )?
+    .context("missing run database")
+}
+
+#[test]
+fn direct_submission_rolls_back_if_the_next_stage_cannot_open() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let project = setup(
+        dir.path(),
+        &json!([
+            {"name":"write","groups":[{"name":"fix","objective":"Update A.",
+                "tasks":["change/records"],"publish":["change/records.files"]}]},
+            {"name":"verify","groups":[{"name":"audit","objective":"Read A.",
+                "tasks":["describe/records"]}]}
+        ]),
+    )?;
+    let run = begin(&project)?;
+    let writer = claim(&project, &run.stages[0].assignments[0].id, "writer")?;
+    let path = checkout(&writer)?.join("a.txt");
+    fs::write(&path, "corrected\n")?;
+    let input = submit(&writer);
+    let db = run_database(dir.path())?;
+    db.execute_batch(
+        "CREATE TRIGGER fail_verify BEFORE INSERT ON workflow_stage WHEN NEW.name = 'verify'
+         BEGIN SELECT RAISE(ABORT, 'cannot start verification'); END;",
+    )?;
+    let error = input.execute(&project).unwrap_err();
+    ensure!(error.to_string().contains("cannot start verification"), "{error:#}");
+    let pending = project.status(Some(run.header.id))?;
+    assert_eq!(pending.stages[0].status, "active");
+    assert!(pending.stages[0].snapshot.is_none());
+    assert!(pending.stages[0].assignments[0].tasks[0].attempts.is_empty());
+    assert_eq!(pending.stages[1].status, "queued");
+    assert_eq!(fs::read_to_string(&path)?, "corrected\n");
+
+    db.execute_batch("DROP TRIGGER fail_verify")?;
+    let next = input.execute(&project)?;
+    assert!(!path.exists());
+    assert_eq!(next.stages[0].assignments[0].tasks[0].attempts.len(), 1);
+    assert_eq!(next.stages[0].snapshot.as_ref(), Some(&next.stages[1].baseline));
+    let reader = claim(&project, &next.stages[1].assignments[0].id, "auditor")?;
+    assert_eq!(reader.inputs.len(), 1);
+    assert!(reader.inputs.contains_key("write.fix.change/records.files"));
+    assert_eq!(submit(&reader).execute(&project)?.header.status, "review");
+    Ok(())
+}
+
+#[test]
+fn saved_runs_without_a_review_policy_still_coordinate_later_single_groups() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let project = setup(
+        root,
+        &json!([
+            {"name":"counts","groups":[
+                {"name":"first","objective":"Count A.","tasks":["describe/records"]},
+                {"name":"second","objective":"Count notes.","tasks":["describe/records"]}]},
+            {"name":"verify","groups":[
+                {"name":"audit","objective":"Check both counts.","tasks":["describe/records"]}]}
+        ]),
+    )?;
+    let run = begin(&project)?;
+    let id = run.header.id;
+    assert_eq!(project.preview_run(id, "verify")?.assignments.len(), 1);
+    drop(project);
+
+    // Both schedulers save the same first stage and freeze the consolidation task.
+    let db = run_database(root)?;
+    db.execute(
+        "UPDATE workflow_run SET definition=json_remove(definition, '$.review') WHERE id=?1",
+        [id.to_string()],
+    )?;
+    drop(db);
+
+    let project = Project::open(root)?;
+    let preview = project.preview_run(id, "verify")?;
+    assert_eq!(preview.assignments.len(), 2);
+    assert_eq!(preview.assignments[1].group, "coordinator");
+    let groups = &run.stages[0].assignments;
+    for group in &groups[..2] {
+        let reader = claim(&project, &group.id, &group.name)?;
+        submit(&reader).execute(&project)?;
+    }
+    let lead = claim(&project, &groups[2].id, "lead")?;
+    let next = summary(&lead.assignment, &json!({"first":"One record.","second":"One note."}))?
+        .execute(&project)?;
+    let audit = &next.stages[1].assignments;
+    let reader = claim(&project, &audit[0].id, "reader")?;
+    let pending = submit(&reader).execute(&project)?;
+    assert_eq!(pending.stages[1].status, "active");
+    assert_eq!(pending.stages[1].assignments[1].status, "ready");
+    let lead = claim(&project, &audit[1].id, "lead")?;
+    assert!(lead.workspace.worktree.is_none());
+    let done =
+        summary(&lead.assignment, &json!({"audit":"Both counts checked."}))?.execute(&project)?;
+    assert_eq!(done.header.status, "complete");
     Ok(())
 }
 
@@ -366,11 +469,9 @@ fn checked_documents_and_notes_travel_in_the_same_patch() -> Result<()> {
     fs::write(checkout.join("a.txt"), "other\n")?;
     command.execute(&project).unwrap_err();
     fs::write(checkout.join("a.txt"), "initial\n")?;
-    command.execute(&project)?;
+    let ready = command.execute(&project)?;
     assert!(!checkout.exists());
-    let lead = &groups[1].id;
-    claim(&project, lead, "reviewer")?;
-    let ready = summary(lead, &json!({"notes":"Reviewed original source."}))?.execute(&project)?;
+    assert_eq!(ready.header.status, "review");
     docs::Markdown::read(root.path(), "records").unwrap_err();
     let apply = Apply {
         run: run.header.id,
@@ -449,7 +550,8 @@ fn document_review_checks_every_edited_revision_against_its_stage() -> Result<()
     let project = setup(
         project_dir.path(),
         &json!([{"name":"edit","groups":[
-        {"name":"review","objective":"Simplify two notes.","tasks":["change/documentation"]}]}]),
+        {"name":"review","objective":"Simplify two notes and correct the records.",
+            "tasks":["change/documentation","change/records"]}]}]),
     )?;
     let mut existing = json!({"id":"first","template":"note","location":".","files":["a.txt"],"body":"# Records\n\nOne line per record.\n"});
     let initial = serde_json::to_value(docs::save(
@@ -487,9 +589,17 @@ fn document_review_checks_every_edited_revision_against_its_stage() -> Result<()
     request.execute(&project).unwrap_err();
     request.outputs.insert("revisions".into(), json!({"documents":rows,"blocked":[]}));
     request.execute(&project)?;
-    let owner = &writers[1].id;
-    claim(&project, owner, "editor")?;
-    let review = summary(owner, &json!({"review":"Both notes match a.txt."}))?.execute(&project)?;
+
+    // The last patch must preserve the revisions already verified in this group.
+    let final_task = submit(&project.brief(&brief.assignment)?);
+    let second = path.join(docs::path("second"));
+    let saved = fs::read_to_string(&second)?;
+    fs::write(&second, saved.replace("Keep blanks.", "Drop blanks."))?;
+    fs::write(path.join("b.txt"), "second\n")?;
+    let stale = final_task.execute(&project).err().context("stale documents accepted")?;
+    ensure!(stale.to_string().contains("second"), "{stale:#}");
+    fs::write(second, saved)?;
+    let review = final_task.execute(&project)?;
     assert_eq!(review.header.status, "review");
     assert!(!project_dir.path().join(".stopslop/documents/second.md").exists());
     workflow::cancel(&project, review.header.id)?;
@@ -531,10 +641,7 @@ fn applying_reviewed_docs_waits_for_the_linked_source_to_match() -> Result<()> {
     }],"blocked":[]});
     let mut report = submit(&writer);
     report.outputs = [("revisions".into(), revisions)].into();
-    report.execute(&project)?;
-    let lead = claim(&project, &groups[1].id, "editor")?;
-    let verification = summary(&lead.assignment, &json!({"documents":"Checked price and units."}))?
-        .execute(&project)?;
+    let verification = report.execute(&project)?;
     let ready = audit_pricing(&project, &verification.stages[2], &revised)?;
     assert_eq!(ready.header.status, "review");
     let apply = Apply {
@@ -557,6 +664,7 @@ fn applying_reviewed_docs_waits_for_the_linked_source_to_match() -> Result<()> {
 }
 
 fn audit_pricing(project: &Project, stage: &workflow::StageState, expected: &Value) -> Result<Run> {
+    assert_eq!(stage.assignments.len(), 1);
     let group = &stage.assignments[0];
     let reader = claim(project, &group.id, "reader")?;
     let current = store::docs::read(checkout(&reader)?, Some("pricing"), None, None, None)?;
@@ -568,10 +676,7 @@ fn audit_pricing(project: &Project, stage: &workflow::StageState, expected: &Val
     }],"changes":[]});
     let mut report = submit(&reader);
     report.outputs = [("audit".into(), audit)].into();
-    report.execute(project)?;
-    let lead = claim(project, &stage.assignments[1].id, "editor")?;
-    summary(&lead.assignment, &json!({(group.name.as_str()):"Verified pricing against price.py."}))?
-        .execute(project)
+    report.execute(project)
 }
 
 #[test]
@@ -672,40 +777,86 @@ fn compare_publishes_only_the_chosen_patch_and_readers_share_its_checkout() -> R
     Ok(())
 }
 
-#[test]
-fn required_edits_survive_writer_and_coordinator_retries() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let root = dir.path();
-    let project = setup(
-        root,
-        &json!([{"name":"fix","groups":[{"name":"records","objective":"Repair both files.",
-            "tasks":["change/records",{"task":"change/records","as":"second"}]}]}]),
-    )?;
-    let run = begin(&project)?;
-    let groups = &run.stages[0].assignments;
-    let writer = claim(&project, &groups[0].id, "writer")?;
+fn repairs() -> Value {
+    json!({"name":"records","objective":"Repair both files.",
+        "tasks":["change/records",{"task":"change/records","as":"second"}]})
+}
+
+fn retry_writer(project: &Project, run: &Run) -> Result<Run> {
+    let writer = claim(project, &run.stages[0].assignments[0].id, "writer")?;
     let work = checkout(&writer)?;
     fs::write(work.join("a.txt"), "first\n")?;
-    submit(&writer).execute(&project)?;
+    let first = submit(&writer).execute(project)?;
+    assert_eq!(first.stages[0].status, "active");
+    assert!(first.stages[0].snapshot.is_none());
     let second = submit(&project.brief(&writer.assignment)?);
     fs::write(work.join("a.txt"), "initial\n")?;
-    let reversal = second.execute(&project).unwrap_err();
+    let reversal = second.execute(project).err().context("reverted required patch accepted")?;
     ensure!(reversal.to_string().contains("required patch"), "{reversal:#}");
     assert_eq!(fs::read_to_string(work.join("a.txt"))?, "initial\n");
     fs::write(work.join("b.txt"), "second\n")?;
-    let unrelated = second.execute(&project).unwrap_err();
+    let unrelated = second.execute(project).err().context("replaced required patch accepted")?;
     ensure!(unrelated.to_string().contains("required patch"), "{unrelated:#}");
+    let rejected = project.status(Some(run.header.id))?;
+    assert_eq!(rejected.stages[0].status, "active");
+    assert!(rejected.stages[0].snapshot.is_none());
+    assert_eq!(
+        rejected.stages[0].assignments[0].checkpoint.snapshot,
+        first.stages[0].assignments[0].checkpoint.snapshot
+    );
     assert_eq!(project.brief(&writer.assignment)?.current.position, 2);
     fs::write(work.join("a.txt"), "first revised\n")?;
-    let accepted = second.execute(&project)?;
+    let accepted = second.execute(project)?;
     let attempts = &accepted.stages[0].assignments[0].tasks[1].attempts;
     assert_eq!(attempts.len(), 3);
     assert!(attempts[..2].iter().all(|a| a.verdict == "rejected"));
+    assert_eq!(attempts[2].verdict, "passed");
     assert!(!work.exists());
+    Ok(accepted)
+}
 
-    let lead = claim(&project, &groups[1].id, "editor")?;
+#[test]
+fn sequential_repairs_publish_the_last_verified_checkpoint_for_owner_review() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let project = setup(dir.path(), &json!([{"name":"fix","groups":[repairs()]}]))?;
+    let run = begin(&project)?;
+    assert_eq!(run.stages[0].assignments.len(), 1);
+    let ready = retry_writer(&project, &run)?;
+    let stage = &ready.stages[0];
+    assert_eq!(stage.status, "complete");
+    assert_eq!(stage.assignments.len(), 1);
+    let group = &stage.assignments[0];
+    assert_eq!(group.role, "group");
+    assert_eq!(group.status, "complete");
+    assert_eq!(stage.snapshot, group.checkpoint.snapshot);
+    assert_eq!(group.tasks.len(), 2);
+    for task in &group.tasks {
+        let accepted = task.attempts.last().context("missing submission")?;
+        assert!(!accepted.outputs.iter().any(|o| matches!(o.name.as_str(), "reviews" | "handoff")));
+    }
+    apply_repairs(&project, dir.path(), &ready)
+}
+
+#[test]
+fn required_edits_survive_writer_and_coordinator_retries() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let project = setup(
+        dir.path(),
+        &json!([{"name":"fix","groups":[repairs(),
+            {"name":"audit","objective":"Count the original records.","tasks":["describe/records"]}]}]),
+    )?;
+    let run = begin(&project)?;
+    let accepted = retry_writer(&project, &run)?;
+    let groups = &accepted.stages[0].assignments;
+    assert_eq!(groups[2].status, "waiting");
+    let reader = claim(&project, &groups[1].id, "reader")?;
+    submit(&reader).execute(&project)?;
+    let lead = claim(&project, &groups[2].id, "editor")?;
     let merged = checkout(&lead)?;
-    let review = summary(&lead.assignment, &json!({"records":"Verified both records."}))?;
+    let review = summary(
+        &lead.assignment,
+        &json!({"records":"Verified both records.","audit":"One original line."}),
+    )?;
     fs::remove_file(merged.join("b.txt"))?;
     fs::write(merged.join("a.txt"), "initial\n")?;
     let lost = review.execute(&project).unwrap_err();
@@ -716,13 +867,17 @@ fn required_edits_survive_writer_and_coordinator_retries() -> Result<()> {
     fs::write(merged.join("a.txt"), "first revised\n")?;
     fs::write(merged.join("b.txt"), "second\n")?;
     let ready = review.execute(&project)?;
+    apply_repairs(&project, dir.path(), &ready)
+}
+
+fn apply_repairs(project: &Project, root: &Path, ready: &Run) -> Result<()> {
     assert_eq!(ready.header.status, "review");
     assert_eq!(fs::read_to_string(root.join("a.txt"))?, "initial\n");
     Apply {
-        run: run.header.id,
+        run: ready.header.id,
         snapshot: ready.stages[0].snapshot.clone().context("missing reviewed edits")?,
     }
-    .execute(&project)?;
+    .execute(project)?;
     assert_eq!(fs::read_to_string(root.join("a.txt"))?, "first revised\n");
     assert_eq!(fs::read_to_string(root.join("b.txt"))?, "second\n");
     Ok(())

@@ -57,6 +57,26 @@ impl ReadOutput {
     /// # Errors
     /// Unknown output, invalid page or an unavailable object.
     pub fn execute(&self, project: &Project) -> Result<Page> {
+        self.page(project, None)
+    }
+
+    /// Format structured results before paging. Patch offsets always refer to the original diff.
+    ///
+    /// # Errors
+    /// The output is missing, altered or the requested range is invalid.
+    pub fn rendered(
+        &self,
+        project: &Project,
+        render: fn(&serde_json::Value) -> String,
+    ) -> Result<Page> {
+        self.page(project, Some(render))
+    }
+
+    fn page(
+        &self,
+        project: &Project,
+        render: Option<fn(&serde_json::Value) -> String>,
+    ) -> Result<Page> {
         let (kind, object) = crate::database::outputs::address(&project.db, self.output)?;
         if kind == "patch" {
             let (base, result) = object.split_once("..").context("invalid patch reference")?;
@@ -64,6 +84,11 @@ impl ReadOutput {
                 .git()?
                 .changes(base, result)?
                 .stream(false, |src| Page::read(src, self.offset, self.limit));
+        }
+        if let Some(render) = render {
+            let value = crate::Artifact::verified_json(&project.root, &object)?;
+            let text = render(&value);
+            return Page::read(&mut text.as_bytes(), self.offset, self.limit);
         }
         let path = object_path(&project.root, &object)?;
         Page::file(&path, self.offset, self.limit)

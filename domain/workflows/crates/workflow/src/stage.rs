@@ -9,6 +9,20 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const COORDINATOR: &str = "coordinator";
 
+/// Keep the schedule of runs frozen before single groups could finish directly.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+pub(crate) enum ReviewPolicy {
+    #[default]
+    EveryStage,
+    ParallelGroups,
+}
+
+impl ReviewPolicy {
+    pub(crate) fn required(self, stage: &Stage) -> bool {
+        matches!(self, Self::EveryStage) || stage.groups.len() > 1
+    }
+}
+
 /// A task ID or an occurrence with a local name for published outputs.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(untagged, deny_unknown_fields)]
@@ -140,7 +154,7 @@ pub struct StageHeading {
     pub description: Option<String>,
 }
 
-/// Parallel groups sharing a single baseline and a coordinator.
+/// A group runs its tasks in order. Only parallel groups need a lead review.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Stage {
@@ -160,7 +174,18 @@ pub struct Stage {
 }
 
 impl Stage {
-    pub(crate) fn coordinator_objective(&self) -> &'static str {
+    pub(crate) fn lead_review(&self) -> Group {
+        Group {
+            name: COORDINATOR.into(),
+            objective: self.coordinator_objective().into(),
+            context: Context::Report,
+            tasks: vec![TaskRef::Id(builtin::CONSOLIDATE.into())],
+            scope: Vec::new(),
+            publish: None,
+        }
+    }
+
+    fn coordinator_objective(&self) -> &'static str {
         match self.consolidation {
             Consolidation::Compare => {
                 "Compare the groups against the same requirements. Explain which result to keep and why each other alternative was rejected."

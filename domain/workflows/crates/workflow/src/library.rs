@@ -35,16 +35,6 @@ pub struct Library<'a> {
     pub(crate) root: &'a Path,
 }
 impl Library<'_> {
-    /// Read preloaded skills at a resolved project root, or bundled defaults before project selection.
-    ///
-    /// # Errors
-    /// The catalog could not be read.
-    pub fn startup(root: Option<&Path>) -> Result<Vec<crate::Skill>> {
-        let project = root.map(|root| Library { root }.catalog()).transpose()?;
-        let catalog = project.as_ref().unwrap_or(Catalog::builtin()?);
-        Ok(catalog.skills.iter().filter(|s| s.preload).cloned().collect())
-    }
-
     fn overlay(&self, except: Option<&str>) -> Result<Catalog> {
         let mut catalog = Catalog::builtin()?.clone();
         for kind in KINDS {

@@ -1,5 +1,5 @@
 //! Definition previews use the same tasks and skills selected for execution.
-use crate::{Catalog, Context, Skill, Task, Workflow, builtin};
+use crate::{Catalog, Group, Skill, Task, Workflow, stage::ReviewPolicy};
 use anyhow::Result;
 use serde::Serialize;
 
@@ -8,7 +8,7 @@ use serde::Serialize;
 pub struct StagePreview {
     /// Scope of this run mode.
     pub scope: String,
-    /// Ordered task previews grouped by delegate, then the coordinator.
+    /// Ordered tasks per group, followed by the lead review when required.
     pub assignments: Vec<Instruction>,
 }
 
@@ -25,6 +25,12 @@ pub struct Instruction {
     pub task: Task,
     /// Required skills.
     pub lessons: Vec<Skill>,
+    /// Compact output requirements for a preview without a recorded message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_guide: Option<String>,
+    /// Actual instructions sent to the agent. Absent for drafts and tasks with no recorded claim.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
 }
 
 impl StagePreview {
@@ -35,7 +41,7 @@ impl StagePreview {
     pub fn preview(catalog: &Catalog, flow: &Workflow, stage: &str, mode: &str) -> Result<Self> {
         flow.validate(&catalog.tasks)?;
         let flow = flow.schedule(&catalog.tasks, mode)?;
-        Self::frozen(catalog, &flow, stage, mode)
+        Self::frozen(catalog, &flow, stage, mode, ReviewPolicy::ParallelGroups)
     }
 
     pub(crate) fn frozen(
@@ -43,6 +49,7 @@ impl StagePreview {
         flow: &Workflow,
         stage: &str,
         mode: &str,
+        review: ReviewPolicy,
     ) -> Result<Self> {
         let Some(stage) = flow.stages.iter().find(|s| s.name == stage) else {
             return Ok(Self {
@@ -50,30 +57,28 @@ impl StagePreview {
                 assignments: Vec::new(),
             });
         };
-        let mut assignments = Vec::new();
-        let mut assign = |id, group: &str, objective: &str, context, position| -> Result<()> {
-            let task = Task::find(&catalog.tasks, id)?;
-            assignments.push(Instruction {
-                group: group.into(),
-                objective: objective.into(),
-                position,
-                lessons: catalog.lessons(task, context)?,
+        let mut preview =
+            Self { scope: format!("{} · {mode}", flow.description), assignments: Vec::new() };
+        let lead = review.required(stage).then(|| stage.lead_review());
+        for group in stage.groups.iter().chain(&lead) {
+            preview.add_group(catalog, group)?;
+        }
+        Ok(preview)
+    }
+
+    fn add_group(&mut self, catalog: &Catalog, group: &Group) -> Result<()> {
+        for (index, item) in group.tasks.iter().enumerate() {
+            let task = Task::find(&catalog.tasks, item.id())?;
+            self.assignments.push(Instruction {
+                group: group.name.clone(),
+                objective: group.objective.clone(),
+                position: index + 1,
+                markdown: None,
+                output_guide: None,
+                lessons: catalog.lessons(task, group.context)?,
                 task: task.clone(),
             });
-            Ok(())
-        };
-        for group in &stage.groups {
-            for (i, item) in group.tasks.iter().enumerate() {
-                assign(item.id(), &group.name, &group.objective, group.context, i + 1)?;
-            }
         }
-        assign(
-            builtin::CONSOLIDATE,
-            crate::stage::COORDINATOR,
-            stage.coordinator_objective(),
-            Context::Report,
-            1,
-        )?;
-        Ok(Self { scope: format!("{} · {mode}", flow.description), assignments })
+        Ok(())
     }
 }

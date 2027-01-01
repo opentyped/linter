@@ -4,6 +4,7 @@ use crate::{Artifact, Project, Run, Task, brief, builtin, run::Frozen};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde_json::Value;
+use snapshots::Repository;
 use spec::{Lock, Spec, Stored as _};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -175,7 +176,7 @@ fn skipped(run: &Run, proposal: &Artifact) -> bool {
     })
 }
 
-struct Policy {
+pub(super) struct Policy {
     text: String,
     pins: String,
     lock: Lock,
@@ -190,13 +191,32 @@ impl Policy {
         Ok(Self { text, pins, lock })
     }
 
+    pub(super) fn unchanged(git: &Repository, snapshot: &str, proposal: &Value) -> Result<bool> {
+        let Some(text) = proposal["text"].as_str() else { return Ok(false) };
+        let changes = Self::diff(git, snapshot, text, proposal["lock"].as_str())?;
+        Ok(changes.is_empty())
+    }
+
     fn changes(&self, review: &Review<'_>) -> Result<BTreeSet<String>> {
-        let git = review.project.git()?;
         let base = &review.run.current()?.baseline;
+        Self::diff(&review.project.git()?, base, &self.text, Some(&self.pins))
+    }
+
+    fn diff(
+        git: &Repository,
+        base: &str,
+        text: &str,
+        pins: Option<&str>,
+    ) -> Result<BTreeSet<String>> {
         let files = git.files(base)?;
         let mut paths = BTreeSet::new();
-        for (path, body) in [(Spec::FILE, &self.text), (Lock::FILE, &self.pins)] {
-            if !files.iter().any(|p| p == path) || git.file(base, path)? != body.as_bytes() {
+        // Both files must exist, even if the proposal leaves the current pins in place.
+        for (path, body) in [(Spec::FILE, Some(text)), (Lock::FILE, pins)] {
+            if !files.iter().any(|p| p == path) {
+                paths.insert(path.to_owned());
+            } else if let Some(expected) = body
+                && git.file(base, path)? != expected.as_bytes()
+            {
                 paths.insert(path.to_owned());
             }
         }

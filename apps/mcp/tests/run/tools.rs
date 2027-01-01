@@ -1,20 +1,17 @@
 //! Searching and editing the project catalog through MCP.
-use super::{Agent, empty_repository};
+use super::{Agent, Client, empty_repository};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
-use std::process::Command;
 
 fn offline(name: &str) -> Result<Agent> {
     let place = empty_repository(name)?;
     let cache = place.join(".git/cache");
-    Agent::start(
-        Command::new(env!("CARGO_BIN_EXE_mcp")).arg("-C").arg(&place).env("XDG_CACHE_HOME", &cache),
-    )
+    Agent::with_cache(&place, download::Cache::under(&cache)?)
 }
 
 #[test]
 fn catalog_schemas_offer_optional_tags_and_either_search_term() -> Result<()> {
-    let mut agent = offline("catalog-schema")?;
+    let mut agent = Client::at(&empty_repository("catalog-schema")?)?;
     let list = agent.ask("tools/list", &json!({}))?;
     let tools = list["tools"].as_array().context("missing tools")?;
     let schema = |name| {
@@ -289,8 +286,9 @@ fn invalid_skill_tags_leave_the_previous_definition_intact() -> Result<()> {
 
 #[test]
 fn every_advertised_tool_is_rejected_on_task_create_and_update() -> Result<()> {
-    let mut agent = Agent::at(&empty_repository("task-tool-writes")?)?;
-    let list = agent.ask("tools/list", &json!({}))?;
+    let place = empty_repository("task-tool-writes")?;
+    let mut agent = Agent::at(&place)?;
+    let list = Client::at(&place)?.ask("tools/list", &json!({}))?;
     let tools = list["tools"].as_array().context("missing tools")?;
     assert!(!tools.is_empty());
     let existing = json!({"kind":"task", "id":"design/extraction"});
@@ -364,5 +362,47 @@ fn comparing_overrides_keeps_builtins_available_without_seeding() -> Result<()> 
     assert!(diff["text"].as_str().is_some_and(|s| s.contains(file) && s.contains(long)));
     assert_eq!(agent.reply("catalog_read", &key)?, builtin);
     assert!(!place.join(file).exists());
+    Ok(())
+}
+
+/// Words such as `code_search` or `docs_` in guidance, by the categories the tools themselves have.
+fn tool_words<'a>(text: &'a str, tools: &[&str]) -> Vec<&'a str> {
+    let named = |c: char| !(c.is_ascii_lowercase() || c == '_');
+    let category =
+        |word: &str| tools.iter().any(|tool| tool.split('_').next() == word.split('_').next());
+    text.split(named).filter(|word| word.contains('_') && category(word)).collect()
+}
+
+#[test]
+fn guidance_names_only_tools_that_exist_and_explains_every_category() -> Result<()> {
+    let place = empty_repository("guidance-tools")?;
+    let mut agent = Agent::at(&place)?;
+    let list = Client::at(&place)?.ask("tools/list", &json!({}))?;
+    let tools = list["tools"].as_array().context("missing tools")?;
+    let tools: Vec<_> = tools.iter().filter_map(|tool| tool["name"].as_str()).collect();
+    let mut texts = vec![("guide", include_str!("../../src/guide.txt"))];
+    let mut bodies = Vec::new();
+    for id in ["preload/main", "preload/subagent"] {
+        let skill = agent.reply("catalog_read", &json!({"kind":"skill","id":id}))?;
+        bodies.push((id, skill["body"].as_str().context("missing body")?.to_owned()));
+    }
+    texts.extend(bodies.iter().map(|(id, body)| (*id, body.as_str())));
+    for (place, text) in &texts {
+        for word in tool_words(text, &tools) {
+            let known = match word.strip_suffix('_') {
+                Some(_) => tools.iter().any(|tool| tool.starts_with(word)),
+                None => tools.contains(&word),
+            };
+            assert!(known, "{place} names {word}, which is not a tool or a tool category");
+        }
+    }
+    for (place, text) in &texts[1..] {
+        let explained = tool_words(text, &tools);
+        for tool in &tools {
+            let covered =
+                explained.iter().any(|word| word.ends_with('_') && tool.starts_with(word));
+            assert!(covered || explained.contains(tool), "{place} explains no category for {tool}");
+        }
+    }
     Ok(())
 }

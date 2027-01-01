@@ -53,7 +53,16 @@ test('a stale approval requires a matching brief and a new review before another
           { kind: 'aborted', message: 'Review the exact proposal before approving' },
           { status: 409 },
         );
+      run.status = 'complete';
+      stage.status = 'complete';
       stage.assignments[0].status = 'complete';
+      stage.assignments[0].tasks[0].attempts.push({
+        id: 1,
+        verdict: 'passed',
+        at: run.started_at + 1,
+        verification: { checks: [] },
+        outputs: [],
+      });
       return Response.json(run);
     },
   );
@@ -91,6 +100,8 @@ test('a stale approval requires a matching brief and a new review before another
   ]);
   assert.equal(writes.length, 1);
   await click('Approve exact proposal');
+  await until(() => !button('Review proposal') && button('Tasks and results'));
+  await click('Tasks and results');
   await until(() => document.querySelector('[data-state=complete]'));
   assert.equal(writes.length, 2);
   assert.deepEqual(writes[1], [

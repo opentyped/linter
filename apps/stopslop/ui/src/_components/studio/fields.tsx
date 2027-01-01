@@ -78,8 +78,8 @@ function SkillFields({ value, change }: { value: Skill; change: FieldsProps['cha
           }
         />
         <small id={hint}>
-          For project sessions and workflow assignments with project access. Never automatic for
-          blind designers.
+          Include this skill in new runs for agents with project access. Blind and report groups
+          receive only their assigned skills.
         </small>
       </S.SkillPreload>
       <Markdown

@@ -8,8 +8,8 @@ dependencies:
   - schema.sql
 reviewed:
   domain/indexing/crates/store/src/logs/entry.rs: 25787b37efb0576c
-  domain/workflows/crates/workflow/src/submission.rs: f35291fe17c1a990
-  schema.sql: 9d746c021438fdce
+  domain/workflows/crates/workflow/src/submission.rs: c22aca61a6282835
+  schema.sql: e399f0eac1267fdf
 ---
 # Explain an interrupted run
 
@@ -19,7 +19,7 @@ A maintainer can tell why a task stopped and what to do next.
 
 ## How
 
-The maintainer checks the run status and reads the submission verdict. A rejected submission needs corrected evidence. A blocked submission needs the missing input. The maintainer can inspect related log entries by run or assignment when available.
+Open **Runs** and check the pending task and its last verdict. Read the recorded instructions for that position when available. Rejected evidence needs correction. A blocked submission needs the missing input. Look up related log events by run or assignment.
 
 An unanswered question is one possible cause of a block. A blocked submission records a reason. The reason can identify an unavailable check. If a required test command could not start, restore it before retrying. A test command that ran and failed leads to rejection.
 

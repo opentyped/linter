@@ -2,7 +2,7 @@
 use super::{
     Agent,
     annotations::{READ, SAVE},
-    made,
+    made, only_group,
 };
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
@@ -102,8 +102,7 @@ fn authored_files_and_historical_links_survive_a_fresh_local_database() -> Resul
 }
 
 fn audit(agent: &mut Agent, stage: &Value, document: &Value) -> Result<Value> {
-    let group = &stage["assignments"][0];
-    let id = &group["id"];
+    let id = &only_group(stage)?["id"];
     let brief = agent.claim(id, "reader")?;
     assert_eq!(brief["task"]["id"], "evaluate/documentation");
     let read = json!({"assignment":id,"id":document["id"]});
@@ -121,10 +120,7 @@ fn audit(agent: &mut Agent, stage: &Value, document: &Value) -> Result<Value> {
         "disposition":"Keep retry instructions.", "changes":[], "risks":[],
         "guarantees":["Reuse the original key."]
     }],"changes":[]});
-    agent.reply("workflow_submit", &submit)?;
-    let reviews =
-        json!({(group["name"].as_str().context("group")?):"Verified the retry guarantee."});
-    agent.finish_stage(stage, &reviews)
+    agent.reply("workflow_submit", &submit)
 }
 
 #[test]
@@ -143,8 +139,7 @@ fn docs_plan_stops_before_editing_and_full_review_keeps_source_links() -> Result
     request["mode"] = json!("full");
     let full = agent.reply("workflow_start", &request)?;
     let edit = audit(&mut agent, &full["stages"][0], &original)?;
-    let stage = &edit["stages"][1];
-    let writer = &stage["assignments"][0]["id"];
+    let writer = &only_group(&edit["stages"][1])?["id"];
     let brief = agent.claim(writer, "writer")?;
     assert_eq!(brief["task"]["id"], "change/documentation");
     procedure["assignment"].clone_from(writer);
@@ -161,8 +156,8 @@ fn docs_plan_stops_before_editing_and_full_review_keeps_source_links() -> Result
             "disposition":"Cut introduction.","usage":[],"checks":["Same source and guarantee."]
         }],"blocked":[]}}
     });
-    agent.reply("workflow_submit", &submit)?;
-    let verify = agent.finish_stage(stage, &json!({"documents":"Checked source links."}))?;
+    let verify = agent.reply("workflow_submit", &submit)?;
+    assert_eq!(verify["stages"][1]["snapshot"], verify["stages"][2]["baseline"]);
     let finished = audit(&mut agent, &verify["stages"][2], &saved)?;
     assert_eq!(finished["status"], "review");
     assert_eq!(agent.reply("docs_read", &json!({"id":"retry"}))?, original);

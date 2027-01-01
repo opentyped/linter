@@ -15,10 +15,10 @@ use std::path::Path;
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Question {
     /// Start a workflow the user selected. Present choices from `catalog_read` with kind workflow and wait for a choice.
-    /// Include the request and constraints. The run freezes definitions and the Git baseline. Delegate only ready assignments.
+    /// Start one agent per ready group. Tasks within a group run in order. The main agent reviews parallel results.
     WorkflowStart(#[schemars(transform = command_bounds)] Start),
-    /// Resume a run by ID or omit run for the latest. Inspect stages, assignment IDs, attempts and output IDs.
-    /// Give each ready group and coordinator a separate agent. Ask the owner to approve proposals and apply the final result in the UI or CLI.
+    /// Resume a run by ID or omit run for the latest. See the current stage, assignments, blockers and output IDs.
+    /// Run ready groups in parallel. Claim lead review yourself. Only the owner approves or applies changes.
     WorkflowStatus {
         /// Positive run ID.
         #[schemars(range(min = 1))]
@@ -29,6 +29,22 @@ pub enum Question {
     WorkflowBrief {
         /// Assignment ID from the run.
         assignment: String,
+        /// Read one assigned skill by ID, using the version frozen with this task.
+        skill: Option<String>,
+        /// Read only the task's worked example. Omit when selecting a skill.
+        example: Option<bool>,
+        /// Continue a long Markdown brief at the byte offset printed on its last line.
+        offset: Option<u64>,
+    },
+    /// Find a published input by stage, group, task or output name. Results are references only.
+    /// Use `workflow_output` with a listed ID to read its contents. Blind tasks see only their allowed inputs.
+    WorkflowInputs {
+        /// Assignment ID from the brief.
+        assignment: String,
+        /// Filter by part of the name. Omit to list from newest to oldest.
+        query: Option<String>,
+        /// Start at the previous reply's next offset.
+        offset: Option<usize>,
     },
     /// Claim a ready assignment or resume with the same agent. Follow the returned brief.
     /// Work only in the assigned checkout. Pass its assignment ID to code, architecture, document, annotation and catalog tools.
@@ -37,13 +53,13 @@ pub enum Question {
     /// Give a reason for each omitted optional output, or send only a blocker with assignment and position.
     /// Inspect the verdict and read the next brief before continuing.
     WorkflowSubmit(#[schemars(transform = command_bounds)] Submit),
-    /// As the claimed coordinator, inspect each group's outputs and diff, resolve conflicts and verify the combined result.
+    /// As the main agent, claim the lead review, inspect the parallel results and verify the combined or selected result.
     /// Include a review for every group and a handoff for the next stage or the owner.
     WorkflowConsolidate(Consolidate),
     /// Inspect changes for a run, a stage or one assignment. Use summary for changed paths.
-    /// Continue with next as the byte offset until next is null.
+    /// If there is another page, repeat with the supplied byte offset.
     WorkflowDiff(#[schemars(transform = command_bounds)] Changes),
-    /// Read a recorded output by ID from a brief or run. Continue with next as the byte offset until next is null.
+    /// Read a recorded output by ID from a brief or run. If there is another page, repeat with the supplied byte offset.
     WorkflowOutput(#[schemars(transform = command_bounds)] ReadOutput),
 }
 
@@ -64,6 +80,12 @@ fn command_bounds(schema: &mut schemars::Schema) {
 }
 
 impl Question {
+    fn inputs(project: &Project, id: &str) -> Result<crate::brief::Inputs> {
+        let (run, frozen) = project.locate(id)?;
+        let (stage, item) = run.active_assignment(id)?;
+        crate::brief::Inputs::available(&run, &frozen, stage, item)
+    }
+
     /// JSON Schema key for the named fields of an object.
     // stopslop:allow once -- JSON Schema and Maven use this field independently.
     pub const PROPERTIES: &str = "properties";
@@ -79,8 +101,14 @@ impl Question {
         Ok(match self {
             Self::WorkflowStart(start) => to_value(start.execute(&project)?)?,
             Self::WorkflowStatus { run } => to_value(project.status(run)?)?,
-            Self::WorkflowBrief { assignment } => to_value(project.brief(&assignment)?)?,
-            Self::WorkflowClaim(claim) => to_value(claim.execute(&project)?)?,
+            Self::WorkflowBrief { assignment, skill, example, .. } => {
+                project.brief(&assignment)?.answer(skill.as_deref(), example == Some(true))?
+            }
+            Self::WorkflowInputs { assignment, query, offset } => {
+                Self::inputs(&project, &assignment)?
+                    .lookup(query.as_deref(), offset.unwrap_or_default())
+            }
+            Self::WorkflowClaim(claim) => to_value(claim.execute(&project)?.for_delegate())?,
             Self::WorkflowSubmit(submit) => {
                 let run = submit.execute(&project)?;
                 let item = submitted(&run, &submit.assignment)?;
@@ -125,7 +153,6 @@ pub struct Delegate<'a> {
     project: &'a Project,
     id: &'a str,
     run: i64,
-    redact_request: bool,
     groups: BTreeSet<String>,
     /// Whether this delegate has a checkout.
     pub checkout: bool,
@@ -154,12 +181,6 @@ impl Question {
                 groups.insert(group.id.clone());
             }
         }
-        // Report tasks and first-stage blind tasks otherwise inherit the raw owner prompt.
-        let redact_request = match item.mandate.context {
-            Context::Blind => stage.position == 1,
-            Context::Report => true,
-            Context::Project => false,
-        };
         let writable = if item.coordinator() {
             item.writable(stage, &frozen)?
         } else {
@@ -169,7 +190,6 @@ impl Question {
             project,
             id,
             run: run.header.id,
-            redact_request,
             groups,
             writable,
             checkout: item.worktree.is_some(),
@@ -184,12 +204,17 @@ impl Delegate<'_> {
         !self.groups.is_empty()
     }
 
-    fn brief(&self) -> Result<Value> {
-        let mut brief = self.project.brief(self.id)?;
-        if self.redact_request {
-            brief.request.clear();
-        }
-        Ok(to_value(brief)?)
+    /// Check the same publication and selection rules for every output format.
+    ///
+    /// # Errors
+    /// The assignment ended or the requested output is outside its allowed inputs.
+    pub fn require_output(&self, output: i64) -> Result<()> {
+        let inputs = Question::inputs(self.project, self.id)?;
+        ensure!(
+            inputs.artifacts.values().any(|a| a.id == output),
+            Error::permission_denied("outside the claimed assignment")
+        );
+        Ok(())
     }
 
     /// Execute only within the current assignment and its declared inputs.
@@ -200,12 +225,15 @@ impl Delegate<'_> {
         let id = self.id;
         let denied = || Error::permission_denied("outside the claimed assignment");
         match question {
-            Question::WorkflowBrief { assignment } if assignment == id => self.brief(),
+            Question::WorkflowBrief { assignment, skill, example, .. } if assignment == id => {
+                self.project.brief(id)?.answer(skill.as_deref(), example == Some(true))
+            }
+            Question::WorkflowInputs { assignment, query, offset } if assignment == id => {
+                Ok(Question::inputs(self.project, id)?
+                    .lookup(query.as_deref(), offset.unwrap_or_default()))
+            }
             Question::WorkflowOutput(read) => {
-                ensure!(
-                    self.project.brief(id)?.inputs.values().any(|a| a.id == read.output),
-                    denied()
-                );
+                self.require_output(read.output)?;
                 Ok(to_value(read.execute(self.project)?)?)
             }
             Question::WorkflowSubmit(submit) if submit.assignment == id => {

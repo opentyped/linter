@@ -1,9 +1,29 @@
 //! Project knowledge and disposable workflow storage across real checkouts.
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use utoipa::PartialSchema as _;
-use workflow::{Catalog, Definition, Project, Skill};
+use workflow::{Catalog, Definition, Project, Skill, StagePreview};
+
+#[test]
+fn previews_add_a_coordinator_only_for_parallel_groups() -> Result<()> {
+    let catalog = Catalog::builtin()?;
+    let flow = catalog.workflows.iter().find(|f| f.id == "packages").context("missing packages")?;
+    let sequential = StagePreview::preview(catalog, flow, "contracts", "full")?;
+    let tasks: Vec<_> = sequential
+        .assignments
+        .iter()
+        .map(|step| (step.group.as_str(), step.position, step.task.id.as_str()))
+        .collect();
+    assert_eq!(tasks, [("outline", 1, "design/interfaces"), ("outline", 2, "evaluate/outline")]);
+
+    let parallel = StagePreview::preview(catalog, flow, "blind", "full")?;
+    let (lead, groups) = parallel.assignments.split_last().context("missing blind assignments")?;
+    assert_eq!(lead.group, "coordinator");
+    assert_eq!(lead.task.id, "evaluate/consolidation");
+    assert!(groups.iter().all(|step| step.group != "coordinator"));
+    Ok(())
+}
 
 #[test]
 fn copied_tasks_resolve_merged_lessons_without_rewriting_local_definitions() -> Result<()> {

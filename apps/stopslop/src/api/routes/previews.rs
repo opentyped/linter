@@ -43,6 +43,7 @@ async fn create(State(state): State<Arc<AppState>>, body: Payload) -> Reply<Crea
         let request = body.decode::<CreateRequest>()?;
         let catalog = project.library().catalog()?;
         StagePreview::preview(&catalog, &request.workflow, &request.stage, &request.mode)
+            .and_then(toolbox::reply::preview)
             .map(CreateResponse)
     })
     .await
@@ -66,7 +67,10 @@ async fn read(
         return Err(Error(workflow::invalid_run_id("id")));
     };
     json(state, Work::Read, move |state| {
-        Project::open(&state.directory)?.preview_run(id, &name).map(ReadResponse)
+        Project::open(&state.directory)?
+            .preview_run(id, &name)
+            .and_then(toolbox::reply::preview)
+            .map(ReadResponse)
     })
     .await
 }

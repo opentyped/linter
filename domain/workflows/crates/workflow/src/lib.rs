@@ -35,19 +35,17 @@ pub use cleanup::{cancel, forget};
 pub use command::{Changes, ReadOutput};
 pub use consolidation::{Consolidate, Handoff};
 pub use contract::{Check, Kind, Output};
-pub use database::{Project, next_setup, root, writer_run};
+pub use database::{InstructionHistory, Project, next_setup, root, writer_run};
 pub use definition::{Definition, Skill};
 pub use guidance::guide_setup;
 pub use instruction::{Instruction, StagePreview};
 pub use output::{Artifact, Page};
 pub use question::Question;
 pub use refusals::invalid_run_id;
-pub use run::{
-    Assignment, Checkpoint, Mandate, Run, RunHeader, RunSummary, StageState, Submission, TaskState,
-};
+pub use run::{Assignment, Checkpoint, Mandate, Run, RunHeader, RunSummary, StageState};
 pub use setup::Setup;
 pub use stage::{Condition, Consolidation, Context, Group, Stage, StageHeading, TaskRef};
 pub use start::{Apply, Start};
 pub use submission::{Approve, Submit};
-pub use task::Task;
+pub use task::{Submission, Task, TaskState};
 pub use workflow::Workflow;
