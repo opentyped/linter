@@ -7,9 +7,11 @@ use super::{
 use serde_json::Value;
 use std::collections::BTreeSet;
 
+const PROPERTY_BYTES: usize = 160;
+
 pub(super) struct Graph<'a> {
     pub(super) out: &'a mut Text,
-    pub(super) overview: bool,
+    pub(super) overview_offset: Option<u64>,
 }
 
 impl Graph<'_> {
@@ -35,19 +37,13 @@ impl Graph<'_> {
             self.out.line("No graphs in this project.");
         }
         for graph in answer["graphs"].rows() {
-            self.out.line(format!(
-                "{} ({}) — {}",
-                graph.word("name"),
-                graph.word("ontology"),
-                graph.word("purpose")
-            ));
-            self.out.field("Versions", &graph["versions"].plain());
+            self.header(graph.word("name"), graph);
         }
     }
 
     fn graph(&mut self, graph: &Value) {
         let summary = graph["statements"].is_object();
-        self.header(graph);
+        self.header(graph.word("graph_name"), graph);
         self.claims(graph, summary);
         self.out.section("Pending decisions", &graph["pending"]);
         self.out.field("Stale citations", &graph["stale"].plain());
@@ -60,16 +56,17 @@ impl Graph<'_> {
         }
     }
 
-    fn header(&mut self, graph: &Value) {
-        let counts = &graph["counts"];
-        self.out.line(format!(
-            "{} ({}) · {} entities · {} relationships",
-            graph.word("graph_name"),
-            graph.word("ontology"),
-            counts["entities"],
-            counts[ASSERTIONS]
-        ));
+    fn header(&mut self, name: &str, graph: &Value) {
+        self.out.line(format!("Graph: {name} · Ontology: {}", graph.word("ontology")));
         self.out.line(graph.word("purpose"));
+        let Some(counts) = graph.get("counts") else {
+            self.out.field("Versions", &graph["versions"].plain());
+            return;
+        };
+        self.out.line(format!(
+            "{} entities · {} relationships",
+            counts["entities"], counts[ASSERTIONS]
+        ));
         self.out.field("Version", graph.word("version"));
         if graph["matches"] != counts[ASSERTIONS] {
             self.out.field("Matching relationships", &graph["matches"].plain());
@@ -93,20 +90,35 @@ impl Graph<'_> {
 
     fn entities(&mut self, graph: &Value, summary: bool) {
         self.out.heading("Entities");
+        let compact = summary || self.overview_offset.is_some();
+        let mut example = None;
         for (name, entity) in graph["entities"].entries() {
             self.out.line(format!("{name} ({})", entity.word("type")));
             if !summary {
                 self.out.field("  ID", entity.word("concept"));
             }
             for (key, value) in entity[PROPERTIES].entries() {
-                self.out.field(&format!("  {key}"), &value.plain());
+                let mut text = value.plain();
+                if compact && text.len() > PROPERTY_BYTES {
+                    example.get_or_insert(name);
+                    text = property_preview(value, &text);
+                }
+                self.out.field(&format!("  {key}"), &text);
             }
+        }
+        if let Some(name) = example {
+            self.out.line(format!(
+                "For full properties, use knowledge_read with the entity name (e.g. focus={name:?}) and omit summary and overview."
+            ));
         }
     }
 
     fn details(&mut self, graph: &Value) {
         if graph["depth"] != graph["max_depth"] {
-            self.out.line(format!("Grouped at depth {} of {}", graph["depth"], graph["max_depth"]));
+            self.out.line(format!(
+                "Grouped at depth {} of {}. Depth 0 groups nouns and verbs separately. Higher depths show more specific meanings.",
+                graph["depth"], graph["max_depth"]
+            ));
             for edge in graph["edges"].rows() {
                 self.out.line(format!("{} · {} total", edge["labels"].plain(), edge["total"]));
             }
@@ -114,7 +126,7 @@ impl Graph<'_> {
         Ontology { out: self.out }.concepts(graph);
         self.usages(graph);
         Discussion { out: self.out }.links(graph);
-        Containers { graph, overview: self.overview }.show(self.out);
+        Containers { graph, overview: self.overview_offset == Some(0) }.show(self.out);
     }
 
     fn usages(&mut self, graph: &Value) {
@@ -142,7 +154,10 @@ impl Graph<'_> {
 
     fn evaluation(&mut self, answer: &Value) {
         if answer["results"].rows().is_empty() {
-            self.out.line("No matching rules.");
+            self.out.line(format!(
+                "Graph {} has no sourced policy rules to test against this scenario.",
+                answer.word("graph_name")
+            ));
         }
         for result in answer["results"].rows() {
             self.out.line(format!(
@@ -177,6 +192,13 @@ impl Graph<'_> {
     }
 }
 
+fn property_preview(value: &Value, text: &str) -> String {
+    match value {
+        Value::Array(items) => format!("{} items", items.len()),
+        _ => format!("{}…", &text[..text.floor_char_boundary(PROPERTY_BYTES)]),
+    }
+}
+
 struct Statement<'a>(&'a Value);
 
 impl Statement<'_> {
@@ -186,7 +208,7 @@ impl Statement<'_> {
             (self.0["origin"] == "proposed", "proposed"),
             (self.0["origin"] == "pending", "pending"),
             (self.0["disputed"] == true, "disputed"),
-            (self.0["has_rule"] == true, "rule"),
+            (self.0["has_rule"] == true, "policy rule"),
         ] {
             if show {
                 line.push_str(" · ");

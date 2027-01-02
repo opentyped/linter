@@ -47,9 +47,9 @@ body: |
   with its signature, callers and what it uses. Ask the index instead of
   reading whole files.
 
-  1. **You know the name.** Call `code_expand(targets=["Order.total"])`. One
-     call returns the full source, the signatures of everything else in that
-     file, what it uses and who calls it.
+  1. **You know the name.** Call `code_expand(targets=["Order.total"])`. Read
+     the source and confirmed links first. Set `details=true` for nearby
+     declarations and name-only matches.
   2. **You do not know the name.** Call `code_search` with a name, a path or a
      plain question such as “where is a blocked job resumed”. Add `within` to
      search one folder. Each result starts with a file or `path:line` target.
@@ -61,8 +61,8 @@ body: |
      or the files of a folder, without bodies.
   6. **Before changing it.** `code_impact` lists the callers and tests.
 
-  Results marked `possible` matched by name only. A common name returns many
-  of them. Check each before relying on it.
+  - `Candidate` is a search suggestion. Expand the target to check its relevance.
+  - `Possible use` is a name match. Check the call site before counting a dependency.
 
   ## Finding guidance
 
@@ -94,8 +94,9 @@ body: |
 
   ## What to do first
 
-  - **Unfamiliar project.** Read the Goal with `docs_read(id="goal")`, one graph
-    overview with `knowledge_read` and the layers with `arch_overview`.
+  - **Unfamiliar project.** Read the Goal with `docs_read(id="goal")`, the
+    layers with `arch_overview` and the list from `knowledge_graphs`. Pass an
+    exact graph name to `knowledge_read` with `overview=true` and `summary=true`.
   - **Before changing code.** Search the catalog for skills. Find the code and
     its impact. Give `arch_overview` the path of the file, existing or planned,
     to learn which rules cover it.

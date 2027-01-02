@@ -18,17 +18,23 @@ pub(super) enum Inquiry {
     /// List rules and languages or describe selected names. Use `["stopslop.spec"]` for spec syntax and `["allow"]` for source comments.
     #[serde(rename = "arch_rules")]
     Rules { names: Option<Vec<String>> },
-    /// Check paths or the whole repository. Skips rules that run programs. Firm findings require a fix.
+    /// Check paths or the whole repository. Skips rules that run programs. A firm finding must be fixed and cannot be suppressed.
     #[serde(rename = "arch_check")]
-    Check { paths: Option<Vec<String>> },
+    Check {
+        paths: Option<Vec<String>>,
+        /// List allowed findings separately, including their locations and rules.
+        #[serde(default)]
+        exceptions: bool,
+    },
 }
 
 impl Inquiry {
     pub(super) fn answer(self, root: &Path, cache: &Cache) -> Result<String> {
+        let exceptions = matches!(&self, Self::Check { exceptions: true, .. });
         let run = |command: Command| {
             command
                 .run(root, cache)
-                .map(|s| s.to_string())
+                .map(|s| if exceptions { format!("{s:#}") } else { s.to_string() })
                 .map_err(|error| workflow::guide_setup(root, error))
         };
         match self {
@@ -43,7 +49,7 @@ impl Inquiry {
                 run(Command::Describe { names })
             }
             Self::Rules { .. } => run(Command::Catalog {}),
-            Self::Check { paths } => {
+            Self::Check { paths, .. } => {
                 run(Command::Check { paths: paths.unwrap_or_default(), no_run: true })
             }
         }

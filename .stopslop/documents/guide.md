@@ -4,6 +4,7 @@ directory: '.'
 dependencies:
   files:
   - apps/mcp/src/guide.txt
+  - apps/mcp/src/reply.rs
   - apps/mcp/src/server.rs
   - apps/stopslop/src/api/routes/run/instructions.rs
   - apps/stopslop/src/cli/search.rs
@@ -15,11 +16,12 @@ dependencies:
   - install.sh
 reviewed:
   apps/mcp/src/guide.txt: 987b5c427e4ab889
-  apps/mcp/src/server.rs: da3f0172b4a151f0
+  apps/mcp/src/reply.rs: e28780f6ac255e34
+  apps/mcp/src/server.rs: addd45e8eba5450a
   apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
   apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: 4444d63d55fb2249
+  apps/stopslop/ui/openapi.json: 2a8167786cbaca40
   apps/stopslop/ui/src/_components/studio/runs.tsx: 1d0152c2ee0df3b3
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   domain/linting/crates/arch/src/checks.rs: 2d05b5a7bf0881c8
@@ -69,8 +71,9 @@ Project ontologies live in `.stopslop/ontologies/`, graphs in `.stopslop/kg/` an
 
 ### Trace a change
 
-- Search with `code_search` or browse signatures with `code_outline`. Send the unchanged target to `code_expand` for source and nearby signatures. For line context try `src/pay.ts:42`, depth zero and `context=8`.
+- Search with `code_search` or browse signatures with `code_outline`. Send the unchanged target to `code_expand` for source and resolved uses. Increase `depth` to follow resolved dependencies. For nearby declarations and possible name matches, repeat with `details=true` and the suggested offset. A matching name alone cannot prove a call. For line context try `src/pay.ts:42`, depth zero and `context=8`.
 - Follow callers and tests with `code_impact`. Check possible matches at their use sites. When MCP gives an offset, repeat the call with that offset and the original arguments.
+- `arch_overview` with a path shows rules for that file. Add `details=true` for rules that apply everywhere. Use `arch_check(exceptions=true)` to see the findings the project allows.
 - `arch_dependencies` shows caller → dependency. Inspect the first divergent layer. Permissions alone cannot prove use.
 - Find documents, notes or guidance with `docs_search`, `annotations_search` or `catalog_search`. `stopslop search init` installs one local embedding model for code and project knowledge. Search falls back to text when it is unavailable.
 - Before a task, read its assigned skills. With project access, use `catalog_search` with `{"tag":"database"}` to list matching skills or add `"query":"save an order and queue a job together"` to rank just those skills. Open a match with `catalog_read` and `{"kind":"skill","id":"storage/jobs"}`. In **Skills**, choose **Filter by tag** and use **By intent** to rank a search. The editor offers the same fixed domains. Write narrower terms such as “row lock” in the lesson.

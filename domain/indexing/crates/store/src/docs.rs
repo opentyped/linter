@@ -95,7 +95,9 @@ impl Markdown {
 }
 
 fn missing(id: &str) -> Error {
-    Error::not_found(format!("document not found: {id}"))
+    Error::not_found(format!(
+        "No document named `{id}`. List the available documents to check the ID."
+    ))
 }
 
 /// A document requiring review of its sources or template.

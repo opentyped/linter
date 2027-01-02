@@ -99,8 +99,11 @@ impl Apply {
     /// Mismatched snapshot, unfinished work, or changes conflicting with local edits.
     pub fn execute(&self, project: &Project) -> Result<Run> {
         let _guard = project.lock()?;
-        let (run, frozen) =
-            crate::database::history::load(&project.db, &project.root, Some(self.run))?;
+        let (run, frozen) = crate::database::history::View::Stored.load(
+            &project.db,
+            &project.root,
+            Some(self.run),
+        )?;
         self.check_snapshot(&run)?;
         let git = project.git()?;
         crate::verify::apply(&git, &frozen, &run, &self.snapshot).map_err(|why| {

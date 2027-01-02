@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: 648e0520e47f02db
+  domain/indexing/crates/index: f0b23c0f4bf5389f
 ---
 # Code search and navigation
 
@@ -22,7 +22,7 @@ reviewed:
 | `Source` | A native subscription or polling timer with the channel that receives edits. | — |
 | `Watcher` | A live index that follows source edits and storage replacements. | `Index`, `Source` |
 | `Navigation` | A code search, outline, expansion or impact request that can resume at a page offset. | — |
-| `Item` | One target with a role and optional source. | — |
+| `Item` | One target with optional source and a role. A resolved caller has stronger evidence than a name-only match. | — |
 | `Selection` | Distinct targets in request order and their matching graph roots, with no root required for a literal line. | `Item` |
 | `Group` | Navigation items for one path. | `Item` |
 | `CodePage` | Navigation results grouped by path, with an optional offset for the next page and a notice when results are limited. | `Group` |

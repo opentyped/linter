@@ -1,0 +1,50 @@
+description: >-
+  Remove dead code, repeated checks and low-value tests within a named area.
+  Use plan mode for findings only. Preserve public behavior.
+stages:
+  - name: review
+    title: What would break if we removed it?
+    description: Trace the feature and its tests before changing anything.
+    groups:
+      - name: evidence
+        context: project
+        objective: |-
+          Stay within the requested paths or feature. Search the skill catalog for that area.
+          Use the project goal when available and the confirmed request for what must survive.
+          Follow real callers, including registrations and failure paths. Leave uncertain uses open.
+
+          For each guard, name who establishes the condition and what can invalidate it.
+          Parse a quantity once. Check stock again when reserving it because another order can take it.
+          Keep checks at input and permission boundaries.
+
+          For each test, trace the public action to its last real assertion. Where does a mock take over?
+          Name the failure it catches and where that protection would survive removal. Prefer a complete
+          scenario. Keep focused checks for difficult branches or important failures it misses.
+          Record a normal case, a boundary and a failure to replay. Keep each decision to one short row.
+        tasks: [evaluate/necessity, evaluate/tests]
+  - name: remove
+    title: Remove only what the evidence supports
+    description: Keep every public entry point and the behavior its callers rely on.
+    groups:
+      - name: cleanup
+        context: project
+        objective: |-
+          Read the decisions and test coverage. Remove only proven waste within the request.
+          Drop unreachable paths and wrappers that add no behavior. Establish fixed prerequisites
+          once and pass the checked value forward. Preserve real failures and checks of mutable state.
+          Move unique assertions into a wider scenario before deleting a duplicate test.
+          Keep shared code, public contracts, stored data and uncertain cases intact.
+          Pass on the changes, surviving checks and replay cases. If nothing qualifies, omit the patch
+          and explain why.
+        tasks: [change/removal]
+        publish: [change/removal.survivors]
+  - name: verify
+    title: Prove the same behavior still works
+    description: Compare caller-visible results and side effects with the baseline.
+    groups:
+      - name: replay
+        context: project
+        objective: >-
+          Use the previous group's replay cases. Check that the same public calls still work
+          and that each removal preserves the required behavior.
+        tasks: [evaluate/cleanup]

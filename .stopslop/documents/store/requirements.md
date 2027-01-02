@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/indexing/crates/store
 reviewed:
-  domain/indexing/crates/store: 89e9fcd073072904
+  domain/indexing/crates/store: 891edbd8df677f88
   schema.sql: e399f0eac1267fdf
 ---
 # Project storage and search
@@ -39,6 +39,8 @@ Return exact Markdown and a summary. Use the first heading as the title in lists
 Keep up to 5,000 public events. Only a locked UI record identifies the active server.
 
 ## Rules
+
+An unknown document ID returns a not-found error with a way to discover IDs. A missing declaration names the failed selector and suggests looking it up by file and line.
 
 **Storage**
 

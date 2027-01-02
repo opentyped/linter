@@ -261,7 +261,7 @@ fn a_scope_report_preserves_markdown_and_checks_each_path_in_the_list() -> Resul
         dir.path(),
         &json!([{"name":"scope","groups":[{
             "name":"desk","objective":"Find the affected records.",
-            "scope":["a.txt"],"tasks":["describe/scope"]
+            "scope":["a.txt","missing"],"tasks":["describe/scope"]
         }]}]),
     )?;
     let run = begin(&project)?;
@@ -269,7 +269,7 @@ fn a_scope_report_preserves_markdown_and_checks_each_path_in_the_list() -> Resul
     let mut input = submit(&brief);
     let summary = "  ## Résumé\n\n- Preserve `a.txt`.\n";
     input.outputs = [("summary".into(), json!(summary))].into();
-    for paths in [json!(["missing"]), json!(["notes.txt"]), json!(["a.txt", "a.txt"])] {
+    for paths in [json!(["missing"]), json!(["a.txt", "notes.txt"]), json!(["a.txt", "a.txt"])] {
         input.outputs.insert("files".into(), paths);
         let err = input.execute(&project).unwrap_err();
         assert!(format!("{err:#}").contains("unknown, repeated or out-of-scope"), "{err:#}");

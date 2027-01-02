@@ -3,6 +3,7 @@ template: process
 directory: domain/workflows
 dependencies:
   files:
+  - apps/mcp/src/reply/catalog.rs
   - apps/stopslop/src/api/routes/catalog.rs
   - domain/workflows/crates/toolbox/src/search.rs
   - domain/workflows/crates/workflow/src/catalog.rs
@@ -14,9 +15,10 @@ dependencies:
   - domain/workflows/crates/workflow/src/workflow.rs
   - domain/workflows/workflow/aliases.yml
 reviewed:
+  apps/mcp/src/reply/catalog.rs: ae7852640a978174
   apps/stopslop/src/api/routes/catalog.rs: cc330ac7d7159086
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
-  domain/workflows/crates/workflow/src/catalog.rs: 186d19f24fff61eb
+  domain/workflows/crates/workflow/src/catalog.rs: 84346f813ac7cfbb
   domain/workflows/crates/workflow/src/definition.rs: 65e21ace99ee39c9
   domain/workflows/crates/workflow/src/embedded.rs: 0b9386e45e8ad9bf
   domain/workflows/crates/workflow/src/library.rs: 4910fb273e26dbdc
@@ -40,6 +42,8 @@ Stages, groups and the order of tasks come from the workflow file. The editor re
 4. Compare the two assignments. The first run should keep its original task and preloaded lessons. The second should use the new title. Submit one invalid result and one valid result. Remove the override and inspect a new preview. Reorder two independent read-only tasks in a copy. Check that the preview follows the new order.
 
 ## Checks
+
+Try `catalog_read(id="design")`. The error should identify the matching kind. Retry with `kind="workflow"`. When a skill and a task share an ID, keep both choices.
 
 - Submit a one-sentence Markdown answer for `enforcement`. Check the stored architecture result separately. A blank answer must fail. A claim of success must never override a failed check.
 

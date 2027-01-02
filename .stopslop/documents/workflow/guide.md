@@ -3,6 +3,7 @@ template: process
 directory: '.'
 dependencies:
   files:
+  - apps/mcp/src/reply/workflow.rs
   - apps/stopslop/src/api/routes/run/instructions.rs
   - apps/stopslop/ui/src/_components/studio/editor.tsx
   - apps/stopslop/ui/src/_components/studio/fields.tsx
@@ -17,6 +18,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/brief.rs
   - domain/workflows/crates/workflow/src/claim.rs
   - domain/workflows/crates/workflow/src/consolidation.rs
+  - domain/workflows/crates/workflow/src/database/assignments.rs
   - domain/workflows/crates/workflow/src/integration.rs
   - domain/workflows/crates/workflow/src/stage.rs
   - domain/workflows/crates/workflow/src/submission.rs
@@ -26,6 +28,7 @@ dependencies:
   directories:
   - domain/workflows/workflow/workflows
 reviewed:
+  apps/mcp/src/reply/workflow.rs: 3f11026e33b9858e
   apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
   apps/stopslop/ui/src/_components/studio/editor.tsx: 1e7aed9a80e9d47d
   apps/stopslop/ui/src/_components/studio/fields.tsx: ce96b0fe326cb82d
@@ -38,8 +41,9 @@ reviewed:
   apps/stopslop/ui/src/_components/studio/search.tsx: c41c1caee715de65
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
   domain/workflows/crates/workflow/src/brief.rs: 0e576cb71e542fb8
-  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
+  domain/workflows/crates/workflow/src/claim.rs: 31c867395188c68c
   domain/workflows/crates/workflow/src/consolidation.rs: 6af130eccf5d74e8
+  domain/workflows/crates/workflow/src/database/assignments.rs: ad000387935b83ba
   domain/workflows/crates/workflow/src/integration.rs: 2ed5e5c5a8cedadc
   domain/workflows/crates/workflow/src/stage.rs: 95cffa1b3e981ef6
   domain/workflows/crates/workflow/src/submission.rs: 205e2aa49bb96387
@@ -155,7 +159,7 @@ For example, saving an order and scheduling a job together belongs to `database`
 ### Coordinate a run
 
 1. Read the Goal. Confirm obligations, exclusions and uncertainties. A removal note asks which behavior must survive.
-2. Preview and edit definitions in **Workflows**. When the owner selects a workflow, the agent starts it through MCP. The run freezes the request, definitions and Git-visible edits. Check `workflow_status` for ready groups. Assign one agent per group. Run ready groups in parallel and tasks within each group in order. If a submission loses a race, read the current position before doing more work. **Project files** gives writers isolated checkouts and readers a shared clean checkout. **Shared results** gives a delegate published inputs without a checkout.
+2. Preview and edit definitions in **Workflows**. When the owner selects a workflow, the agent starts it through MCP. The run freezes the request, definitions and Git-visible edits. Check `workflow_status` for ready groups. Assign one agent per ready group. Run them in parallel and keep each group’s tasks in order. Three writers can hold private checkouts across the project. Readers can still start. Check status again after a writer finishes. If a submission loses a race, read the current position before doing more work. **Project files** gives writers isolated checkouts and readers a shared clean checkout. **Shared results** gives a delegate published inputs without a checkout.
 3. Use **Brief only** for fresh designers. Give them only the latest published requirements, assigned tasks and skills. Before opening source, derive domains, concepts, dependencies, signatures and examples. Freeze both designs before comparing the same addition and removal. Changed requirements require a fresh run linked by `previous_run`.
 4. Submit named outputs at the current position. Explain optional omissions. Edit only during a task that permits writes. Leave changes in the assigned checkout for capture. For coverage, list every tracked path in the group’s scope once. An empty scope includes the whole snapshot. Rejected evidence keeps the task pending.
 5. A single group advances when its last task passes. After parallel groups finish, the main agent claims the lead review. With **Compare**, choose a proposal when claiming. With **Combine**, review the integrated contributions and resolve conflicts. Record the decision and next step with `workflow_consolidate`. Older saved runs retain their original review steps.
@@ -168,6 +172,8 @@ For example, saving an order and scheduling a job together belongs to `database`
 Use **Instructions** to browse the frozen tasks. A completed task shows the recorded message when available. If no message was recorded, **Task preview** shows the frozen definition. The preview and its copy describe the same required fields. Expand **Tasks and results** to see checks. When an agent resumes, the old blocker moves to **Previous attempts**. If the latest submission was rejected, the task shows the reason. **Run details** holds the ID, timestamps and baseline. **Run diff** opens the patch. Switch to **Files** to scan changed paths. Use **Review and apply** to review the full patch before accepting it.
 
 ## Checks
+
+For a long or completed run, use `workflow_status` with the run ID and `details=true` to recover the full request and all stages. Read an individual result with `workflow_output`.
 
 - **Discovery** — Reconcile every folder with an obligation. Match skills to behavior. Prove each problem with a source, trigger, consequence and counterexample check.
 - **UI** — Complete the primary journey. Exercise deep links, back, empty states, errors and narrow widths.

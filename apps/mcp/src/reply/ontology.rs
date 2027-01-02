@@ -21,27 +21,42 @@ impl Ontology<'_> {
     fn read(&mut self, answer: &Value) {
         if let Some(all) = answer.get("ontologies") {
             for (name, entry) in all.entries() {
-                self.out.line(format!("{name} — {}", entry.word(DESCRIPTION)));
+                self.title(name, entry, entry.word(DESCRIPTION));
                 self.out.field("  Types", &entry["types"].plain());
             }
             return;
         }
         let definition = &answer[DEFINITION];
-        self.out.line(format!("{} — {}", answer.word("ontology"), definition.word(DESCRIPTION)));
-        self.out.revision(answer);
+        self.title(answer.word("ontology"), answer, definition.word(DESCRIPTION));
+        if answer["revision"] == "new" {
+            self.out.line("Use revision=\"new\" to save a local override.");
+        } else {
+            self.out.revision(answer);
+        }
         self.out.line(definition.word("construction"));
         self.out.field("Graphs", &answer["graphs"].plain());
         self.out.field("Flows", &answer["flows"].plain());
-        self.types(definition);
+        self.types(definition, &answer["type_meanings"]);
         self.relations(definition);
         self.out.section("Display", &definition["display"]);
     }
 
-    fn types(&mut self, definition: &Value) {
+    fn title(&mut self, name: &str, entry: &Value, description: &str) {
+        let origin = match (entry["preset"].as_bool(), entry.word("revision")) {
+            (Some(true), "new") => " (built-in)",
+            (Some(true), _) => " (local override)",
+            _ => "",
+        };
+        self.out.line(format!("{name}{origin} — {description}"));
+    }
+
+    fn types(&mut self, definition: &Value, meanings: &Value) {
         self.out.heading("Types");
         for (name, kind) in definition["types"].entries() {
             self.out.line(format!("{name} — {}", kind.word(DESCRIPTION)));
-            self.out.field("  Sense", kind.word("sense"));
+            if let Some(id) = kind["sense"].as_str() {
+                self.out.line(format!("  WordNet sense {id} — {}", meanings[id].word("gloss")));
+            }
             self.properties(&kind[PROPERTIES]);
         }
     }
@@ -82,6 +97,9 @@ impl Ontology<'_> {
     }
 
     pub(super) fn senses(&mut self, result: &Value) {
+        self.out.line(
+            "A sense is one WordNet meaning of a word. If none fits, omit sense to leave the term unresolved.",
+        );
         for term in result["terms"].rows() {
             self.term(term);
         }
@@ -93,8 +111,7 @@ impl Ontology<'_> {
     }
 
     fn term(&mut self, term: &Value) {
-        let pos = if term["pos"] == "n" { "noun" } else { "verb" };
-        self.out.line(format!("{} ({pos})", term.word("name")));
+        self.out.line(term_label(term));
         self.out.field("Broader match", term.word("broader"));
         if term["candidates"].rows().is_empty() {
             self.out.line("No matching sense.");
@@ -133,12 +150,13 @@ impl Ontology<'_> {
         for (id, term) in graph["concepts"].entries() {
             let name = term.word("name");
             if !shown.contains(id) {
-                self.out.line(format!("{name} ({}) · {id}", term.word("pos")));
+                self.out.line(format!("{} · {id}", term_label(term)));
             }
-            self.out.field(&format!("Sense of {name}"), term.word("sense"));
-            if term["broader"] == true {
-                self.out.line("Broader meaning.");
-            }
+            let sense =
+                term["paths"][0].rows().last().map_or_else(|| term.word("sense"), |s| s.word("id"));
+            self.out.field(&format!("WordNet sense of {name}"), sense);
+            self.out.field("  Meaning", term.word("gloss"));
+            self.out.field("Broader match", term.word("broader"));
             self.paths(term);
         }
     }
@@ -150,4 +168,9 @@ impl Ontology<'_> {
             );
         }
     }
+}
+
+fn term_label(term: &Value) -> String {
+    let pos = if term["pos"] == "n" { "noun" } else { "verb" };
+    format!("{} ({pos})", term.word("name"))
 }

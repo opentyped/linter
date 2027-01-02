@@ -11387,14 +11387,14 @@
           },
           {
             "type": "object",
-            "description": "Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches.",
+            "description": "Read source, dependencies and callers. Depth follows resolved dependencies. Possible uses are name matches.",
             "required": [
               "code_expand"
             ],
             "properties": {
               "code_expand": {
                 "type": "object",
-                "description": "Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches.",
+                "description": "Read source, dependencies and callers. Depth follows resolved dependencies. Possible uses are name matches.",
                 "required": [
                   "targets"
                 ],

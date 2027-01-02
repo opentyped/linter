@@ -5,6 +5,7 @@ dependencies:
   files:
   - action.yml
   - apps/mcp/src/reply.rs
+  - apps/mcp/src/reply/workflow.rs
   - apps/mcp/src/server.rs
   - apps/mcp/src/ui.rs
   - apps/stopslop/src/api/design.rs
@@ -82,8 +83,9 @@ dependencies:
   - domain/workflows/crates/workflow/src/submission.rs
 reviewed:
   action.yml: 226b23725f2064c5
-  apps/mcp/src/reply.rs: 201ea4ddd1f739b1
-  apps/mcp/src/server.rs: da3f0172b4a151f0
+  apps/mcp/src/reply.rs: e28780f6ac255e34
+  apps/mcp/src/reply/workflow.rs: 3f11026e33b9858e
+  apps/mcp/src/server.rs: addd45e8eba5450a
   apps/mcp/src/ui.rs: b3ef5081bec58d46
   apps/stopslop/src/api/design.rs: 3de267c568b1f29b
   apps/stopslop/src/api/routes/annotations.rs: 91466f6d302221b1
@@ -122,7 +124,7 @@ reviewed:
   apps/stopslop/src/cli/workflow.rs: 4b3c094447ef14a4
   apps/stopslop/src/cli/workflow/owner.rs: fb346069a6dcb384
   apps/stopslop/src/cli/workflow/view.rs: f099dcdbdfb3ec22
-  apps/stopslop/ui/openapi.json: 4444d63d55fb2249
+  apps/stopslop/ui/openapi.json: 2a8167786cbaca40
   apps/stopslop/ui/src/_components/studio/runs.tsx: 1d0152c2ee0df3b3
   apps/stopslop/ui/src/_components/studio/runs/instructions.tsx: 6ed3c8618778b75e
   apps/stopslop/ui/src/_components/studio/runs/output.tsx: 8c6a6b85bbbc1b88
@@ -135,7 +137,7 @@ reviewed:
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   apps/stopslop/vscode/src/cli.ts: 8ffd6bea3d92d446
   apps/stopslop/vscode/src/extension.ts: 03bd052d4ead1795
-  domain/indexing/crates/index/src/navigation.rs: 1bfed5a007353d35
+  domain/indexing/crates/index/src/navigation.rs: ca6588917d2e3485
   domain/indexing/crates/index/src/search.rs: eaa09c81852d7215
   domain/linting/crates/arch/src/checks.rs: 2d05b5a7bf0881c8
   domain/linting/crates/command/src/command.rs: bd1ba96ef7e4cbd1
@@ -143,7 +145,7 @@ reviewed:
   domain/linting/rule.wit: 269218b3923e6f7c
   domain/parsing/package.wit: c25c4c54c31d083d
   domain/workflows/crates/toolbox/src/annotations.rs: fbc1625f9344b7e7
-  domain/workflows/crates/toolbox/src/architecture.rs: 0d5cf226b356b3c4
+  domain/workflows/crates/toolbox/src/architecture.rs: a3ae60203a4cff7b
   domain/workflows/crates/toolbox/src/catalog.rs: 02cff8884f7a70c8
   domain/workflows/crates/toolbox/src/delegation.rs: cfd93718961836d2
   domain/workflows/crates/toolbox/src/design.rs: 05c44a6abbdfc0c6
@@ -152,11 +154,11 @@ reviewed:
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/toolbox/src/tool.rs: 46e5abd11b542555
-  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
-  domain/workflows/crates/workflow/src/database.rs: 5d4e83ba3b0e0b36
+  domain/workflows/crates/workflow/src/claim.rs: 31c867395188c68c
+  domain/workflows/crates/workflow/src/database.rs: b75686e2db3c2449
   domain/workflows/crates/workflow/src/lib.rs: 0130ab8ac64d089e
-  domain/workflows/crates/workflow/src/question.rs: 1724893778fa64bd
-  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
+  domain/workflows/crates/workflow/src/question.rs: a94b0b1e1a00cad5
+  domain/workflows/crates/workflow/src/start.rs: 430235dc57e7521c
   domain/workflows/crates/workflow/src/submission.rs: 205e2aa49bb96387
 ---
 # Who can do what in Stopslop?
@@ -233,7 +235,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | --- | --- | --- |
 | `code_search` | Find code | — |
 | `code_outline` | Find code | — |
-| `code_expand` | Find code | — |
+| `code_expand` | Find code | Only resolved dependencies expand with depth. |
 | `code_impact` | Trace a change | — |
 | `arch_overview` | Explain the architecture | Without a path. |
 | `arch_dependencies` | Inspect dependencies | — |
@@ -417,6 +419,8 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `check-with-targets` | Attribute rule findings | — |
 
 ## Checks
+
+Compare `workflow_status` with `workflow_status(details=true)` for a multiline request. Both must identify the same active stage. The expanded reply includes the remaining lines and the complete stage list.
 
 Compare the CLI help, the MCP tool list, the OpenAPI contract and the VS Code manifest before removing an operation. Check access with each caller. A workflow writer can create or copy a graph. Save and restore named revisions outside workflow checkouts.
 

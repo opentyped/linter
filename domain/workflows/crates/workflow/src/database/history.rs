@@ -1,6 +1,6 @@
 //! Read one consistent run snapshot. Bodies and diffs are fetched only on demand.
 
-use super::stages;
+use super::{assignments::WriterSlots, stages};
 use crate::{Run, RunHeader, RunSummary, run::Frozen};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
@@ -35,19 +35,41 @@ pub(super) fn list(db: &Connection) -> Result<Vec<RunSummary>> {
     db.prepare_cached(SUMMARIES)?.query_and_then([], |row| row.summary())?.collect()
 }
 
-pub(crate) fn load(db: &Connection, root: &Path, id: Option<i64>) -> Result<(Run, Frozen)> {
-    ensure!(id.is_none_or(|n| n > 0), crate::invalid_run_id("run"));
-    let tx = db.unchecked_transaction()?;
-    let (mut run, frozen) = read(&tx, id)?;
-    run.stages = stages::read(&tx, run.header.id, &frozen)?;
-    tx.commit()?;
-    for stage in &mut run.stages {
-        for task in stage.assignments.iter_mut().flat_map(|item| &mut item.tasks) {
-            task.describe(&frozen.catalog.tasks);
+pub(crate) enum View {
+    Stored,
+    Schedule,
+}
+
+impl View {
+    pub(crate) fn load(
+        self,
+        db: &Connection,
+        root: &Path,
+        id: Option<i64>,
+    ) -> Result<(Run, Frozen)> {
+        ensure!(id.is_none_or(|n| n > 0), crate::invalid_run_id("run"));
+        let (mut run, frozen) = self.snapshot(db, id)?;
+        for stage in &mut run.stages {
+            for task in stage.assignments.iter_mut().flat_map(|item| &mut item.tasks) {
+                task.describe(&frozen.catalog.tasks);
+            }
+            stages::checkouts(stage, root, &frozen)?;
         }
-        stages::checkouts(stage, root, &frozen)?;
+        Ok((run, frozen))
     }
-    Ok((run, frozen))
+
+    fn snapshot(self, db: &Connection, id: Option<i64>) -> Result<(Run, Frozen)> {
+        let tx = db.unchecked_transaction()?;
+        let (mut run, frozen) = read(&tx, id)?;
+        run.stages = stages::read(&tx, run.header.id, &frozen)?;
+        if matches!(self, Self::Schedule)
+            && let Some(stage) = run.stages.iter_mut().find(|s| s.status == "active")
+        {
+            WriterSlots::available(&tx)?.schedule(stage, &frozen)?;
+        }
+        tx.commit()?;
+        Ok((run, frozen))
+    }
 }
 
 pub(super) fn owner(db: &Connection, assignment: &str) -> Result<i64> {

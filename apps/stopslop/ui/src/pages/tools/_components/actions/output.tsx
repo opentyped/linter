@@ -335,7 +335,7 @@ function isWorkflowPage(data: Record<string, unknown>): data is WorkflowPage {
   return (
     typeof data.text === 'string' &&
     (data.next == null || typeof data.next === 'number') &&
-    (data.kind === undefined || typeof data.kind === 'string')
+    (data.kind == null || typeof data.kind === 'string')
   );
 }
 

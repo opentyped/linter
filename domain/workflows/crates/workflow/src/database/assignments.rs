@@ -1,5 +1,5 @@
 //! An assignment owns one checkout at a time. Readers have no private checkpoint.
-use crate::Assignment;
+use crate::{Assignment, StageState, run::Frozen};
 use anyhow::{Result, ensure};
 use error::Error;
 use rusqlite::{Connection, params};
@@ -59,18 +59,40 @@ impl<'a> Progress<'a> {
     }
 }
 
-pub(crate) fn require_writer_slot(db: &Connection) -> Result<()> {
-    let count: i64 = db.query_row(
-        "SELECT count(*) FROM workflow_assignment
-            WHERE status IN ('active','blocked','conflict') AND snapshot IS NOT NULL",
-        [],
-        |row| row.get(0),
-    )?;
-    ensure!(
-        count < WRITERS,
-        Error::resource_exhausted(
-            "three writable checkouts are active. Finish one before claiming more"
-        )
-    );
-    Ok(())
+/// A status read recommends work. Only a claim under the project lock allocates it.
+pub(crate) struct WriterSlots(i64);
+
+impl WriterSlots {
+    pub(crate) fn available(db: &Connection) -> Result<Self> {
+        let used: i64 = db.query_row(
+            "SELECT count(*) FROM workflow_assignment
+                WHERE status IN ('active','blocked','conflict') AND snapshot IS NOT NULL",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(Self(WRITERS - used))
+    }
+
+    pub(crate) fn require(self) -> Result<()> {
+        ensure!(
+            self.0 > 0,
+            Error::resource_exhausted(
+                "three writable checkouts are active. Finish one before claiming more"
+            )
+        );
+        Ok(())
+    }
+
+    pub(super) fn schedule(mut self, stage: &mut StageState, frozen: &Frozen) -> Result<()> {
+        for i in 0..stage.assignments.len() {
+            let item = &stage.assignments[i];
+            if item.status == "ready" && item.needs_private_checkout(stage, frozen)? {
+                self.0 -= 1;
+                if self.0 < 0 {
+                    "waiting".clone_into(&mut stage.assignments[i].status);
+                }
+            }
+        }
+        Ok(())
+    }
 }

@@ -63,6 +63,8 @@ dependencies:
   - domain/workflows/crates/workflow/src/command.rs
   - domain/workflows/crates/workflow/src/consolidation.rs
   - domain/workflows/crates/workflow/src/database.rs
+  - domain/workflows/crates/workflow/src/database/assignments.rs
+  - domain/workflows/crates/workflow/src/database/history.rs
   - domain/workflows/crates/workflow/src/database/lifecycle.rs
   - domain/workflows/crates/workflow/src/database/outputs.rs
   - domain/workflows/crates/workflow/src/inputs.rs
@@ -92,14 +94,14 @@ reviewed:
   domain/indexing/crates/graph/src/linking.rs: 06f49678b0de9939
   domain/indexing/crates/index/src/embedding.rs: 0690355dc88c8f3a
   domain/indexing/crates/index/src/index.rs: 327e2ae025332bf2
-  domain/indexing/crates/index/src/navigation.rs: 1bfed5a007353d35
+  domain/indexing/crates/index/src/navigation.rs: ca6588917d2e3485
   domain/indexing/crates/index/src/search.rs: eaa09c81852d7215
   domain/indexing/crates/index/src/search/status.rs: 02c5a759b2202533
   domain/indexing/crates/index/src/watcher.rs: 25e7961d4b438878
   domain/indexing/crates/store/src/annotations.rs: c1b64ca9531bb24b
   domain/indexing/crates/store/src/annotations/storage.rs: 24aa53efe880ebfb
   domain/indexing/crates/store/src/database/path.rs: 140cd5ea4c54b084
-  domain/indexing/crates/store/src/docs.rs: e3d7571d6acbd557
+  domain/indexing/crates/store/src/docs.rs: 8ee146807e91f928
   domain/indexing/crates/store/src/docs/catalog.rs: 5c95ce8208d0fd84
   domain/indexing/crates/store/src/docs/input.rs: 1b94157cf10540ce
   domain/indexing/crates/store/src/logs/capture.rs: 90a58fc656eeab68
@@ -109,7 +111,7 @@ reviewed:
   domain/knowledge/crates/knowledge/src/browse.rs: 32d022025ad1be94
   domain/knowledge/crates/knowledge/src/discussion.rs: 9709f7c77090d34a
   domain/knowledge/crates/knowledge/src/edit.rs: 13cec94e7571816c
-  domain/knowledge/crates/knowledge/src/files.rs: 77abfd6de2ea59da
+  domain/knowledge/crates/knowledge/src/files.rs: 9f35176722ec66e4
   domain/knowledge/crates/knowledge/src/flows.rs: b9a254aea2c72754
   domain/knowledge/crates/knowledge/src/flows/read.rs: fb33ead319c97778
   domain/knowledge/crates/knowledge/src/manage.rs: 1ba006a26fe88840
@@ -121,7 +123,7 @@ reviewed:
   domain/linting/crates/arch/src/arch.rs: 92fc627ae3402089
   domain/linting/crates/arch/src/linter.rs: a237f2c11fe0e01f
   domain/linting/crates/command/src/add.rs: e4186b9a780a4520
-  domain/linting/crates/command/src/dependencies.rs: ee68e42119ff217f
+  domain/linting/crates/command/src/dependencies.rs: dbb9481dc2976ce4
   domain/linting/crates/command/src/format.rs: 46b2e16754458dde
   domain/linting/crates/command/src/gaps.rs: a934abae7818771b
   domain/linting/crates/command/src/overview.rs: f930a0259d290786
@@ -134,12 +136,14 @@ reviewed:
   domain/workflows/crates/toolbox/src/activity.rs: bd58104f54840c74
   domain/workflows/crates/toolbox/src/registry.rs: 4b417ecca9c63a68
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
-  domain/workflows/crates/workflow/src/catalog.rs: 186d19f24fff61eb
-  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
+  domain/workflows/crates/workflow/src/catalog.rs: 84346f813ac7cfbb
+  domain/workflows/crates/workflow/src/claim.rs: 31c867395188c68c
   domain/workflows/crates/workflow/src/cleanup.rs: e482c493e3225021
   domain/workflows/crates/workflow/src/command.rs: 544639e556bcf58b
   domain/workflows/crates/workflow/src/consolidation.rs: 6af130eccf5d74e8
-  domain/workflows/crates/workflow/src/database.rs: 5d4e83ba3b0e0b36
+  domain/workflows/crates/workflow/src/database.rs: b75686e2db3c2449
+  domain/workflows/crates/workflow/src/database/assignments.rs: ad000387935b83ba
+  domain/workflows/crates/workflow/src/database/history.rs: 5ec7a815d5e20f7e
   domain/workflows/crates/workflow/src/database/lifecycle.rs: 7fe48941d9f8adf6
   domain/workflows/crates/workflow/src/database/outputs.rs: 637fbab1703a6716
   domain/workflows/crates/workflow/src/inputs.rs: c23dc4b49616957c
@@ -148,7 +152,7 @@ reviewed:
   domain/workflows/crates/workflow/src/output.rs: c032ab4cdc3291bd
   domain/workflows/crates/workflow/src/paths.rs: a0e44861c623ee17
   domain/workflows/crates/workflow/src/run.rs: c520478a6d42882f
-  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
+  domain/workflows/crates/workflow/src/start.rs: 430235dc57e7521c
   domain/workflows/crates/workflow/src/submission.rs: 205e2aa49bb96387
   domain/workflows/crates/workflow/src/verify.rs: 51b5279e63378bd8
   domain/workflows/crates/workflow/src/verify/delivery.rs: d3cb2ccdf0578223
@@ -352,6 +356,8 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Watch the project | handles | Project files changed | When the watcher is running and the change is relevant to an indexed input. |
 
 ## Checks
+
+Check assignment status while another run occupies the last writable checkout. The next writer waits. Closing one active writer makes the next one available without changing its saved task or creating an attempt.
 
 After a rejected submission, inspect the attempt history. It records the reason without output references. A successful retry keeps the rejection. A failure to create the next stage rolls back publication.
 

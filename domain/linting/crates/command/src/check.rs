@@ -18,9 +18,13 @@ pub(crate) fn check(arch: &Arch, paths: &[String], trust: Trust) -> Result<Repor
     Ok(report)
 }
 
-/// Print each finding and hint, the totals, and any rules skipped because they run programs.
+/// Alternate display also lists the allowed findings, apart from the ones to fix.
 pub(crate) fn text(f: &mut Formatter, report: &Report) -> fmt::Result {
-    findings(f, report)?;
+    findings(f, &report.findings)?;
+    if f.alternate() && !report.excepted.is_empty() {
+        writeln!(f, "Allowed by project exceptions")?;
+        findings(f, &report.excepted)?;
+    }
     writeln!(f, "{} findings, {} excepted", report.findings.len(), report.excepted.len())?;
     if !report.unasked.is_empty() {
         writeln!(f, "not asked, as they run programs: {}", report.unasked.join(", "))?;
@@ -29,8 +33,8 @@ pub(crate) fn text(f: &mut Formatter, report: &Report) -> fmt::Result {
 }
 
 /// Show the same location, suppression policy and repair instructions in every CLI report.
-pub(crate) fn findings(f: &mut impl fmt::Write, report: &Report) -> fmt::Result {
-    for Finding { path, line, rule, message, hint, spec, firm, .. } in &report.findings {
+pub(crate) fn findings(f: &mut impl fmt::Write, rows: &[Finding]) -> fmt::Result {
+    for Finding { path, line, rule, message, hint, spec, firm, .. } in rows {
         let line = line.map(|line| format!(":{line}")).unwrap_or_default();
         let status = if *firm { ", cannot suppress" } else { "" };
         writeln!(

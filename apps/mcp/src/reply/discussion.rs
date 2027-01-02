@@ -9,7 +9,7 @@ pub(super) struct Discussion<'a> {
 
 impl Discussion<'_> {
     pub(super) fn rule(&mut self, claim: &Value) {
-        self.out.field("  Rule", &claim["rule"].plain());
+        self.out.field("  Policy rule", &claim["rule"].plain());
         for source in claim["evidence"].rows() {
             self.evidence(source);
         }
@@ -17,7 +17,7 @@ impl Discussion<'_> {
 
     pub(super) fn evidence(&mut self, source: &Value) {
         self.out.line(format!(
-            "  {} @ {} — {}",
+            "  {} · UTF-8 byte offset {} (zero-based in the Markdown body) — {}",
             source.word("document"),
             source["start"],
             source.word("quote")

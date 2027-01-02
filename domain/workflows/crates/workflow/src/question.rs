@@ -18,7 +18,7 @@ pub enum Question {
     /// Start one agent per ready group. Tasks within a group run in order. The main agent reviews parallel results.
     WorkflowStart(#[schemars(transform = command_bounds)] Start),
     /// Resume a run by ID or omit run for the latest. See the current stage, assignments, blockers and output IDs.
-    /// Run ready groups in parallel. Claim lead review yourself. Only the owner approves or applies changes.
+    /// Run ready groups in parallel. The main agent reviews parallel results. Only the owner approves or applies changes.
     WorkflowStatus {
         /// Positive run ID.
         #[schemars(range(min = 1))]

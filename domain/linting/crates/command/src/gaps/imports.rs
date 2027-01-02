@@ -24,13 +24,10 @@ pub(super) fn sections(graph: &Graph) -> [Section; 2] {
     }
     [
         Section::new(
-            "imported, and by that name neither here nor in a manifest",
+            "Unresolved imports missing from the project and its manifests",
             unresolved.lines(),
         ),
-        Section::new(
-            "of a package here, and which file of it is not known: only its package is",
-            unlocated.lines(),
-        ),
+        Section::new("Imports resolved to a local package but no specific file", unlocated.lines()),
     ]
 }
 

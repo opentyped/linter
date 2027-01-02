@@ -28,7 +28,7 @@ reviewed:
   apps/stopslop/tests/run/setup.rs: 7918278c9c58e404
   apps/stopslop/tests/run/workflow.rs: 3e131ef058ca2660
   apps/stopslop/ui/generate.mjs: 583f9345563f5f14
-  apps/stopslop/ui/openapi.json: 4444d63d55fb2249
+  apps/stopslop/ui/openapi.json: 2a8167786cbaca40
   apps/stopslop/ui/package.json: b2fdb0969e30612c
   apps/stopslop/ui/src/api/error.ts: 7a2c5f5507ed4acb
   apps/stopslop/ui/src/api/http.ts: b7b6b9665fc9d491
@@ -51,6 +51,8 @@ Both commands produce `ui/src/api/generated.ts`. TypeScript checks client reques
 When a request fails, the browser uses the error kind in a valid response. If the body is invalid, the browser uses the generated table only when the status identifies exactly one kind. Otherwise it reports `unknown`.
 
 ## Checks
+
+- **Changed a tool description?** Compare the CLI’s OpenAPI output, the running server’s `/openapi.json` and the UI’s `openapi.json`. For `code_expand`, check both places the request is described. Regenerate the UI contract if it has drifted.
 
 - **Changed output paging?** Read a Markdown report beginning with a brace. The response identifies text even when the answer looks like JSON. Try a saved run with structured data too. Regenerate the UI contract and check both renderings.
 

@@ -8,7 +8,7 @@ dependencies:
   directories:
   - domain/knowledge/crates/knowledge
 reviewed:
-  domain/knowledge/crates/knowledge: 64569073ebfeeb27
+  domain/knowledge/crates/knowledge: e7fd26a909dbcc20
   domain/knowledge/ontologies/code.yaml: d3e6410ba5933c99
   domain/knowledge/ontologies/database.yaml: bf7d4039d10bbd8f
 ---
@@ -23,6 +23,8 @@ A project checkout, a question and the revision of the item being edited. Supply
 A graph with typed entities, relationships, open questions, supporting quotations and implementation links. The overview orders key relationships for a new reader. A process lists the graph nodes its steps visit. An edit returns its own revision and the affected IDs.
 
 ## Rules
+
+Report the graph name separately from its ontology. When a name differs only in case, suggest the stored spelling and let the caller retry. Never silently open a different graph.
 
 Choose one ontology for each graph. Store project definitions in `.stopslop/ontologies/`, working graphs in `.stopslop/kg/` and independent flows in `.stopslop/flows/`. Use one YAML file per item. A project may override a built-in definition. Check dependent graphs before changing it or restoring the built-in.
 

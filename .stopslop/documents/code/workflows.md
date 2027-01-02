@@ -4,6 +4,7 @@ directory: '.'
 dependencies:
   files:
   - .stopslop/stopslop.spec
+  - apps/mcp/src/reply/workflow.rs
   - apps/stopslop/src/cli/workflow/owner.rs
   - domain/workflows/crates/toolbox/Cargo.toml
   - domain/workflows/crates/toolbox/src/activity.rs
@@ -17,6 +18,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/command.rs
   - domain/workflows/crates/workflow/src/consolidation.rs
   - domain/workflows/crates/workflow/src/database.rs
+  - domain/workflows/crates/workflow/src/database/history.rs
   - domain/workflows/crates/workflow/src/database/lifecycle.rs
   - domain/workflows/crates/workflow/src/database/stages.rs
   - domain/workflows/crates/workflow/src/inputs.rs
@@ -31,6 +33,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/verify/delivery.rs
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
+  apps/mcp/src/reply/workflow.rs: 3f11026e33b9858e
   apps/stopslop/src/cli/workflow/owner.rs: fb346069a6dcb384
   domain/workflows/crates/toolbox/Cargo.toml: 168701dafdc12dc8
   domain/workflows/crates/toolbox/src/activity.rs: bd58104f54840c74
@@ -38,21 +41,22 @@ reviewed:
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/workflow/Cargo.toml: d313c2cfca897d8f
   domain/workflows/crates/workflow/src/brief.rs: 0e576cb71e542fb8
-  domain/workflows/crates/workflow/src/catalog.rs: 186d19f24fff61eb
-  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
+  domain/workflows/crates/workflow/src/catalog.rs: 84346f813ac7cfbb
+  domain/workflows/crates/workflow/src/claim.rs: 31c867395188c68c
   domain/workflows/crates/workflow/src/cleanup.rs: e482c493e3225021
   domain/workflows/crates/workflow/src/command.rs: 544639e556bcf58b
   domain/workflows/crates/workflow/src/consolidation.rs: 6af130eccf5d74e8
-  domain/workflows/crates/workflow/src/database.rs: 5d4e83ba3b0e0b36
+  domain/workflows/crates/workflow/src/database.rs: b75686e2db3c2449
+  domain/workflows/crates/workflow/src/database/history.rs: 5ec7a815d5e20f7e
   domain/workflows/crates/workflow/src/database/lifecycle.rs: 7fe48941d9f8adf6
   domain/workflows/crates/workflow/src/database/stages.rs: c9fe2873e2713404
   domain/workflows/crates/workflow/src/inputs.rs: c23dc4b49616957c
   domain/workflows/crates/workflow/src/instruction.rs: dfcdc219d21d0d42
   domain/workflows/crates/workflow/src/library.rs: 4910fb273e26dbdc
   domain/workflows/crates/workflow/src/output.rs: c032ab4cdc3291bd
-  domain/workflows/crates/workflow/src/question.rs: 1724893778fa64bd
+  domain/workflows/crates/workflow/src/question.rs: a94b0b1e1a00cad5
   domain/workflows/crates/workflow/src/run/stage.rs: 650187cef41554b6
-  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
+  domain/workflows/crates/workflow/src/start.rs: 430235dc57e7521c
   domain/workflows/crates/workflow/src/submission.rs: 205e2aa49bb96387
   domain/workflows/crates/workflow/src/verify.rs: 51b5279e63378bd8
   domain/workflows/crates/workflow/src/verify/delivery.rs: d3cb2ccdf0578223
@@ -106,6 +110,8 @@ Agents receive a frozen assignment and its expected outputs. The owner reviews t
 A reviewer can [trace a run through storage and cleanup](#/docs/documents/code/state) or [compare the available entry points](#/docs/documents/code/entry-points).
 
 ## Checks
+
+Only ready groups need new agents. A reader can start while writers wait. The main agent claims the review after parallel groups finish. A single group advances on its final verified submission.
 
 Use `desk/seat` as one case ID. Submit its current revision and then a stale revision in the same list. Expect a duplicate ID error. Reverse the rows and expect a stale revision error. Retry with only the current row.
 

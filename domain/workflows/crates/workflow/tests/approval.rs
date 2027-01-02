@@ -347,6 +347,13 @@ fn setup_and_guidance_cannot_bypass_the_approved_proposal() -> Result<()> {
             format!("{error:#}").contains(&format!("missing proposed {proposal}")),
             "{error:#}"
         );
+        let pending = project.status(Some(run.header.id))?;
+        let attempts = &pending.stages[0].assignments[0].tasks[0].attempts;
+        assert_eq!(attempts.len(), 1);
+        assert_eq!(attempts[0].verdict, "rejected");
+        assert!(attempts[0].outputs.is_empty());
+        workflow::cancel(&project, run.header.id)?;
+        assert!(!checkout(&brief)?.exists());
     }
     Ok(())
 }
@@ -397,7 +404,14 @@ fn approving_the_goal_does_not_authorize_unseen_or_rewritten_guidance() -> Resul
         assert!(format!("{failed:#}").contains(reason), "{failed:#}");
         if visible {
             save(dir, "desk/guide", guide, Some(&revision))?;
-            assert_eq!(edits.execute(&project)?.header.status, "review");
+            let reviewed = edits.execute(&project)?;
+            let snapshot = reviewed.stages[2].snapshot.clone().context("missing guide snapshot")?;
+            assert!(!tmp.path().join(docs::path("desk/guide")).exists());
+            Apply { run: reviewed.header.id, snapshot }.execute(&project)?;
+            assert_eq!(docs::Markdown::read(tmp.path(), "desk/guide")?.body, guide);
+        } else {
+            fs::remove_file(dir.join(docs::path("desk/guide")))?;
+            workflow::cancel(&project, run.header.id)?;
         }
     }
     Ok(())

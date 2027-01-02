@@ -8,11 +8,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 use store::ranking::{Query, Ranker, Record};
 
+const KINDS: [&str; 3] = ["skill", "task", "workflow"];
 pub(crate) const EXPECTED_KIND: &str = "expected skill, task or workflow";
 
 pub(super) fn validate_kind(kind: Option<&str>) -> Result<()> {
     ensure!(
-        matches!(kind, None | Some("skill" | "task" | "workflow")),
+        kind.is_none_or(|value| KINDS.contains(&value)),
         Error::invalid_argument("unknown catalog kind: choose skill, task or workflow")
             .field("kind", EXPECTED_KIND)
     );
@@ -119,7 +120,14 @@ impl Catalog {
         validate_kind(kind)?;
         if let Some(id) = id {
             let kind = kind.with_context(|| {
-                Error::invalid_argument("supply kind with id").field("kind", "required with id")
+                let found: Vec<_> = KINDS
+                    .into_iter()
+                    .filter(|k| self.origin(k, id).is_some())
+                    .map(|k| format!(r#"kind="{k}""#))
+                    .collect();
+                let hint =
+                    if found.is_empty() { EXPECTED_KIND.to_owned() } else { found.join(" or ") };
+                Error::invalid_argument("Catalog IDs require a kind").field("kind", hint)
             })?;
             return self.definition(kind, id);
         }

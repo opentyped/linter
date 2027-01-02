@@ -104,11 +104,14 @@ test('status shows stage progress and accepted evidence until the run changes', 
   assert.deepEqual(calls, [list, post('status', { run: 7 })]);
 });
 
-test('Read output previews only complete Markdown and follows byte offsets for fragments', async (t) => {
+test('Read output renders complete Markdown and keeps fragments and untyped JSON literal', async (t) => {
   const text = '# Résumé\n\n**Help** has focus.\n';
   const next = Buffer.byteLength(text);
+  const record = '{"note":"**Help** has focus."}';
   const { calls } = await mount(t, 'output', ({ output, offset }) => {
     if (output === 21) return { kind: 'text', text, next: null };
+    if (output === 23) return { kind: null, text: record, next: null };
+    if (output === 24) return { text: record, next: null };
     return offset ? { kind: 'text', text: '## More' } : { kind: 'text', text, next };
   });
   await fill('Output ID', '21');
@@ -125,30 +128,19 @@ test('Read output previews only complete Markdown and follows byte offsets for f
   await click('Next page · Byte ' + next);
   assert.ok(!button('Copy Markdown'));
   assert.equal(document.querySelector('pre').textContent, '## More');
+  for (const id of ['23', '24']) {
+    await fill('Output ID', id);
+    await click('Read output');
+    assert.equal(document.querySelector('pre').textContent, record);
+    assert.ok(!button('Copy Markdown'));
+  }
   assert.deepEqual(calls, [
     post('output', { output: 21 }),
     post('output', { output: 22 }),
     post('output', { output: 22, offset: next }),
+    post('output', { output: 23 }),
+    post('output', { output: 24 }),
   ]);
-});
-
-test('Read output keeps complete JSON literal even when it contains Markdown', async (t) => {
-  const text = '{"note":"**Help** has focus."}';
-  await mount(t, 'output', () => ({ text, next: null }));
-  await fill('Output ID', '21');
-  await click('Read output');
-  assert.equal(document.querySelector('pre').textContent, text);
-  assert.ok(!button('Copy Markdown'));
-});
-
-test('Inspect changes displays a complete untyped diff verbatim', async (t) => {
-  const text = '--- a/file.md\n+++ b/file.md\n@@ -1 +1 @@\n-# Old\n+# New\n';
-  await mount(t, 'diff', () => ({ text }));
-  await select('Run', 7);
-  await until(() => button('Inspect changes'));
-  await click('Inspect changes');
-  assert.equal(document.querySelector('pre').textContent, text);
-  assert.ok(!button('Copy Markdown'));
 });
 
 test('restoring an active run reloads the assignment and refuses a brief for a different occurrence', async (t) => {
@@ -338,14 +330,21 @@ test('reporting a blocker sends only its reason, without partial outputs or omis
 test('inspect a group snapshot on an inactive run and follow server byte offsets without losing scope', async (t) => {
   const fixture = reviewRun();
   fixture.run.status = 'cancelled';
+  const patch = '--- a/file.md\n+++ b/file.md\n@@ -1 +1 @@\n-# Old\n+# New\n';
   const { calls } = await mount(
     t,
     'diff',
-    (args) => (args.offset ? { text: 'src/help.ts' } : { text: 'M\té\n', next: 5 }),
+    (args) => {
+      if (!args.assignment) return { text: patch };
+      return args.offset ? { text: 'src/help.ts' } : { text: 'M\té\n', next: 5 };
+    },
     fixture,
   );
   await select('Run', 7);
   await until(() => button('Inspect changes'));
+  await click('Inspect changes');
+  assert.equal(document.querySelector('pre').textContent, patch);
+  assert.ok(!button('Copy Markdown'));
   await select('Compare changes', '1');
   await check('Show only file names and status');
   await fill('Page size in bytes', '3');
@@ -356,7 +355,13 @@ test('inspect a group snapshot on an inactive run and follow server byte offsets
   assert.match(document.body.textContent, /Byte offset 5/);
   assert.match(document.body.textContent, /src\/help.ts/);
   const args = { run: 7, assignment: 'button-7', summary: true, limit: 5 };
-  assert.deepEqual(calls, [list, detail, post('diff', args), post('diff', { ...args, offset: 5 })]);
+  assert.deepEqual(calls, [
+    list,
+    detail,
+    post('diff', { run: 7, summary: false }),
+    post('diff', args),
+    post('diff', { ...args, offset: 5 }),
+  ]);
   await select('Compare changes', '');
   assert.doesNotMatch(document.body.textContent, /Byte offset 5|src\/help.ts/);
   assert.equal(field('Page size in bytes').value, '');

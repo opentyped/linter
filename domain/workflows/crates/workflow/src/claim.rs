@@ -1,5 +1,5 @@
 //! Allocate only active work. A stage shares one clean checkout between its readers.
-use crate::database::assignments::{self, Progress};
+use crate::database::assignments::{Progress, WriterSlots};
 use crate::{Assignment, Brief, Consolidation, Project, Run, StageState, run::Frozen};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
@@ -122,7 +122,7 @@ impl Claim {
         let git = project.git()?;
         let tree = git.worktree(&path);
         if checkout.private {
-            assignments::require_writer_slot(&project.db)?;
+            WriterSlots::available(&project.db)?.require()?;
         }
         let base = self.baseline(stage)?;
         if path.exists() {

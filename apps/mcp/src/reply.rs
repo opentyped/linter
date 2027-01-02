@@ -27,6 +27,28 @@ use error::Error;
 use serde_json::{Map, Value};
 use toolbox::Toolbox;
 
+/// Presentation options stay with the MCP renderer. All transports share the same query.
+fn details(tool: &str) -> Option<&'static str> {
+    match tool {
+        "code_expand" => {
+            Some("Include nearby declarations and name-only matches. Ignored when context is set.")
+        }
+        "arch_overview" => {
+            Some("Show the full layer tree and gaps, or include project-wide rules with a path.")
+        }
+        "workflow_status" => Some("Show the full request and every stage with its status."),
+        _ => None,
+    }
+}
+
+pub(super) fn options(tool: &str, schema: &mut Map<String, Value>) {
+    if let Some(description) = details(tool) {
+        schema[text::PROPERTIES]["details"] = serde_json::json!({
+            "type": "boolean", "default": false, (text::DESCRIPTION): description
+        });
+    }
+}
+
 /// Retain only what cannot be inferred from the result.
 pub(super) struct Request<'a> {
     tool: &'a str,
@@ -34,10 +56,16 @@ pub(super) struct Request<'a> {
     offset: u64,
     delete: bool,
     overview: bool,
+    details: bool,
 }
 
 impl<'a> Request<'a> {
-    fn new(tool: &'a str, args: &Map<String, Value>) -> Self {
+    fn new(tool: &'a str, args: &mut Map<String, Value>) -> error::Result<Self> {
+        let details = match details(tool).and_then(|_| args.remove("details")) {
+            Some(Value::Bool(value)) => value,
+            Some(_) => return Err(Error::invalid_argument("expected boolean").at("details")),
+            None => false,
+        };
         let key = match tool {
             "code_search" => "query",
             "arch_overview" | "arch_dependencies" => "path",
@@ -47,11 +75,16 @@ impl<'a> Request<'a> {
             "ontology_save" => "ontology",
             _ => "id",
         };
-        let subject = args.get(key).or_else(|| args.get("flow")).and_then(Value::as_str);
+        let subject = args
+            .get(key)
+            .or_else(|| args.get("flow"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
         let delete = args.get("delete").is_some_and(|v| v == true);
         let offset = args.get("offset").and_then(Value::as_u64).unwrap_or_default();
         let overview = args.get("overview").and_then(Value::as_bool).unwrap_or_default();
-        Self { tool, subject: subject.unwrap_or_default().to_owned(), offset, delete, overview }
+        Ok(Self { tool, subject, offset, delete, overview, details })
     }
 
     pub(super) fn execute(
@@ -62,7 +95,7 @@ impl<'a> Request<'a> {
         if matches!(name, "workflow_output" | "workflow_diff") {
             args.entry("limit").or_insert_with(|| Value::from(4096));
         }
-        let request = Self::new(name, &args);
+        let request = Self::new(name, &mut args)?;
         let result = tools.call(name, args)?;
         Ok(request.render(&result))
     }
@@ -72,22 +105,25 @@ impl<'a> Request<'a> {
         let out = &mut text;
         let (family, action) = self.tool.split_once('_').unwrap_or_default();
         match family {
-            "arch" => Report { out }.show(
+            "arch" => Report { out, details: self.details }.show(
                 action,
                 answer.as_str().unwrap_or_default(),
                 self.subject.is_empty(),
             ),
-            "code" => Code { out }.show(action, answer, &self.subject),
+            "code" => {
+                return Code::new(self.offset, self.details).show(action, answer, &self.subject);
+            }
             "catalog" => Catalog { out }.show(action, answer, &self.subject),
             "docs" => Documents { out }.show(action, answer),
             ANNOTATIONS => Annotations { out }.show(action, answer),
-            "workflow" => Workflow { out }.show(action, answer, &self.subject, self.offset),
-            "knowledge" => Graph { out, overview: self.overview && self.offset == 0 }.show(
+            "workflow" => Workflow { out, details: self.details }.show(
                 action,
                 answer,
                 &self.subject,
-                self.delete,
+                self.offset,
             ),
+            "knowledge" => Graph { out, overview_offset: self.overview.then_some(self.offset) }
+                .show(action, answer, &self.subject, self.delete),
             "flows" => Flow { out }.show(action, answer, &self.subject, self.delete),
             "ontology" => Ontology { out }.show(action, answer, &self.subject, self.delete),
             _ => out.value(answer),

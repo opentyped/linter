@@ -1,6 +1,7 @@
 //! List the choices once. Include the complete instructions on a direct read.
 use super::text::{DESCRIPTION, Fields, INSTRUCTIONS, NO_MATCHES, Text};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 pub(super) struct Catalog<'a> {
     pub(super) out: &'a mut Text,
@@ -19,7 +20,7 @@ impl Catalog<'_> {
 
     fn definition(&mut self, answer: &Value) {
         if answer.is_array() {
-            self.choices(answer.rows(), false);
+            self.choices(answer.rows());
         } else if answer["stages"].is_array() {
             self.plan(answer);
         } else if answer[INSTRUCTIONS].is_string() {
@@ -29,7 +30,7 @@ impl Catalog<'_> {
         }
     }
 
-    fn choices(&mut self, items: &[Value], search: bool) {
+    fn choices(&mut self, items: &[Value]) {
         let mut kind = "";
         for item in items {
             if item["body"].is_string() {
@@ -40,19 +41,17 @@ impl Catalog<'_> {
                 kind = item.word("kind");
                 self.out.heading(kind);
             }
-            self.entry(item, search);
+            self.entry(item, "");
         }
     }
 
-    fn entry(&mut self, item: &Value, search: bool) {
+    pub(super) fn entry(&mut self, item: &Value, category: &str) {
         let id = item["id"].plain();
         let title = item.word("title");
         let label = if title.is_empty() { item.word(DESCRIPTION) } else { title };
         let line = if label.is_empty() || label == id { id } else { format!("{id} — {label}") };
+        let line = if category.is_empty() { line } else { format!("- [{category}] {line}") };
         self.label(item, line);
-        if search {
-            self.excerpt(item);
-        }
     }
 
     fn label(&mut self, item: &Value, mut line: String) {
@@ -73,16 +72,29 @@ impl Catalog<'_> {
         if hits.is_empty() {
             self.out.line(NO_MATCHES);
         }
-        self.choices(hits, true);
+        let mut excerpts = BTreeSet::new();
+        for hit in hits {
+            let category = hit["kind"].as_str().unwrap_or_else(|| hit.word("template"));
+            self.entry(hit, category);
+            if let Some(excerpt) = Self::excerpt(hit)
+                && excerpts.insert(excerpt)
+            {
+                self.snippet(excerpt);
+            }
+        }
     }
 
-    fn excerpt(&mut self, item: &Value) {
-        let excerpt = item.word("excerpt");
-        let label = format!("{} {}", item["id"].plain(), item.word("title"));
-        let metadata = ["", item.word("title"), item.word(DESCRIPTION), label.as_str()];
-        if !metadata.contains(&excerpt) && !item["tags"].rows().iter().any(|tag| tag == excerpt) {
-            self.snippet(excerpt);
+    fn excerpt(item: &Value) -> Option<&str> {
+        let id = item.word("id");
+        let mut excerpt = item.word("excerpt");
+        if item["kind"] == "workflow" {
+            excerpt = excerpt.trim_start_matches(&format!("{id} · "));
         }
+        let heading = excerpt.strip_prefix(&format!("{id} ")).unwrap_or(excerpt);
+        let metadata = ["", id, item.word("title"), item.word(DESCRIPTION)];
+        let tags = item["tags"].rows();
+        let tags_only = excerpt.split_whitespace().all(|word| tags.iter().any(|tag| tag == word));
+        (!metadata.contains(&heading) && !tags_only).then_some(excerpt)
     }
 
     fn snippet(&mut self, excerpt: &str) {

@@ -95,11 +95,24 @@ fn snapshot(graph: &str, version: &str) -> Result<String> {
 
 pub(super) fn working<'a>(root: &'a Path, graph: &str) -> Result<Resource<'a>> {
     let file = Resource::open(root, path(graph)?)?;
+    let saved = names(root)?;
     ensure!(
-        file.current().is_some() && names(root)?.iter().any(|name| name == graph),
-        Error::not_found(format!("Unknown graph {graph}"))
+        file.current().is_some() && saved.iter().any(|name| name == graph),
+        missing_graph(graph, &saved)
     );
     Ok(file)
+}
+
+fn missing_graph(graph: &str, names: &[String]) -> Error {
+    let hint = if let Some(name) = names.iter().find(|name| name.eq_ignore_ascii_case(graph)) {
+        format!("Use the exact graph name `{name}`.")
+    } else if names.is_empty() {
+        "This project has no graphs.".to_owned()
+    } else {
+        let examples = &names[..names.len().min(5)];
+        format!("Available graph names include {}.", examples.join(", "))
+    };
+    Error::not_found(format!("Unknown graph `{graph}`. {hint}"))
 }
 
 pub(super) fn open<'a>(root: &'a Path, graph: &str, version: Option<&str>) -> Result<Resource<'a>> {

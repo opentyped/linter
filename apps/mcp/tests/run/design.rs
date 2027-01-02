@@ -1,5 +1,5 @@
 //! A second agent can verify the design against the same Goal and live implementation.
-use super::{Agent, docs::GOAL, made};
+use super::{Agent, Client, docs::GOAL, made};
 use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::fs::write;
@@ -14,7 +14,8 @@ fn settlement(agent: &mut Agent) -> Result<Value> {
         "revision":"new","ontology":"payments",
         "definition":{"description":"Who records and reviews transfers?",
             "construction":"Connect the responsible bank and clerk to the records they save or review.",
-            "types":{"Actor":{"description":"A participant"},"Record":{"description":"An item on file"}},
+            "types":{"Actor":{"description":"A participant","properties":{"branches":{"kind":"list"}}},
+                     "Record":{"description":"An item on file"}},
             "relations":[{"from":"Actor","verb":"save","to":"Record"},
                          {"from":"Actor","verb":"review","to":"Record"},
                          {"from":"Actor","verb":"email","to":"Actor"}]}
@@ -128,6 +129,20 @@ fn check_overview(reader: &mut Agent, edit: &Value) -> Result<()> {
     let summary = reader.reply("knowledge_read", &query)?;
     assert_eq!(summary["overview"], edit["overview"]);
     assert_eq!(summary["matches"], 2);
+    Ok(())
+}
+
+fn check_properties(client: &mut Client, branches: &[String]) -> Result<()> {
+    for query in [
+        json!({"graph":"settlement","summary":true}),
+        json!({"graph":"settlement","overview":true}),
+        json!({"graph":"settlement","overview":true,"limit":1,"offset":1}),
+    ] {
+        let page = client.reply("knowledge_read", &query)?;
+        assert!(page.contains("focus=\"bank\"") && !page.contains("Branch 48"), "{page}");
+    }
+    let detail = client.reply("knowledge_read", &json!({"graph":"settlement","focus":"bank"}))?;
+    assert!(branches.iter().all(|branch| detail.contains(branch)), "{detail}");
     Ok(())
 }
 
@@ -273,9 +288,12 @@ fn trace_a_goal_through_a_repeated_step_to_the_current_declaration() -> Result<(
     edit["containers"] = json!({"Payments":["bank","transfer"],"Review":["clerk","transfer"]});
     writer.refused("knowledge_save", &edit, "duplicate container member")?;
     edit["containers"]["Review"] = json!(["clerk", "batch"]);
+    let branches: Vec<_> = (1..=48).map(|id| format!("Branch {id}")).collect();
+    edit["entities"] = json!({"bank":{"type":"Actor","properties":{"branches":branches}}});
     writer.reply("knowledge_save", &edit)?;
     drop(writer);
 
+    check_properties(&mut Client::at(&place)?, &branches)?;
     let mut reader = Agent::at(&place)?;
     check_overview(&mut reader, &edit)?;
     let selection = json!({"name":"batch"});

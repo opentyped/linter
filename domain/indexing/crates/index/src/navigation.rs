@@ -82,7 +82,7 @@ pub enum Navigation {
         /// Continuation offset from the previous page. Keep all other arguments unchanged.
         offset: Option<usize>,
     },
-    /// Read selected code with surrounding signatures and consumers. Only resolved dependencies expand with depth. Possible uses are name matches.
+    /// Read source, dependencies and callers. Depth follows resolved dependencies. Possible uses are name matches.
     CodeExpand {
         /// Files, qualified names or path:line selections. Up to 25.
         #[schema(min_items = 1, max_items = 25)]

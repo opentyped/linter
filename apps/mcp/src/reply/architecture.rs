@@ -3,6 +3,7 @@ use super::text::Text;
 
 pub(super) struct Report<'a> {
     pub(super) out: &'a mut Text,
+    pub(super) details: bool,
 }
 
 impl Report<'_> {
@@ -10,7 +11,8 @@ impl Report<'_> {
         let report = report.trim_end();
         let body = match action {
             "check" => self.check(report),
-            "overview" if project => Self::overview(report),
+            "overview" if !project => self.placement(report),
+            "overview" if !self.details => Self::overview(report),
             "dependencies" if project => Self::dependencies(report),
             _ => report.to_owned(),
         };
@@ -28,12 +30,27 @@ impl Report<'_> {
         self.truncated(action);
     }
 
-    /// Keep the first two levels of the project tree. A path request keeps the whole explanation.
+    fn placement(&mut self, report: &str) -> String {
+        if report.lines().any(|line| line.starts_with("in ") && line.contains(" [")) {
+            self.out.line("Layers show the level in brackets and the matched path after `as`.");
+        }
+        if !self.details
+            && let Some((local, common)) = report.split_once("\neverywhere:\n")
+            && !common.is_empty()
+        {
+            return format!(
+                "{local}\n\nFor project-wide rules, repeat arch_overview with the same path and details=true."
+            );
+        }
+        report.to_owned()
+    }
+
+    /// Keep the first two levels of the project tree.
     fn overview(report: &str) -> String {
         let Some((tree, gaps)) = report.split_once("\n\n") else { return report.to_owned() };
         let mut lines: Vec<_> = tree.lines().filter(|line| !line.starts_with("    ")).collect();
         if lines.len() < tree.lines().count() {
-            lines.push("Use arch_overview with a file path for nested layers and rules.");
+            lines.push("Use details=true for all layers or pass a file path for its rules.");
         }
         lines.push("");
         let mut body = lines.join("\n");
@@ -85,6 +102,11 @@ impl Report<'_> {
         let (lines, totals) = findings.rsplit_once('\n').unwrap_or(("", findings));
         self.out.line(totals);
         self.out.field("Skipped external checks", skipped);
+        if !totals.ends_with(", 0 excepted")
+            && !lines.lines().any(|s| s == "Allowed by project exceptions")
+        {
+            self.out.line("Use exceptions=true to list the allowed findings.");
+        }
         let mut hints = std::collections::BTreeSet::new();
         lines
             .lines()

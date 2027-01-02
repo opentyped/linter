@@ -49,7 +49,10 @@ impl ServerHandler for Server {
     ) -> Result<ListToolsResult, ErrorData> {
         let ui = self.ui.as_ref().map(|_| self.toolbox.scoped(ui::tool()));
         let all = self.toolbox.tools().into_iter().chain(ui);
-        let all = all.map(|one| Tool::new(one.name, one.description, Arc::new(one.takes)));
+        let all = all.map(|mut one| {
+            reply::options(&one.name, &mut one.takes);
+            Tool::new(one.name, one.description, Arc::new(one.takes))
+        });
         Ok(ListToolsResult::with_all_items(all.collect()))
     }
 

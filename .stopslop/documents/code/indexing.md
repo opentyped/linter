@@ -26,7 +26,7 @@ dependencies:
   - domain/indexing/crates/store/src/logs/writer.rs
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
-  apps/mcp/src/reply/code.rs: 158506a9b5cd704a
+  apps/mcp/src/reply/code.rs: 642714d0cfb37c37
   apps/stopslop/src/cli/render.rs: e3573c5a53995c97
   apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   domain/indexing/crates/graph/Cargo.toml: 2eeca92a8efecc4e
@@ -34,13 +34,13 @@ reviewed:
   domain/indexing/crates/index/Cargo.toml: f3032b63896c3063
   domain/indexing/crates/index/src/embedding.rs: 0690355dc88c8f3a
   domain/indexing/crates/index/src/index.rs: 327e2ae025332bf2
-  domain/indexing/crates/index/src/navigation.rs: 1bfed5a007353d35
+  domain/indexing/crates/index/src/navigation.rs: ca6588917d2e3485
   domain/indexing/crates/index/src/search.rs: eaa09c81852d7215
   domain/indexing/crates/index/src/search/status.rs: 02c5a759b2202533
   domain/indexing/crates/index/src/watcher.rs: 25e7961d4b438878
   domain/indexing/crates/store/Cargo.toml: 8a471c742ef4deb7
   domain/indexing/crates/store/src/annotations.rs: c1b64ca9531bb24b
-  domain/indexing/crates/store/src/docs.rs: e3d7571d6acbd557
+  domain/indexing/crates/store/src/docs.rs: 8ee146807e91f928
   domain/indexing/crates/store/src/docs/catalog.rs: 5c95ce8208d0fd84
   domain/indexing/crates/store/src/logs/capture.rs: 90a58fc656eeab68
   domain/indexing/crates/store/src/logs/entry.rs: 25787b37efb0576c
@@ -92,6 +92,8 @@ Index the parsed project, resolve references using the available evidence and le
 | Initialize code search | `index` | Prepare the searchable code index with the pinned model. |
 
 ## Checks
+
+Give `code_expand` a method with both an imported caller and an unrelated method of the same name. Follow the returned offset with `details=true`. The imported caller belongs in the first reply. The possible match remains available in the second.
 
 Check each occurrence before counting calls. In Go, `F[int](1)` invokes the generic function. Storing `F[int]` as a callback only refers to it. Expand a search `Candidate` to check its relevance. A `Possible use` matches a name. Inspect the call site before counting a dependency. Rebuilding local state must preserve the project’s documents and annotations.
 

@@ -8,7 +8,7 @@ dependencies:
   - domain/workflows/workflow/skills
 reviewed:
   domain/workflows/crates/workflow/src/definition.rs: 65e21ace99ee39c9
-  domain/workflows/workflow/skills: c64af6e97ee6a021
+  domain/workflows/workflow/skills: 0d11f1276e00e36c
 workflow_id: 4498595951097633
 ---
 # Skill review notes
@@ -679,6 +679,8 @@ Start with the lost reply in item 44, the slow dependency in 47 and the user-vis
 ## Checks
 
 ### Review Batch 1
+
+- For each retained test, trace the real entry point to the last observable effect. Name the distinct failure it catches, any replaced dependency and why the test earns its cost. In `evaluate/tests`, compare extending a public scenario with keeping a focused test.
 
 - In **Skills**, choose the `database` tag. Use **By intent** with “save the order and queue a job together”. Open `storage/jobs` and check its rollback and worker restart example.
 - In **Tasks**, open `design/behavior`. Compare a second writer with a retry after a lost response. The task assigns both `storage/locking` and `behavior/retry`.

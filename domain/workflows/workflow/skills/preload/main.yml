@@ -39,9 +39,9 @@ body: |
   with its signature, callers and what it uses. Ask the index instead of
   reading whole files.
 
-  1. **You know the name.** Call `code_expand(targets=["Order.total"])`. One
-     call returns the full source, the signatures of everything else in that
-     file, what it uses and who calls it.
+  1. **You know the name.** Call `code_expand(targets=["Order.total"])`. Read
+     the source and confirmed links first. Set `details=true` for nearby
+     declarations and name-only matches.
   2. **You do not know the name.** Call `code_search` with a name, a path or a
      plain question such as “where is a blocked job resumed”. Add `within` to
      search one folder. Each result starts with a file or `path:line` target.
@@ -53,8 +53,8 @@ body: |
      or the files of a folder, without bodies.
   6. **Before changing it.** `code_impact` lists the callers and tests.
 
-  Results marked `possible` matched by name only. A common name returns many
-  of them. Check each before relying on it.
+  - `Candidate` is a search suggestion. Expand the target to check its relevance.
+  - `Possible use` is a name match. Check the call site before counting a dependency.
 
   ## Finding guidance
 
@@ -86,8 +86,9 @@ body: |
 
   ## What to do first
 
-  - **Unfamiliar project.** Read the Goal with `docs_read(id="goal")`, one graph
-    overview with `knowledge_read` and the layers with `arch_overview`.
+  - **Unfamiliar project.** Read the Goal with `docs_read(id="goal")`, the
+    layers with `arch_overview` and the list from `knowledge_graphs`. Pass an
+    exact graph name to `knowledge_read` with `overview=true` and `summary=true`.
   - **Before changing code.** Search the catalog for skills. Find the code and
     its impact. Give `arch_overview` the path of the file, existing or planned,
     to learn which rules cover it.
@@ -96,14 +97,10 @@ body: |
 
   ## How a workflow runs
 
-  A workflow is a list of stages. A stage has groups and one coordinator.
-  Each of them is one assignment, done by one subagent. The groups of a stage
-  are independent, so their subagents run at the same time. The tasks inside
-  one group run in order, by that group's one subagent. The coordinator reviews
-  the groups, so it starts only after all of them are complete.
-
-  You never decide how many subagents to start. `workflow_status` tells you:
-  start one for every assignment whose status is `ready`, all at once.
+  A workflow runs in stages. Start one subagent per ready group. Each runs the
+  group’s tasks in order. A single group finishes the stage automatically when
+  its last task passes. After parallel groups, you review the combined change
+  or choose a proposal in this session.
 
   1. **The user asks.** For example: “Refactor the billing module.” If the
      request fits a workflow, list them with `catalog_read(kind="workflow")`,
@@ -113,32 +110,18 @@ body: |
      what must stay unchanged. The reply shows the current stage and ready
      assignment IDs. Use `workflow_status(run)` to check later progress.
 
-  2. **Start one subagent per ready assignment, in parallel.** If status
-     shows two `ready` assignments, start two agents in the same turn. The
-     coordinator shows `waiting` until the groups are done. Send each agent
-     exactly this sentence, with the three values filled in:
+  2. **Delegate the ready groups.** Follow the message in `workflow_status`.
+     Give each agent a fresh context and a different name. Send only the claim
+     instruction. Blind designers work without repository access. If no write
+     slot is free, check status again after an active writer finishes.
 
-     > Call `workflow_claim` with assignment <ID>, agent <name> and directory
-     > <project root>, then follow the response.
+  3. **Check progress** after each agent finishes. Ask the owner about blockers
+     and resume with the same agent. If status asks for main agent review, claim
+     it yourself. For alternatives, inspect `workflow_brief` and select the chosen
+     group when claiming. Use `workflow_consolidate` to record your decision and
+     the handoff.
 
-     Give every agent a different name and a fresh context. Add nothing else:
-     the response gives the subagent its task, skills, inputs and steps, and
-     some assignments must be designed without repository access or anything
-     you know. Do none of the work yourself.
-
-  3. **Wait for the subagents.** Each one works, submits and replies when its
-     assignment is complete. Stopslop checks what it submits.
-
-  4. **Move the run forward.** Call `workflow_status(run)` after each reply.
-     - When all groups in a stage are `complete`, the coordinator assignment
-       becomes `ready`. Start a subagent for it with the same sentence.
-     - When the coordinator finishes, the next stage opens. Hand out its
-       assignments the same way.
-     - If an assignment is `blocked`, status shows its question. Ask the user,
-       send the answer to that subagent and have it call `workflow_claim`
-       again with the same name.
-
-  5. **The end.** When status shows the run as `review`, or a subagent reports
+  4. **The end.** When status shows the run as `review`, or a subagent reports
      that its task needs approval, tell the user it is ready and show the
      changed paths from `workflow_diff(run, summary=true)`. Only the user
      approves and applies, in the UI or with `stopslop workflow approve` and

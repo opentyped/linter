@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/linting/crates/command
 reviewed:
-  domain/linting/crates/command: 417eb0c093465b3c
+  domain/linting/crates/command: 7c4d6fbb2e8faeae
 ---
 # Architecture commands and reports
 
@@ -21,7 +21,7 @@ reviewed:
 | `Addition` | Added declarations and outstanding work. | — |
 | `Enclosure` | An enclosing layer instance and checks. | — |
 | `Exemption` | Ignored or test status. | — |
-| `Placement` | Actual or proposed file placement. | `Enclosure`, `Exemption` |
+| `Placement` | The layers and rules for a real or proposed path. Each layer has a name, an optional level and the matching project path. | `Enclosure`, `Exemption` |
 | `Size` | File and known line totals. | — |
 | `Extent` | Occupied instances and inclusive size. | `Size` |
 | `Directory` | A root or top-level group of unplaced files. | — |

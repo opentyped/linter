@@ -130,9 +130,9 @@ impl Declarations<'_> {
     pub fn get_named(&self, name: &str) -> Result<Declaration> {
         let mut found = self.find_named(name, &Directory::default())?;
         match found.len() {
-            0 => bail!(
-                FailureKind::NotFound.message(format!("`{name}` is nothing that is declared here"))
-            ),
+            0 => bail!(FailureKind::NotFound.message(format!(
+                "No declaration named `{name}`. Search by name or supply a file and line."
+            ))),
             1 => Ok(found.remove(0)),
             _ => {
                 let places = found.iter().map(|one| format!("{}  {}", one.place(), one.signature));

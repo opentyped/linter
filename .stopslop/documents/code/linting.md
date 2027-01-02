@@ -4,11 +4,13 @@ directory: '.'
 dependencies:
   files:
   - .stopslop/stopslop.spec
+  - apps/mcp/src/reply/architecture.rs
   - domain/linting/crates/arch/Cargo.toml
   - domain/linting/crates/arch/src/arch.rs
   - domain/linting/crates/arch/src/linter.rs
   - domain/linting/crates/command/Cargo.toml
   - domain/linting/crates/command/src/add.rs
+  - domain/linting/crates/command/src/check.rs
   - domain/linting/crates/command/src/command.rs
   - domain/linting/crates/command/src/dependencies.rs
   - domain/linting/crates/command/src/describe.rs
@@ -27,13 +29,15 @@ dependencies:
   - domain/linting/rule.wit
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
+  apps/mcp/src/reply/architecture.rs: f9146a64f620be89
   domain/linting/crates/arch/Cargo.toml: 41dc7e22d9790366
   domain/linting/crates/arch/src/arch.rs: 92fc627ae3402089
   domain/linting/crates/arch/src/linter.rs: a237f2c11fe0e01f
   domain/linting/crates/command/Cargo.toml: b75f7eedf436071b
   domain/linting/crates/command/src/add.rs: e4186b9a780a4520
+  domain/linting/crates/command/src/check.rs: 9fc25f44e6da992a
   domain/linting/crates/command/src/command.rs: bd1ba96ef7e4cbd1
-  domain/linting/crates/command/src/dependencies.rs: ee68e42119ff217f
+  domain/linting/crates/command/src/dependencies.rs: dbb9481dc2976ce4
   domain/linting/crates/command/src/describe.rs: efcc1c973e93de72
   domain/linting/crates/command/src/format.rs: 46b2e16754458dde
   domain/linting/crates/command/src/gaps.rs: a934abae7818771b
@@ -92,5 +96,7 @@ Read the project specification, confirm the module pins and give each configured
 A rule that supports `check-with-targets` can report reference positions with each finding. The host checks those positions when looking for violations that point into the selected paths.
 
 ## Checks
+
+Run `arch_check` with and without `exceptions=true` on the same paths. Totals must match. The expanded result separates allowed findings from work the developer must fix.
 
 A registered rule still needs a matching configuration. Distinguish an unavailable check from a successful one. A finding gives the reviewer evidence and cannot authorize a change. See [the rule providers](#/docs/documents/code/rules).

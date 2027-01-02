@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/index
 reviewed:
-  domain/indexing/crates/index: 648e0520e47f02db
+  domain/indexing/crates/index: f0b23c0f4bf5389f
 ---
 # Code search and navigation
 
@@ -24,6 +24,8 @@ Supply a Git checkout directory, cache and request. Resolve CLI paths from the c
 - Navigation groups reusable targets by path. Resume with `next` as `offset` and keep the original targets and filters. Offer distinct choices on ambiguity.
 
 ## Rules
+
+Preserve the distinction between resolved consumers and possible matches. A compact view can defer name matches and nearby declarations if callers can resume at the first omitted item using the original targets and depth.
 
 **Navigation**
 

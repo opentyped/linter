@@ -217,7 +217,7 @@ impl Project {
     /// # Errors
     /// Unknown run or stage.
     pub fn preview_run(&self, run: i64, stage: &str) -> Result<StagePreview> {
-        let (_, frozen) = history::load(&self.db, &self.root, Some(run))?;
+        let (_, frozen) = history::View::Stored.load(&self.db, &self.root, Some(run))?;
         let mut preview = StagePreview::frozen(&frozen, stage)?;
         InstructionHistory(self).restore(run, stage, &mut preview)?;
         Ok(preview)
@@ -240,11 +240,11 @@ impl Project {
     /// # Errors
     /// The run is missing or its definition is invalid.
     pub fn status(&self, id: Option<i64>) -> Result<Run> {
-        Ok(history::load(&self.db, &self.root, id)?.0)
+        Ok(history::View::Schedule.load(&self.db, &self.root, id)?.0)
     }
     pub(crate) fn locate(&self, assignment: &str) -> Result<(Run, Frozen)> {
         let run = history::owner(&self.db, assignment)?;
-        history::load(&self.db, &self.root, Some(run))
+        history::View::Stored.load(&self.db, &self.root, Some(run))
     }
 }
 

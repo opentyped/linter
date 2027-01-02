@@ -141,7 +141,7 @@ impl Edges {
     fn show(&self, text: &mut String) -> Result<()> {
         writeln!(
             text,
-            "\nObserved caller -> dependency (non-test references: declaration / file only)\nSame-layer arrows cross separate instances."
+            "\nObserved caller -> dependency (non-test references)\nCounts show references to declarations / references to files only. A link within one layer connects two different instances."
         )?;
         for ((from, to), count) in &self.layers {
             writeln!(text, "{from} -> {to}  {}/{}", count.declarations, count.files)?;
@@ -182,7 +182,7 @@ fn levels(repo: &Repository, places: &Places, scope: &str, text: &mut String) ->
     let context = if scope.is_empty() { "" } else { "whole units, " };
     writeln!(
         text,
-        "\nDependency rows ({context}caller -> direct dependencies, row 0 at the bottom)"
+        "\nDependency rows ({context}caller -> direct dependencies, starting at row 0 for the lowest level)"
     )?;
     rows.show(text, &mut selected)?;
     while let [unit] = selected.as_slice() {
@@ -324,7 +324,7 @@ fn findings(report: &Report, text: &mut String) -> Result<()> {
         report.findings.len(),
         report.excepted.len()
     )?;
-    crate::check::findings(text, report)?;
+    crate::check::findings(text, &report.findings)?;
     for skipped in &report.unasked {
         writeln!(text, "Skipped {skipped}: requires program access")?;
     }

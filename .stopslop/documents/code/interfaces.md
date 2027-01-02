@@ -44,8 +44,8 @@ reviewed:
   action.yml: 226b23725f2064c5
   apps/mcp/Cargo.toml: 7754bbb1a68cbec3
   apps/mcp/src/main.rs: 4c76e8480d0ad281
-  apps/mcp/src/reply.rs: 201ea4ddd1f739b1
-  apps/mcp/src/server.rs: da3f0172b4a151f0
+  apps/mcp/src/reply.rs: e28780f6ac255e34
+  apps/mcp/src/server.rs: addd45e8eba5450a
   apps/mcp/src/ui.rs: b3ef5081bec58d46
   apps/stopslop/Cargo.toml: 137e2865031ca406
   apps/stopslop/build.rs: 1bbb16bd55b3c8b0
@@ -60,7 +60,7 @@ reviewed:
   apps/stopslop/src/cli/render.rs: e3573c5a53995c97
   apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: 4444d63d55fb2249
+  apps/stopslop/ui/openapi.json: 2a8167786cbaca40
   apps/stopslop/ui/package.json: b2fdb0969e30612c
   apps/stopslop/ui/src/api/http.ts: b7b6b9665fc9d491
   apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
@@ -76,7 +76,7 @@ reviewed:
   domain/workflows/crates/toolbox/src/registry.rs: 4b417ecca9c63a68
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
   domain/workflows/crates/workflow/src/lib.rs: 0130ab8ac64d089e
-  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
+  domain/workflows/crates/workflow/src/start.rs: 430235dc57e7521c
 ---
 # Which callers would a change affect?
 
@@ -172,6 +172,8 @@ Choose **Packages** for dependencies. Cards show one sample operation when avail
 For an agent, `knowledge_read(graph="Code", focus="Start a run")` reaches the same evidence. Add `summary=true` for immediate connections. To check a specific caller, search for the exact route or command and compare it with the entries the caller uses. An unlisted caller means we have no evidence of that use.
 
 ## Checks
+
+In MCP, pass `details=true` to `code_expand`, `arch_overview` or `workflow_status` for the longer reply. Verify the same target, path or run is selected. The HTTP tool contract keeps its structured result. For `code_expand`, inspect the resolved callers separately from possible name matches.
 
 Removing a button only changes access through the browser. Check API, CLI and agent access before retiring an operation. By default MCP serves one project. With `--anywhere` the caller selects it. With `--assignment` the server omits `ui_start` and rejects direct calls. Consult [workflow execution](#/docs/documents/code/workflows) before retrying a failed start.
 

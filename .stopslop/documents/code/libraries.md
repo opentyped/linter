@@ -6,6 +6,7 @@ dependencies:
   - .stopslop/stopslop.spec
   - domain/workflows/crates/workflow/src/claim.rs
   - domain/workflows/crates/workflow/src/cleanup.rs
+  - domain/workflows/crates/workflow/src/database/assignments.rs
   - domain/workflows/crates/workflow/src/start.rs
   - packages/error/Cargo.toml
   - packages/git/Cargo.toml
@@ -18,9 +19,10 @@ dependencies:
   - packages/text/Cargo.toml
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
-  domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
+  domain/workflows/crates/workflow/src/claim.rs: 31c867395188c68c
   domain/workflows/crates/workflow/src/cleanup.rs: e482c493e3225021
-  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
+  domain/workflows/crates/workflow/src/database/assignments.rs: ad000387935b83ba
+  domain/workflows/crates/workflow/src/start.rs: 430235dc57e7521c
   packages/error/Cargo.toml: facb849fb59c4b2b
   packages/git/Cargo.toml: a342f900b982990b
   packages/git/src/repository.rs: 9e21f08cf9030611
@@ -61,6 +63,8 @@ The workflow keeps the baseline, assigns a private checkout to each writer and s
 | Workflow execution | Release a checkout | `snapshots` | Remove a verified temporary checkout. The checkout must match its expected snapshot. |
 
 ## Checks
+
+Start two runs in the same project. With all three writable checkouts occupied, a read-only group can still claim its shared checkout. Finish one writer and check that another can start.
 
 A common helper can have many callers. Dependency counts alone do not assign it to the most frequent caller.
 

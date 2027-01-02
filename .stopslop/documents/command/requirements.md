@@ -13,8 +13,8 @@ reviewed:
   apps/stopslop/src/cli.rs: 1add20bc81abe1be
   apps/stopslop/src/cli/render.rs: e3573c5a53995c97
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  domain/linting/crates/command: 417eb0c093465b3c
-  domain/workflows/crates/toolbox/src/architecture.rs: 0d5cf226b356b3c4
+  domain/linting/crates/command: 7c4d6fbb2e8faeae
+  domain/workflows/crates/toolbox/src/architecture.rs: a3ae60203a4cff7b
 ---
 # Using Stopslop architecture commands
 
@@ -27,6 +27,8 @@ Supply a `Command`, starting directory and module cache. Keep paths inside the p
 Report project-relative paths. Use `--json` to read `check`, `place`, `catalog`, `describe` and `add` as structured values. Other architecture commands return a string in this mode. A reader closing the output pipe early leaves the exit code unchanged. Exit 1 for open `check` findings, 2 for errors and 0 otherwise, including dependency violations.
 
 ## Rules
+
+For the same paths, the expanded check lists allowed findings separately and keeps the original totals. The MCP client requests this list with `arch_check(exceptions=true)`. Skipped external checks remain visible.
 
 **Placement and dependencies**
 

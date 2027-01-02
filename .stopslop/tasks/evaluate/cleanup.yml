@@ -1,0 +1,24 @@
+title: Verify each removal against the original behavior
+description: Prove that the public behavior still works and that no important failure lost its test.
+when: A cleanup removes code, simplifies a check, combines tests or leaves a disputed case in place.
+skills: [process/testing, behavior/lifecycle, purpose/value, process/review]
+instructions: |-
+  1. Read the removal summary. Compare the patch with the requested scope. The same public
+     calls must still work. Check registrations, shared callers and data where relevant.
+  2. Replay the original normal, boundary and failing cases. Compare results, errors, writes
+     and outgoing calls. For a removed guard, show where the condition is established and why
+     it stays true. Exercise a case where a value that can change still needs a check.
+  3. Run the affected tests. For each test removed, name the surviving scenario and assertion
+     that catches the same failure, or show why there was no required behavior to protect.
+     Check the actual effect before cleanup. A mocked response proves only the caller's reaction.
+done: |-
+  - **Deliverable** A short comparison of expected and observed behavior, surviving coverage and any gaps.
+  - **Check** Explain every difference. Flag a missing guarantee or an unverified claim. Leave the checkout unchanged.
+example: |-
+  - **Input** `src/sales.mjs` lost a duplicate quantity check. A one-seat test was folded into checkout.
+  - **Action** Submit zero, reserve the last seat, then try again. Inspect the sales record.
+  - **Result** Parsing rejects zero. The first sale leaves zero seats. The second fails and the record still holds one sale. The remaining scenario checks all three outcomes.
+outputs:
+  replay:
+    type: text
+    description: Name the checks that passed, any lost coverage and any unverified removal.

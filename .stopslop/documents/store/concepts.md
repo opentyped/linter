@@ -5,7 +5,7 @@ dependencies:
   directories:
   - domain/indexing/crates/store
 reviewed:
-  domain/indexing/crates/store: 89e9fcd073072904
+  domain/indexing/crates/store: 891edbd8df677f88
 ---
 # Code snapshots and project records
 
@@ -36,7 +36,7 @@ reviewed:
 | `Evidence` | Links and their saved review digests. | `Links`, `Hashes` |
 | `ReviewedDoc` | An authored Markdown body with review evidence. | `Evidence` |
 | `Summary` | A document’s title, word count, revision and current review status. | `Links` |
-| `Markdown` | The exact text of a saved document and its review summary. | `Summary` |
+| `Markdown` | A document’s exact saved text and review summary. Its ID selects the document independently of the title. | `Summary` |
 | `DocumentList` | Project summaries and available folders. | `Summary` |
 | `SourceRange` | A note’s file, directory or inclusive range of existing lines. | — |
 | `Content` | A saved note and its target. | `SourceRange` |

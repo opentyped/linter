@@ -25,6 +25,8 @@ fn depth_moves_the_boundary_between_source_and_signatures() -> Result<()> {
     let direct = "def total(amount):\n    return amount + tax(amount)";
     let selected = "def charge(amount):\n    return total(amount)";
     write(place.join("bank.py"), format!("{leaf}\n\n{direct}\n\n{selected}\n"))?;
+    write(place.join("shop.py"), "from bank import charge\n\ndef pay(): return charge(1)\n")?;
+    write(place.join("gateway.py"), "def maybe(gateway): return gateway.charge(0)\n")?;
     let mut agent = Agent::at(&place)?;
     let expand = |depth: u32| json!({"targets":["bank.py:7"],"depth":depth});
     let zero = agent.reply("code_expand", &expand(0))?;
@@ -40,6 +42,18 @@ fn depth_moves_the_boundary_between_source_and_signatures() -> Result<()> {
     assert_eq!(body["line"], 4);
     assert_eq!(body["label"], signature["label"]);
     assert!(dependency(&one, "bank.py:1", "tax(amount)")?.get("source").is_none());
+    let mut client = super::Client::at(&place)?;
+    let brief = client.reply("code_expand", &expand(0))?;
+    assert!(brief.contains(selected) && brief.contains("shop.py:3"), "{brief}");
+    assert!(!brief.contains("gateway.py"), "{brief}");
+    let offset = brief
+        .split_once("offset=")
+        .and_then(|(_, tail)| tail.split(|c: char| !c.is_ascii_digit()).next())
+        .context("missing continuation for possible callers")?
+        .parse::<u64>()?;
+    let next = json!({"targets":["bank.py:7"],"details":true,"offset":offset});
+    let related = client.reply("code_expand", &next)?;
+    assert!(related.contains("gateway.py:1") && !related.contains("shop.py:3"), "{related}");
     Ok(())
 }
 

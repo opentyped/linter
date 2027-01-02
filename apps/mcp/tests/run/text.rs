@@ -413,14 +413,17 @@ fn a_graph_reply_drives_notes_links_and_a_flow_without_internal_metadata() -> Re
     let create = json!({"action":"create","name":"ledger","purpose":"Follow transfers.","ontology":"payments"});
     let graph = client.reply("knowledge_manage", &create)?;
     let graphs = client.reply("knowledge_graphs", &json!({}))?;
-    assert!(graphs.contains("ledger (payments)") && !graphs.contains("revision"));
+    let selected = after(&graphs, "Graph: ")?;
+    assert_eq!(selected, "ledger");
+    assert!(graphs.contains("payments") && !graphs.contains("revision"));
+    client.refused("knowledge_read", &json!({"graph":"Ledger"}), selected)?;
     let claim = json!({"triple":{"subject":"bank","predicate":"save","object":"transfer","mode":"required"},
         "source":{"quote":policy},"rule":{"effect":"require","before":"settlement","target":"saved","value":"true"}});
     let update = json!({"graph":"ledger","revision":revision(&graph)?,
         "entities":{"bank":{"type":"Actor"},"transfer":{"type":"Record"}},"claims":[claim]});
     let receipt = client.reply("knowledge_save", &update)?;
     let id = after(&receipt, "Assertion IDs: ")?;
-    let summary = client.reply("knowledge_read", &json!({"graph":"ledger","summary":true}))?;
+    let summary = client.reply("knowledge_read", &json!({"graph":selected,"summary":true}))?;
     assert!(summary.contains("bank — save → transfer") && !summary.contains(id), "{summary}");
     let check = json!({"graph":"ledger","scenario":{"action":"settlement","saved":false}});
     let evaluation = client.reply("knowledge_evaluate", &check)?;

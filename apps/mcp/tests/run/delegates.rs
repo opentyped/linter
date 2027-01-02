@@ -136,6 +136,44 @@ fn resume_report(place: &Path, id: &Value, owner: &mut Agent) -> Result<()> {
 }
 
 #[test]
+fn writer_capacity_is_shared_between_runs_without_blocking_readers() -> Result<()> {
+    let place = made("writer-capacity")?;
+    let mut owner = Agent::at(&place)?;
+    let first = parallel(&mut owner)?;
+    let writers = &first["stages"][0]["assignments"];
+    let bank = &writers[0]["id"];
+    let claim = owner.claim(bank, "bank")?;
+    owner.claim(&writers[1]["id"], "fees")?;
+
+    let second = owner.start_flow(&json!([{"name":"audit","groups":[
+        {"name":"orders","objective":"Update orders.","tasks":["change/payment"],"scope":["orders.py"]},
+        {"name":"tax","objective":"Update tax.","tasks":["change/payment"],"scope":["tax.py"]},
+        {"name":"reader","objective":"Review requirements.","tasks":["describe/requirements"],"context":"report"}
+    ]}]))?;
+    let groups = &second["stages"][0]["assignments"];
+    let tax = &groups[1]["id"];
+    let mut lead = Client::at(&place)?;
+    let run = json!({"run":second["id"]});
+    let status = lead.reply("workflow_status", &run)?;
+    for (group, state) in [("orders", "ready"), ("tax", "waiting"), ("reader", "ready")] {
+        assert!(
+            status.lines().any(|line| line.starts_with(state) && line.contains(group)),
+            "{status}"
+        );
+    }
+    owner.claim(&groups[0]["id"], "orders")?;
+    owner.refused("workflow_claim", &json!({"assignment":tax,"agent":"tax"}), "writable")?;
+    owner.claim(&groups[2]["id"], "reader")?;
+
+    fs::write(checkout(&claim)?.join("bank.py"), "def pay(): return 42")?;
+    owner.reply("workflow_submit", &submission(bank, "Correct payment."))?;
+    let next = lead.reply("workflow_status", &run)?;
+    assert!(next.lines().any(|line| line.starts_with("ready") && line.contains("tax")), "{next}");
+    owner.claim(tax, "tax")?;
+    Ok(())
+}
+
+#[test]
 fn workers_and_coordinator_are_bound_to_their_own_checkouts() -> Result<()> {
     let place = made("limited-writers")?;
     let mut owner = Agent::at(&place)?;

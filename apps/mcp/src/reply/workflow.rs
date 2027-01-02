@@ -39,6 +39,10 @@ impl<'a> Stage<'a> {
             self.lead(out, review);
             return;
         }
+        if assignments.iter().all(|a| a["role"] == "coordinator" || a["status"] == "complete") {
+            out.line("The main review needs a writable checkout. Check workflow_status after a writer finishes.");
+            return;
+        }
         self.groups(out);
         if lead.is_some() {
             let action = self.review();
@@ -55,8 +59,11 @@ impl<'a> Stage<'a> {
             out.line("This step belongs to the owner. Show the proposal in Runs for approval. Wait for their decision.");
         } else if ready > 0 {
             Self::delegate(out, ready, groups.clone().count() > 1);
-        } else if groups.clone().all(|g| g.status() != "blocked") {
+        } else if groups.clone().any(|g| g.status() == "active") {
             out.line("Work in progress. Wait for the assigned agents.");
+        }
+        if groups.clone().any(|g| g.status() == "waiting") {
+            out.line("Waiting groups need a writable checkout. Check workflow_status after a writer finishes.");
         }
         for group in groups.filter(|group| group.status() != "complete") {
             group.show(out);
@@ -67,7 +74,7 @@ impl<'a> Stage<'a> {
         if ready > 1 {
             out.line(format!("Start {ready} agents in parallel, one per ready group. Each runs its tasks in order."));
         } else if parallel {
-            out.line("Start one agent for the remaining ready group. Leave the other groups with their agents.");
+            out.line("Start one agent for the ready group.");
         } else {
             out.line("Start one agent. It runs the tasks in order.");
         }
@@ -121,6 +128,7 @@ impl<'a> Stage<'a> {
 
 pub(super) struct Workflow<'a> {
     pub(super) out: &'a mut Text,
+    pub(super) details: bool,
 }
 
 impl Workflow<'_> {
@@ -151,9 +159,10 @@ impl Workflow<'_> {
 
     fn request(&mut self, request: &str) {
         let first = request.lines().next().unwrap_or_default();
-        if first.len() < request.len() || request.len() > 420 {
+        if !self.details && (first.len() < request.len() || request.len() > 420) {
             let summary: String = first.chars().take(360).collect();
-            self.out.field("Request", &format!("{summary}… Full request in Runs."));
+            self.out
+                .field("Request", &format!("{summary}… Use details=true for the full request."));
         } else {
             self.out.field("Request", request);
         }
@@ -161,10 +170,13 @@ impl Workflow<'_> {
 
     fn run(&mut self, run: &Value, status: bool) {
         self.header(run);
+        let stages = run["stages"].rows();
         if status {
             self.request(run.word("request"));
+            if self.details || (run["status"] != "active" && stages.len() > 1) {
+                self.stages(stages);
+            }
         }
-        let stages = run["stages"].rows();
         if let Some(stage) = stages.iter().find(|stage| stage["status"] == "active") {
             Stage(stage).show(self.out, stages.len());
         }
@@ -172,6 +184,18 @@ impl Workflow<'_> {
             && let Some(last) = stages.iter().rfind(|stage| stage["status"] == "complete")
         {
             Stage(last).artifacts(self.out);
+        }
+    }
+
+    fn stages(&mut self, stages: &[Value]) {
+        self.out.heading("Stages");
+        let visible = if self.details { stages.len() } else { stages.len().min(8) };
+        for stage in &stages[..visible] {
+            let title = stage["title"].as_str().unwrap_or_else(|| stage.word("name"));
+            self.out.line(format!("{}. {title} · {}", stage["position"], stage.word("status")));
+        }
+        if stages.len() > visible {
+            self.out.line(format!("Use details=true for all {} stages.", stages.len()));
         }
     }
 

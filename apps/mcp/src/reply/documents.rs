@@ -4,6 +4,7 @@ use super::{
     text::{DESCRIPTION, Fields, Text, WORKFLOW_ID},
 };
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 pub(super) struct Documents<'a> {
     pub(super) out: &'a mut Text,
@@ -28,10 +29,24 @@ impl Documents<'_> {
         if list.rows().is_empty() {
             self.out.line("No matching documents.");
         }
-        for doc in list.rows() {
-            let stale = if doc["stale"] == true { " (stale)" } else { "" };
-            self.out.line(format!("{} — {}{stale}", doc.word("id"), doc.word("title")));
+        for (subject, docs) in Self::subjects(list.rows()) {
+            self.out.heading(subject.unwrap_or("Start here"));
+            for doc in docs {
+                Catalog { out: self.out }.entry(doc, doc.word("template"));
+            }
         }
+    }
+
+    fn subjects(docs: &[Value]) -> BTreeMap<Option<&str>, Vec<&Value>> {
+        let mut subjects = BTreeMap::<_, Vec<_>>::new();
+        for doc in docs {
+            let subject = match doc.word("id") {
+                "goal" | "guide" => None,
+                id => Some(id.split_once('/').map_or("Top level", |(name, _)| name)),
+            };
+            subjects.entry(subject).or_default().push(doc);
+        }
+        subjects
     }
 
     fn detail(&mut self, answer: &Value) {
@@ -41,21 +56,24 @@ impl Documents<'_> {
         if answer.word("template") != id {
             self.out.field("Template", answer.word("template"));
         }
-        self.out.revision(answer);
+        self.review_state(answer);
         if answer["location"] != "." {
             self.out.field("Location", answer.word("location"));
         }
-        self.out.field("Files", &answer["files"].plain());
-        self.out.field("Folders", &answer["folders"].plain());
         self.out.field("Workflow ID", &answer[WORKFLOW_ID].plain());
-        self.review_state(answer);
         self.out.line(answer.word("body"));
+        self.sources(answer);
+    }
+
+    fn sources(&mut self, answer: &Value) {
+        self.out.section("Review changes", &answer["changed"]);
+        self.out.section("Files", &answer["files"]);
+        self.out.section("Folders", &answer["folders"]);
     }
 
     fn review_state(&mut self, answer: &Value) {
-        if answer["changed"].present() {
-            self.out.field("Review changes", &answer["changed"].plain());
-        } else if answer["stale"] == true {
+        self.out.revision(answer);
+        if answer["stale"] == true {
             self.out.line("Stale — review the linked sources and template.");
         }
     }
@@ -63,8 +81,8 @@ impl Documents<'_> {
     fn saved_document(&mut self, answer: &Value) {
         self.out.line(format!("Saved document {}", answer.word("id")));
         self.out.field("Words", &answer["words"].plain());
-        self.out.revision(answer);
         self.review_state(answer);
+        self.out.field("Review changes", &answer["changed"].plain());
     }
 
     fn templates(&mut self, answer: &Value) {
