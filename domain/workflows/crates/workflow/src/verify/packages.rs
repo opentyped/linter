@@ -3,7 +3,7 @@ use super::{
     approval::Review,
     citations::{self, Citations, Span},
 };
-use crate::{catalog::execution, embedded::Role};
+use crate::Kind;
 use anyhow::{Context as _, Result};
 use error::{Error, bail, ensure};
 use serde::Deserialize as _;
@@ -31,33 +31,35 @@ pub(super) fn check<'a>(
             .get(name)
             .with_context(|| Error::invalid_argument(format!("packages requires {name}")))
     };
-    let rules = execution()?;
+    let defaults = crate::Library::released()?;
     match task {
-        id if rules.has(Role::Inventory, id) => {
+        id if defaults.declares(id, "inventory", Kind::Data) => {
             let review = review()?;
             let inventory = output("inventory")?;
             let counts = output("counts")?;
             Inventory::read(inventory)?.verify(review.dir, counts)
         }
-        id if rules.has(Role::Ledger, id) => ledger(&review()?, output("ledger")?),
-        id if rules.has(Role::Notes, id) => {
+        id if defaults.declares(id, "ledger", Kind::Data) => ledger(&review()?, output("ledger")?),
+        id if defaults.declares(id, "notes", Kind::Annotations) => {
             let review = review()?;
-            let ledger = previous(&review, Role::Ledger, "ledger")?;
+            let ledger = previous(&review, "ledger")?;
             let pending = Pending::new(&ledger, output("notes")?)?;
             pending.annotations(review.dir, output("targets")?)?;
             Ok(())
         }
-        id if rules.has(Role::Extraction, id) => extraction(&review()?, output("proposals")?),
+        id if defaults.declares(id, "proposals", Kind::Data) => {
+            extraction(&review()?, output("proposals")?)
+        }
         _ => Ok(()),
     }
 }
 
-fn previous(review: &Review<'_>, role: Role, name: &str) -> Result<Value> {
-    let task = execution()?.task(role)?;
+fn previous(review: &Review<'_>, name: &str) -> Result<Value> {
+    let kind = if name == "notes" { Kind::Annotations } else { Kind::Data };
     review
         .run
-        .latest_output(task, name)
-        .with_context(|| Error::failed_precondition(format!("missing {task}.{name}")))?
+        .evidence(name, kind)?
+        .with_context(|| Error::failed_precondition(format!("missing {name}")))?
         .read_json(&review.project.root)
 }
 
@@ -104,7 +106,7 @@ impl<'a> Inventory<'a> {
         resolved(data, &["gaps"])?;
         let mut inventory = Self {
             exclusions: Vec::deserialize(&data["exclusions"])?,
-            missing: Files::deserialize(&data["files"])?,
+            missing: super::checks::paths(crate::Check::Coverage, data)?.into_iter().collect(),
             owners: BTreeMap::new(),
         };
         for row in rows(data, "owners")? {
@@ -196,7 +198,7 @@ fn account_for_others<'a>(
 
 fn ledger(review: &Review<'_>, ledger: &Value) -> Result<()> {
     resolved(ledger, &["gaps"])?;
-    let counts = previous(review, Role::Inventory, "counts")?;
+    let counts = previous(review, "counts")?;
     let mut remaining = BTreeSet::new();
     for package in rows(&counts, "packages")? {
         remaining.extend(signatures(package)?);
@@ -260,7 +262,7 @@ impl<'a> Candidate<'a> {
         ensure!(
             !note.stale
                 && note.content.group == group
-                && text(link, "group")? == group
+                && link.get("group").is_none_or(|value| value == group)
                 && self.span.matches(&note.content.range),
             InvalidArgument,
             "note {id} must cover {key} in {group}"
@@ -315,13 +317,13 @@ fn evidence<'a>(review: &Review<'_>, ledger: &'a Value) -> Result<Evidence<'a>> 
     if review.run.header.mode == "plan" {
         return candidates(ledger);
     }
-    let notes = previous(review, Role::Notes, "notes")?;
-    let targets = previous(review, Role::Notes, "targets")?;
+    let notes = previous(review, "notes")?;
+    let targets = previous(review, "targets")?;
     Pending::new(ledger, &notes)?.annotations(review.dir, &targets)
 }
 
 fn extraction(review: &Review<'_>, proposals: &Value) -> Result<()> {
-    let ledger = previous(review, Role::Ledger, "ledger")?;
+    let ledger = previous(review, "ledger")?;
     let mut remaining = evidence(review, &ledger)?;
     for group in rows(proposals, "groups")? {
         decision(group, &mut remaining)?;

@@ -57,12 +57,12 @@ reviewed:
   apps/stopslop/src/api/routes/tools.rs: 07a7ecf65839087d
   apps/stopslop/src/api/server.rs: 99a91e83f401edab
   apps/stopslop/src/cli.rs: 1add20bc81abe1be
-  apps/stopslop/src/cli/render.rs: 56b8ef40c80edfda
+  apps/stopslop/src/cli/render.rs: e3573c5a53995c97
   apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: ab8361581bb79d64
+  apps/stopslop/ui/openapi.json: 4444d63d55fb2249
   apps/stopslop/ui/package.json: b2fdb0969e30612c
-  apps/stopslop/ui/src/api/http.ts: 3f1ce141f7d0930b
+  apps/stopslop/ui/src/api/http.ts: b7b6b9665fc9d491
   apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
   apps/stopslop/ui/src/layout.tsx: 2c906455c7c02594
   apps/stopslop/ui/src/main.tsx: bcffbc20913230cf
@@ -75,8 +75,8 @@ reviewed:
   domain/parsing/crates/packaging/src/pack.rs: 8ae8f4a72f10061b
   domain/workflows/crates/toolbox/src/registry.rs: 4b417ecca9c63a68
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
-  domain/workflows/crates/workflow/src/lib.rs: a8bd146e4b639131
-  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
+  domain/workflows/crates/workflow/src/lib.rs: 0130ab8ac64d089e
+  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
 ---
 # Which callers would a change affect?
 
@@ -153,7 +153,7 @@ A program decides behavior specific to its host. The extension schedules checks.
 
 MCP returns a single text block for each result or error. `workflow_claim` and `workflow_brief` share one Markdown renderer with **Agent instructions** in **Runs**. Draft previews use the same formatter for output names, checks and required fields. An unusually long brief includes a byte offset for the next page. Examples, individual skills and earlier results are available on request.
 
-`workflow_output` formats structured results before splitting the text into pages. Continue with the offset returned by the same tool. Patch pages preserve the original diff.
+`workflow_output` preserves Markdown and formats structured data before splitting long answers into pages. Continue with the offset returned by the same tool. Patch pages preserve the original diff.
 
 The HTTP tool explorer uses the structured result directly. Use `--json` to read a complete CLI result. For example, `search clusters` prints one excerpt per group by default. Keep structured callers independent of the wording in the MCP reply.
 

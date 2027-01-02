@@ -10,7 +10,7 @@ instructions: |-
   3. Check what each option costs and which existing calls it preserves. Prefer a single operation
      when a pattern adds no benefit. Leave changes to implementation.
 done: |-
-  - **Deliverable** Rank options for each recurring problem in one table. Compare work saved against the direct solution and explain the preferred option once.
+  - **Deliverable** Rank the options for each recurring problem. Explain the preferred choice and how much work it saves over the direct solution.
   - **Check** Trace the new case and one existing case through each option. Identify every edit needed to add and remove the new behavior.
 example: |-
   - **Input** `checkout/labels.go` and renewals each switch between carriers A and B. Carrier C must support the same label purchase.
@@ -18,19 +18,5 @@ example: |-
   - **Result** Today C needs two switch edits. After both callers adopt `buyLabel`, adding or removing C changes only its file and registration. Shipment 17 still buys one A label. A factory saves no further edits.
 outputs:
   options:
-    type: data
-    description: Name the problem and design together. Compare edits in both directions, cost and replay. Recommend the preferred option once.
-    schema:
-      type: array
-      if: {minItems: 1}
-      then:
-        contains: {required: [recommendation]}
-      items:
-        type: object
-        additionalProperties: false
-        required: [design, edits, replay]
-        properties:
-          design: {type: string, pattern: '\S'}
-          edits: {type: string, pattern: '\S'}
-          replay: {type: string, pattern: '\S'}
-          recommendation: {type: string, pattern: '\S'}
+    type: text
+    description: Rank the designs by the work needed to add and remove the same case.

@@ -1,6 +1,6 @@
 //! Recheck the owner's published proposals against the checkout, including unchanged files.
 use super::resources::current;
-use crate::{Artifact, Project, Run, brief, catalog::execution, embedded::Role, run::Frozen};
+use crate::{Artifact, Kind, Project, Run, inputs, run::Frozen};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde_json::Value;
@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-pub(super) const POLICY_OUTPUT: &str = "specification";
+use crate::task::POLICY_OUTPUT;
 
 pub(super) struct Review<'a> {
     pub project: &'a Project,
@@ -21,6 +21,89 @@ pub(super) struct Review<'a> {
 }
 
 impl Review<'_> {
+    pub(super) fn paths(
+        &self,
+        task: &crate::Task,
+        outputs: &BTreeMap<String, Value>,
+    ) -> Result<BTreeSet<String>> {
+        if task.produces("goal", Kind::Document) {
+            self.goal(outputs)
+        } else if task.produces(POLICY_OUTPUT, Kind::Patch) {
+            self.policy()
+        } else {
+            self.check_plan(task, outputs)?;
+            Ok(BTreeSet::new())
+        }
+    }
+
+    fn check_plan(&self, task: &crate::Task, outputs: &BTreeMap<String, Value>) -> Result<()> {
+        if task.produces("setup", Kind::Patch) {
+            self.require_approved(POLICY_OUTPUT, Kind::Data)?;
+        }
+        if task.produces("guidance", Kind::Document) {
+            self.require_approved("goal", Kind::Text)?;
+            self.guidance(outputs.get("guidance").and_then(Value::as_str))?;
+        }
+        Ok(())
+    }
+
+    fn guidance(&self, id: Option<&str>) -> Result<()> {
+        let proposal = self.run.evidence("guidance", Kind::Data)?;
+        let Some(id) = id else {
+            ensure!(proposal.is_none(), Error::failed_precondition("save the approved guidance"));
+            return Ok(());
+        };
+        let approved = self.guidance_text(id, proposal)?;
+        let saved = current(self.dir, self.frozen, id, Some("process"))?;
+        ensure!(
+            saved["body"] == approved,
+            Error::failed_precondition("save the exact approved guidance")
+        );
+        Ok(())
+    }
+
+    fn guidance_text(&self, id: &str, proposal: Option<&Artifact>) -> Result<Value> {
+        let draft = match proposal {
+            Some(artifact) => {
+                self.approved(&[artifact])?;
+                artifact.read_json(&self.project.root)?
+            }
+            None => self.legacy_guidance(id)?,
+        };
+        ensure!(
+            draft["id"] == id && draft["text"].is_string(),
+            Error::failed_precondition("check the approved guidance ID and text")
+        );
+        Ok(draft["text"].clone())
+    }
+
+    // Earlier runs stored process proposals in the approved decisions record.
+    fn legacy_guidance(&self, id: &str) -> Result<Value> {
+        let defaults = crate::Library::released()?;
+        let source = self.frozen.catalog.tasks.iter().find(|t| {
+            t.produces("decisions", Kind::Data) && defaults.declares(&t.id, "guidance", Kind::Data)
+        });
+        let missing = || Error::failed_precondition("missing approved guidance");
+        let decisions = source
+            .and_then(|t| self.run.latest_output(&t.id, "decisions"))
+            .with_context(missing)?;
+        self.approved(&[decisions])?;
+        let record = decisions.read_json(&self.project.root)?;
+        array(&record, "guidance")?
+            .iter()
+            .find(|draft| draft["id"] == id)
+            .cloned()
+            .with_context(missing)
+    }
+
+    fn require_approved(&self, name: &str, kind: Kind) -> Result<()> {
+        let proposal = self
+            .run
+            .evidence(name, kind)?
+            .with_context(|| Error::failed_precondition(format!("missing proposed {name}")))?;
+        self.approved(&[proposal])
+    }
+
     fn approved(&self, proposals: &[&Artifact]) -> Result<()> {
         let (stage, (owner, consent)) = self
             .run
@@ -29,7 +112,7 @@ impl Review<'_> {
             .rev()
             .find_map(|stage| Some((stage, stage.owner_consent()?)))
             .context(Error::failed_precondition("missing owner approval for this proposal"))?;
-        let inputs = brief::Inputs::collect(self.run, self.frozen, stage, owner)?;
+        let inputs = inputs::Inputs::collect(self.run, self.frozen, stage, owner)?;
         let saved = consent.read_json(&self.project.root)?;
         ensure!(
             saved["digest"] == inputs.digest(self.run, stage, owner),
@@ -52,14 +135,13 @@ impl Review<'_> {
 
     /// Match each saved document once, in submission order, and return its project path.
     /// The first bad row rejects the entire submission.
-    pub(super) fn goal(&self, outputs: &BTreeMap<String, Value>) -> Result<BTreeSet<String>> {
+    fn goal(&self, outputs: &BTreeMap<String, Value>) -> Result<BTreeSet<String>> {
         let Self { run, project, .. } = *self;
-        let draft = execution()?.task(Role::DraftGoal)?;
         let proposal = run
-            .latest_output(draft, "goal")
+            .evidence("goal", Kind::Text)?
             .context(Error::failed_precondition("missing proposed Goal"))?;
         let drafts = run
-            .latest_output(draft, "drafts")
+            .evidence("drafts", Kind::Data)?
             .context(Error::failed_precondition("missing proposed use cases"))?;
         self.approved(&[proposal, drafts])?;
         ensure!(
@@ -77,9 +159,11 @@ impl Review<'_> {
 
     fn check_goal(&self, proposal: &Artifact, revisions: &Value) -> Result<()> {
         let saved = current(self.dir, self.frozen, "goal", Some("goal"))?;
+        let proposed = proposal.read_json(&self.project.root)?;
+        // Frozen submissions from before Markdown outputs wrapped the Goal in a text field.
+        let body = if proposal.kind == "data" { &proposed["text"] } else { &proposed };
         ensure!(
-            saved["body"] == proposal.read_json(&self.project.root)?["text"]
-                && saved["revision"] == revisions["revision"],
+            saved["body"] == *body && saved["revision"] == revisions["revision"],
             Error::failed_precondition("check the approved Goal text and saved goal revision")
         );
         let mut evidence = array(&saved, "files")?.iter().chain(array(&saved, "folders")?);
@@ -118,14 +202,13 @@ impl Review<'_> {
     }
 
     /// Return the changed policy paths after checking the proposal and its approval.
-    pub(super) fn policy(&self) -> Result<BTreeSet<String>> {
+    fn policy(&self) -> Result<BTreeSet<String>> {
         let policy = Policy::read(self.dir)?;
         let changes = policy.changes(self)?;
-        let proposal =
-            self.run.latest_output(execution()?.task(Role::ProposePolicy)?, POLICY_OUTPUT);
+        let proposal = self.run.evidence(POLICY_OUTPUT, Kind::Data)?;
         if changes.is_empty()
             && proposal.is_none()
-            && execution()?.policy(&self.run.header.name).allow_unchanged_policy
+            && !self.frozen.flow()?.produces(&self.frozen.catalog.tasks, POLICY_OUTPUT, Kind::Data)
         {
             return Ok(changes);
         }

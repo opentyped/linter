@@ -1,9 +1,5 @@
 //! Validate and publish project definitions as whole YAML files.
-use crate::{
-    Catalog, Definition, Origin,
-    catalog::{execution, path},
-    embedded::Role,
-};
+use crate::{Catalog, Definition, Kind, Origin, catalog::path};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde_json::{Value, json};
@@ -35,14 +31,36 @@ impl CatalogBindings {
     /// # Errors
     /// The release is missing a required task or has invalid definitions.
     pub fn load() -> Result<Self> {
-        let rules = execution()?;
+        let catalog = Catalog::builtin()?;
+        let bound = |matches: fn(&crate::Task) -> bool| {
+            catalog
+                .workflows
+                .iter()
+                .flat_map(crate::Workflow::tasks)
+                .find(|id| crate::Task::find(&catalog.tasks, id).is_ok_and(matches))
+                .context("missing task for the workflow editor")
+        };
         Ok(Self {
-            lead_review: rules.task(Role::LeadReview)?.into(),
-            independent: rules.task(Role::Independent)?.into(),
-            consent: rules.task(Role::Consent)?.into(),
-            draft_goal: rules.task(Role::DraftGoal)?.into(),
-            propose_policy: rules.task(Role::ProposePolicy)?.into(),
-            review: rules.review_modes(),
+            lead_review: crate::task::Tasks(&catalog.tasks).lead()?.into(),
+            independent: crate::Workflow::independent(
+                &catalog.workflows,
+                crate::task::Tasks(&catalog.tasks),
+            )
+            .context("missing independent design")?
+            .into(),
+            consent: bound(crate::Task::approval)?.into(),
+            draft_goal: bound(|task| {
+                task.produces("goal", Kind::Text) && task.produces("drafts", Kind::Data)
+            })?
+            .into(),
+            propose_policy: bound(|task| task.produces(crate::task::POLICY_OUTPUT, Kind::Data))?
+                .into(),
+            review: catalog
+                .workflows
+                .iter()
+                .filter(|f| f.review(&catalog.tasks).is_some())
+                .map(|f| f.id.clone())
+                .collect(),
         })
     }
 }
@@ -52,6 +70,11 @@ pub struct Library<'a> {
     pub(crate) root: &'a Path,
 }
 impl Library<'_> {
+    /// Only a shipped contract may authorize protected outputs.
+    pub(crate) fn released() -> Result<crate::task::Tasks<'static>> {
+        Ok(crate::task::Tasks(&Catalog::builtin()?.tasks))
+    }
+
     fn overlay(&self, except: Option<&str>) -> Result<Catalog> {
         let mut catalog = Catalog::builtin()?.clone();
         for kind in KINDS {
@@ -73,7 +96,7 @@ impl Library<'_> {
                 .with_context(|| Error::invalid_argument(format!("invalid {relative}")))?;
             if let Definition::Task(task) = &mut item {
                 // A pending edit or deletion must still check consumers of the old ID.
-                task.resolve_skills(&execution()?.aliases, |old| {
+                task.resolve_skills(&crate::embedded::aliases()?, |old| {
                     Ok(catalog.origin("skill", old).is_some()
                         || except == Some(path("skill", old)?.as_str()))
                 })?;
@@ -84,7 +107,7 @@ impl Library<'_> {
     }
 
     fn verify(&self, catalog: &Catalog) -> Result<()> {
-        catalog.validate(Catalog::builtin()?, execution()?)?;
+        catalog.validate(Catalog::builtin()?)?;
         let templates = store::docs::templates(self.root, None)?;
         for task in &catalog.tasks {
             for template in task.outputs.values().filter_map(|out| out.template.as_ref()) {

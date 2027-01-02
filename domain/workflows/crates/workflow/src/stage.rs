@@ -1,8 +1,8 @@
 //! Validate stage boundaries before allocating resources or starting delegates.
 use crate::{
-    Task,
-    embedded::{Execution, Role},
+    Kind, Task,
     paths::identifier,
+    task::{POLICY_OUTPUT, Tasks},
 };
 use anyhow::{Result, ensure};
 use error::Error;
@@ -58,19 +58,6 @@ impl TaskRef {
         match self {
             Self::Id(id) | Self::Alias { alias: id, .. } => id,
         }
-    }
-
-    fn check_context(&self, context: Context, rules: &Execution) -> Result<()> {
-        let id = self.id();
-        ensure!(
-            !rules.has(Role::LeadReview, id),
-            Error::invalid_argument("consolidation runs automatically")
-        );
-        ensure!(
-            !rules.has(Role::Independent, id) || context == Context::Blind,
-            Error::invalid_argument("independent design needs a blind group")
-        );
-        Ok(())
     }
 
     fn bind<'a>(&'a self, task: &'a Task, tasks: &mut BTreeMap<&'a str, &'a Task>) -> Result<()> {
@@ -203,41 +190,33 @@ impl Stage {
         }
     }
 
-    pub(super) fn validate_condition(&self, prior: &[Self], rules: &Execution) -> Result<()> {
-        if self.when == Some(Condition::PolicyChanged) {
-            let proposes = |id: &&str| rules.has(Role::ProposePolicy, id);
-            let proposals = prior.last().map(|stage| stage.tasks().filter(proposes).count());
-            ensure!(
-                self.tasks().eq([rules.task(Role::Consent)?])
-                    && proposals == Some(1)
-                    && !prior.iter().flat_map(Self::tasks).any(|t| rules.has(Role::DraftGoal, t)),
-                Error::invalid_argument(
-                    "policy_changed requires a policy proposal immediately before a policy-only approval"
-                )
-            );
+    pub(super) fn validate_condition(&self, prior: &[Self], defaults: Tasks<'_>) -> Result<()> {
+        if self.when != Some(Condition::PolicyChanged) {
+            return Ok(());
         }
+        let proposes = |id: &&str| defaults.declares(id, POLICY_OUTPUT, Kind::Data);
+        let proposals = prior.last().map(|stage| stage.tasks().filter(proposes).count());
+        let goal =
+            prior.iter().flat_map(Self::tasks).any(|t| defaults.declares(t, "goal", Kind::Text));
+        let consent = self.tasks().count() == 1 && self.tasks().all(|id| defaults.approval(id));
+        ensure!(
+            consent && proposals == Some(1) && !goal,
+            Error::invalid_argument(
+                "policy_changed requires a policy proposal immediately before a policy-only approval"
+            )
+        );
         Ok(())
     }
 
-    pub(super) fn publishes_brief(&self, brief: &str) -> bool {
-        let [group] = self.groups.as_slice() else { return false };
-        let [task] = group.tasks.as_slice() else { return false };
-        task.id() == brief
-            && group
-                .publish
-                .as_ref()
-                .is_none_or(|names| names.contains(&format!("{}.brief", task.alias())))
-    }
-
-    pub(super) fn report_group(&self) -> bool {
-        matches!(self.groups.as_slice(), [group] if group.context == Context::Report)
-    }
-
-    pub(super) fn blind_pair(&self, independent: &str, primary: &[&str]) -> bool {
-        self.consolidation == Consolidation::Combine
-            && self.groups.len() == 2
-            && self.groups.iter().any(|g| g.blind(&[independent]))
-            && self.groups.iter().any(|g| g.blind(primary))
+    /// Package plans cite source ranges in place of saved annotations.
+    /// Never skip an approval or a different kind of write to reach a later stage.
+    pub(super) fn annotations_only(&self, catalog: &[Task]) -> bool {
+        self.tasks().all(|id| {
+            Task::find(catalog, id).is_ok_and(|task| {
+                task.produces("notes", Kind::Annotations)
+                    && task.outputs.values().all(|o| !o.writes() || o.kind == Kind::Annotations)
+            })
+        })
     }
 
     pub(super) fn read_only(&self, catalog: &[Task]) -> bool {
@@ -245,44 +224,25 @@ impl Stage {
             .all(|id| Task::find(catalog, id).is_ok_and(|task| !task.approval() && !task.writes()))
     }
 
-    pub(super) fn writes(&self, catalog: &[Task]) -> bool {
-        self.groups.iter().any(|group| group.writable(catalog))
-    }
-
-    // Sibling groups cannot see each other's results.
-    pub(super) fn validate_handoff(&self, workflow: &str, steps: &[&str]) -> Result<()> {
-        let mut linked =
-            self.groups.iter().filter(|g| g.tasks.iter().any(|t| steps.contains(&t.id())));
-        ensure!(
-            linked.nth(1).is_none(),
-            Error::invalid_argument(format!(
-                "dependent {workflow} tasks in {} need the same group or separate stages",
-                self.name
-            ))
-            .at("stages")
-        );
-        Ok(())
-    }
-
     pub(crate) fn tasks(&self) -> impl Iterator<Item = &str> {
         self.groups.iter().flat_map(|group| group.tasks.iter().map(TaskRef::id))
     }
 
-    pub(super) fn validate(&self, catalog: &[Task], rules: &Execution) -> Result<()> {
+    pub(super) fn validate(&self, catalog: &[Task], defaults: Tasks<'_>) -> Result<()> {
         ensure!(!self.groups.is_empty(), Error::invalid_argument("a stage needs a group"));
         ensure!(
             self.consolidation != Consolidation::Compare || self.groups.len() > 1,
             Error::invalid_argument("compare requires at least two alternatives")
         );
-        self.validate_groups(catalog, rules)
+        self.validate_groups(catalog, defaults)
     }
 
-    fn validate_groups(&self, catalog: &[Task], rules: &Execution) -> Result<()> {
+    fn validate_groups(&self, catalog: &[Task], defaults: Tasks<'_>) -> Result<()> {
         let mut names = BTreeSet::new();
         let mut approval = false;
         for group in &self.groups {
             group.validate_declaration(&mut names)?;
-            let tasks = group.resolve(catalog, rules)?;
+            let tasks = group.resolve(catalog, defaults)?;
             approval |= tasks.values().any(|task| task.approval());
         }
         ensure!(
@@ -294,12 +254,6 @@ impl Stage {
 }
 
 impl Group {
-    fn blind(&self, expected: &[&str]) -> bool {
-        self.context == Context::Blind
-            && self.tasks.iter().map(TaskRef::id).eq(expected.iter().copied())
-            && self.publish.as_ref().is_none_or(|p| !p.is_empty())
-    }
-
     fn validate_declaration<'a>(&'a self, names: &mut BTreeSet<&'a str>) -> Result<()> {
         identifier("group", &self.name, 1)?;
         ensure!(
@@ -316,12 +270,15 @@ impl Group {
     fn resolve<'a>(
         &'a self,
         catalog: &'a [Task],
-        rules: &Execution,
+        defaults: Tasks<'_>,
     ) -> Result<BTreeMap<&'a str, &'a Task>> {
         let mut tasks = BTreeMap::new();
         for reference in &self.tasks {
             let task = Task::find(catalog, reference.id())?;
-            reference.check_context(self.context, rules)?;
+            ensure!(
+                task.id != defaults.lead()?,
+                Error::invalid_argument("consolidation runs automatically")
+            );
             reference.bind(task, &mut tasks)?;
             ensure!(
                 self.context == Context::Project || !task.needs_checkout(),

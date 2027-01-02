@@ -26,22 +26,5 @@ outputs:
     optional: true
     verify: [scope]
   observations:
-    type: data
-    description: One row per request. Describe setup and cleanup together. Mark blocked observations and keep probes separate.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [cases]
-      properties:
-        cases:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [request, isolation, expected, observed]
-            properties:
-              request: {type: string, pattern: '\S'}
-              isolation: {type: string, pattern: '\S'}
-              expected: {type: string, pattern: '\S'}
-              observed: {type: array, items: {type: string, pattern: '\S'}}
-        probes: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Compare expected and observed effects for each request and flag any blocked checks.

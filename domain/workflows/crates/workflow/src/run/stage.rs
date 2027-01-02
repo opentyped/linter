@@ -68,7 +68,7 @@ impl StageState {
     pub(crate) fn owner_consent(&self) -> Option<(&Assignment, &Artifact)> {
         self.contributions().find_map(|owner| {
             let task = owner.tasks.first().filter(|task| task.approval)?;
-            let consent = task.accepted()?.outputs.iter().find(|a| a.name == "consent")?;
+            let [consent] = task.accepted()?.outputs.as_slice() else { return None };
             Some((owner, consent))
         })
     }

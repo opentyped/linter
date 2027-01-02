@@ -1,4 +1,3 @@
-execution: [propose_policy]
 title: Define architecture rules
 description: "Translate the selected architecture into enforceable rules and test cases."
 when: Setup, design or refactoring needs a policy decision.
@@ -49,22 +48,5 @@ outputs:
         text: {type: string, pattern: '\S'}
         lock: {type: string, pattern: '\S'}
   coverage:
-    type: data
-    description: Rationale and sibling checks for each proposed boundary, with unsupported rules or lost coverage.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [rules, gaps]
-      properties:
-        rules:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [boundary, reason, sibling, violation]
-            properties:
-              boundary: {type: string, pattern: '\S'}
-              reason: {type: string, pattern: '\S'}
-              sibling: {type: string, pattern: '\S'}
-              violation: {type: string, pattern: '\S'}
-        gaps: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Show what each rule allows, what it catches and what it misses.

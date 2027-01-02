@@ -28,20 +28,8 @@ done: |-
 example: |-
   - **Input** `src/booking/reserve.rs` commits reservation R4 for evening seat A7 under key K9. The reply is lost.
   - **Action** Trace a retry with K9 and a second clerk claiming the same seat under K10. Compare the linked refusal rule with the second trace.
-  - **Result** Record the K9 retry returning R4 in `recovery`. K10 gets `AlreadyExists` with reason `seat_taken` as predicted. Both cases end with one evening reservation and A7 free for the matinee.
+  - **Result** Retrying K9 returns R4. K10 gets `AlreadyExists` with reason `seat_taken` as predicted. There is one evening reservation and A7 remains free for the matinee.
 outputs:
   traces:
-    type: data
-    description: Describe the input and starting state together. Give decisions, visible result and final state, plus any recovery.
-    schema:
-      type: array
-      minItems: 1
-      items:
-        type: object
-        additionalProperties: false
-        required: [input, decisions, result, recovery]
-        properties:
-          input: {type: string, pattern: '\S'}
-          decisions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-          result: {type: string, pattern: '\S'}
-          recovery: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Trace each request from its starting state to the result, lasting effects and any recovery.

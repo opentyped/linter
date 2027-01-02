@@ -3,46 +3,29 @@ description: Identify affected files, callers and exclusions.
 when: Setup, review or development needs a clear boundary for the work.
 skills: [process/scope, structure/extension, process/compliance]
 instructions: |-
-  1. Confirm the contract review is complete. For review notes, match the saved path, scope and revision against the current target. If moved or stale, locate the current owner. Block on ambiguity.
-  2. Start with the request. Check repository history, ignore rules and build metadata before reading source. Name the responsibility in scope and one neighboring responsibility to preserve.
-  3. Trace entrypoints, files, tests and direct consumers. Flag uncertain references. Use build and history evidence to distinguish owned, generated, installed and copied files. Propose locations for new parts without editing.
-  4. For setup, inventory every directory by origin, largest first. Check coverage and unmapped paths where available. Include unknown languages, mark test-only areas and justify exclusions. If initialization rejects an installed directory, recheck its origin.
-  5. With no source, record the empty scope and planned location. Keep paths and evidence separate from the sanitized blind brief.
+  1. Confirm the contract review is complete. Match review notes to the current path,
+     scope and revision. If a target moved or is stale, find its owner. Block on ambiguity.
+  2. Identify what should change and what must stay intact. Use history, ignore rules
+     and build metadata to distinguish owned files from generated, installed or copied
+     files. Trace affected entry points and tests. Mention callers only when they help
+     explain the scope.
+  3. For setup, account for every directory by origin, including test-only areas and
+     unknown languages. Check unmapped paths and verify exclusions against the build.
+  4. Put only existing files in `files`. Use `[]` when none apply and describe
+     planned locations in `summary`. Keep paths and evidence out of the blind brief.
 done: |-
-  - **Deliverable** The affected files and consumers, justified exclusions, uncertainties and any proposed locations.
+  - **Deliverable** List the affected files and briefly explain the boundary of the work.
   - **Check** Every exclusion has evidence. Setup accounts for the whole repository, including test-only areas and directories of unknown origin.
 example: |-
   - **Input** `docs/links.rs` and `search/hits.rs` both turn a UTF-8 byte offset into a line number.
   - **Action** Trace offset 3 in `é\nx` through a document link, a search hit and their tests. Identify where each caller uses the line number.
-  - **Result** Both report line 2. The two lookups and their tests are in scope. Document anchors and search ranking stay unchanged.
+  - **Result** Include both lookups and their tests because they must agree that offset 3 falls on line 2. Document anchors and search ranking stay unchanged.
 outputs:
   files:
     type: data
-    description: List current paths and affected consumers. Give origin evidence for exclusions or uncertain ownership.
+    description: List each existing file in scope once, or use an empty array if none apply.
     verify: [source]
-    schema:
-      type: object
-      additionalProperties: false
-      required: [paths]
-      anyOf:
-        - properties: {paths: {minItems: 1}}
-        - required: [proposed]
-          properties: {proposed: {minItems: 1}}
-        - required: [exclusions]
-          properties: {exclusions: {minItems: 1}}
-        - required: [uncertain]
-          properties: {uncertain: {minItems: 1}}
-      properties:
-        paths: {type: array, items: {type: string, pattern: '\S'}}
-        consumers: {type: array, items: {type: string, pattern: '\S'}}
-        exclusions:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, reason]
-            properties:
-              path: {type: string, pattern: '\S'}
-              reason: {type: string, pattern: '\S'}
-        uncertain: {type: array, items: {type: string, pattern: '\S'}}
-        proposed: {type: array, items: {type: string, pattern: '\S'}}
+    schema: {type: array, items: {type: string, pattern: '\S'}}
+  summary:
+    type: text
+    description: Explain what belongs in scope and why, noting any exclusions, proposed paths, uncertainties and relevant callers.

@@ -8,6 +8,7 @@ import { DialogButton } from '../dialog-button';
 import { useRunAction } from '../history';
 import type { Artifact, Brief, Run } from '../model';
 import { Actions } from '../styles';
+import { outputLabel } from '../task';
 import { readableName } from '../workflow';
 import { Evidence, Reference } from './evidence';
 import { type Continuation, parsePatch, Patch, PatchTools } from './patch';
@@ -104,9 +105,9 @@ function Content({ page, wrap }: PageProps & { wrap: boolean }) {
   if (!data) return <span role="status">Loading…</span>;
   if (!data.text) return <div>{entry ? 'Empty output' : 'No changes'}</div>;
   if (patch) return <Patch patch={patch} wrap={wrap} />;
-  // Only interpret a complete data output. Partial pages stay verbatim.
-  const complete = entry?.[1].kind === 'data' && offset === 0 && data.next == null;
-  return <Evidence text={data.text} name={complete ? entry[1].name : undefined} />;
+  // A page boundary can split a Markdown block or a JSON value.
+  const complete = offset === 0 && data.next == null ? entry?.[1] : undefined;
+  return <Evidence text={data.text} output={complete} />;
 }
 
 function OutputPosition({
@@ -136,7 +137,7 @@ function OutputPosition({
                 #<code>{output.id}</code> ·{' '}
               </>
             )}
-            {output.kind} · {output.size} bytes
+            {outputLabel(output.kind)} · {output.size} bytes
           </small>
           <Reference label="Object" value={output.object} />
         </Actions>

@@ -1,4 +1,3 @@
-execution: [edit]
 title: Remove the retired feature
 description: Remove a retired feature and its exclusive dependencies.
 when: Removal is authorized or a verified replacement makes an old path obsolete.
@@ -21,28 +20,5 @@ outputs:
     optional: true
     verify: [scope]
   survivors:
-    type: data
-    description: Account for each removed, migrated or remaining path once. Check every retained guarantee.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [paths, checks]
-      properties:
-        paths:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, disposition]
-            properties:
-              path: {type: string, pattern: '\S'}
-              disposition: {type: string, pattern: '\S'}
-        checks:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [guarantee, result]
-            properties:
-              guarantee: {type: string, minLength: 1}
-              result: {type: string, minLength: 1}
+    type: text
+    description: Explain why each remaining reference is needed and how you checked the surviving behavior.

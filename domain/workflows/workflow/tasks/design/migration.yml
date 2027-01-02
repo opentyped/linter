@@ -15,7 +15,7 @@ instructions: |-
   Order compatibility changes, backup, conversion, verification and retirement. Identify the
   last safe rollback point and recovery after it. This plan authorizes no reset or data edit.
 done: |-
-  - **Deliverable** A transition table listing supported readers, writers, retained data, checks and recovery at each step.
+  - **Deliverable** Explain which readers and writers work at each step, how to check retained data and how to recover.
   - **Check** Every intermediate state preserves the required records. State the exact condition for retiring the old format.
 example: |-
   - **Input** `db/schema.sql` stores a seat per booking. Every existing sale is for the matinee. Old desks cannot distinguish shows.
@@ -23,22 +23,5 @@ example: |-
   - **Result** Every previous ID remains a matinee sale. Keep evening sales disabled until all desks read show IDs. After the first evening sale, an old reader is unsafe.
 outputs:
   transition:
-    type: data
-    description: For each change, show compatible readers and writers, retained records, checks and recovery.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [steps, retirement]
-      properties:
-        steps:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [change, compatibility, checks, recovery]
-            properties:
-              change: {type: string, pattern: '\S'}
-              compatibility: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              recovery: {type: string, pattern: '\S'}
-        retirement: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Show which versions work at each step and how to recover without losing records.

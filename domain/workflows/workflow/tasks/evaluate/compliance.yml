@@ -1,77 +1,33 @@
-execution: [compliance]
 title: Verify compliance with rules
 description: Verify rule coverage and whether the project passes its checks.
 when: Setup, a policy change or an implementation increment needs verification.
 skills: [process/compliance, process/conventions, process/scope, process/compiler]
 instructions: |-
-  1. Run applicable builds, tests, language and architecture checks. For a changed
-     schema, check regeneration in a disposable copy and type-check each consumer.
-     Verify which rules ran, their settings, scope and results. Check spec formatting
-     without rewriting, lock validity, exclusions and CI coverage.
-  2. Test each new convention with a passing and a failing fixture. Report unenforced rules,
+  1. Run applicable builds, tests and language checks. Stopslop runs the architecture
+     check and records baseline findings and skipped rules. Verify which paths
+     the rules cover, their settings, exclusions and CI coverage. Check the lock and
+     spec formatting without rewriting either file. For a changed schema, regenerate
+     in a disposable copy and type-check each consumer.
+  2. Test each new convention with a passing and a failing fixture. Check for unenforced rules,
      unjustified exceptions and unused suppressions. For every extracted part, including internal
      ones, check where methods are defined, dependency cycles and limits on function size and
      branching.
-  3. Check all project documents for staleness and template violations. List each affected ID,
-     changed paths and cause. Leave repairs to change tasks. If edits are out of scope, propose exact
-     corrections only.
+  3. Check all project documents for staleness and template violations. Trace any
+     failure to its cause. Leave repairs to change tasks.
   4. For setup, verify the agreed goal is current, `.stopslop/stopslop.spec` matches the approved
      proposal and `.stopslop/stopslop.lock` pins the same policy. Check the effective untracked file
      limit and coverage of source, tests and existing CI jobs.
-  5. When adopting an existing project, copy each outstanding finding on an unchanged
-     file into `baseline` with its exact rule, path and message. Report this as an
-     open baseline. Include the names of all skipped program rules in `skipped`.
-     New violations, execution errors and invalid documents block completion.
+  5. During adoption, earlier findings on unchanged files may remain open.
+     New violations, failed checks and invalid documents block completion.
 done: |-
-  - **Deliverable** Report checks, scope, results and gaps by required group. Separate baseline findings, new violations, skipped or unavailable checks and execution errors.
-  - **Check** Distinguish active enforcement from clean code. Missing policies or checks cannot pass. Outstanding findings prevent a clean verdict. Block full completion on any stale document or template violation.
+  - **Deliverable** Explain what passed or failed in the checked scope and what remains unverified.
+  - **Check** Claim a clean result only when the required rules ran and no findings remain. Stale documents and template violations block completion.
 example: |-
   - **Input** `.stopslop/stopslop.spec` permits HTTP requests only in `api/`. A setup check reports zero violations.
   - **Action** Compare the same request in `api/pay.ts` and `ui/pay.ts`. Inspect which files the rule covers and review document freshness across the project.
-  - **Result** Both files report zero violations. The expected violation in `ui/pay.ts` is missing because the rule skips `ui/`. The change to `api/pay.ts` also left `billing` stale. Full completion is blocked.
+  - **Result** Setup is blocked. The HTTP rule covers `api/` but misses the forbidden request in `ui/pay.ts`. The change to `api/pay.ts` also left the billing guide stale.
 outputs:
   enforcement:
-    type: data
-    description: Active rule groups and gaps, baseline and new violations, execution failures and stale or invalid documents.
+    type: text
+    description: Summarize the scope and results of the checks and explain any gaps in coverage.
     verify: [architecture]
-    schema:
-      type: object
-      additionalProperties: false
-      required: [groups, baseline, violations, skipped, errors, documents]
-      properties:
-        groups:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [group, scope, checks, results, gaps]
-            properties:
-              group: {type: string, minLength: 1}
-              scope: {type: array, items: {type: string, minLength: 1}}
-              checks: {type: array, minItems: 1, items: {type: string, minLength: 1}}
-              results: {type: array, minItems: 1, items: {type: string, minLength: 1}}
-              gaps: {type: array, items: {type: string, minLength: 1}}
-        baseline:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [rule, path, message]
-            properties:
-              rule: {type: string, minLength: 1}
-              path: {type: string, minLength: 1}
-              message: {type: string, minLength: 1}
-        violations: {type: array, items: {type: string, minLength: 1}}
-        skipped: {type: array, items: {type: string, minLength: 1}}
-        errors: {type: array, items: {type: string, minLength: 1}}
-        documents:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [id, paths, cause]
-            properties:
-              id: {type: string, minLength: 1}
-              paths: {type: array, items: {type: string, minLength: 1}}
-              cause: {type: string, minLength: 1}

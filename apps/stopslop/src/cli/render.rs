@@ -10,10 +10,7 @@ use store::{
     embedding::Cluster,
 };
 use toolbox::AnnotationReply;
-use workflow::{
-    Assignment, Brief, Consolidation, Coordination, Run, RunHeader, RunSummary, StagePreview,
-    TaskBrief, Workspace,
-};
+use workflow::{Assignment, Brief, Consolidation, Run, RunHeader, RunSummary, StagePreview};
 
 /// A command result with a terminal view and a pretty-printed JSON form.
 pub(super) trait Render {
@@ -246,71 +243,14 @@ pub(super) fn inputs(out: &mut dyn Write, brief: &Brief) -> Written<()> {
 
 impl Render for Brief {
     fn render(&self, out: &mut dyn Write) -> Written<()> {
-        inputs(out, self)?;
-        if let Some(review) = &self.coordination {
-            review.render(out)?;
-        }
-        self.workspace.render(out)?;
-        self.current.render(out)?;
-        let task = &self.current.task;
+        let brief = serde_json::to_value(self)?;
+        writeln!(out, "{}", text(&toolbox::reply::instructions(&brief)))?;
         if let Some(digest) = &self.current.approval {
             writeln!(out, "Owner only    stopslop workflow approve {} {digest}", self.assignment)
-        } else if task.id == "evaluate/consolidation" {
+        } else if self.coordination.is_some() {
             writeln!(out, "stopslop workflow consolidate --help")
         } else {
-            for (name, output) in &task.outputs {
-                writeln!(out, "{name}  {}", serde_json::to_string(output)?)?;
-            }
             writeln!(out, "stopslop workflow submit --help")
         }
-    }
-}
-
-impl Render for Coordination {
-    fn render(&self, out: &mut dyn Write) -> Written<()> {
-        writeln!(out, "Strategy  {:?}", self.strategy)?;
-        if let Some(selected) = &self.selected {
-            writeln!(out, "Selected  {}", text(selected))?;
-        }
-        for (name, id) in &self.groups {
-            writeln!(out, "Group  {}  assignment {id}", text(name))?;
-        }
-        for (key, reason) in &self.omitted {
-            writeln!(out, "Omitted  {key}  {}", text(reason))?;
-        }
-        Ok(())
-    }
-}
-
-impl Render for Workspace {
-    fn render(&self, out: &mut dyn Write) -> Written<()> {
-        if let Some(path) = &self.worktree {
-            writeln!(out, "Checkout  {}", text(path))?;
-        }
-        if !self.scope.is_empty() {
-            writeln!(out, "Scope  {}", text(&self.scope.join(", ")))?;
-        }
-        for path in &self.conflicts {
-            writeln!(out, "Conflict  {}", text(path))?;
-        }
-        Ok(())
-    }
-}
-
-impl Render for TaskBrief {
-    fn render(&self, out: &mut dyn Write) -> Written<()> {
-        let task = &self.task;
-        writeln!(
-            out,
-            "\n{}  {}\n{}\n{}",
-            task.id,
-            text(&task.description),
-            text(&task.instructions),
-            text(&task.done)
-        )?;
-        for skill in &self.skills {
-            writeln!(out, "\n{}\n{}", skill.id, text(&skill.body))?;
-        }
-        writeln!(out, "\n{}", text(&self.instruction))
     }
 }

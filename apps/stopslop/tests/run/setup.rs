@@ -174,7 +174,7 @@ fn proposal(api: &Api<'_>, spec: &str) -> Result<Value> {
     let draft = claim(api, &run, 0)?;
     let id = draft["assignment"].as_str().context("architect")?;
     let body = json!({"assignment":id,"position":1,"outputs":{
-        "specification":{"text":spec},"coverage":{"rules":[],"gaps":["No import rule yet"]}}});
+        "specification":{"text":spec},"coverage":"No import rule yet."}});
     let saved = api.ask("POST", &format!("assignments/{id}/submissions"), &body, 200)?;
     assert_eq!(saved["stages"][1]["baseline"], direct_snapshot(&saved["stages"][0])?);
     assert_eq!(saved["stages"][1]["status"], "active");
@@ -225,8 +225,7 @@ fn install(api: &Api<'_>, run: &Value, root: &Path, spec: &str) -> Result<Value>
     assert_eq!(paused["stages"][2]["assignments"][0]["status"], "blocked");
     assert_eq!(claim(api, &paused, 2)?["worktree"], writer["worktree"]);
     fs::write(checkout.join(Spec::FILE), spec)?;
-    let submit = json!({"assignment":id,"position":1,"outputs":{"checks":{
-        "lock":"Policy locked","layers":[{"layer":"core","active":[],"missing":["uses"]}],"ci":[]}}});
+    let submit = json!({"assignment":id,"position":1,"outputs":{"checks":"Policy locked. The core layer lacks an import rule."}});
     assert_eq!(api.ask("POST", &path, &submit, 422)?["kind"], "failed_precondition");
     let locked = Command::new(STOPSLOP).current_dir(checkout).arg("lock").output()?;
     ensure!(locked.status.success(), "{}", String::from_utf8_lossy(&locked.stderr));

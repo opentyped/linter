@@ -26,24 +26,5 @@ example: |-
   - **Result** Booking returns a project error of kind `AlreadyExists` with reason `seat_taken`. The API uses the shared mapping for HTTP 409. Only `api → booking` remains between them, with no indirect cycle.
 outputs:
   graph:
-    type: data
-    description: Order imports and service calls separately. Show how to resolve each disputed edge.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [order, imports, forbidden]
-      properties:
-        order: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        imports: {type: array, items: {type: string, pattern: '\S'}}
-        forbidden: {type: array, items: {type: string, pattern: '\S'}}
-        transitions:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [edge, cause, decision, check]
-            properties:
-              edge: {type: string, pattern: '\S'}
-              cause: {type: string, pattern: '\S'}
-              decision: {type: string, pattern: '\S'}
-              check: {type: string, pattern: '\S'}
+    type: text
+    description: Show which imports to allow or forbid and how to break each cycle.

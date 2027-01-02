@@ -6,7 +6,9 @@ instructions: |-
   1. Reconcile the stored Goal with the owner-confirmed interview. Use confirmed answers where the document is missing or stale. Block on a conflict that changes the product.
   2. Compare keeping, simplifying and retiring each use case. Weigh actual usage, recurring cost, migration effort, lost opportunities and future demand. Rank proposals by avoidable cost and risk. Include the evidence that would reverse each recommendation.
   3. Show the owner who loses what, what survives, the smaller alternative, savings, verification and the trigger for restoring it. Ask about disputed items. Record decisions even when all features stay. Preserve uncertain behavior.
-  4. Draft exact changes to project guidance documents with IDs, reviewed revisions and relevant source links. Separate any code or file edits for a later refactor. Change nothing here.
+  4. If the project procedure needs an edit, give its ID and full proposed Markdown in
+     `guidance`. Include the revision you reviewed and source links in `decisions`.
+     If no procedure needs an edit, omit `guidance` and say why. Leave the project unchanged.
 done: |-
   - **Deliverable** A decision per use case, ranked proposals, owner answers, retained guarantees, exact instruction edits and follow-up checks.
   - **Check** Each cut has a consequence and recovery plan. Unknown or rejected cuts remain unapproved. No code change is implied. Zero cuts is valid.
@@ -16,33 +18,16 @@ example: |-
   - **Result** The owner keeps weekly delivery and CSV. Only the 45-line manual route is a candidate. Require a weekly delivery check and reopen downloads if a buyer commits.
 outputs:
   decisions:
+    type: text
+    description: Pair each recommendation with the owner’s answer, what users would lose and what must still work.
+  guidance:
     type: data
-    description: Name the outcome in each proposal. Keep the owner’s answer separate. Include what survives and how to recover in the consequence.
+    optional: true
+    description: Give the process document ID and the exact Markdown for owner approval.
     schema:
       type: object
+      required: [id, text]
       additionalProperties: false
-      required: [cases]
       properties:
-        cases:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [proposal, answer, consequence, checks]
-            properties:
-              proposal: {type: string, pattern: '\S'}
-              answer: {type: string, pattern: '\S'}
-              consequence: {type: string, pattern: '\S'}
-              checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        guidance:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [id, revision, text, sources]
-            properties:
-              id: {type: string, pattern: '\S'}
-              revision: {type: string}
-              text: {type: string, pattern: '\S'}
-              sources: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+        id: {type: string, pattern: '\S'}
+        text: {type: string, pattern: '\S'}

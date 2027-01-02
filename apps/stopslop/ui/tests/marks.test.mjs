@@ -418,6 +418,39 @@ test('browse many inputs using one picker and load only the chosen output', asyn
   );
 });
 
+test('only complete text results render as Markdown and copy the original source', async (t) => {
+  const fixture = reviewed();
+  const [trace, repair] = fixture.group.tasks;
+  const markdown =
+    '## Focus\n\n- **Help**  \n  restored\n\n![icon](https://example.com/a)\n\n<script>bad()</script>\n';
+  const first = '## Résumé\n';
+  const second = '**Help**';
+  const next = Buffer.byteLength(first);
+  Object.assign(trace.attempts[0].outputs[0], { kind: 'text', size: Buffer.byteLength(markdown) });
+  Object.assign(repair.attempts.at(-1).outputs[0], { kind: 'text', size: next + second.length });
+  const { calls } = await mount(t, fixture, (path, body) => {
+    if (path === '/api/outputs/21/pages') return { text: markdown };
+    if (path === '/api/outputs/22/pages')
+      return body.offset ? { text: second } : { text: first, next };
+  });
+  await click('Tasks and results');
+  await click('Trace');
+  await until(() => dialog()?.querySelector('li strong'));
+  assert.equal(dialog().querySelector('li strong').textContent, 'Help');
+  assert.equal(dialog().querySelector('script, img'), null);
+  await click('Copy Markdown');
+  assert.equal(await navigator.clipboard.readText(), markdown);
+  await click('Markdown');
+  assert.equal(dialog().querySelector('pre').textContent, markdown);
+  await click('Close');
+  await click('Result');
+  await until(() => button('Next page'));
+  assert.equal(dialog().querySelector('pre').textContent, first);
+  await click('Next page');
+  await until(() => dialog()?.querySelector('pre')?.textContent === second);
+  assert.deepEqual(calls, [list, detail, page(21), page(22), page(22, next)]);
+});
+
 test('inspect prior rejection, accepted evidence and the exact group and stage snapshots', async (t) => {
   const { calls } = await mount(t, reviewed(), (path, body) => {
     if (path === '/api/outputs/22/pages') return { text: '{"focus":"Help"}' };

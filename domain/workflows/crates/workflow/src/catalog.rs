@@ -1,6 +1,5 @@
 //! Effective catalog for a single checkout, including project overrides.
-use crate::embedded::Execution;
-use crate::{Definition, Skill, Task, Workflow, paths::identifier};
+use crate::{Definition, Skill, Task, Workflow, embedded, paths::identifier, task::Tasks};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde::{Deserialize, Serialize};
@@ -72,30 +71,28 @@ impl Catalog {
         self.origins.get(&format!("{kind}/{id}")).copied()
     }
 
-    pub(crate) fn validate(&self, defaults: &Self, rules: &Execution) -> Result<()> {
+    pub(crate) fn validate(&self, defaults: &Self) -> Result<()> {
         let skills: BTreeSet<_> = self.skills.iter().map(|s| s.id.as_str()).collect();
         for skill in &self.skills {
             skill.validate()?;
         }
-        for &tag in Skill::TAGS {
-            let mut members = self.skills.iter().filter(|s| s.tags.iter().any(|t| t == tag));
-            ensure!(
-                members.nth(1).is_some(),
-                Error::invalid_argument(format!("the {tag} domain needs at least two skills"))
-                    .field("tags", format!("assign {tag} to another skill before removing it"))
-            );
-        }
+        validate_tags(&self.skills)?;
+        let shipped = Tasks(&defaults.tasks);
+        let independent = Workflow::independent(&defaults.workflows, shipped);
         for task in &self.tasks {
-            task.validate(&skills, rules)?;
+            task.validate(&skills, shipped)?;
         }
         for workflow in &self.workflows {
-            workflow.validate(&self.tasks, &defaults.workflows, rules)?;
+            workflow.validate(&self.tasks, shipped, independent)?;
         }
         Ok(())
     }
 
     pub(crate) fn workflow(&self, id: &str) -> Result<&Workflow> {
-        Workflow::find(&self.workflows, id)
+        self.workflows
+            .iter()
+            .find(|flow| flow.id == id)
+            .with_context(|| Error::not_found(format!("unknown workflow {id}")))
     }
 
     pub(crate) fn insert(&mut self, definition: Definition, origin: Origin) {
@@ -231,17 +228,7 @@ impl CatalogEntry for Skill {
     }
 
     fn record(&self) -> Record<Value> {
-        let (heading, rest) = self.body.split_once('\n').unwrap_or((&self.body, ""));
-        let title = self.title.as_deref().unwrap_or_else(|| heading.trim_start_matches('#').trim());
-        let instructions = if self.title.is_some() { &self.body } else { rest };
-        let mut body = match &self.description {
-            Some(description) => format!("{description}\n\n{instructions}"),
-            None => instructions.to_owned(),
-        };
-        if !self.tags.is_empty() {
-            body.push_str("\n\n");
-            body.push_str(&self.tags.join(" "));
-        }
+        let (title, body) = self.search_text();
         let mut record = searchable("skill", &self.id, title, body, &[]);
         if self.title.is_some() || self.description.is_some() {
             record.metadata = json!(self.summary());
@@ -319,32 +306,22 @@ pub(crate) fn path(kind: &str, id: &str) -> Result<String> {
     Ok(format!(".stopslop/{kind}s/{id}.yml"))
 }
 
-// Parse the release once. Validation may consult the immutable execution settings.
-fn bundled() -> Result<&'static (Catalog, Execution)> {
-    static DATA: OnceLock<(Catalog, Execution)> = OnceLock::new();
-    if let Some(data) = DATA.get() {
-        return Ok(data);
-    }
-    let mut catalog = Catalog::default();
-    let rules = Execution::load(|kind, id, data| {
-        catalog.insert(Definition::decode(kind, id, data)?, Origin::Builtin);
-        Ok(())
-    })?;
-    catalog.validate(&catalog, &rules)?;
-    Ok(DATA.get_or_init(|| (catalog, rules)))
-}
-
-pub(crate) fn execution() -> Result<&'static Execution> {
-    Ok(&bundled()?.1)
-}
-
 impl Catalog {
     /// Compiled defaults. Removing an override always restores this entry.
     ///
     /// # Errors
     /// An embedded definition or reference is invalid.
     pub fn builtin() -> Result<&'static Self> {
-        Ok(&bundled()?.0)
+        static DATA: OnceLock<Catalog> = OnceLock::new();
+        if let Some(data) = DATA.get() {
+            return Ok(data);
+        }
+        let mut catalog = Self::default();
+        for item in embedded::definitions()? {
+            catalog.insert(item, Origin::Builtin);
+        }
+        catalog.validate(&catalog)?;
+        Ok(DATA.get_or_init(|| catalog))
     }
 
     pub(crate) fn lessons(&self, task: &Task, context: crate::Context) -> Result<Vec<Skill>> {
@@ -366,4 +343,16 @@ impl Catalog {
         }
         Ok(lessons)
     }
+}
+
+fn validate_tags(skills: &[Skill]) -> Result<()> {
+    for &tag in Skill::TAGS {
+        let mut members = skills.iter().filter(|s| s.tags.iter().any(|t| t == tag));
+        ensure!(
+            members.nth(1).is_some(),
+            Error::invalid_argument(format!("the {tag} domain needs at least two skills"))
+                .field("tags", format!("assign {tag} to another skill before removing it"))
+        );
+    }
+    Ok(())
 }

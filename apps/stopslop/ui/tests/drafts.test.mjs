@@ -45,7 +45,7 @@ const task = {
   done: '- **Deliverable** A keyboard test.\n- **Check** Focus returns.',
   skills: [],
   outputs: {
-    report: { type: 'data', description: 'Focus after Escape', schema: { type: 'object' } },
+    report: { type: 'text', description: 'Focus after Escape' },
   },
 };
 const group = { name: 'keyboard', objective: 'Check focus', tasks: [task.id] };

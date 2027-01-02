@@ -1,4 +1,3 @@
-execution: [baseline]
 title: Map screens and actions
 description: Map what users see and do in the running UI before reading its implementation.
 when: The Goal, independent concept designs and public contracts are settled.
@@ -12,7 +11,7 @@ instructions: |-
   3. For each page, name the user's first question from the Goal. Compare its answer with
      the most prominent item. Record the first mismatch and the steps needed to find the answer.
 done: |-
-  - **Deliverable** One row per route with the capture, primary question, visible regions and action destinations. Account for unreachable screens.
+  - **Deliverable** Use each page capture to show the main question, visible regions and action destinations. Note any unreachable screens.
   - **Check** Follow every visible action to a destination, outcome or stated blocker. Identify unreachable screens and the evidence still needed.
 example: |-
   - **Input** `orders/sample.csv` contains order 42 with a declined payment. Staff need to find failed orders.
@@ -20,22 +19,5 @@ example: |-
   - **Result** The list leads with a request ID. The decline appears after two clicks in `/orders/42/payment`. The order list needs payment status.
 outputs:
   screens:
-    type: data
-    description: Pair the page’s question with any mismatch. List actions by visible region in reading order as label → destination.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [pages]
-      properties:
-        pages:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [route, capture, question, actions]
-            properties:
-              route: {type: string, minLength: 1}
-              capture: {type: string, minLength: 1}
-              question: {type: string, minLength: 1}
-              actions: {type: array, items: {type: string, pattern: '\S'}}
-        unreachable: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Show where each page answers the user’s question and where its actions lead.

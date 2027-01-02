@@ -14,6 +14,7 @@ import type { Workflow } from './model';
 import {
   agentLabel,
   changedAssignment,
+  outputList,
   ownerApproval,
   requiresApproval,
   taskInstructions,
@@ -37,7 +38,7 @@ function previewMarkdown(
     objective,
     task.description,
     taskInstructions(task),
-    ...(output_guide ? [output_guide] : []),
+    output_guide ?? '## Outputs\n\n' + outputList(task.outputs),
   ];
   if (lessons.length) sections.push('## Skills');
   for (const lesson of lessons) sections.push('### ' + lesson.id, lesson.body);
@@ -242,7 +243,6 @@ type AgentProps = {
 // The server renders exactly the Markdown returned by workflow_claim, including visibility limits.
 export function AgentInstructions({ assignment, position, task, children }: AgentProps) {
   const [attempt, retry] = useState(0);
-  const [raw, showSource] = useState(false);
   const load = useCallback(() => assignmentInstructions(assignment), [assignment]);
   const { data, error } = useResource(load, attempt);
   if (error)
@@ -264,14 +264,25 @@ export function AgentInstructions({ assignment, position, task, children }: Agen
     return <S.Message role="alert">{changedAssignment}</S.Message>;
   }
   return (
+    <MarkdownResult text={data.markdown} label={agentLabel}>
+      {children}
+    </MarkdownResult>
+  );
+}
+
+type ResultProps = { text: string; label?: string; children?: ReactNode };
+
+export function MarkdownResult({ text, label, children }: ResultProps) {
+  const [raw, showSource] = useState(false);
+  return (
     <S.Detail>
       <S.Toolbar>
-        <span>{agentLabel}</span>
+        {label && <span>{label}</span>}
         <ViewMode raw={raw} showSource={showSource} />
-        <Copy text={data.markdown} />
+        <Copy text={text} />
       </S.Toolbar>
-      <S.Scroll role="region" aria-label={agentLabel} tabIndex={0}>
-        <Content text={data.markdown} raw={raw} />
+      <S.Scroll role="region" aria-label={label ?? 'Task output'} tabIndex={0}>
+        <Content text={text} raw={raw} />
         {children}
       </S.Scroll>
     </S.Detail>
@@ -280,7 +291,7 @@ export function AgentInstructions({ assignment, position, task, children }: Agen
 
 function ViewMode({ raw, showSource }: { raw: boolean; showSource: (raw: boolean) => void }) {
   return (
-    <div role="group" aria-label="Instruction view">
+    <div role="group" aria-label="Preview or source">
       <button
         type="button"
         aria-pressed={!raw}

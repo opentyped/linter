@@ -1,4 +1,3 @@
-execution: [draft_goal]
 title: Draft the project Goal in the owner’s words
 description: Show who can do what, which outcomes matter now and where the agreed scope ends.
 when: Setup or a scope review needs an initial or revised product decision.
@@ -28,7 +27,7 @@ instructions: |-
   Reconcile the draft with the proposed design or scope decisions. Challenge each capability
   with a concrete loss if removed. A feature's existence proves no demand. Move technical
   conventions to the instruction proposal. Preserve the reasons for confirmed scope.
-  Resolve contradictions with the owner. Put the complete proposal in `goal.text`,
+  Resolve contradictions with the owner. Put the complete Markdown proposal in `goal`,
   starting with its title. Leave the stored Goal and use cases unchanged until approval.
 done: |-
   - **Deliverable** The exact proposed Goal and a separate, identified draft for each requirement included in the decision.
@@ -39,14 +38,8 @@ example: |-
   - **Result** The Goal retains one sale per seat across two desks. Draft `reserve-seat` records that the first desk reserves the seat and the other sees it taken, preventing a second sale. The till owns payment.
 outputs:
   goal:
-    type: data
-    description: Complete proposed Goal from the title onward, separating commitments from business hypotheses.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [text]
-      properties:
-        text: {type: string, pattern: '\S'}
+    type: text
+    description: Give the exact proposed Goal in Markdown, starting with the title. Separate commitments from business hypotheses.
   drafts:
     type: data
     description: Separate use-case drafts for owner review, each tied to a promise in the proposed Goal.

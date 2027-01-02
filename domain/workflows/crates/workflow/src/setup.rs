@@ -17,9 +17,25 @@ pub enum Setup {
 
 impl Setup {
     pub(super) fn workflows() -> anyhow::Result<[&'static str; 2]> {
-        use crate::embedded::SetupKind;
-        let rules = crate::catalog::execution()?;
-        Ok([rules.setup(SetupKind::Empty)?, rules.setup(SetupKind::Existing)?])
+        use crate::{Catalog, Kind};
+        let catalog = Catalog::builtin()?;
+        let mut candidates = catalog.workflows.iter().filter(|flow| {
+            flow.produces(&catalog.tasks, "setup", Kind::Patch)
+                && flow.produces(&catalog.tasks, crate::task::POLICY_OUTPUT, Kind::Patch)
+                && flow.produces(&catalog.tasks, "goal", Kind::Document)
+        });
+        let (Some(a), Some(b), None) = (candidates.next(), candidates.next(), candidates.next())
+        else {
+            anyhow::bail!("expected an empty-project setup and an existing-project setup")
+        };
+        // Only adoption inventories existing programs.
+        let existing =
+            |flow: &crate::Workflow| flow.produces(&catalog.tasks, "programs", Kind::Text);
+        match (existing(a), existing(b)) {
+            (false, true) => Ok([&a.id, &b.id]),
+            (true, false) => Ok([&b.id, &a.id]),
+            _ => anyhow::bail!("ambiguous setup workflows"),
+        }
     }
 
     /// The release's setup commands for a new checkout and an existing project.

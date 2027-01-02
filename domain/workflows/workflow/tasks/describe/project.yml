@@ -15,23 +15,5 @@ example: |-
   - **Result** The web app stores `B17` for `D4`. The nightly job sends the row `B17,D4` to the carrier. Same-day dispatch remains unconfirmed.
 outputs:
   programs:
-    type: data
-    description: Give each program’s purpose in its users’ terms, then trace one real request to its evidence.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [programs, inferences]
-      properties:
-        programs:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [entrypoint, purpose, trace, evidence]
-            properties:
-              entrypoint: {type: string, pattern: '\S'}
-              purpose: {type: string, pattern: '\S'}
-              trace: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        inferences: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Explain who uses each program and trace one request from entry point to outcome.

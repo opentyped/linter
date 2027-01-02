@@ -19,7 +19,7 @@ reviewed:
   apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
   apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
-  apps/stopslop/ui/openapi.json: ab8361581bb79d64
+  apps/stopslop/ui/openapi.json: 4444d63d55fb2249
   apps/stopslop/ui/src/_components/studio/runs.tsx: 1d0152c2ee0df3b3
   apps/stopslop/vscode/package.json: bb5c9b1acd5d1433
   domain/linting/crates/arch/src/checks.rs: 2d05b5a7bf0881c8
@@ -48,7 +48,7 @@ stopslop ui
 
 In **Workflows**, preview tasks and expand Outputs to see what passes between stages. Ask your agent to run `start_new` for an empty project or `start_existing` for existing code. The agent starts the chosen workflow through MCP and assigns one agent per ready group. One group advances automatically. The main agent reviews parallel groups together. In **Runs**, open the current task or expand **Other stages** to see earlier work and upcoming steps.
 
-**Agent instructions** shows the Markdown sent to the agent. **Copy Markdown** copies the displayed message. A **Task preview** shows the definition and expected outputs when no message was recorded. Open a task to inspect its evidence and recorded instructions. **Run diff** shows the patch and **Files** lists changed paths. **Run details** holds the ID, baseline and cancellation action.
+**Agent instructions** shows the Markdown sent to the agent. **Copy Markdown** copies the displayed message. A **Task preview** shows the definition and expected outputs when no message was recorded. Open a task to read its Markdown answer, recorded instructions and check results. A compliance task shows the agent’s summary separately from the automated check. **Run diff** shows the patch and **Files** lists changed paths. **Run details** holds the ID, baseline and cancellation action.
 
 For a delegate, claim the group first. Start its restricted server with `mcp -C /path/to/checkout --assignment ID`. Call `workflow_brief` without arguments. Use the main session for `ui_start`. In a shared session, use `assignment` instead of `directory`.
 

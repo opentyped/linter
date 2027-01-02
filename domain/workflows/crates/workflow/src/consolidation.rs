@@ -60,7 +60,7 @@ impl Consolidate {
         let integration = Integration::new(attempt, &result.snapshot)?;
         let checks = integration.recheck()?;
         result.artifacts.extend(integration.patch()?);
-        let passed = attempt.checks(&result.snapshot, &checks)?;
+        let passed = attempt.checks(&result.snapshot, &checks, None)?;
         result.verification = json!({
             "groups":self.reviews.keys().collect::<Vec<_>>(),
             "selected":attempt.item.checkpoint.selected,

@@ -30,22 +30,5 @@ example: |-
   - **Result** Balances remain `(30, 0)` and the total falls by $20. The committed debit confirms the loss. The sole test reaches both commits. Use one transaction and verify interruption restores `(50, 0)`.
 outputs:
   risks:
-    type: data
-    description: Begin the trace with the triggering conditions. Give the damage, detection gap with confidence and smallest repair.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [failures, gaps]
-      properties:
-        failures:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [trace, damage, detection, repair]
-            properties:
-              trace: {type: string, minLength: 1}
-              damage: {type: string, minLength: 1}
-              detection: {type: string, minLength: 1}
-              repair: {type: string, minLength: 1}
-        gaps: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Rank failures by harm and give the trigger, evidence and smallest repair for each.

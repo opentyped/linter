@@ -16,29 +16,13 @@ instructions: |-
      missing link and where to check it. For a new graph, start with one
      documented relationship. Give a concrete example for covered outcomes.
 done: |-
-  - **Deliverable** One row per outcome, with the next connection to investigate or a reason to leave it alone.
-  - **Check** A reader can point to the exact decision each proposed expansion would clarify. Every in-scope promise has a row.
+  - **Deliverable** For each outcome, name the next connection to investigate or explain why it is already covered.
+  - **Check** Account for every promise in scope. A reader can point to the exact decision each proposed expansion would clarify.
 example: |-
   - **Input** `.stopslop/kg/loans.yaml` shows software recording loans. The `lending` ontology allows approval, but the graph lacks the approval rule.
   - **Action** Read the Goal. Compare a 14-day loan, a refused 15-day loan and an approved 21-day loan.
-  - **Result** Return one row per outcome in `gaps`, starting with the missing rule.
-
-  | outcome | next |
-  | --- | --- |
-  | Check out a 15-day loan after refusal | The Goal requires a librarian's approval above 14 days. Link that rule to the recorded loan. Check `Desk.checkout` in `src/desk.rs`. |
-  | Check out an approved 21-day loan | Retest the same rule with approval confirmed before checkout. |
-  | Record a 14-day loan | Covered. The software records it as the Goal says. Recheck that the new approval rule leaves this case alone. |
+  - **Result** The graph cannot explain why checkout must stop after a librarian refuses a 15-day loan. Link the Goal’s approval rule to the loan and check `Desk.checkout` in `src/desk.rs`. Retest an approved 21-day loan. The rule should leave the 14-day case unchanged.
 outputs:
   gaps:
-    type: data
-    description: Outcomes and the next useful expansion, in priority order.
-    schema:
-      type: array
-      minItems: 1
-      items:
-        type: object
-        additionalProperties: false
-        required: [outcome, next]
-        properties:
-          outcome: {type: string, pattern: '\S'}
-          next: {type: string, pattern: '\S'}
+    type: text
+    description: Start with the most important missing link and say where to verify it.

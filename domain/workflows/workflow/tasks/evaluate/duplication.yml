@@ -18,23 +18,5 @@ example: |-
   - **Result** The refund code returns 3 and 4. Checkout returns the expected 2 and 4. Review the one-cent fix separately. After migrating refunds to `roundCents`, both callers must return 2 and 4.
 outputs:
   duplicates:
-    type: data
-    description: Give each duplicate pair’s locations, rule and relevant differences. Name the owner and a preservation check per caller.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [examined, pairs]
-      properties:
-        examined: {type: array, items: {type: string, minLength: 1}}
-        gaps: {type: array, items: {type: string, minLength: 1}}
-        pairs:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [locations, rule, owner, checks]
-            properties:
-              locations: {type: array, items: {type: string, minLength: 1}}
-              rule: {type: string, minLength: 1}
-              owner: {type: string, minLength: 1}
-              checks: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Cite both copies of each rule and show how one owner could serve their callers.

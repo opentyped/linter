@@ -49,7 +49,7 @@ enum Action {
     },
     /// Submit the current task's named outputs or report a blocker.
     #[command(after_help = r#"Use the assignment ID and one-based position from the brief.
-{"assignment":"123","position":1,"outputs":{"report":{"result":"checked"}},"omitted":{"notes":"No exceptions"}}
+{"assignment":"123","position":1,"outputs":{"report":"The checkout refused a second reservation. The original booking is intact."}}
 Use document IDs and arrays of annotation IDs. Git supplies patches automatically.
 To pause instead, send {"assignment":"123","position":1,"blocked":"Need the API contract"}."#)]
     Submit(Input),
@@ -88,7 +88,7 @@ impl Action {
             Self::Claim { assignment, agent, select } => {
                 link.assignment = assignment.parse().ok();
                 let brief = Claim { assignment, agent, select }.execute(project)?;
-                return show::brief(&brief, json, link);
+                return show::brief(brief, json, link);
             }
             Self::Submit(input) => {
                 let command = input.read::<Submit>()?;

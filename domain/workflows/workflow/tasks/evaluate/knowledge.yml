@@ -37,7 +37,7 @@ done: |-
 example: |-
   - **Input** `.stopslop/kg/loans.yaml` uses the project's `lending` ontology. The Goal says software records loans and a librarian must approve loans over 14 days before checkout.
   - **Action** Evaluate `{"action":"checkout","loan":{"duration":{"value":15,"unit":"days"},"approved":false}}`. Repeat at 14 days, at 15 with `approved` omitted and at 21 with `approved` true. Compare `.stopslop/flows/Route checkout.yaml` with `.stopslop/documents/checkout.md`. Resolve its nodes and replay both scenarios.
-  - **Result** Return `graph` set to `loans`, the reviewed graph `revision` and these `checks`. Keep the request for approval separate from the decision.
+  - **Result** Return `graph` set to `loans`, the reviewed graph `revision` and this Markdown table in `checks`. Keep the request for approval separate from the decision.
 
   | case | expected | observed |
   | --- | --- | --- |
@@ -53,22 +53,14 @@ outputs:
   review:
     type: data
     verify: [knowledge_review]
-    description: Read-only comparison of this graph revision with the promised outcomes and current implementation.
+    description: Give the graph name and the exact revision you reviewed.
     schema:
       type: object
       additionalProperties: false
-      required: [graph, revision, checks]
+      required: [graph, revision]
       properties:
         graph: {type: string, pattern: '\S'}
         revision: {type: string, pattern: '\S'}
-        checks:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [case, expected, observed]
-            properties:
-              case: {type: string, pattern: '\S'}
-              expected: {type: string, pattern: '\S'}
-              observed: {type: string, pattern: '\S'}
+  checks:
+    type: text
+    description: Compare expected and observed behavior in a short Markdown table. Explain gaps and any cases you could not verify.

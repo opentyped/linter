@@ -1,4 +1,3 @@
-execution: [verify]
 title: Test interface clarity
 description: Check whether fresh readers can use each part and explain every exit.
 when: A public contract is under review or any part or composition is extracted or revised.
@@ -31,26 +30,6 @@ example: |-
   - **Result** The first reader predicts a refusal for a negative balance. The second guesses 400 before authentication. Tests show 401 without a session and 400 for the same body with a session. Clarify check order and repeat the readings.
 outputs:
   readings:
-    type: data
-    description: Keep unaided predictions separate. Explain any discrepancy or correction in the verdict for that revision.
+    type: text
+    description: Compare readers’ first predictions with actual outcomes and show what changed on retest.
     verify: [review]
-    schema:
-      type: object
-      additionalProperties: false
-      required: [readers, readings]
-      properties:
-        readers: {type: integer, minimum: 2}
-        readings:
-          type: array
-          minItems: 2
-          uniqueItems: true
-          items:
-            type: object
-            additionalProperties: false
-            required: [part, revision, predictions, verdict]
-            properties:
-              part: {type: string, pattern: '\S'}
-              revision: {type: string, pattern: '\S'}
-              predictions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              verdict: {type: string, pattern: '\S'}
-        unavailable: {type: array, items: {type: string, pattern: '\S'}}

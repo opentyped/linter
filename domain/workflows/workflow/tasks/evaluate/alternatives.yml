@@ -32,27 +32,6 @@ example: |-
   - **Result** Both return `[B, C]` at offset 2 and `[C]` after `B`. Reject the primary design because it edits the handler both ways. Removing the new file and registration in the blind design leaves offset 2 returning `[B, C]`.
 outputs:
   comparison:
-    type: data
-    description: Compare designs on the same sibling. Show file edits and replay a replacement through the same public signatures. Omit empty addition and removal lists.
+    type: text
+    description: Compare the edits and results of adding and removing the same feature in both designs.
     verify: [review]
-    schema:
-      type: object
-      additionalProperties: false
-      required: [sibling, proposals]
-      properties:
-        sibling: {type: string, pattern: '\S'}
-        proposals:
-          type: array
-          minItems: 2
-          uniqueItems: true
-          items:
-            type: object
-            additionalProperties: false
-            required: [design, changed, replay, verdict]
-            properties:
-              design: {type: string, pattern: '\S'}
-              added: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              changed: {type: array, items: {type: string, pattern: '\S'}}
-              removed: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              replay: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              verdict: {type: string, pattern: '\S'}

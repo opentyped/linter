@@ -148,17 +148,18 @@ fn collect_outputs(project: &Project, used: &BTreeSet<String>) -> Result<()> {
     local::inspect(&dir)?;
     for entry in fs::read_dir(&dir)? {
         let entry = entry?;
-        let digest = entry.file_name();
-        let Some(name) = digest.to_str() else {
-            continue;
-        };
-        if name.len() == 64
-            && name.bytes().all(|b| b.is_ascii_hexdigit())
-            && entry.file_type()?.is_file()
-            && !used.contains(name)
-        {
+        if unused_output(&entry, used)? {
             fs::remove_file(entry.path())?;
         }
     }
     Ok(())
+}
+
+fn unused_output(entry: &fs::DirEntry, used: &BTreeSet<String>) -> Result<bool> {
+    let digest = entry.file_name();
+    let Some(name) = digest.to_str() else { return Ok(false) };
+    Ok(name.len() == 64
+        && name.bytes().all(|b| b.is_ascii_hexdigit())
+        && entry.file_type()?.is_file()
+        && !used.contains(name))
 }

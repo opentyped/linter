@@ -2,6 +2,7 @@ import styled from '@emotion/styled';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 
 import type { Stage, Task } from './model';
+import { outputLabel } from './task';
 import {
   coordinator,
   coordinatorPosition,
@@ -106,7 +107,7 @@ export function Details({ stage, next, outputs, preview }: DetailProps) {
           </div>
           <span>{output.description}</span>
           <small>
-            {readableName(output.type)}
+            {readableName(outputLabel(output.type))}
             {output.optional ? ' · optional' : ''}
           </small>
           <small data-shared={shared}>

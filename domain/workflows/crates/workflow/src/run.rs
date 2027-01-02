@@ -1,5 +1,5 @@
 //! Read models for a run. Large bodies stay behind output references.
-use crate::Artifact;
+use crate::{Artifact, Kind};
 use anyhow::{Context as _, Result};
 use error::Error;
 use serde::Serialize;
@@ -122,13 +122,27 @@ impl Run {
 
     /// Only accepted outputs from selected groups contribute to a later decision.
     pub(crate) fn latest_output(&self, id: &str, name: &str) -> Option<&Artifact> {
+        self.results()
+            .filter(|task| task.task == id)
+            .find_map(|task| task.accepted()?.outputs.iter().find(|a| a.name == name))
+    }
+
+    /// Read only a selected, verified result with the shipped contract.
+    /// A similarly named output on a local task cannot grant project access.
+    pub(crate) fn evidence(&self, name: &str, kind: Kind) -> Result<Option<&Artifact>> {
+        let defaults = crate::Library::released()?;
+        Ok(self
+            .results()
+            .filter(|task| defaults.declares(&task.task, name, kind))
+            .find_map(|task| task.accepted()?.outputs.iter().find(|a| a.name == name)))
+    }
+
+    fn results(&self) -> impl Iterator<Item = &crate::TaskState> {
         self.stages
             .iter()
             .rev()
             .flat_map(|stage| stage.contributions().rev())
             .flat_map(|group| group.tasks.iter().rev())
-            .filter(|task| task.task == id)
-            .find_map(|task| task.accepted()?.outputs.iter().find(|a| a.name == name))
     }
 
     pub(crate) fn can_restart(&self) -> Result<()> {

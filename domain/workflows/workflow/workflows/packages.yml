@@ -1,4 +1,3 @@
-execution: {sequence: ordered, annotation_layers: [std, external], package_evidence: true, all_read_only: true}
 description: Find reusable code across all domains and packages. Cite source ranges in plans and annotate candidates in full reviews.
 stages:
   - name: requirements

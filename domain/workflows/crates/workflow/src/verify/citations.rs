@@ -114,12 +114,14 @@ pub(super) fn definitions(dir: &Path, files: &Citations<'_>, exclusions: &[&str]
         for &(span, symbol) in signatures {
             span.verify_name(&lines, symbol, &mut missing)?;
         }
-        if let Some((line, name)) = missing.first_key_value() {
-            bail!(
-                InvalidArgument,
-                "missing signature {name} at {path}:{line} or explicit exclusion"
-            );
-        }
+        require_complete(path, &missing)?;
+    }
+    Ok(())
+}
+
+fn require_complete(path: &str, missing: &BTreeMap<u32, &str>) -> Result<()> {
+    if let Some((line, name)) = missing.first_key_value() {
+        bail!(InvalidArgument, "missing signature {name} at {path}:{line} or explicit exclusion");
     }
     Ok(())
 }

@@ -21,10 +21,13 @@ pub(super) fn list(catalog: &Catalog, json: bool) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn brief(brief: &Brief, json: bool, link: &mut Target) -> Result<()> {
+pub(super) fn brief(brief: Brief, json: bool, link: &mut Target) -> Result<()> {
     link.run = Some(brief.run);
     link.position = i64::try_from(brief.current.position).ok();
-    brief.display(json)
+    if json {
+        return brief.display(true);
+    }
+    brief.for_delegate().display(false)
 }
 
 pub(super) fn proposal(out: &mut dyn Write, brief: &Brief, digest: &str) -> Written<()> {

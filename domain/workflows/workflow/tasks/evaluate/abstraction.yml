@@ -20,22 +20,5 @@ example: |-
   - **Result** Processing bytes first gives two rows for both sources. Checking the error first loses row `b` in the first case. Share one `countRows(r io.Reader)` loop.
 outputs:
   contracts:
-    type: data
-    description: Pair each signature with what it means. Give each member’s boundary case, a caller and the work saved.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [groups]
-      properties:
-        groups:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [members, signature, caller, savings]
-            properties:
-              members: {type: array, items: {type: string, minLength: 1}}
-              signature: {type: string, minLength: 1}
-              caller: {type: string, minLength: 1}
-              savings: {type: string, minLength: 1}
-        distinctions: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Show which implementations can share a call and which boundary cases rule out sharing.

@@ -19,6 +19,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/database.rs
   - domain/workflows/crates/workflow/src/database/lifecycle.rs
   - domain/workflows/crates/workflow/src/database/stages.rs
+  - domain/workflows/crates/workflow/src/inputs.rs
   - domain/workflows/crates/workflow/src/instruction.rs
   - domain/workflows/crates/workflow/src/library.rs
   - domain/workflows/crates/workflow/src/output.rs
@@ -27,6 +28,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/start.rs
   - domain/workflows/crates/workflow/src/submission.rs
   - domain/workflows/crates/workflow/src/verify.rs
+  - domain/workflows/crates/workflow/src/verify/delivery.rs
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
   apps/stopslop/src/cli/workflow/owner.rs: fb346069a6dcb384
@@ -35,23 +37,25 @@ reviewed:
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/workflow/Cargo.toml: d313c2cfca897d8f
-  domain/workflows/crates/workflow/src/brief.rs: a2d7d2334b746cc1
-  domain/workflows/crates/workflow/src/catalog.rs: 719ab653997f032d
+  domain/workflows/crates/workflow/src/brief.rs: 0e576cb71e542fb8
+  domain/workflows/crates/workflow/src/catalog.rs: 186d19f24fff61eb
   domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
-  domain/workflows/crates/workflow/src/cleanup.rs: af240cffeac64f07
-  domain/workflows/crates/workflow/src/command.rs: 4227d5b210bf67f6
-  domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/database.rs: 97069b51fe973017
+  domain/workflows/crates/workflow/src/cleanup.rs: e482c493e3225021
+  domain/workflows/crates/workflow/src/command.rs: 544639e556bcf58b
+  domain/workflows/crates/workflow/src/consolidation.rs: 6af130eccf5d74e8
+  domain/workflows/crates/workflow/src/database.rs: 5d4e83ba3b0e0b36
   domain/workflows/crates/workflow/src/database/lifecycle.rs: 7fe48941d9f8adf6
-  domain/workflows/crates/workflow/src/database/stages.rs: 15f5214e6cd16d60
-  domain/workflows/crates/workflow/src/instruction.rs: 887caa55d554a1d7
-  domain/workflows/crates/workflow/src/library.rs: 29b0ac983922b55f
-  domain/workflows/crates/workflow/src/output.rs: 4f84180afcb5c1ae
-  domain/workflows/crates/workflow/src/question.rs: 9db43a79620c4c18
-  domain/workflows/crates/workflow/src/run/stage.rs: a333611295ddf714
-  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
-  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
-  domain/workflows/crates/workflow/src/verify.rs: be56b5d744b7174b
+  domain/workflows/crates/workflow/src/database/stages.rs: c9fe2873e2713404
+  domain/workflows/crates/workflow/src/inputs.rs: c23dc4b49616957c
+  domain/workflows/crates/workflow/src/instruction.rs: dfcdc219d21d0d42
+  domain/workflows/crates/workflow/src/library.rs: 4910fb273e26dbdc
+  domain/workflows/crates/workflow/src/output.rs: c032ab4cdc3291bd
+  domain/workflows/crates/workflow/src/question.rs: 1724893778fa64bd
+  domain/workflows/crates/workflow/src/run/stage.rs: 650187cef41554b6
+  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
+  domain/workflows/crates/workflow/src/submission.rs: 205e2aa49bb96387
+  domain/workflows/crates/workflow/src/verify.rs: 51b5279e63378bd8
+  domain/workflows/crates/workflow/src/verify/delivery.rs: d3cb2ccdf0578223
 ---
 # What survives a workflow change?
 
@@ -72,7 +76,7 @@ Agents receive a frozen assignment and its expected outputs. The owner reviews t
 | --- | --- | --- |
 | Initialize a project | `workflow` | Prepare project storage and ignore disposable runtime state. |
 | Find guidance | `workflow` | Rank skills, tasks and workflows for a specific need. |
-| Read guidance | `workflow` | Read bundled YAML by path. Overlay project additions and full overrides while keeping the release’s execution rules. |
+| Read guidance | `workflow` | Load the embedded folders by path. Merge project additions and overrides. Read task order from each group. |
 | Save guidance | `workflow` | Publish one project definition. The owner decides whether to adopt a proposed convention. |
 | Remove a project definition | `workflow` | Remove a local item. A built-in definition reappears when its override is removed. |
 | Preview instructions | `workflow` | Resolve the selected stage without creating a run. The web preview uses the same output guide as the agent. |
@@ -87,7 +91,7 @@ Agents receive a frozen assignment and its expected outputs. The owner reviews t
 | Record approval | `workflow` | Record an explicit decision about the proposed change. A workflow cannot approve a policy change on behalf of the owner. |
 | Consolidate a stage | `workflow` | The main agent reviews parallel contributions together or selects one alternative. Record the decision and the next step. |
 | Inspect a diff | `workflow` | Compare changes for a run, a stage or an assignment without applying them. |
-| Read an output | `workflow` | Check which results this assignment can see. MCP formats structured results before paging. Patch pages preserve the diff. |
+| Read an output | `workflow` | Check which results this assignment can see. MCP preserves Markdown and diffs. It formats structured data before paging. |
 | Apply reviewed changes | `workflow` | Apply the reviewed snapshot to the working tree without staging. The owner must select the matching result of a finished full run awaiting review. A merge conflict stops application. |
 | Cancel a run | `workflow` | Stop active work, release verified checkouts and keep run history. |
 | Forget a run | `workflow` | Delete a closed run’s history and release its private Git references. The run must be closed and all checkouts released before it can be forgotten. |
@@ -113,4 +117,4 @@ In a three-stage run, check that the third group sees the second stage’s publi
 
 On a merge conflict, use `workflow_status` to find the lead review and `workflow_brief` to identify the paths. Resolve them in the review checkout. Resume `workflow_claim` with the same agent.
 
-Preview a project override that drops a required review. Stopslop checks the proposed sequence against the bundled workflow before it can replace the built-in definition.
+Change a group’s task order in a project override. Preview it and start a fresh run. Confirm the new order, then check that the old run kept its plan. A protected write still needs its approved proposal.

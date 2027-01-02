@@ -38,7 +38,9 @@ async function mount(t, action, result, fixture = reviewRun()) {
   });
   const render = renderComponent(t, Actions);
   await render({ tool, onProjectChange: t.mock.fn() });
-  await until(() => document.querySelector('[role=combobox]'));
+  await until(() =>
+    action === 'output' ? button('Read output') : document.querySelector('[role=combobox]'),
+  );
   return { calls, rows, ...fixture };
 }
 
@@ -46,6 +48,9 @@ const list = ['GET', '/api/runs', null];
 const detail = ['GET', '/api/runs/7', null];
 const read = ['GET', '/api/assignments/dialog-7/brief', null];
 const post = (name, args) => ['POST', '/api/tools/workflow_' + name, args];
+const instruction = 'Use the assigned checkout.\n\n- Call `workflow_submit` when done.';
+const showsInstruction = () =>
+  [...document.querySelectorAll('li code')].some((node) => node.textContent === 'workflow_submit');
 const fill = (name, value) => change(field(name), value);
 const check = (name) =>
   click(
@@ -99,9 +104,58 @@ test('status shows stage progress and accepted evidence until the run changes', 
   assert.deepEqual(calls, [list, post('status', { run: 7 })]);
 });
 
+test('Read output previews only complete Markdown and follows byte offsets for fragments', async (t) => {
+  const text = '# Résumé\n\n**Help** has focus.\n';
+  const next = Buffer.byteLength(text);
+  const { calls } = await mount(t, 'output', ({ output, offset }) => {
+    if (output === 21) return { kind: 'text', text, next: null };
+    return offset ? { kind: 'text', text: '## More' } : { kind: 'text', text, next };
+  });
+  await fill('Output ID', '21');
+  await click('Read output');
+  await until(() => document.querySelector('h1')?.textContent === 'Résumé');
+  await click('Copy Markdown');
+  assert.equal(await navigator.clipboard.readText(), text);
+  await click('Markdown');
+  assert.equal(document.querySelector('[aria-label="Task output"] > pre').textContent, text);
+  await fill('Output ID', '22');
+  await click('Read output');
+  assert.ok(!button('Copy Markdown'));
+  assert.equal(document.querySelector('pre').textContent, text);
+  await click('Next page · Byte ' + next);
+  assert.ok(!button('Copy Markdown'));
+  assert.equal(document.querySelector('pre').textContent, '## More');
+  assert.deepEqual(calls, [
+    post('output', { output: 21 }),
+    post('output', { output: 22 }),
+    post('output', { output: 22, offset: next }),
+  ]);
+});
+
+test('Read output keeps complete JSON literal even when it contains Markdown', async (t) => {
+  const text = '{"note":"**Help** has focus."}';
+  await mount(t, 'output', () => ({ text, next: null }));
+  await fill('Output ID', '21');
+  await click('Read output');
+  assert.equal(document.querySelector('pre').textContent, text);
+  assert.ok(!button('Copy Markdown'));
+});
+
+test('Inspect changes displays a complete untyped diff verbatim', async (t) => {
+  const text = '--- a/file.md\n+++ b/file.md\n@@ -1 +1 @@\n-# Old\n+# New\n';
+  await mount(t, 'diff', () => ({ text }));
+  await select('Run', 7);
+  await until(() => button('Inspect changes'));
+  await click('Inspect changes');
+  assert.equal(document.querySelector('pre').textContent, text);
+  assert.ok(!button('Copy Markdown'));
+});
+
 test('restoring an active run reloads the assignment and refuses a brief for a different occurrence', async (t) => {
   const { calls, rows, brief } = await mount(t, 'submit');
+  brief.instruction = instruction;
   await choose();
+  await until(showsInstruction);
   assert.ok(button('Submit outputs'));
   const row = rows.pop();
   await click('Refresh');
@@ -123,16 +177,22 @@ test('restoring an active run reloads the assignment and refuses a brief for a d
 
 test('read a group brief with its worked example, frozen inputs and scoped checkout link', async (t) => {
   const { calls, brief } = await mount(t, 'brief', () => brief);
+  brief.instruction = instruction;
+  brief.task.outputs.summary = { type: 'text', description: 'What changed' };
   await select('Run', 7);
   await until(() => button('Read brief'));
   assert.ok(button('Read brief').disabled);
   await assignment('dialog-7');
   await click('Read brief');
   await until(() => document.body.textContent.includes('Worked example'));
+  await until(showsInstruction);
   assert.match(document.body.textContent, /Focus returns to Help/);
   assert.match(document.body.textContent, /repair.dialog.before.trace · Output #21 · 28 bytes/);
   assert.match(document.body.textContent, /Scope · src\/\*\*/);
   assert.match(document.body.textContent, /Dialog changes/);
+  assert.match(document.body.textContent, /summary \(Markdown\) — What changed/);
+  assert.match(document.body.textContent, /result · JSON schema/);
+  assert.doesNotMatch(document.body.textContent, /summary · JSON schema/);
   assert.equal(
     document.querySelector('a[href*="code_search"]').getAttribute('href'),
     '#/tools/code_search?assignment=dialog-7',
@@ -143,6 +203,8 @@ test('read a group brief with its worked example, frozen inputs and scoped check
 test('a failed verification keeps the draft guarded until a corrected submission advances the group', async (t) => {
   const omitted = { report: 'No remaining concerns.' };
   const fixture = reviewRun();
+  const summary = '    opener.focus()\n\n**Help** has focus.  \nEscape closes the dialog.\n';
+  fixture.brief.task.outputs.summary = { type: 'text', description: 'What changed' };
   const { calls, group } = await mount(
     t,
     'submit',
@@ -167,6 +229,10 @@ test('a failed verification keeps the draft guarded until a corrected submission
   assert.match(document.body.textContent, /Checks · scope, tests/);
   assert.match(document.body.textContent, /Git captures this patch/);
   assert.match(document.body.textContent, /report · review/);
+  assert.match(document.body.textContent, /summary · Markdown/);
+  assert.equal(field('summary').tagName, 'TEXTAREA');
+  assert.equal(document.querySelectorAll('details pre').length, 1, 'only data needs a schema');
+  await fill('summary', summary);
   await fill('result', '{');
   await fill('findings', '15, 18');
   await check('Omit report');
@@ -180,6 +246,9 @@ test('a failed verification keeps the draft guarded until a corrected submission
   await fill('result', '{}');
   assert.ok(button('Submit outputs').disabled);
   await fill('findings', '15, 18');
+  await fill('summary', ' \n\t\u0085');
+  assert.ok(button('Submit outputs').disabled, 'Markdown must contain non-whitespace');
+  await fill('summary', summary);
   assert.equal(button('Submit outputs').disabled, false);
   await click('Submit outputs');
   assert.match(document.body.textContent, /output result does not satisfy/);
@@ -188,6 +257,7 @@ test('a failed verification keeps the draft guarded until a corrected submission
   await select('Run', 9);
   assert.equal(confirm.mock.callCount(), 2);
   assert.equal(field('result').value, '{}');
+  assert.equal(field('summary').value, summary);
   assert.equal(field('findings').value, '15, 18');
   assert.equal(field('Reason for omitting report').value, omitted.report);
   await fill('result', '{"focus":"Help"}');
@@ -213,7 +283,7 @@ test('a failed verification keeps the draft guarded until a corrected submission
     post('submit', {
       assignment: group.id,
       position: 2,
-      outputs: { result, findings },
+      outputs: { result, findings, summary },
       omitted,
     });
   assert.deepEqual(calls, [

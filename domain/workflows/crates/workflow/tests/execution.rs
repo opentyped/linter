@@ -243,6 +243,52 @@ fn run_database(root: &Path) -> Result<rusqlite::Connection> {
 }
 
 #[test]
+fn independent_design_cannot_read_a_competing_proposal_in_the_same_assignment() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let stages = json!([{"name":"blind","groups":[{
+        "name":"design","objective":"Compare designs.","context":"blind",
+        "tasks":["design/architecture","design/independent"]
+    }]}]);
+    let error = setup(dir.path(), &stages).err().context("shared assignment accepted")?;
+    assert!(format!("{error:#}").contains("blind group of its own"), "{error:#}");
+    Ok(())
+}
+
+#[test]
+fn a_scope_report_preserves_markdown_and_checks_each_path_in_the_list() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let project = setup(
+        dir.path(),
+        &json!([{"name":"scope","groups":[{
+            "name":"desk","objective":"Find the affected records.",
+            "scope":["a.txt"],"tasks":["describe/scope"]
+        }]}]),
+    )?;
+    let run = begin(&project)?;
+    let brief = claim(&project, &run.stages[0].assignments[0].id, "reader")?;
+    let mut input = submit(&brief);
+    let summary = "  ## Résumé\n\n- Preserve `a.txt`.\n";
+    input.outputs = [("summary".into(), json!(summary))].into();
+    for paths in [json!(["missing"]), json!(["notes.txt"]), json!(["a.txt", "a.txt"])] {
+        input.outputs.insert("files".into(), paths);
+        let err = input.execute(&project).unwrap_err();
+        assert!(format!("{err:#}").contains("unknown, repeated or out-of-scope"), "{err:#}");
+    }
+    input.outputs.insert("files".into(), json!(["a.txt"]));
+    let finished = input.execute(&project)?;
+    let task = &finished.stages[0].assignments[0].tasks[0];
+    let last = task.attempts.last().context("missing accepted scope")?;
+    assert_eq!(last.verification["checks"][0]["verified"], 1);
+    let report = last.outputs.iter().find(|o| o.name == "summary").context("missing summary")?;
+    let read = ReadOutput { output: report.id, offset: None, limit: None };
+    let page = read.execute(&project)?;
+    assert_eq!(page.kind.as_deref(), Some("text"));
+    assert_eq!(page.text, summary);
+    assert_eq!(read.rendered(&project, |_| "rendered JSON".into())?.text, summary);
+    Ok(())
+}
+
+#[test]
 fn direct_submission_rolls_back_if_the_next_stage_cannot_open() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let project = setup(
@@ -299,6 +345,23 @@ fn saved_runs_without_a_review_policy_still_coordinate_later_single_groups() -> 
                 {"name":"audit","objective":"Check both counts.","tasks":["describe/records"]}]}
         ]),
     )?;
+    let mut copy = project
+        .library()
+        .catalog()?
+        .tasks
+        .into_iter()
+        .find(|t| t.id == "evaluate/consolidation")
+        .context("missing lead task")?;
+    copy.id = "describe/records".into();
+    project.library().save(&Definition::Task(copy))?;
+    let count =
+        |brief: &Brief| {
+            let mut reader = submit(brief);
+            reader.outputs = [("handoff".into(), json!({
+            "decision":"Keep the record.", "action":"Counted one entry.", "next":"Review it."
+        }))].into();
+            reader
+        };
     let run = begin(&project)?;
     let id = run.header.id;
     assert_eq!(project.preview_run(id, "verify")?.assignments.len(), 1);
@@ -307,7 +370,7 @@ fn saved_runs_without_a_review_policy_still_coordinate_later_single_groups() -> 
     // Both schedulers save the same first stage and freeze the consolidation task.
     let db = run_database(root)?;
     db.execute(
-        "UPDATE workflow_run SET definition=json_remove(definition, '$.review') WHERE id=?1",
+        "UPDATE workflow_run SET definition=json_remove(definition, '$.review', '$.lead') WHERE id=?1",
         [id.to_string()],
     )?;
     drop(db);
@@ -316,17 +379,18 @@ fn saved_runs_without_a_review_policy_still_coordinate_later_single_groups() -> 
     let preview = project.preview_run(id, "verify")?;
     assert_eq!(preview.assignments.len(), 2);
     assert_eq!(preview.assignments[1].group, "coordinator");
+    assert_eq!(preview.assignments[1].task.id, "evaluate/consolidation");
     let groups = &run.stages[0].assignments;
     for group in &groups[..2] {
         let reader = claim(&project, &group.id, &group.name)?;
-        submit(&reader).execute(&project)?;
+        count(&reader).execute(&project)?;
     }
     let lead = claim(&project, &groups[2].id, "lead")?;
     let next = summary(&lead.assignment, &json!({"first":"One record.","second":"One note."}))?
         .execute(&project)?;
     let audit = &next.stages[1].assignments;
     let reader = claim(&project, &audit[0].id, "reader")?;
-    let pending = submit(&reader).execute(&project)?;
+    let pending = count(&reader).execute(&project)?;
     assert_eq!(pending.stages[1].status, "active");
     assert_eq!(pending.stages[1].assignments[1].status, "ready");
     let lead = claim(&project, &audit[1].id, "lead")?;
@@ -670,10 +734,7 @@ fn audit_pricing(project: &Project, stage: &workflow::StageState, expected: &Val
     let current = store::docs::read(checkout(&reader)?, Some("pricing"), None, None, None)?;
     assert_eq!(&current, expected);
     assert_eq!(current["stale"], false);
-    let audit = json!({"documents":[{
-        "id":"pricing","revision":current["revision"],"words":current["words"],
-        "disposition":"Checked the amount.","changes":[],"guarantees":["One dollar."],"risks":[]
-    }],"changes":[]});
+    let audit = json!("Pricing still promises one dollar. The amount matches the source.");
     let mut report = submit(&reader);
     report.outputs = [("audit".into(), audit)].into();
     report.execute(project)
@@ -930,7 +991,7 @@ fn skipped_final_policy_decision_preserves_document_review_and_application() -> 
         let mut proposal = submit(&policy);
         proposal.outputs = [
             ("specification".into(), json!({"text":POLICY})),
-            ("coverage".into(), json!({"rules":[],"gaps":[]})),
+            ("coverage".into(), json!("The policy covers the changed file.")),
         ]
         .into();
         proposal.execute(&project)?;

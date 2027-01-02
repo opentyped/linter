@@ -16,13 +16,13 @@ dependencies:
 reviewed:
   apps/stopslop/src/api/routes/catalog.rs: cc330ac7d7159086
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
-  domain/workflows/crates/workflow/src/catalog.rs: 719ab653997f032d
-  domain/workflows/crates/workflow/src/definition.rs: fb98384149209874
-  domain/workflows/crates/workflow/src/embedded.rs: 0abab314d88b117b
-  domain/workflows/crates/workflow/src/library.rs: 29b0ac983922b55f
-  domain/workflows/crates/workflow/src/run/frozen.rs: 7a4f10b98ac74b5f
-  domain/workflows/crates/workflow/src/stage.rs: ec53eeb695149558
-  domain/workflows/crates/workflow/src/workflow.rs: 7d8fe038e9b902ba
+  domain/workflows/crates/workflow/src/catalog.rs: 186d19f24fff61eb
+  domain/workflows/crates/workflow/src/definition.rs: 65e21ace99ee39c9
+  domain/workflows/crates/workflow/src/embedded.rs: 0b9386e45e8ad9bf
+  domain/workflows/crates/workflow/src/library.rs: 4910fb273e26dbdc
+  domain/workflows/crates/workflow/src/run/frozen.rs: f49094fa8c712cb1
+  domain/workflows/crates/workflow/src/stage.rs: 95cffa1b3e981ef6
+  domain/workflows/crates/workflow/src/workflow.rs: "3e69032504636708"
   domain/workflows/workflow/aliases.yml: 4c800a7f2acc7a43
 workflow_id: 121
 ---
@@ -32,16 +32,18 @@ workflow_id: 121
 
 The release embeds `domain/workflows/workflow/`. A file under `skills/`, `tasks/` or `workflows/` supplies its ID from its relative path. For example, `tasks/custom/scan.yml` defines `custom/scan`. Add the file and rebuild. Ordinary entries need no registration. `aliases.yml` maps retired skills for copied tasks.
 
-Only the release can attach `execution` settings. They identify operations such as owner consent, automatic lead review and setup, and select which parts of a bundled sequence an override must keep. The runner reads the actual stages and groups from YAML. The editor reads the corresponding IDs from `GET /api/catalog`. Omit `execution` from project files.
+Stages, groups and the order of tasks come from the workflow file. The editor reads the catalog from `GET /api/catalog`. Stopslop checks the evidence and permissions when work is submitted.
 
 1. Start a test run. Record the stage ID, title and description and one task’s instructions, skills and output contract.
 2. Override a built-in task with its complete definition. The path supplies the ID. For `describe/requirements` use `.stopslop/tasks/describe/requirements.yml` and omit `id` inside the file. Change the title. Find it by its new title, preview the workflow and start a second run.
 3. Give a project skill the tags `[database, workers]`. Find it by tag, then search within that tag by intent. Open the full definition.
-4. Compare the two assignments. The first run should keep its original task and preloaded lessons. The second should use the new title. Submit one invalid result and one valid result. Remove the override and inspect a new preview. Also try removing a required review from a copy of the bundled refactoring workflow. The preview should reject that change.
+4. Compare the two assignments. The first run should keep its original task and preloaded lessons. The second should use the new title. Submit one invalid result and one valid result. Remove the override and inspect a new preview. Reorder two independent read-only tasks in a copy. Check that the preview follows the new order.
 
 ## Checks
 
-- In a disposable build, rename the lead review task file. Verify the last assignment of a parallel preview and the editor link both use its new ID. Add `execution: [consent]` to a project task. The loader must reject it.
+- Submit a one-sentence Markdown answer for `enforcement`. Check the stored architecture result separately. A blank answer must fail. A claim of success must never override a failed check.
+
+- In a disposable build, rename the lead review task file. Verify the last assignment of a parallel preview and the editor link both use its new ID. Try a single group. It should finish without that review.
 
 - Every built-in skill has a title, description and at least one domain. Older project skills can omit these fields and use the first line as a summary. Try a title containing only spaces. The error should name `title` and leave the saved skill intact.
 - An exact tag ignores case and lists every match. Adding a query ranks only matching skills. A query alone searches across domains. Check both local embeddings and text search. In a test project, try saving `[database, row-locks]` or `[database, database]`. Both fail and leave the prior definition intact. Removing a tag must leave at least two skills in its domain.

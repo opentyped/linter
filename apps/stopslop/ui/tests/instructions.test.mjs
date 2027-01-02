@@ -2,7 +2,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { act } from 'react';
-import { bindings, api, button, change, click, field, setup, studio, until } from './studio.mjs';
+import {
+  bindings,
+  api,
+  button,
+  change,
+  click,
+  field,
+  select,
+  setup,
+  studio,
+  until,
+} from './studio.mjs';
 
 const renderComponent = await setup();
 
@@ -39,7 +50,7 @@ const design = {
   id: 'design/extraction',
   title: 'Plan an extraction',
   description: 'Plan extraction.',
-  outputs: { plan: { type: 'data', description: 'Destination', schema: { type: 'string' } } },
+  outputs: { plan: { type: 'text', description: 'Destination' } },
   when: 'Candidates exist.',
   instructions: 'Compare destinations.',
   done: '- **Deliverable** A destination.\n- **Check** Justify the move.',
@@ -84,7 +95,9 @@ const moves = {
 const stages = [
   {
     name: 'scope',
-    groups: [{ name: 'moves', objective: 'Identify packages.', tasks: [design.id] }],
+    groups: [
+      { name: 'moves', objective: 'Identify packages.', context: 'report', tasks: [design.id] },
+    ],
   },
   {
     name: 'review',
@@ -186,6 +199,7 @@ test('direct previews distinguish groups with the same name across stages while 
   assert.equal(button('Start run', diagram()), undefined);
   for (const stage of stages) await click(control('Outputs of ' + stage.name));
   assert.match(diagram().textContent, /Run result/);
+  assert.match(diagram().textContent, /Markdown/);
   assert.equal(button('Preview lead review for scope'), undefined);
   assert.equal(button('Preview lead review for evidence'), undefined);
   assert.doesNotMatch(diagram().textContent, /separate reviewer|coordinator/i);
@@ -239,6 +253,18 @@ test('direct previews distinguish groups with the same name across stages while 
   const edited = { ...stages[1], groups: [callers, { ...moves, objective }] };
   const draft = { ...workflow, stages: stages.with(1, edited) };
   assert.deepEqual(requests, [post(workflow), post(draft)]);
+});
+
+test('Markdown and data work without a checkout while annotations still need project files', async (t) => {
+  await mount(t);
+  await click(control('Edit group moves in review'));
+  await select('Context', 'blind');
+  assert.equal(button('Save workflow').disabled, false);
+  await inEditor('Close stage editor');
+  await click(control('Edit group record in evidence'));
+  await select('Context', 'report');
+  assert.match(document.body.textContent, /change\/annotations needs project context/);
+  assert.ok(button('Save workflow').disabled);
 });
 
 test('stage opens the first assignment with rendered lessons and copies its exact Markdown', async (t) => {
@@ -302,8 +328,11 @@ test('stage opens the first assignment with rendered lessons and copies its exac
   assert.equal(find('dialog ol li strong'), null);
   assert.doesNotMatch(dialog.textContent, /Copied|Only src\/editor\.ts:24 calls read/);
   await inDialog('Copy Markdown');
-  assert.ok((await navigator.clipboard.readText()).includes(design.instructions));
-  assert.ok((await navigator.clipboard.readText()).includes('Moves · Task 2'));
+  const plan = await navigator.clipboard.readText();
+  assert.ok(plan.includes(design.instructions));
+  assert.ok(plan.includes('Moves · Task 2'));
+  assert.match(plan, /`plan` .*Markdown.*Destination/);
+  assert.doesNotMatch(plan, /schema|JSON/i);
   await inDialog('Close instructions');
   assert.equal(find('dialog'), null);
   assert.equal(button('Save workflow'), undefined);

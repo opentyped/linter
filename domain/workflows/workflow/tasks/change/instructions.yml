@@ -8,7 +8,9 @@ skills:
   - process/conventions
 instructions: |-
   1. Read back the approved Goal, decisions and exact instruction edits. Compare the current project guidance with the reviewed versions. Block on a conflict.
-  2. Apply only approved edits in project documents. Point to changed use cases by ID instead of repeating their process. Leave files unchanged. Keep reusable defaults independent of this product. If no guidance exists, create a short project process document only when approved. Link the Goal and state the current exclusion, its exception and the condition for reconsidering it.
+  2. Save the approved process under the exact ID in `guidance`. Use the approved
+     Markdown unchanged. If the owner approved no process edit, omit `guidance` and
+     explain why. Leave all other documents, defaults and files untouched.
   3. On conflict, record the saved Goal revision and any pending document IDs. Block, reread and reconcile before continuing. Never overwrite another editor's revision or roll back their work.
   4. Reread the Goal and affected instructions. Test one allowed request and one deferred request against them. Preserve unrelated decisions. Leave code, policy and shared data untouched. Report any proposed implementation work separately.
 done: |-
@@ -25,22 +27,5 @@ outputs:
     description: ID of the approved project procedure. Explain omission if the approved edits affect no process document.
     optional: true
   decisions:
-    type: data
-    description: Revisions of affected guidance, decisions on an allowed and a deferred request, and separate code proposals.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [guidance, allowed, deferred, proposals]
-      properties:
-        guidance:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [id, revision]
-            properties:
-              id: {type: string, minLength: 1}
-              revision: {type: string, minLength: 1}
-        allowed: {type: string, minLength: 1}
-        deferred: {type: string, minLength: 1}
-        proposals: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Cite the guidance revision and explain why one request proceeds and the other waits.

@@ -1,4 +1,3 @@
-execution: {sequence: design}
 description: Inspect private free-standing functions. Plan which belong on a type, then move only the approved groups in a full run.
 stages:
   - name: requirements

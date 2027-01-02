@@ -10,39 +10,43 @@ import {
 
 import { nameLimit, type Output, part, type Task } from './model';
 import * as S from './styles';
+import { checkoutChecks, outputLabel } from './task';
 
 const checks = [
-  'source',
   'scope',
-  'coverage',
   'documents',
   'knowledge',
-  'architecture',
-  'build',
-  'tests',
+  ...checkoutChecks,
   'review',
   'knowledge_review',
   'approval',
 ] satisfies NonNullable<Output['verify']>;
 const kinds = {
+  text: 'One nonblank Markdown response.',
   data: 'JSON checked against an inline schema.',
   document: 'A current project document matching a template.',
   patch: 'Changes collected from the assigned Git checkout.',
   annotations: 'A collection of source annotation IDs.',
 };
 
-type Row = Omit<Output, 'schema' | 'template'> & { name: string; schema: string; template: string };
+const defaultSchema = '{\n  "type": "object"\n}';
+
+type Row = Omit<Output, 'schema' | 'template'> & {
+  name: string;
+  schema?: string;
+  template: string;
+};
 
 export function outputRows(outputs: Task['outputs']): Row[] {
   return Object.entries(outputs).map(([name, { schema, template, ...output }]) => ({
     ...output,
     name,
     template: template ?? '',
-    schema: JSON.stringify(schema ?? { type: 'object' }, null, 2),
+    schema: schema == null ? undefined : JSON.stringify(schema, null, 2),
   }));
 }
 
-function parseSchema(text: string) {
+function parseSchema(text = defaultSchema) {
   try {
     const value: unknown = JSON.parse(text);
     if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length)
@@ -88,16 +92,7 @@ export function Contracts({ rows, change }: { rows: Row[]; change: (rows: Row[])
         <b>Outputs</b>
         <Button
           onClick={() => {
-            change([
-              ...rows,
-              {
-                name: '',
-                type: 'data',
-                description: '',
-                schema: '{\n  "type": "object"\n}',
-                template: '',
-              },
-            ]);
+            change([...rows, { name: '', type: 'text', description: '', template: '' }]);
           }}
         >
           + Add output
@@ -144,7 +139,7 @@ function OutputFields({ row, update, remove }: Props) {
         >
           {Object.keys(kinds).map((type) => (
             <MenuItem key={type} value={type}>
-              {type}
+              {outputLabel(type)}
             </MenuItem>
           ))}
         </TextField>
@@ -200,9 +195,17 @@ const Block = styled.div`
   small {
     color: var(--soft);
   }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  details[open] > summary {
+    margin-bottom: 12px;
+  }
 `;
 
 function OutputFormat({ row, update }: Pick<Props, 'row' | 'update'>) {
+  const invalid = row.type === 'data' && !parseSchema(row.schema);
   return (
     <>
       {row.type === 'document' && (
@@ -216,26 +219,28 @@ function OutputFormat({ row, update }: Pick<Props, 'row' | 'update'>) {
         />
       )}
       {row.type === 'data' && (
-        <TextField
-          label="Inline JSON Schema"
-          required
-          multiline
-          minRows={3}
-          maxRows={14}
-          slotProps={{
-            htmlInput: { spellCheck: false, style: { fontFamily: 'monospace', fontSize: 13 } },
-          }}
-          value={row.schema}
-          error={!parseSchema(row.schema)}
-          helperText={
-            !parseSchema(row.schema)
-              ? 'Enter a nonempty JSON object.'
-              : 'Keep references inside this schema.'
-          }
-          onChange={(e) => {
-            update({ schema: e.target.value });
-          }}
-        />
+        <details>
+          <summary>Validation schema{invalid && ' · Invalid'}</summary>
+          <TextField
+            label="Inline JSON Schema"
+            required
+            fullWidth
+            multiline
+            minRows={3}
+            maxRows={14}
+            slotProps={{
+              htmlInput: { spellCheck: false, style: { fontFamily: 'monospace', fontSize: 13 } },
+            }}
+            value={row.schema ?? defaultSchema}
+            error={invalid}
+            helperText={
+              invalid ? 'Enter a nonempty JSON object.' : 'Keep references inside this schema.'
+            }
+            onChange={(e) => {
+              update({ schema: e.target.value });
+            }}
+          />
+        </details>
       )}
     </>
   );

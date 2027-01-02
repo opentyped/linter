@@ -1,5 +1,5 @@
 //! Verify live files and their reviewed evidence before referencing a work product.
-use crate::{Output, Run, catalog::execution, run::Frozen};
+use crate::{Catalog, Kind, Output, Run, run::Frozen};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde::Deserialize;
@@ -67,7 +67,23 @@ fn review(dir: &Path, frozen: &Frozen, path: &str) -> Result<()> {
 }
 
 /// Check independently versioned resources both on submission and after the final merge.
-pub(super) fn verify_definition(dir: &Path, path: &str) -> Result<()> {
+pub(super) fn verify_change(dir: &Path, path: &str) -> Result<()> {
+    ensure!(
+        !store::local::is_internal(Path::new(path)),
+        Error::failed_precondition("private runtime data cannot be published")
+    );
+    if path == ".stopslop/.gitignore" {
+        let file = dir.join(path);
+        ensure!(
+            file.symlink_metadata()?.is_file()
+                && store::local::protects_runtime(&std::fs::read_to_string(file)?),
+            Error::failed_precondition("keep /local/ ignored in .stopslop/.gitignore")
+        );
+    }
+    verify_definition(dir, path)
+}
+
+fn verify_definition(dir: &Path, path: &str) -> Result<()> {
     let Some((folder, file)) = path.rsplit_once('/') else { return Ok(()) };
     if matches!(folder, knowledge::ONTOLOGIES | knowledge::FLOWS) {
         let name = file.strip_suffix(".yaml").context(Error::failed_precondition(
@@ -198,15 +214,22 @@ pub(super) fn annotations(
 }
 
 fn check_group(workflow: &str, group: &str) -> Result<()> {
-    let layers = &execution()?.policy(workflow).annotation_layers;
-    if layers.is_empty() {
+    let defaults = Catalog::builtin()?;
+    let Some(flow) = defaults.workflows.iter().find(|f| f.id == workflow) else {
         return Ok(());
-    }
+    };
+    let layers: &[&str] = if flow.package_review(&defaults.tasks) {
+        &["std", "external"]
+    } else if flow.produces(&defaults.tasks, "inventory", Kind::Data) {
+        &["review"]
+    } else {
+        return Ok(());
+    };
     let (layer, concept) =
         group.split_once('/').context(Error::invalid_argument("annotations need layer/concept"))?;
     crate::paths::identifier("concept", concept, 1)?;
     ensure!(
-        layers.iter().any(|name| name == layer),
+        layers.contains(&layer),
         Error::invalid_argument(format!("unexpected group {group} in {workflow}"))
     );
     Ok(())

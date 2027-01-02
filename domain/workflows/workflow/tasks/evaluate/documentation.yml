@@ -28,25 +28,5 @@ example: |-
   - **Result** Reusing `k7` leaves one $12 charge. Using `k8` produces two. Cut the handler list and keep “Retry with the same key to avoid a second charge.” The draft “Retry safely” loses that decision.
 outputs:
   audit:
-    type: data
-    description: One row per document revision. Reserve shared changes for effects across documents.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [documents]
-      properties:
-        documents:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [id, revision, words, disposition, guarantees]
-            properties:
-              id: {type: string, minLength: 1}
-              revision: {type: string, minLength: 1}
-              words: {type: integer, minimum: 0}
-              disposition: {type: string, minLength: 1}
-              changes: {type: array, items: {type: string, minLength: 1}}
-              guarantees: {type: array, items: {type: string, minLength: 1}}
-              risks: {type: array, items: {type: string, minLength: 1}}
-        changes: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Identify each document revision, its word count and which decisions a cut must preserve.

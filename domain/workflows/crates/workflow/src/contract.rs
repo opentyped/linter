@@ -12,6 +12,8 @@ use serde_json::Value;
 #[serde(rename_all = "lowercase")]
 #[schema(as=OutputKind)]
 pub enum Kind {
+    /// One nonblank Markdown string.
+    Text,
     /// JSON validated against an inline schema.
     Data,
     /// Stopslop derives the patch from the assigned Git checkout.
@@ -27,6 +29,7 @@ impl Kind {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Text => "short Markdown string",
             Self::Data => "data",
             Self::Patch => "patch captured from the checkout",
             Self::Document => "document ID",
@@ -87,7 +90,7 @@ pub struct Output {
     /// An omitted optional result requires a reason.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub optional: bool,
-    /// Required for data. References must resolve within this schema.
+    /// Required for data only. References must resolve within this schema.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<Value>,
     /// The document template ID, for document outputs only.
@@ -132,7 +135,7 @@ impl Output {
     }
 
     pub(crate) fn writes(&self) -> bool {
-        self.kind != Kind::Data
+        !matches!(self.kind, Kind::Text | Kind::Data)
             || self.verify.iter().any(|c| matches!(c, Check::Documents | Check::Knowledge))
     }
 
@@ -158,10 +161,6 @@ impl Output {
         if let Some(template) = &self.template {
             crate::paths::identifier("template", template, 1)?;
         }
-        ensure!(
-            (self.kind == Kind::Data) == self.schema.is_some(),
-            Error::invalid_argument("data outputs require their own inline JSON Schema")
-        );
         self.validate_schema()
     }
 
@@ -171,22 +170,37 @@ impl Output {
             Kind::Data => Some(
                 self.schema.as_ref().and_then(|schema| schema["type"].as_str()).unwrap_or("value"),
             ),
-            Kind::Document | Kind::Annotations => Some(self.kind.label()),
+            Kind::Text | Kind::Document | Kind::Annotations => Some(self.kind.label()),
             Kind::Patch => None,
         }
     }
 
     pub(crate) fn validate_value(&self, name: &str, value: &Value) -> Result<()> {
+        if self.kind == Kind::Text {
+            ensure!(
+                value.as_str().is_some_and(|text| !text.trim().is_empty()),
+                Error::invalid_argument(format!(
+                    "expected a nonblank Markdown string at outputs.{name}"
+                ))
+                .at(name)
+            );
+            return Ok(());
+        }
+        self.validate_record(name, value)
+    }
+
+    fn validate_record(&self, name: &str, value: &Value) -> Result<()> {
         let schema = self.schema.as_ref().context("missing frozen schema")?;
         let validator = jsonschema::validator_for(schema)?;
         if let Err(e) = validator.validate(value) {
             let path = e.schema_path().to_string();
-            let reason = if let Some(parent) = path.strip_suffix("/type")
-                && let Some(kind) = schema.pointer(parent).and_then(|rule| rule["type"].as_str())
-            {
-                format!("expected {kind} at outputs.{name}{}", e.instance_path())
-            } else {
-                format!("output {name}{} does not satisfy {path}", e.instance_path())
+            let kind = path
+                .strip_suffix("/type")
+                .and_then(|p| schema.pointer(p))
+                .and_then(|rule| rule["type"].as_str());
+            let reason = match kind {
+                Some(kind) => format!("expected {kind} at outputs.{name}{}", e.instance_path()),
+                None => format!("output {name}{} does not satisfy {path}", e.instance_path()),
             };
             return Err(Error::invalid_argument(reason).at(name).into());
         }
@@ -196,11 +210,20 @@ impl Output {
     fn validate_schema(&self) -> Result<()> {
         if let Some(schema) = &self.schema {
             ensure!(
+                self.kind == Kind::Data,
+                Error::invalid_argument("only data outputs accept a schema")
+            );
+            ensure!(
                 schema.as_object().is_some_and(|object| !object.is_empty()),
                 Error::invalid_argument("provide a nonempty JSON Schema")
             );
             jsonschema::validator_for(schema)
                 .map_err(|e| Error::invalid_argument(format!("invalid output schema: {e}")))?;
+        } else {
+            ensure!(
+                self.kind != Kind::Data,
+                Error::invalid_argument("data outputs require their own inline JSON Schema")
+            );
         }
         Ok(())
     }

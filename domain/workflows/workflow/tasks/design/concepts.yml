@@ -19,7 +19,7 @@ instructions: |-
   Trace main flows, stopping conditions, distinct outcomes and variants. Freeze this model
   before opening the other design or the source.
 done: |-
-  - **Deliverable** A concept table, composition tree, dependency order and two independent name readings.
+  - **Deliverable** Define the concepts, show their parts and dependency order, and compare the two independent readings.
   - **Check** Each accepted name predicts a real operation. Trace every requirement to its owner and explain rejections, disagreements, cycles and their resolution.
 example: |-
   - **Input** `contracts/seats.txt` says the same seat can be booked for two different shows. The readers receive names only.
@@ -27,39 +27,5 @@ example: |-
   - **Result** Both readers assign identity to the number and booking to the show. Reserving A7 at noon leaves it free tonight.
 outputs:
   model:
-    type: data
-    description: One row per concept, dependency order, flows and two independent name readings.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [concepts, order, flows, readings]
-      properties:
-        concepts:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [name, definition, decision, operations]
-            properties:
-              name: {type: string, pattern: '\S'}
-              definition: {type: string, pattern: '\S'}
-              decision: {type: string, pattern: '\S'}
-              state: {type: array, items: {type: string, pattern: '\S'}}
-              parts: {type: array, items: {type: string, pattern: '\S'}}
-              operations: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              failures: {type: array, items: {type: string, pattern: '\S'}}
-        order: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        flows: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        readings:
-          type: array
-          minItems: 2
-          uniqueItems: true
-          items:
-            type: object
-            additionalProperties: false
-            required: [reader, predictions, revisions]
-            properties:
-              reader: {type: string, pattern: '\S'}
-              predictions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              revisions: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Show how the concepts fit together and what two readers predicted from their names.

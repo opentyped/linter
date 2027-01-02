@@ -1,4 +1,3 @@
-execution: {sequence: baseline}
 description: Review or improve a running user interface. Verify page priorities, navigation, shared controls and complete journeys in a browser.
 stages:
   - name: requirements

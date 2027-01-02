@@ -21,16 +21,5 @@ example: |-
   - **Result** The reader proposes `Missing`, `One(A)` and `Ambiguous`. Both callers can drop the branch that handles a missing row marked as a single match. The scan visits the same rows.
 outputs:
   simplifications:
-    type: data
-    description: Show the original operation, a simpler proposal with the first edit, equivalent traces and work saved.
-    schema:
-      type: array
-      items:
-        type: object
-        additionalProperties: false
-        required: [operation, proposal, traces, savings]
-        properties:
-          operation: {type: string, minLength: 1}
-          proposal: {type: string, minLength: 1}
-          traces: {type: array, items: {type: string, minLength: 1}}
-          savings: {type: string, minLength: 1}
+    type: text
+    description: Show how the simpler design handles the same cases and what work it saves.

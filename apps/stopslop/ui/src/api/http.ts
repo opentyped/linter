@@ -44,6 +44,8 @@ export type TemplateComparison = Schema['TemplateComparison'];
 
 export type Consolidation = Schema['Consolidate'];
 
+export type WorkflowPage = Schema['WorkflowPage'];
+
 export type OutputRequest = Schema['ReadOutput'];
 
 export type AnnotationInput = Schema['AnnotationInput'];
@@ -199,10 +201,10 @@ export const applyRun = (body: Schema['Apply']): Promise<Schema['Run']> =>
     client.POST('/api/runs/{id}/applications', { params: { path: { id: body.run } }, body }),
   );
 
-export const runDiff = (body: Schema['Changes']): Promise<Schema['WorkflowPage']> =>
+export const runDiff = (body: Schema['Changes']): Promise<WorkflowPage> =>
   responseBody(client.POST('/api/runs/{id}/diffs', { params: { path: { id: body.run } }, body }));
 
-export const runOutput = (body: OutputRequest): Promise<Schema['WorkflowPage']> =>
+export const runOutput = (body: OutputRequest): Promise<WorkflowPage> =>
   responseBody(
     client.POST('/api/outputs/{id}/pages', { params: { path: { id: body.output } }, body }),
   );

@@ -10,7 +10,7 @@ instructions: |-
      Leave solution choices open.
   3. Keep evidence and internal restrictions with the main agent. Only unavoidable external constraints belong in the sanitized blind brief.
 done: |-
-  - **Deliverable** One row per case and limit. Distinguish binding limits from assumptions and open decisions.
+  - **Deliverable** Explain which limits bind each case, which are assumptions and which still need a decision.
   - **Check** Each binding limit names the affected case, its source and what would violate it. Leave undecided limits open.
 example: |-
   - **Input** `docs/depot.md` promises eight hours of offline counting. A handheld queues 9 MiB of counts per hour.
@@ -18,20 +18,5 @@ example: |-
   - **Result** Each handheld needs 72 MiB at that rate, 8 MiB over its limit. The policy leaves retention after sync undecided.
 outputs:
   limits:
-    type: data
-    description: State which case each limit covers. For binding limits include the source and a violating example.
-    schema:
-      type: array
-      items:
-        type: object
-        additionalProperties: false
-        required: [limit, status]
-        if:
-          properties: {status: {const: binding}}
-        then:
-          required: [source, violation]
-        properties:
-          limit: {type: string, pattern: '\S'}
-          status: {type: string, enum: [binding, assumed, undecided]}
-          source: {type: string, pattern: '\S'}
-          violation: {type: string, pattern: '\S'}
+    type: text
+    description: Cite each binding limit and show a case that would break it.

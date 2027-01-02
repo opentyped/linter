@@ -37,16 +37,16 @@ reviewed:
   apps/stopslop/ui/src/_components/studio/runs/stage.tsx: 58788e1419800da8
   apps/stopslop/ui/src/_components/studio/search.tsx: c41c1caee715de65
   domain/workflows/crates/toolbox/src/reply.rs: 9bead073a7f3bfe1
-  domain/workflows/crates/workflow/src/brief.rs: a2d7d2334b746cc1
+  domain/workflows/crates/workflow/src/brief.rs: 0e576cb71e542fb8
   domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
-  domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/integration.rs: 8fae5b80bcff90f1
-  domain/workflows/crates/workflow/src/stage.rs: ec53eeb695149558
-  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
-  domain/workflows/crates/workflow/src/task.rs: dc91c154b5e5a957
-  domain/workflows/crates/workflow/src/verify/graph.rs: 278fa1583b58bcf9
-  domain/workflows/crates/workflow/src/workflow.rs: 7d8fe038e9b902ba
-  domain/workflows/workflow/workflows: 675a025dfada78d0
+  domain/workflows/crates/workflow/src/consolidation.rs: 6af130eccf5d74e8
+  domain/workflows/crates/workflow/src/integration.rs: 2ed5e5c5a8cedadc
+  domain/workflows/crates/workflow/src/stage.rs: 95cffa1b3e981ef6
+  domain/workflows/crates/workflow/src/submission.rs: 205e2aa49bb96387
+  domain/workflows/crates/workflow/src/task.rs: 3c702b25d8bb4662
+  domain/workflows/crates/workflow/src/verify/graph.rs: d4dc90c3d1bc92c1
+  domain/workflows/crates/workflow/src/workflow.rs: "3e69032504636708"
+  domain/workflows/workflow/workflows: 76f496f276f8dbe2
 ---
 # Choosing and running a workflow
 
@@ -80,7 +80,7 @@ Connect the supported claims. Choose a short overview. Store each process indepe
 
 ### Write a task
 
-Choose an ID, write the task and reference it from the group that needs it. A new task needs no change to the runner. To override a built-in, open **Compare with built-in** and copy the editable definition. Its ID retains any execution rules supplied by the release. Preview the workflow before starting a new run.
+Choose an ID, write the task and reference it from the group that needs it. A new task needs no change to the runner. To override a built-in, open **Compare with built-in** and copy the editable definition. List tasks in the order the group should run them. Protected changes still need approval. Preview the workflow before starting a new run.
 
 Finish “The caller gets ___.” Split independent deliverables. Keep evidence with its result. Take the first match.
 
@@ -91,7 +91,19 @@ Finish “The caller gets ___.” Split independent deliverables. Keep evidence 
 
 Measuring latency describes. Judging the budget evaluates. Choosing a fix designs. Applying it changes.
 
-Give the task a short action title such as “Trace dependencies”. Keep the task ID stable. Specify when to act, the goal, steps, limits and skills. Omit tool names. Define each output’s purpose, type, checks and optionality. Give data a schema. Prefer a single value or a table with one decision per row. Keep a field only if someone uses it to act or verify the result. End with **Deliverable** and **Check** bullets. Give a worked example with **Input** (a relative path in backticks), **Action** and observable **Result**. For a table, show a realistic row below **Result** with a pipe at each edge. Hide the result and retry.
+Give the task a short action title such as “Trace dependencies”. Keep the task ID stable. Specify when to act, the goal, steps, limits and skills. Omit tool names. Ask for the shortest answer the next person can use. End with **Deliverable** and **Check** bullets. Give a worked example with **Input** (a relative path in backticks), **Action** and observable **Result**. For a table, show a realistic row below **Result** with a pipe at each edge. Hide the result and retry.
+
+Use `text` for a short Markdown answer. A task that checks compliance can ask for one sentence and let Stopslop record the architecture findings.
+
+```yaml
+outputs:
+  enforcement:
+    type: text
+    description: Summarize the scope and results of the checks and explain any gaps in coverage.
+    verify: [architecture]
+```
+
+An agent might write “The checkout rules passed for the API, but the worker directory is outside their scope.” A blank answer fails. Use `data` with a schema only when a check or another tool reads specific fields. Stopslop captures patch contents itself.
 
 Search for skills using the task’s decision and failure case. In the task editor, filter by tag, then search by intent. Read the matches. Attach the few lessons needed to judge the deliverable. For example, a lost reply needs retry guidance. Competing writes also need a locking decision. Use a project search for extra topics that only arise in some assignments.
 

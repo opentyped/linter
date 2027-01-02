@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::Value;
 use snapshots::Repository;
 use std::{
+    borrow::Cow,
     fs,
     io::{self, Read, Seek as _, SeekFrom, Write as _},
     path::{Path, PathBuf},
@@ -16,6 +17,9 @@ use tempfile::NamedTempFile;
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 #[schema(as=WorkflowPage)]
 pub struct Page {
+    /// Set to `text` for Markdown. Diffs and structured evidence keep their original response shape.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     /// UTF-8 text at the requested offset.
     pub text: String,
     /// Next byte offset, or the end of the output.
@@ -56,7 +60,7 @@ impl Page {
             bytes.truncate(boundary(&bytes, limit));
         }
         let next = more.then_some(start + u64::try_from(bytes.len())?);
-        Ok(Self { text: String::from_utf8_lossy(&bytes).into_owned(), next })
+        Ok(Self { kind: None, text: String::from_utf8_lossy(&bytes).into_owned(), next })
     }
 }
 
@@ -102,7 +106,7 @@ pub struct Artifact {
     pub id: i64,
     /// Assignment-local output name.
     pub name: String,
-    /// Data, document, annotations or patch.
+    /// Text, data, document, annotations or patch.
     pub kind: String,
     /// SHA-256 for stored content or a pair of Git snapshots.
     pub object: String,
@@ -112,7 +116,11 @@ pub struct Artifact {
 
 impl Artifact {
     pub(crate) fn store_json(root: &Path, name: &str, kind: &str, value: &Value) -> Result<Self> {
-        let bytes = serde_json::to_vec(value)?;
+        let bytes = if kind == "text" {
+            Cow::Borrowed(value.as_str().context("text output must be a string")?.as_bytes())
+        } else {
+            Cow::Owned(serde_json::to_vec(value)?)
+        };
         let object = Sha256::of(&bytes).to_string();
         write_object(root, &object, &bytes)?;
         Ok(Self {
@@ -137,10 +145,11 @@ impl Artifact {
     }
 
     pub(crate) fn read_json(&self, root: &Path) -> Result<Value> {
-        Self::verified_json(root, &self.object)
+        Self::verified_json(root, &self.object, &self.kind)
     }
 
-    pub(crate) fn verified_json(root: &Path, object: &str) -> Result<Value> {
+    // The same bytes can mean the word `null` or the JSON null value.
+    pub(crate) fn verified_json(root: &Path, object: &str, kind: &str) -> Result<Value> {
         let path = object_path(root, object)?;
         ensure!(
             path.symlink_metadata()?.is_file(),
@@ -151,6 +160,9 @@ impl Artifact {
             Sha256::of(&content).to_string() == object,
             Error::failed_precondition("workflow output changed since verification")
         );
+        if kind == "text" {
+            return Ok(Value::String(String::from_utf8(content)?));
+        }
         Ok(serde_json::from_slice(&content)?)
     }
 }

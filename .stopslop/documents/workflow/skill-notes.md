@@ -7,7 +7,7 @@ dependencies:
   directories:
   - domain/workflows/workflow/skills
 reviewed:
-  domain/workflows/crates/workflow/src/definition.rs: fb98384149209874
+  domain/workflows/crates/workflow/src/definition.rs: 65e21ace99ee39c9
   domain/workflows/workflow/skills: c64af6e97ee6a021
 workflow_id: 4498595951097633
 ---
@@ -26,6 +26,8 @@ For the next batch, collect instructions first. Wait for the owner to request pr
 Every architecture decision should explain how to add or remove a feature without modifying existing features. Try both operations on a concrete example. Keep unavoidable edits small and identify which rule or dependency requires each one.
 
 ### Before adding or changing any skill
+
+Check which words an agent can find. Search uses the title, description, instructions and tags. For older project skills without a title, check that the first line works as a search result.
 
 1. Read the current skill and the proposed change. For a new skill, start with the problem it should solve.
 2. Search the full skill catalog using embeddings. Search by the situation, intended action and example so different wording still finds related guidance.

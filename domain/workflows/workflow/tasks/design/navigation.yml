@@ -1,41 +1,25 @@
-execution: [baseline]
 title: Design page navigation
 description: Decide how users find a job, see its answer and act on it.
-when: The current screen map and the user's priorities are available.
+when: A known user goal needs a new page or a clearer path through existing pages.
 skills: [representation/interface, representation/layout, structure/components]
 instructions: |-
+  Start from the user's job. Use the existing screen map if available.
+  For a new screen, sketch the shortest path to the result and label any assumptions.
   Group real jobs by the objects users recognize. Compare two plausible homes for an
   ambiguous action. Choose labels by predicting a first click without implementation names.
 
   For every page, specify the question, primary information, next action, secondary details
   and what to omit. Assign each action an inline change, linked page, panel or short dialog.
-  Define cancel, success, failure and Back. Reuse an established interaction and explain
-  one comparable case. Sketch the same job on wide and phone layouts.
+  Show how to cancel, go back and recover after failure. Reuse an existing interaction if it fits.
+  Sketch the same job on wide and phone layouts.
 done: |-
-  - **Deliverable** Give a labeled tree and one row per page with responsive order, destinations, return paths and recovery.
+  - **Deliverable** Sketch the navigation tree and show what users see first on each page, where each action leads and what changes on a phone.
   - **Check** Walk each user job through the plan. Every action has a predictable destination and recovery path. Explain exceptions to a repeated pattern.
 example: |-
   - **Input** `ui/orders/list.tsx` and `ui/payments/list.tsx` both offer refunds. Staff search by order number.
-  - **Action** Compare starting from Payments and Orders. Trace order 42 from a filtered list through refund cancellation and back on a phone.
-  - **Result** Orders opens `/orders/42`. Refund opens a confirmation dialog. Cancel restores the button and Back restores the filtered list. Payments links to that same order.
+  - **Action** Trace a refund for order 42 from a filtered list on desktop and phone. Compare starting from Payments and Orders. Try a timeout, Cancel and Back.
+  - **Result** Orders and Payments both lead to `/orders/42`. Refund sits beside the paid amount on desktop and below it on a phone. After a timeout, show the refund status. Offer Retry only after a confirmed failure with no credit issued. Cancel returns focus to Refund. Back restores the filtered list.
 outputs:
   navigation:
-    type: data
-    description: Give the reading order once and note phone differences inline. Include destinations, return and recovery in each action.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [tree, pages]
-      properties:
-        tree: {type: array, items: {type: string, minLength: 1}}
-        pages:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [route, question, order, actions]
-            properties:
-              route: {type: string, minLength: 1}
-              question: {type: string, minLength: 1}
-              order: {type: array, items: {type: string, minLength: 1}}
-              actions: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Show page order, the user’s goal and actions, how Back and recovery work, and what changes on a phone.

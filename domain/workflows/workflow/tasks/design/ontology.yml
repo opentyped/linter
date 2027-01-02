@@ -1,4 +1,3 @@
-execution: [ontology]
 title: Choose the graph and its ontology
 description: Test a reusable vocabulary and choose one named graph for the question.
 when: Both independent models are sealed. The project may have no graphs yet.
@@ -22,14 +21,14 @@ instructions: |-
      name. Reuse an existing graph when the purpose and ontology fit. Otherwise
      choose a new name. Resolve conflicts with the owner before proceeding.
      Publish the exact `graph` and `ontology` names. Include the graph's purpose
-     and the tested design in `choices`. Leave creation to the claims stage.
+     and the tested design in `choices` as Markdown. Leave creation to the claims stage.
 done: |-
   - **Deliverable** The graph name, ontology name and a short table explaining the choice.
   - **Check** Both models' supported cases fit. Another reader can apply the choice without inventing types, verbs, properties or roles.
 example: |-
   - **Input** `.stopslop/documents/goal.md` says checkout software records book loans and a librarian must approve loans over 14 days before checkout. The catalog covers titles and copies.
   - **Action** Try `record` alone. A recorded 15-day loan still needs approval. Add `approve` and retest a 14-day loan, a refused 15-day loan and an approved 21-day loan. Check that Actor includes software.
-  - **Result** In the `ontology` output, set `graph` to `loans` and `ontology` to `lending`. Return these rows in `choices`.
+  - **Result** In the `ontology` output, set `graph` to `loans` and `ontology` to `lending`. Use this Markdown table for `choices`.
 
   | item | choice | why |
   | --- | --- | --- |
@@ -41,22 +40,14 @@ example: |-
 outputs:
   ontology:
     type: data
-    description: Selected graph and ontology names with the purpose and reasons for the design.
+    description: Give the exact graph and ontology names.
     schema:
       type: object
       additionalProperties: false
-      required: [graph, ontology, choices]
+      required: [graph, ontology]
       properties:
         graph: {type: string, pattern: '\S'}
         ontology: {type: string, pattern: '\S'}
-        choices:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [item, choice, why]
-            properties:
-              item: {type: string, pattern: '\S'}
-              choice: {type: string, pattern: '\S'}
-              why: {type: string, pattern: '\S'}
+  choices:
+    type: text
+    description: Explain the graph's purpose and the design choices you tested. Include one case that ruled out an alternative.

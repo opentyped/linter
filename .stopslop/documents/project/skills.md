@@ -11,7 +11,7 @@ reviewed:
   apps/mcp/src/guide.rs: 94c125cfbcc5b33b
   apps/mcp/src/guide.txt: 987b5c427e4ab889
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
-  domain/workflows/crates/workflow/src/catalog.rs: 719ab653997f032d
+  domain/workflows/crates/workflow/src/catalog.rs: 186d19f24fff61eb
 ---
 # Find the convention before changing code
 
@@ -21,7 +21,7 @@ An agent can discover how the project handles a change even if the request uses 
 
 ## How
 
-Read the task’s frozen lessons first. Use `catalog_search` for additional guidance in the current project. With project access, describe the outcome and a failure in a catalog search. Try “save an order and queue a job together”. Choose `database` or `workers` from the fixed domains. Use a tag alone to browse all matching skills. Put narrower terms such as “row lock” in the query. Pass a matching skill ID to `catalog_read` and read its instructions and examples. If the local model is unavailable, try concrete words and tags. Repeat when the work changes.
+Read the task’s frozen lessons first. With project access, pass the outcome or failure to `catalog_search` for additional guidance. Try “save an order and queue a job together”. Choose `database` or `workers` from the fixed domains. Use a tag alone to browse all matching skills. Put narrower terms such as “row lock” in the query. Pass a matching skill ID to `catalog_read` and read its instructions and examples. If the local model is unavailable, try concrete words and tags. Repeat when the work changes.
 
 ## Why
 

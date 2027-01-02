@@ -122,11 +122,12 @@ impl<'a> Integration<'a> {
         artifacts: &[Artifact],
         checks: &mut BTreeSet<Check>,
     ) -> Result<()> {
-        use crate::embedded::Role;
-        let rules = crate::catalog::execution()?;
-        let policy = rules.has(Role::SaveGoal, &task.id) || rules.has(Role::ApplyPolicy, &task.id);
-        let annotations = rules.policy(&self.attempt.run.header.name).package_evidence
-            && rules.has(Role::Notes, &task.id);
+        let defaults = crate::Library::released()?;
+        let policy = defaults.declares(&task.id, "goal", Kind::Document)
+            || defaults.declares(&task.id, "guidance", Kind::Document)
+            || defaults.declares(&task.id, crate::task::POLICY_OUTPUT, Kind::Patch);
+        let annotations = self.attempt.frozen.package_review()?
+            && defaults.declares(&task.id, "notes", Kind::Annotations);
         let mut values = BTreeMap::new();
         for artifact in artifacts {
             let output = task.outputs.get(&artifact.name).context("unknown group output")?;

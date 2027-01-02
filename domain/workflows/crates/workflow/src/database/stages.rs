@@ -44,7 +44,7 @@ pub(super) fn read(db: &Connection, run: i64, frozen: &Frozen) -> Result<Vec<Sta
         let i = row.index("stage_position")?;
         let state = states.get_mut(i).context("unknown stage position")?;
         row.restore_stage(state)?;
-        row.add_assignment(state, &schedule[i])?;
+        row.add_assignment(state, &schedule[i], frozen)?;
     }
     let last = states.iter().rposition(|s| s.id != 0).context("stored run has no stages")?;
     for (state, stage) in states[..=last].iter().zip(schedule) {
@@ -71,8 +71,19 @@ pub(super) fn checkouts(stage: &mut StageState, root: &Path, frozen: &Frozen) ->
 trait ProgressRow {
     fn index(&self, column: &str) -> Result<usize>;
     fn restore_stage(&self, state: &mut StageState) -> Result<()>;
-    fn add_assignment(&self, state: &mut StageState, definition: &Stage) -> Result<()>;
-    fn assignment(&self, id: &str, stage: &Stage, index: usize) -> Result<Assignment>;
+    fn add_assignment(
+        &self,
+        state: &mut StageState,
+        definition: &Stage,
+        frozen: &Frozen,
+    ) -> Result<()>;
+    fn assignment(
+        &self,
+        id: &str,
+        stage: &Stage,
+        index: usize,
+        frozen: &Frozen,
+    ) -> Result<Assignment>;
     fn checkpoint(&self) -> Result<Checkpoint>;
     fn add_submission(&self, item: &mut Assignment, id: i64) -> Result<()>;
     fn submission(&self, id: i64) -> Result<Submission>;
@@ -99,13 +110,18 @@ impl ProgressRow for Row<'_> {
         Ok(())
     }
 
-    fn add_assignment(&self, state: &mut StageState, definition: &Stage) -> Result<()> {
+    fn add_assignment(
+        &self,
+        state: &mut StageState,
+        definition: &Stage,
+        frozen: &Frozen,
+    ) -> Result<()> {
         let Some(id) = self.get_ref("assignment_key")?.as_str_or_null()? else {
             return Ok(());
         };
         let items = &mut state.assignments;
         if items.last().is_none_or(|a| a.id != id) {
-            items.push(self.assignment(id, definition, items.len())?);
+            items.push(self.assignment(id, definition, items.len(), frozen)?);
         }
         if let Some(id) = self.get("submission_id")? {
             let item = items.last_mut().context("submission without assignment")?;
@@ -114,7 +130,13 @@ impl ProgressRow for Row<'_> {
         Ok(())
     }
 
-    fn assignment(&self, id: &str, stage: &Stage, index: usize) -> Result<Assignment> {
+    fn assignment(
+        &self,
+        id: &str,
+        stage: &Stage,
+        index: usize,
+        frozen: &Frozen,
+    ) -> Result<Assignment> {
         let (name, role): (String, String) = (self.get("assignment_name")?, self.get("role")?);
         let review;
         let group = if let Some(group) = stage.groups.get(index) {
@@ -122,8 +144,7 @@ impl ProgressRow for Row<'_> {
             group
         } else {
             ensure!(role == COORDINATOR && name == COORDINATOR, "expected stage coordinator");
-            review = stage
-                .lead_review(crate::catalog::execution()?.task(crate::embedded::Role::LeadReview)?);
+            review = stage.lead_review(frozen.lead()?);
             &review
         };
         let mandate = Mandate {

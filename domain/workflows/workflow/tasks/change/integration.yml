@@ -1,4 +1,3 @@
-execution: [edit]
 title: Update affected callers
 description: Connect a changed contract to its callers and verify each path.
 when: A caller, adapter, entrypoint or data path must adopt a changed contract.
@@ -32,22 +31,5 @@ outputs:
     optional: true
     verify: [scope]
   callers:
-    type: data
-    description: Compare each caller’s input and contract with its result, including effects or the reason it is blocked.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [implementations, paths]
-      properties:
-        implementations: {type: array, items: {type: string, minLength: 1}}
-        paths:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [caller, contract, input, result]
-            properties:
-              caller: {type: string, minLength: 1}
-              contract: {type: string, minLength: 1}
-              input: {type: string, minLength: 1}
-              result: {type: string, minLength: 1}
+    type: text
+    description: Compare each caller’s input, result and lasting effects with the new contract.

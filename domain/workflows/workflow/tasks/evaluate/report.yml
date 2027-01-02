@@ -1,4 +1,3 @@
-execution: [report, baseline]
 title: Report results and risks
 description: Report verified outcomes, remaining risks and the first repair.
 when: A review, plan, setup or implementation reaches its reporting point.
@@ -33,35 +32,5 @@ example: |-
   - **Result** One direct debit at line 8 caused both findings. Move it to the bank adapter and verify exactly one $12 debit. No rule restricts bank access. Four files are clean. The review is incomplete because `legacy.ts` failed to parse.
 outputs:
   report:
-    type: data
-    description: State the outcome and coverage or blockers. Rank findings by effect with cause and first repair.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [outcome, findings]
-      anyOf:
-        - required: [examined]
-          properties: {examined: {minItems: 1}}
-        - required: [unseen]
-          properties: {unseen: {minItems: 1}}
-        - required: [blockers]
-          properties: {blockers: {minItems: 1}}
-      properties:
-        outcome: {type: string, pattern: '\S'}
-        findings:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [location, effect, cause, repair]
-            properties:
-              location: {type: string, pattern: '\S'}
-              effect: {type: string, pattern: '\S'}
-              cause: {type: string, pattern: '\S'}
-              repair: {type: string, pattern: '\S'}
-        examined: {type: array, items: {type: string, pattern: '\S'}}
-        unseen: {type: array, items: {type: string, pattern: '\S'}}
-        enforcement: {type: array, items: {type: string, pattern: '\S'}}
-        risks: {type: array, items: {type: string, pattern: '\S'}}
-        plans: {type: array, items: {type: string, pattern: '\S'}}
-        blockers: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: State what the user can do now, what remains uncertain and what to fix first.

@@ -19,8 +19,8 @@ dependencies:
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
   domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
-  domain/workflows/crates/workflow/src/cleanup.rs: af240cffeac64f07
-  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
+  domain/workflows/crates/workflow/src/cleanup.rs: e482c493e3225021
+  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
   packages/error/Cargo.toml: facb849fb59c4b2b
   packages/git/Cargo.toml: a342f900b982990b
   packages/git/src/repository.rs: 9e21f08cf9030611
@@ -64,6 +64,6 @@ The workflow keeps the baseline, assigns a private checkout to each writer and s
 
 A common helper can have many callers. Dependency counts alone do not assign it to the most frequent caller.
 
-A single editing group can publish its verified snapshot directly. When parallel groups change the same line, the merge pauses. The main agent resolves the conflict in the review checkout. The snapshot library captures that resolution before the next contribution.
+A single group publishes its verified snapshot after the last task, even if a reader finishes the group. When parallel groups change the same line, the merge pauses. The main agent resolves the conflict in the review checkout. The snapshot library captures that resolution before the next contribution.
 
 Try cancelling a run with two checkouts and an unsaved change in the second. Both checkouts should remain. Cleanup locks and inspects every distinct checkout before it releases the first.

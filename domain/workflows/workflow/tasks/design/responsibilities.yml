@@ -18,7 +18,7 @@ instructions: |-
   ambiguity, uncertainty and external resolution when the caller must act differently.
   For each move identify what would disappear and what independent behavior must survive.
 done: |-
-  - **Deliverable** One row per disputed operation with owner, guarantee, a caller example showing the result, a counterexample and a preservation check.
+  - **Deliverable** For each disputed operation, show what the owner guarantees, a caller’s result, a counterexample and how to check that the guarantee survives.
   - **Check** Each call answers a caller's question. Removing a transport or storage adapter leaves the model's in-memory rules usable.
 example: |-
   - **Input** `src/models/user.rs` is proposed to handle empty names, duplicate batch IDs and failed inserts in one constructor.
@@ -26,25 +26,5 @@ example: |-
   - **Result** `User.rename` rejects the name, `Users.new` rejects the duplicate and `users.db.create` reports the write failure. The first two need no connection.
 outputs:
   guarantees:
-    type: data
-    description: Give one real call with its consumer and result. Show the counterexample in the preservation check.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [operations]
-      properties:
-        operations:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [owner, guarantee, call, check]
-            properties:
-              owner: {type: string, pattern: '\S'}
-              guarantee: {type: string, pattern: '\S'}
-              consumer: {type: string, pattern: '\S'}
-              call: {type: string, pattern: '\S'}
-              result: {type: string, pattern: '\S'}
-              counterexample: {type: string, pattern: '\S'}
-              check: {type: string, pattern: '\S'}
+    type: text
+    description: Use a real call and a counterexample to show where each owner’s guarantee ends.

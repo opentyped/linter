@@ -38,7 +38,10 @@ fn preview_matches_the_agent_and_leaves_no_run_or_draft() -> Result<()> {
     let preview = api.ask("POST", PREVIEWS, &input, 200)?;
     let task = &preview["assignments"][0];
     let guide = task["output_guide"].as_str().context("preview output requirements")?;
-    assert!(guide.contains("## Output format") && guide.contains("outcomes: array"), "{guide}");
+    assert!(
+        guide.contains("`brief` (short Markdown string)") && !guide.contains("## Output format"),
+        "{guide}"
+    );
     assert!(!guide.contains("additionalProperties") && !guide.contains("```json"));
     assert!(task.get("markdown").is_none());
 

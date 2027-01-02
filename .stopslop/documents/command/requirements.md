@@ -11,7 +11,7 @@ dependencies:
   - domain/linting/crates/command
 reviewed:
   apps/stopslop/src/cli.rs: 1add20bc81abe1be
-  apps/stopslop/src/cli/render.rs: 56b8ef40c80edfda
+  apps/stopslop/src/cli/render.rs: e3573c5a53995c97
   apps/stopslop/src/main.rs: 8f0fde261bdb5e5f
   domain/linting/crates/command: 417eb0c093465b3c
   domain/workflows/crates/toolbox/src/architecture.rs: 0d5cf226b356b3c4
@@ -24,7 +24,7 @@ Supply a `Command`, starting directory and module cache. Keep paths inside the p
 
 ## What it gives back
 
-Report project-relative paths. JSON returns structured data for `check`, `place`, `catalog`, `describe` and `add`, strings otherwise. A reader closing the output pipe early leaves the exit code unchanged. Exit 1 for open `check` findings, 2 for errors and 0 otherwise, including dependency violations.
+Report project-relative paths. Use `--json` to read `check`, `place`, `catalog`, `describe` and `add` as structured values. Other architecture commands return a string in this mode. A reader closing the output pipe early leaves the exit code unchanged. Exit 1 for open `check` findings, 2 for errors and 0 otherwise, including dependency violations.
 
 ## Rules
 

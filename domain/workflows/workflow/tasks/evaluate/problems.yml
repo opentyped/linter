@@ -16,38 +16,13 @@ instructions: |-
   3. Check source, actual consumers, architecture findings and existing feedback. Try an addition and a removal. Name the specific promise, owner or dependency that would fail. Record counterexamples and uncertain references separately.
   4. Trace in both directions. Identify outcomes with no implementation, owners with no apparent purpose, split guarantees, hidden setup, unsolicited repair and competing owners. Leave code and notes unchanged.
 done: |-
-  - **Deliverable** One row per folder and package with concept, expected owner, selected checks, source evidence and a verdict of supported, suspected problem or unresolved.
-  - **Check** Reconcile all rows with the inventory. Every suspicion has a trigger and an observable consequence. A search result or unfamiliar layout alone proves nothing.
+  - **Deliverable** For each folder and package, explain who should own its work and which checks and sources support that choice. Flag suspected problems and unresolved cases.
+  - **Check** Cover the whole inventory. Every suspicion has a trigger and an observable consequence. A search result or unfamiliar layout alone proves nothing.
 example: |-
   - **Input** `apps/shop/refunds.rs` checks the remaining refundable amount. `jobs/import.rs` also calls the same refund use case.
   - **Action** Search for “refund limit enforced at one entry point”. Apply responsibility and reliability checks. Trace both paths for a $60 refund with $40 remaining.
   - **Result** The shop refuses. The importer reaches storage. Record a suspected over-refund at the shared use case until the database guard is checked.
 outputs:
   review:
-    type: data
-    description: For each path, cite the responsible concept, owner and check results in the evidence. Attach suspicions to that area.
-    schema:
-      type: array
-      items:
-        type: object
-        additionalProperties: false
-        required: [path, evidence, verdict]
-        if:
-          properties: {verdict: {const: suspected problem}}
-        then:
-          required: [suspicions]
-        properties:
-          path: {type: string, pattern: '\S'}
-          evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-          verdict: {type: string, enum: [supported, suspected problem, unresolved]}
-          suspicions:
-            type: array
-            minItems: 1
-            items:
-              type: object
-              additionalProperties: false
-              required: [target, trigger, consequence]
-              properties:
-                target: {type: string, pattern: '\S'}
-                trigger: {type: string, pattern: '\S'}
-                consequence: {type: string, pattern: '\S'}
+    type: text
+    description: Explain what the checks revealed about each folder and package, including any unresolved risks.

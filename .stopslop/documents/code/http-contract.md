@@ -25,13 +25,13 @@ reviewed:
   apps/stopslop/src/api/routes/openapi.rs: 3b01d6460b25b5a3
   apps/stopslop/src/api/routes/run/instructions.rs: 367a5831603fd385
   apps/stopslop/src/cli.rs: 1add20bc81abe1be
-  apps/stopslop/tests/run/setup.rs: 2017a22c2280ad11
+  apps/stopslop/tests/run/setup.rs: 7918278c9c58e404
   apps/stopslop/tests/run/workflow.rs: 3e131ef058ca2660
   apps/stopslop/ui/generate.mjs: 583f9345563f5f14
-  apps/stopslop/ui/openapi.json: ab8361581bb79d64
+  apps/stopslop/ui/openapi.json: 4444d63d55fb2249
   apps/stopslop/ui/package.json: b2fdb0969e30612c
   apps/stopslop/ui/src/api/error.ts: 7a2c5f5507ed4acb
-  apps/stopslop/ui/src/api/http.ts: 3f1ce141f7d0930b
+  apps/stopslop/ui/src/api/http.ts: b7b6b9665fc9d491
 ---
 # What breaks when the HTTP contract changes?
 
@@ -51,6 +51,8 @@ Both commands produce `ui/src/api/generated.ts`. TypeScript checks client reques
 When a request fails, the browser uses the error kind in a valid response. If the body is invalid, the browser uses the generated table only when the status identifies exactly one kind. Otherwise it reports `unknown`.
 
 ## Checks
+
+- **Changed output paging?** Read a Markdown report beginning with a brace. The response identifies text even when the answer looks like JSON. Try a saved run with structured data too. Regenerate the UI contract and check both renderings.
 
 - Compare the editor’s lead review link with `bindings.lead_review` in `GET /api/catalog`. A workflow offers **Review** when its ID appears in `bindings.review`. Saving a project definition sends only its editable fields.
 

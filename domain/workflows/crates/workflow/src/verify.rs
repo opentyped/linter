@@ -2,6 +2,7 @@
 mod approval;
 mod checks;
 mod citations;
+pub(crate) mod delivery;
 mod graph;
 mod packages;
 mod resources;
@@ -10,18 +11,15 @@ pub(crate) use checks::UNAVAILABLE;
 pub(crate) use resources::apply;
 
 use crate::{
-    Artifact, Assignment, Check, Group, Kind, Output, Project, Run, StageState, Task,
-    brief::Inputs,
-    catalog::execution,
+    Assignment, Check, Kind, Output, Project, Run, Setup, StageState,
     cleanup::CheckoutLease,
-    embedded::{Role, SetupKind},
+    inputs::Inputs,
     run::{Evidence, Frozen},
 };
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde_json::{Value, json};
 use snapshots::Repository;
-use spec::{Lock, Spec, Stored as _};
 use std::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet},
@@ -91,22 +89,6 @@ impl<'a> Attempt<'a> {
         Ok(Evidence { snapshot, proposal, artifacts: vec![], verification: Value::Null })
     }
 
-    pub(crate) fn prepare<'b>(
-        &'b self,
-        task: &Task,
-        outputs: &'b BTreeMap<String, Value>,
-        omitted: &BTreeMap<String, String>,
-    ) -> Result<Delivery<'b>> {
-        let mut work = Delivery::new(self, outputs)?;
-        for (name, output) in &task.outputs {
-            if !omitted.contains_key(name) {
-                work.record(name, output)?;
-            }
-        }
-        work.authorize(task)?;
-        Ok(work)
-    }
-
     pub(crate) fn verify_value(
         &self,
         name: &str,
@@ -115,20 +97,12 @@ impl<'a> Attempt<'a> {
         declared: &mut BTreeSet<String>,
     ) -> Result<&'static str> {
         match output.kind {
-            Kind::Data => {
+            Kind::Text | Kind::Data => {
                 output.validate_value(name, value)?;
-                if output.verify.contains(&Check::Documents) {
-                    let baseline = &self.stage.baseline;
-                    let reviewed =
-                        resources::documents(self.dir()?, self.frozen, &self.git, baseline, value)?;
-                    declared.extend(reviewed);
+                if output.kind == Kind::Text {
+                    return Ok("text");
                 }
-                if let Some(check) = output.graph_check() {
-                    let paths = graph_paths(self, name, value)?;
-                    if check == Check::Knowledge {
-                        declared.extend(paths);
-                    }
-                }
+                declared.extend(self.verify_proof(name, output, value)?);
                 Ok("data")
             }
             Kind::Document => {
@@ -147,13 +121,17 @@ impl<'a> Attempt<'a> {
     }
 
     pub(crate) fn policy_unchanged(&self, evidence: &Evidence) -> Result<bool> {
-        let proposal_task = execution()?.task(Role::ProposePolicy)?;
+        let current = &self.item.pending()?.task;
         let snapshot = &evidence.snapshot;
         // A direct proposal advances the stage before its outputs are persisted.
-        let proposal = if self.item.pending()?.task == proposal_task {
-            evidence.artifacts.iter().find(|output| output.name == approval::POLICY_OUTPUT)
+        let proposal = if crate::Library::released()?.declares(
+            current,
+            crate::task::POLICY_OUTPUT,
+            Kind::Data,
+        ) {
+            evidence.artifacts.iter().find(|output| output.name == crate::task::POLICY_OUTPUT)
         } else {
-            self.run.latest_output(proposal_task, approval::POLICY_OUTPUT)
+            self.run.evidence(crate::task::POLICY_OUTPUT, Kind::Data)?
         }
         .context(Error::failed_precondition(
             "a policy decision needs the proposed specification",
@@ -169,56 +147,60 @@ impl<'a> Attempt<'a> {
         id: &str,
         outputs: &BTreeMap<String, Value>,
     ) -> Result<BTreeSet<String>> {
-        let rules = execution()?;
-        if rules.has(Role::SaveGoal, id) {
-            return self.review()?.goal(outputs);
+        let Self { project, run, frozen, .. } = self;
+        let review = || self.dir().map(|dir| approval::Review { project, run, frozen, dir });
+        if self.frozen.package_review()? {
+            packages::check(id, outputs, review)?;
         }
-        if rules.has(Role::ApplyPolicy, id) {
-            return self.review()?.policy();
+        match crate::Library::released()?.0.iter().find(|task| task.id == id) {
+            Some(task) if task.writes() => review()?.paths(task, outputs),
+            _ => Ok(BTreeSet::new()),
         }
-        if rules.policy(&self.run.header.name).package_evidence {
-            packages::check(id, outputs, || self.review())?;
-        }
-        Ok(BTreeSet::new())
     }
 
-    fn review(&self) -> Result<approval::Review<'_>> {
-        Ok(approval::Review {
-            project: self.project,
-            run: self.run,
-            frozen: self.frozen,
-            dir: self.dir()?,
-        })
+    fn verify_proof(&self, name: &str, output: &Output, value: &Value) -> Result<BTreeSet<String>> {
+        let mut declared = BTreeSet::new();
+        if output.verify.contains(&Check::Documents) {
+            let baseline = &self.stage.baseline;
+            let documents =
+                resources::documents(self.dir()?, self.frozen, &self.git, baseline, value)?;
+            declared.extend(documents);
+        }
+        if let Some(check) = output.graph_check() {
+            let paths = graph_paths(self, name, value)?;
+            if check == Check::Knowledge {
+                declared.extend(paths);
+            }
+        }
+        Ok(declared)
     }
 
     pub(crate) fn verify_changes(&self, changed: &[String]) -> Result<()> {
-        if changed.is_empty() {
-            return Ok(());
-        }
-        ensure!(
-            !changed.iter().any(|path| store::local::is_internal(Path::new(path))),
-            Error::failed_precondition("private runtime data cannot be published")
-        );
-        let dir = self.dir()?;
         for path in changed {
-            resources::verify_definition(dir, path)?;
-        }
-        if changed.iter().any(|p| p == ".stopslop/.gitignore") {
-            let path = dir.join(".stopslop/.gitignore");
-            ensure!(
-                path.symlink_metadata()?.is_file()
-                    && store::local::protects_runtime(&std::fs::read_to_string(path)?),
-                Error::failed_precondition("keep /local/ ignored in .stopslop/.gitignore")
-            );
+            resources::verify_change(self.dir()?, path)?;
         }
         Ok(())
     }
 
-    pub(crate) fn checks(&self, snapshot: &str, checks: &BTreeSet<Check>) -> Result<Vec<Value>> {
+    fn architecture(&self, snapshot: &str, legacy: Option<&Value>) -> Result<Value> {
+        let changed = if self.run.header.name == Setup::workflows()?[1] {
+            Some(self.git.changes(&self.run.baseline, snapshot)?.changed()?)
+        } else {
+            None
+        };
+        checks::architecture(self.dir()?, changed.as_deref(), legacy)
+    }
+
+    pub(crate) fn checks(
+        &self,
+        snapshot: &str,
+        checks: &BTreeSet<Check>,
+        legacy: Option<&Value>,
+    ) -> Result<Vec<Value>> {
         let mut passed = Vec::new();
         for &check in checks {
             let report = match check {
-                Check::Architecture => checks::architecture(self.dir()?)?,
+                Check::Architecture => self.architecture(snapshot, legacy)?,
                 Check::Tests | Check::Build => {
                     checks::Program::load(check)?.run(&self.project.root, snapshot)?
                 }
@@ -264,134 +246,4 @@ fn inherit(
         proof.to_mut()[field] = evidence.take();
     }
     Ok(())
-}
-
-/// Evidence for one task, bounded by the previous accepted snapshot in this group.
-pub(crate) struct Delivery<'a> {
-    attempt: &'a Attempt<'a>,
-    values: &'a BTreeMap<String, Value>,
-    group: &'a Group,
-    pub(crate) result: Evidence,
-    declared: BTreeSet<String>,
-    changed: Vec<String>,
-    pub(crate) queued: BTreeSet<Check>,
-    passed: Vec<Value>,
-}
-
-impl<'a> Delivery<'a> {
-    fn new(attempt: &'a Attempt<'a>, values: &'a BTreeMap<String, Value>) -> Result<Self> {
-        let result = attempt.propose()?;
-        let changed = attempt.git.changes(attempt.prior(), &result.snapshot)?.changed()?;
-        Ok(Self {
-            group: attempt.item.definition(attempt.stage, attempt.frozen)?,
-            attempt,
-            values,
-            result,
-            changed,
-            declared: BTreeSet::new(),
-            queued: BTreeSet::new(),
-            passed: Vec::new(),
-        })
-    }
-
-    fn record(&mut self, name: &str, output: &Output) -> Result<()> {
-        let a = self.attempt;
-        let artifact = if output.kind == Kind::Patch {
-            ensure!(
-                !self.changed.is_empty(),
-                Error::failed_precondition(format!("expected changes for {name}"))
-            );
-            Artifact::patch(&a.git, name, a.prior(), &self.result.snapshot)?
-        } else {
-            let value = &self.values[name];
-            let kind = a.verify_value(name, output, value, &mut self.declared)?;
-            Artifact::store_json(&a.project.root, name, kind, value)?
-        };
-        self.result.artifacts.push(artifact);
-        self.schedule(name, &output.verify)
-    }
-
-    fn schedule(&mut self, name: &str, checks: &[Check]) -> Result<()> {
-        let a = self.attempt;
-        for &check in checks {
-            if check.path_field().is_some() {
-                let files = a.git.files(&a.stage.baseline)?;
-                let input = &self.values[name];
-                self.passed.push(checks::coverage(files, self.group, check, input)?);
-            } else {
-                self.queued.insert(check);
-            }
-        }
-        Ok(())
-    }
-
-    fn authorize(&mut self, task: &Task) -> Result<()> {
-        let patch = self.result.artifacts.iter().any(|a| a.kind == "patch");
-        let owner = self.attempt.verify_task(&task.id, self.values)?;
-        let policy = execution()?.has(Role::ApplyPolicy, &task.id);
-        ensure!(
-            !policy || patch != self.changed.is_empty(),
-            Error::failed_precondition("submit changes to the policy and lock as a patch")
-        );
-        for path in &self.changed {
-            let protected = matches!(path.as_str(), Spec::FILE | Lock::FILE)
-                || path == &store::docs::path("goal");
-            ensure!(
-                !(policy || protected) || owner.contains(path),
-                Error::failed_precondition(format!("no owner approval for {path} in {}", task.id))
-            );
-        }
-        self.declared.extend(owner);
-        self.verify_paths(patch)?;
-        self.attempt.verify_changes(&self.changed)
-    }
-
-    fn verify_paths(&self, patch: bool) -> Result<()> {
-        let group = self.group;
-        let in_scope = group.matcher()?;
-        for path in &self.changed {
-            ensure!(
-                in_scope(path),
-                Error::failed_precondition(format!(
-                    "{path} is outside the scope of {}",
-                    group.name
-                ))
-            );
-            let design = [knowledge::FOLDER, knowledge::ONTOLOGIES, knowledge::FLOWS]
-                .iter()
-                .any(|folder| Path::new(path).starts_with(folder));
-            ensure!(
-                self.declared.contains(path) || (patch && !design),
-                Error::failed_precondition(format!(
-                    "undeclared change to {path}. Submit the corresponding output or revert it"
-                ))
-            );
-        }
-        Ok(())
-    }
-
-    pub(crate) fn finish(
-        mut self,
-        task: &Task,
-        omitted: &BTreeMap<String, String>,
-    ) -> Result<Evidence> {
-        if execution()?.has(Role::Compliance, &task.id) && self.queued.remove(&Check::Architecture)
-        {
-            let report = self.values.get("enforcement").context("missing enforcement report")?;
-            let a = self.attempt;
-            let existing =
-                execution()?.policy(&a.run.header.name).setup == Some(SetupKind::Existing);
-            let edits = a.git.changes(&a.run.baseline, &self.result.snapshot)?.changed()?;
-            self.passed.push(checks::compliance(a.dir()?, report, existing.then_some(&edits))?);
-        }
-        self.passed.extend(self.attempt.checks(&self.result.snapshot, &self.queued)?);
-        if self.result.proposal.is_none()
-            && let Some(dir) = &self.attempt.item.worktree
-        {
-            self.attempt.git.worktree(Path::new(dir)).verify(&self.result.snapshot)?;
-        }
-        self.result.verification =
-            json!({"omitted":omitted,"checks":self.passed,"files_changed":self.changed.len()});
-        Ok(self.result)
-    }
 }

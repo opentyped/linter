@@ -8,8 +8,8 @@ dependencies:
   - domain/workflows/workflow/tasks/design/interview.yml
 reviewed:
   domain/workflows/workflow/skills/purpose/goal.yml: 1671af48e339a122
-  domain/workflows/workflow/tasks/describe/requirements.yml: d6f5cc45b723a60f
-  domain/workflows/workflow/tasks/design/interview.yml: e28cfcfd88ff06dc
+  domain/workflows/workflow/tasks/describe/requirements.yml: 96b17575177aaaa3
+  domain/workflows/workflow/tasks/design/interview.yml: 9598edd893d8852a
 ---
 # Decide what a request means
 
@@ -21,7 +21,7 @@ An owner can tell a new agent which outcome to preserve and what can wait.
 
 Read the Goal with the owner. Use the `requirements` skills to guide the interview. Ask who needs the change, what they do today, what should happen next and which case must be refused. Use their words for the people, actions and records involved.
 
-Check one success and one refusal. Resolve choices that affect the outcome with the owner. Ask the owner to check the brief against the Goal. Publish the brief before blind design. Give designers only that brief, without checkout paths or private instructions. Use its terms and relationships to sketch the first graph.
+Check a success and a refusal with the owner. Write the brief in Markdown. Keep sources and open questions in separate evidence. Share only the agreed requirements with blind designers. Use its terms and relationships to sketch the first graph.
 
 ## Why
 

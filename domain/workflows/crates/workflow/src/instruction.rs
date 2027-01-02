@@ -1,7 +1,5 @@
 //! Definition previews use the same tasks and skills selected for execution.
-use crate::{
-    Catalog, Group, Skill, Task, Workflow, catalog::execution, embedded::Role, stage::ReviewPolicy,
-};
+use crate::{Catalog, Group, Skill, Task, Workflow, stage::ReviewPolicy};
 use anyhow::Result;
 use serde::Serialize;
 
@@ -41,17 +39,33 @@ impl StagePreview {
     /// # Errors
     /// The stage is unknown, the mode is invalid or a resource is missing.
     pub fn preview(catalog: &Catalog, flow: &Workflow, stage: &str, mode: &str) -> Result<Self> {
-        flow.validate(&catalog.tasks, &Catalog::builtin()?.workflows, execution()?)?;
-        let flow = flow.schedule(&catalog.tasks, mode, execution()?)?;
-        Self::frozen(catalog, &flow, stage, mode, ReviewPolicy::ParallelGroups)
+        let defaults = Catalog::builtin()?;
+        let tasks = crate::task::Tasks(&defaults.tasks);
+        flow.validate(&catalog.tasks, tasks, Workflow::independent(&defaults.workflows, tasks))?;
+        let flow = flow.schedule(&catalog.tasks, mode)?;
+        Self::build(catalog, &flow, stage, mode, |stage| {
+            if ReviewPolicy::ParallelGroups.required(stage) {
+                return Ok(Some(stage.lead_review(tasks.lead()?)));
+            }
+            Ok(None)
+        })
     }
 
-    pub(crate) fn frozen(
+    pub(crate) fn frozen(frozen: &crate::run::Frozen, stage: &str) -> Result<Self> {
+        Self::build(&frozen.catalog, frozen.flow()?, stage, &frozen.mode, |stage| {
+            if frozen.review.required(stage) {
+                return Ok(Some(stage.lead_review(frozen.lead()?)));
+            }
+            Ok(None)
+        })
+    }
+
+    fn build(
         catalog: &Catalog,
         flow: &Workflow,
         stage: &str,
         mode: &str,
-        review: ReviewPolicy,
+        review: impl FnOnce(&crate::Stage) -> Result<Option<Group>>,
     ) -> Result<Self> {
         let Some(stage) = flow.stages.iter().find(|s| s.name == stage) else {
             return Ok(Self {
@@ -61,11 +75,7 @@ impl StagePreview {
         };
         let mut preview =
             Self { scope: format!("{} · {mode}", flow.description), assignments: Vec::new() };
-        let lead = if review.required(stage) {
-            Some(stage.lead_review(execution()?.task(Role::LeadReview)?))
-        } else {
-            None
-        };
+        let lead = review(stage)?;
         for group in stage.groups.iter().chain(&lead) {
             preview.add_group(catalog, group)?;
         }

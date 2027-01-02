@@ -1,6 +1,8 @@
 import styled from '@emotion/styled';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 
+import { MarkdownResult } from '../instructions';
+import type { Artifact } from '../model';
 import { readableName } from '../workflow';
 import { Text } from './styles';
 import { cell, table } from './table';
@@ -140,8 +142,9 @@ function preview(text: string, name: string) {
   }
 }
 
-export function Evidence({ text, name }: { text: string; name?: string }) {
-  const content = name && preview(text, name);
+export function Evidence({ text, output }: { text: string; output?: Artifact }) {
+  if (output?.kind === 'text') return <MarkdownResult text={text} />;
+  const content = output?.kind === 'data' && preview(text, output.name);
   const raw = <Text tabIndex={0}>{text}</Text>;
   if (!content) return raw;
   return (

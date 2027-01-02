@@ -2,6 +2,7 @@ import { Alert, Button, MenuItem, TextField } from '@mui/material';
 import { useCallback, useState } from 'react';
 
 import { progress } from '@/_components/loading';
+import { MarkdownPreview } from '@/_components/markdown';
 import { Status } from '@/_components/status';
 import { useRead } from '@/_components/studio/history';
 import type { Assignment, Run, StageState } from '@/_components/studio/model';
@@ -243,7 +244,7 @@ function AssignmentForm({
       <strong>
         {brief.position} · {brief.task.id}
       </strong>
-      <p>{brief.instruction}</p>
+      <MarkdownPreview value={brief.instruction} />
       {brief.worktree && <code>{brief.worktree}</code>}
       {!!brief.conflicts.length && (
         <Alert severity="warning">{resolveConflicts(brief.conflicts)}</Alert>

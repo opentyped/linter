@@ -20,16 +20,5 @@ example: |-
   - **Result** Test `src/booking/availability.rs` with A7 taken. Switch the desk and verify 409. Switch import and verify one rejected row. Delete both old checks.
 outputs:
   plan:
-    type: data
-    description: List edits in order. Include prerequisites and retirement conditions in the edit. Keep paths and checks explicit.
-    schema:
-      type: array
-      minItems: 1
-      items:
-        type: object
-        additionalProperties: false
-        required: [paths, edit, checks]
-        properties:
-          paths: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-          edit: {type: string, pattern: '\S'}
-          checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Order the edits by prerequisite and give a check for each step.

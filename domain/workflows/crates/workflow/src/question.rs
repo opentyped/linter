@@ -68,22 +68,25 @@ fn command_bounds(schema: &mut schemars::Schema) {
     let Some(fields) = schema.get_mut(Question::PROPERTIES).and_then(Value::as_object_mut) else {
         return;
     };
-    for key in ["previous_run", "position", "run", "stage", "output"] {
-        if let Some(field) = fields.get_mut(key) {
-            field["minimum"] = Value::from(1);
+    for (name, field) in fields {
+        match name.as_str() {
+            "previous_run" | "position" | "run" | "stage" | "output" => {
+                field["minimum"] = Value::from(1);
+            }
+            "limit" => {
+                field["minimum"] = Value::from(4);
+                field["maximum"] = Value::from(65_536);
+            }
+            _ => {}
         }
-    }
-    if let Some(limit) = fields.get_mut("limit") {
-        limit["minimum"] = Value::from(4);
-        limit["maximum"] = Value::from(65_536);
     }
 }
 
 impl Question {
-    fn inputs(project: &Project, id: &str) -> Result<crate::brief::Inputs> {
+    fn inputs(project: &Project, id: &str) -> Result<crate::inputs::Inputs> {
         let (run, frozen) = project.locate(id)?;
         let (stage, item) = run.active_assignment(id)?;
-        crate::brief::Inputs::available(&run, &frozen, stage, item)
+        crate::inputs::Inputs::available(&run, &frozen, stage, item)
     }
 
     /// JSON Schema key for the named fields of an object.

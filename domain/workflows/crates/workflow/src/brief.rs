@@ -1,11 +1,10 @@
 //! Task instructions and output references for a single delegate.
+use crate::inputs::Inputs;
 use crate::{
-    Artifact, Assignment, Consolidation, Context, Run, Skill, StageState, Task, catalog::execution,
-    embedded::Role, run::Frozen, stage::ReviewPolicy,
+    Artifact, Assignment, Consolidation, Context, Run, Skill, StageState, Task, run::Frozen,
 };
 use anyhow::{Context as _, Result};
 use error::Error;
-use hash::Sha256;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
@@ -267,134 +266,5 @@ impl Coordination {
         } else {
             COORDINATE.into()
         }
-    }
-}
-
-/// Resolve references in workflow order before sorting by name for display and approval.
-#[derive(Default)]
-pub(crate) struct Inputs {
-    pub artifacts: BTreeMap<String, Artifact>,
-    brief: Option<String>,
-    earlier: bool,
-}
-
-impl Inputs {
-    fn request(
-        &self,
-        root: &Path,
-        run: &Run,
-        stage: &StageState,
-        item: &Assignment,
-    ) -> Result<String> {
-        if item.mandate.context != Context::Blind || stage.position == 1 {
-            return Ok(run.header.request.clone());
-        }
-        let key = self.brief.as_ref().context(Error::failed_precondition(
-            "blind design needs a published requirements brief",
-        ))?;
-        let brief = &self.artifacts[key];
-        if brief.size > 2_048 {
-            return Ok(format!("Read the sanitized brief by output ID {}.", brief.id));
-        }
-        Ok(brief.read_json(root)?.to_string())
-    }
-
-    pub(crate) fn digest(&self, run: &Run, stage: &StageState, item: &Assignment) -> String {
-        let material = json!([run.header.id, stage.baseline, item.id, self.artifacts]);
-        Sha256::of(material.to_string().as_bytes()).to_string()
-    }
-
-    pub(crate) fn collect(
-        run: &Run,
-        frozen: &Frozen,
-        current: &StageState,
-        item: &Assignment,
-    ) -> Result<Self> {
-        let mut inputs = Self::available(run, frozen, current, item)?;
-        // Old consent digests include the full set of published inputs.
-        if matches!(frozen.review, ReviewPolicy::EveryStage)
-            && item.tasks.iter().any(|task| task.approval)
-        {
-            return Ok(inputs);
-        }
-        let previous = run.stages[..current.position - 1].iter().rfind(|s| s.status == "complete");
-        let available = inputs.artifacts.len();
-        inputs.artifacts.retain(|name, _| {
-            let stage = name.split('.').next();
-            stage == Some(&current.name)
-                || stage == previous.map(|s| s.name.as_str())
-                || inputs.brief.as_ref() == Some(name)
-        });
-        inputs.earlier = inputs.artifacts.len() != available;
-        Ok(inputs)
-    }
-
-    // Both discovery and reads use the same publication, selection and blind-design filters.
-    pub(crate) fn available(
-        run: &Run,
-        frozen: &Frozen,
-        current: &StageState,
-        item: &Assignment,
-    ) -> Result<Self> {
-        // Consent never contributes to its own proposal.
-        let consent = item.tasks.iter().any(|t| t.approval);
-        let last = current.position - usize::from(consent);
-        let mut inputs = Self::default();
-        for stage in run.stages.iter().take(last) {
-            for group in stage.visible_to(item) {
-                let publish = if stage.position == current.position || group.coordinator() {
-                    None
-                } else {
-                    group.definition(stage, frozen)?.publish.as_deref()
-                };
-                let blind = item.mandate.context == Context::Blind && group.id != item.id;
-                inputs.append(&stage.name, group, blind, publish)?;
-            }
-        }
-        Ok(inputs)
-    }
-
-    pub(crate) fn lookup(&self, query: Option<&str>, offset: usize) -> Value {
-        const PAGE: usize = 12;
-        let search = query.unwrap_or_default().trim().to_lowercase();
-        let mut matches: Vec<_> =
-            self.artifacts.iter().filter(|(name, _)| name.contains(&search)).collect();
-        matches.sort_by_key(|(_, artifact)| std::cmp::Reverse(artifact.id));
-        let next = offset.saturating_add(PAGE);
-        let page: Vec<_> = matches.iter().skip(offset).take(PAGE)
-            .map(|(name, artifact)| json!({"name": name, "id": artifact.id, "kind": artifact.kind, "size":artifact.size}))
-            .collect();
-        json!({"inputs":page, "next": (next < matches.len()).then_some(next)})
-    }
-
-    fn append(
-        &mut self,
-        stage: &str,
-        group: &Assignment,
-        blind: bool,
-        allowed: Option<&[String]>,
-    ) -> Result<()> {
-        let brief_id = execution()?.task(Role::Brief)?;
-        let accepted = group.tasks.iter().filter_map(|task| Some((task, task.accepted()?)));
-        for (task, result) in accepted {
-            for artifact in &result.outputs {
-                let reference = format!("{}.{}", task.alias, artifact.name);
-                let published = allowed.is_none_or(|names| names.contains(&reference));
-                let brief = task.task == brief_id && artifact.name == "brief";
-                if published && (!blind || brief) {
-                    let key = format!("{stage}.{}.{reference}", group.name);
-                    self.include(key, artifact, blind);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn include(&mut self, key: String, artifact: &Artifact, blind: bool) {
-        // A blind reader sees only the latest published requirements brief.
-        if blind && let Some(old) = self.brief.replace(key.clone()) {
-            self.artifacts.remove(&old);
-        }
-        self.artifacts.insert(key, artifact.clone());
     }
 }

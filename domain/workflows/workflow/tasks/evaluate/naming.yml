@@ -21,22 +21,5 @@ example: |-
   - **Result** The reader expects one order from each. The email lookup returns `[7, 9]` and the ID lookup returns at most one. `orders.listByEmail` matches other list names and has no collision. A direct rename would break existing imports.
 outputs:
   vocabulary:
-    type: data
-    description: Compare each prediction with the observed meaning. Cite a caller in the decision on a mismatch.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [definitions, identifiers]
-      properties:
-        definitions: {type: array, maxItems: 10, items: {type: string, minLength: 1}}
-        identifiers:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [name, prediction, meaning, decision]
-            properties:
-              name: {type: string, minLength: 1}
-              prediction: {type: string, minLength: 1}
-              meaning: {type: string, minLength: 1}
-              decision: {type: string, minLength: 1}
+    type: text
+    description: Compare predicted and actual meanings and cite a caller for each disputed name.

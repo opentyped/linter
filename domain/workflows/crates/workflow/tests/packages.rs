@@ -56,6 +56,18 @@ fn reconcile_package_decisions_with_source_and_reviewed_notes() -> Result<()> {
         let finished = review.run_stages(run)?;
         review.check_result(&finished, root)?;
     }
+
+    let mut local = project
+        .library()
+        .catalog()?
+        .tasks
+        .into_iter()
+        .find(|t| t.id == "design/extraction")
+        .context("extraction task")?;
+    let output = local.outputs.remove("proposals").context("proposals output")?;
+    local.outputs.insert("choices".into(), output);
+    let err = project.library().save(&workflow::Definition::Task(local)).unwrap_err();
+    assert!(format!("{err:#}").contains("design/extraction.proposals"), "{err:#}");
     Ok(())
 }
 
@@ -157,7 +169,7 @@ impl Review<'_> {
             json!({"domain":"sales","path":path,
             "purpose":"Price a sale","callers":["checkout"],"dependencies":[],"paths":paths})
         };
-        let inventory = json!({"files":self.files,"owners":[
+        let inventory = json!({"owners":[
             owner(".", json!(other.keys().collect::<Vec<_>>())),
             owner("orders", json!([ORDER])), owner("invoices",json!([INVOICE]))],
             "exclusions":[],"gaps":[]});
@@ -172,12 +184,12 @@ impl Review<'_> {
                 .contains("counts")
         );
         let good = json!({"inventory":inventory,"counts":{"packages":[
-            {"package":".","signatures":[],"features":[],"without_signatures":other},
+            {"package":".","signatures":[],"without_signatures":other},
             {"package":"orders","signatures":[
                 {"symbol":"orders.quote","range":"orders/quote.py:1-3"},
-                {"symbol":"orders.tax","range":"orders/quote.py:5-5"}],"features":[]},
+                {"symbol":"orders.tax","range":"orders/quote.py:5-5"}]},
             {"package":"invoices","signatures":[
-                {"symbol":"invoices.price","range":"invoices/price.py:1-3"}],"features":[]}
+                {"symbol":"invoices.price","range":"invoices/price.py:1-3"}]}
         ]}});
         let mut bad = good.clone();
         bad["counts"]["packages"][2]["signatures"][0]["range"] = json!("invoices/price.py:1-40");
@@ -186,7 +198,10 @@ impl Review<'_> {
         bad["counts"]["packages"][0]["without_signatures"] = json!({});
         self.reject(brief, bad, "need files")?;
         let mut bad = good.clone();
-        bad["inventory"]["files"] = json!([ORDER]);
+        bad["inventory"]["owners"][0]["paths"] = json!([ORDER]);
+        self.reject(brief, bad, "repeated")?;
+        let mut bad = good.clone();
+        bad["inventory"]["owners"][1]["paths"] = json!([]);
         self.reject(brief, bad, "missing from coverage")?;
         Ok(good)
     }
@@ -223,8 +238,8 @@ impl Review<'_> {
         let id = note(root, INVOICE, Some(self.run))?;
         self.created = Some(id);
         let good = json!({"notes":[id,self.reused],"targets":{"links":[
-            {"target":READ,"group":"std/io","id":self.reused},
-            {"target":LOAD,"group":"std/io","id":id}
+            {"target":READ,"id":self.reused},
+            {"target":LOAD,"id":id}
         ],"unresolved":[],"omitted":[]}});
         let mut bad = good.clone();
         bad["targets"]["links"][0]["id"] = json!(id);
@@ -281,68 +296,28 @@ fn submit(brief: &Brief, outputs: Value) -> Result<Submit> {
 }
 
 fn supporting_output(id: &str) -> Result<Value> {
-    let order = json!({"name":"Price","definition":"Amount owed","decision":"Tax",
-        "state":["amount"],"parts":[]});
-    let reading =
-        |reader: &str| json!({"reader":reader,"predictions":["Compute tax"],"revisions":[]});
-    let compare = |design: &str| {
-        json!({"design":design,"added":["discount.py"],"changed":[],
-        "removed":["discount.py"],"replay":["tax unchanged"],"verdict":"pass"})
-    };
     Ok(match id {
-        "describe/requirements" => json!({"brief":{"outcomes":[{"person":"Buyer","decision":"Pay",
-            "why":"Order","known":["amount"],"input":"10","result":"tax 1","effects":[],
-            "failures":["missing price"],"examples":["10"]}],"constraints":[],"exclusions":[]},
-            "evidence":{"obligations":[{"outcome":"Tax","sources":["buyer"]}],"questions":[]}}),
-        "design/independent" => {
-            json!({"proposal":{"concepts":[{"name":"Amount","definition":"Price",
-            "decision":"Tax","state":["price"],"questions":["Tax?"],"parts":[],"dependencies":[]}],
-            "order":["Amount"],"flows":[{"case":"Tax","pseudocode":"return n / 10","exits":["tax"]}],
-            "variants":["discount"],"paths":["amount.py"],"imports":[]}})
+        "describe/requirements" => {
+            json!({"brief":"A buyer paying 10 owes 1 in tax.","evidence":"Buyer example in the order terms."})
         }
-        "design/domains" => json!({"ownership":{"domains":[{"name":"Sales","operations":["Tax"],
-            "invariant":"Nonnegative","exclusions":["IO"],"rationale":"Buyer owns order"}],"decision":"Keep Sales"}}),
-        "design/concepts" => {
-            let mut price = order;
-            price["operations"] = json!(["Tax"]);
-            price["failures"] = json!(["missing price"]);
-            json!({"model":{"concepts":[price],"order":["Price"],"flows":["Compute tax"],
-                "readings":[reading("a"),reading("b")]}})
+        "design/independent" => json!({"proposal":"Amount owns tax. For a price of 10, charge 1."}),
+        "design/domains" => json!({"ownership":"Sales owns tax. File reads belong outside Sales."}),
+        "design/concepts" => json!({"model":"Price represents the amount before tax."}),
+        "design/responsibilities" => json!({"guarantees":"Price.tax(10) returns 1."}),
+        "design/architecture" => json!({"candidate":"Sales imports the shared file reader."}),
+        "evaluate/alternatives" => {
+            json!({"comparison":"Both models can add a discount without changing file reads."})
         }
-        "design/responsibilities" => {
-            json!({"guarantees":{"operations":[{"owner":"Sales","guarantee":"Tax",
-            "consumer":"Buyer","call":"tax(10)","result":"1","counterexample":"0","check":"tax(0) == 0"}]}})
-        }
-        "design/architecture" => json!({"candidate":{"version":"1","branches":[{"outcome":"Tax",
-            "owner":"Sales","paths":["price.py"],"trace":["tax(10)"]}],
-            "allowed":[],"forbidden":[],"services":[],"deployments":[]}}),
-        "evaluate/alternatives" => json!({"comparison":{"sibling":"Discount",
-            "proposals":[compare("Amount"),compare("Price")]}}),
-        "design/solution" => json!({"structure":{"owners":["Sales"],"rules":["Keep tax local"],
-            "rejected":["Amount"],"addition":[{"path":"discount.py","change":"add"}],
-            "removal":[{"path":"discount.py","change":"remove"}],"checks":["tax(10)"]}}),
-        _ => assessment(id)?,
-    })
-}
-
-fn assessment(id: &str) -> Result<Value> {
-    Ok(match id {
-        "design/interfaces" => json!({"contracts":{"files":[{"path":"price.py","concept":"Price",
-            "imports":[],"signatures":["tax(n)"]}],"operations":[{"signature":"tax(n)",
-            "examples":["tax(10)"],"result":"1","effects":[],"failures":[],"consumers":["Buyer"]}]}}),
-        "evaluate/outline" => json!({"verdicts":{"files":[{"path":"price.py","concept":"Price",
-            "signatures":["tax(n)"],"predictions":["Compute tax"],"calls":["tax(10)"],
-            "exceptions":[],"verdict":"pass"}]}}),
-        "evaluate/architecture" => {
-            json!({"ownership":{"levels":[{"level":"domain","owners":["Sales"],
-            "edges":["IO"],"obligations":["Tax"]}],"discrepancies":[]}})
-        }
+        "design/solution" => json!({"structure":"Keep sales local. Share the file reader."}),
+        "design/interfaces" => json!({"contracts":"tax(amount) returns the tax owed."}),
+        "evaluate/outline" => json!({"verdicts":"A buyer can predict that tax(10) returns 1."}),
+        "evaluate/architecture" => json!({"ownership":"Sales owns pricing, not file reads."}),
         "evaluate/concepts" => {
-            json!({"concepts":{"reviewed":1,"simple":1,"retained":["Price"],"mismatches":[]}})
+            json!({"concepts":"Price owns the amount. It needs no file handle."})
         }
-        "evaluate/report" => json!({"report":{"outcome":"Both reads already use the same library.",
-            "findings":[],"examined":[ORDER,INVOICE],"unseen":[],"enforcement":[],"risks":[],
-            "plans":["Keep pricing local."],"blockers":[]}}),
+        "evaluate/report" => {
+            json!({"report":"Both reads use the same library. Keep pricing local."})
+        }
         _ => bail!("unexpected package task {id}"),
     })
 }

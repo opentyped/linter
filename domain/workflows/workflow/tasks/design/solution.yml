@@ -21,34 +21,5 @@ example: |-
   - **Result** Select `src/export/csv.rs` and a registration in `src/export.rs`. Removing both additions restores the original file set. The JSON writer and its tests stay unchanged.
 outputs:
   structure:
-    type: data
-    description: Chosen owners and dependency rules, rejected alternatives and exact file changes for adding and removing a sibling.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [owners, rules, rejected, addition, removal, checks]
-      properties:
-        owners: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        rules: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        rejected: {type: array, items: {type: string, pattern: '\S'}}
-        addition:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, change]
-            properties:
-              path: {type: string, pattern: '\S'}
-              change: {type: string, pattern: '\S'}
-        removal:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, change]
-            properties:
-              path: {type: string, pattern: '\S'}
-              change: {type: string, pattern: '\S'}
-        checks: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Explain the chosen boundaries and show which files change when adding and removing a feature.

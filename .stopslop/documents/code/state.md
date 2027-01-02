@@ -65,6 +65,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/database.rs
   - domain/workflows/crates/workflow/src/database/lifecycle.rs
   - domain/workflows/crates/workflow/src/database/outputs.rs
+  - domain/workflows/crates/workflow/src/inputs.rs
   - domain/workflows/crates/workflow/src/integration.rs
   - domain/workflows/crates/workflow/src/library.rs
   - domain/workflows/crates/workflow/src/output.rs
@@ -73,6 +74,7 @@ dependencies:
   - domain/workflows/crates/workflow/src/start.rs
   - domain/workflows/crates/workflow/src/submission.rs
   - domain/workflows/crates/workflow/src/verify.rs
+  - domain/workflows/crates/workflow/src/verify/delivery.rs
   - packages/git/src/repository.rs
   - packages/git/src/snapshot.rs
   - packages/git/src/worktree.rs
@@ -132,22 +134,24 @@ reviewed:
   domain/workflows/crates/toolbox/src/activity.rs: bd58104f54840c74
   domain/workflows/crates/toolbox/src/registry.rs: 4b417ecca9c63a68
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
-  domain/workflows/crates/workflow/src/catalog.rs: 719ab653997f032d
+  domain/workflows/crates/workflow/src/catalog.rs: 186d19f24fff61eb
   domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
-  domain/workflows/crates/workflow/src/cleanup.rs: af240cffeac64f07
-  domain/workflows/crates/workflow/src/command.rs: 4227d5b210bf67f6
-  domain/workflows/crates/workflow/src/consolidation.rs: 294de77ba18552f3
-  domain/workflows/crates/workflow/src/database.rs: 97069b51fe973017
+  domain/workflows/crates/workflow/src/cleanup.rs: e482c493e3225021
+  domain/workflows/crates/workflow/src/command.rs: 544639e556bcf58b
+  domain/workflows/crates/workflow/src/consolidation.rs: 6af130eccf5d74e8
+  domain/workflows/crates/workflow/src/database.rs: 5d4e83ba3b0e0b36
   domain/workflows/crates/workflow/src/database/lifecycle.rs: 7fe48941d9f8adf6
   domain/workflows/crates/workflow/src/database/outputs.rs: 637fbab1703a6716
-  domain/workflows/crates/workflow/src/integration.rs: 8fae5b80bcff90f1
-  domain/workflows/crates/workflow/src/library.rs: 29b0ac983922b55f
-  domain/workflows/crates/workflow/src/output.rs: 4f84180afcb5c1ae
+  domain/workflows/crates/workflow/src/inputs.rs: c23dc4b49616957c
+  domain/workflows/crates/workflow/src/integration.rs: 2ed5e5c5a8cedadc
+  domain/workflows/crates/workflow/src/library.rs: 4910fb273e26dbdc
+  domain/workflows/crates/workflow/src/output.rs: c032ab4cdc3291bd
   domain/workflows/crates/workflow/src/paths.rs: a0e44861c623ee17
-  domain/workflows/crates/workflow/src/run.rs: 3b49ec841046e0f8
-  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
-  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
-  domain/workflows/crates/workflow/src/verify.rs: be56b5d744b7174b
+  domain/workflows/crates/workflow/src/run.rs: c520478a6d42882f
+  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
+  domain/workflows/crates/workflow/src/submission.rs: 205e2aa49bb96387
+  domain/workflows/crates/workflow/src/verify.rs: 51b5279e63378bd8
+  domain/workflows/crates/workflow/src/verify/delivery.rs: d3cb2ccdf0578223
   packages/git/src/repository.rs: 9e21f08cf9030611
   packages/git/src/snapshot.rs: 5758d07b302a8d5a
   packages/git/src/worktree.rs: fc10a0a0be13d6b9
@@ -213,7 +217,7 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Consolidate a stage | writes | Run history | — |
 | Cancel a run | writes | Run history | — |
 | Submit task evidence | uses | Run required checks | When the task queues checks on a candidate snapshot. |
-| Submit task evidence | uses | Retain structured output | For a supplied structured value. |
+| Submit task evidence | uses | Retain structured output | For a Markdown answer or a structured value. |
 | Submit task evidence | uses | Describe a patch | For an output that records file changes. |
 | Submit task evidence | uses | Release a checkout | After the final task in a checked out assignment. |
 | Consolidate a stage | uses | Run required checks | Verify the integrated result against the required checks. |
@@ -223,7 +227,7 @@ For columns and foreign keys, open the [Database graph](#/graph?graph=Database).
 | Describe a patch | reads | Run snapshots | — |
 | Inspect a diff | reads | Run snapshots | — |
 | Apply reviewed changes | reads | Run snapshots | — |
-| Read an output | reads | Output objects | Read the requested part of a structured result. |
+| Read an output | reads | Output objects | Read a page of Markdown, structured data or a diff. |
 | Read an output | reads | Run snapshots | Generate patch output from the recorded range. |
 | Apply reviewed changes | writes | Project files | Only for an accepted snapshot. Leave the result unstaged. |
 | Apply reviewed changes | writes | Run history | Mark the run applied after the file update. |

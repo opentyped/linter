@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { MarkdownPreview } from '@/_components/markdown';
 import { isSearchResults, Results } from '@/_components/search';
+import { MarkdownResult } from '@/_components/studio/instructions';
 import {
   type Assignment,
   type Brief,
@@ -18,10 +19,11 @@ import {
   skillTags,
   taskInstructions,
 } from '@/_components/studio/model';
+import { outputLabel, outputList } from '@/_components/studio/task';
 import { taskId } from '@/_components/studio/workflow';
-import { catalogSave } from '@/api/http';
+import { catalogSave, type WorkflowPage } from '@/api/http';
 import { documentLink, runLink, workflowsLink } from '@/api/routes';
-import { completedStages } from '@/api/tools';
+import { completedStages, workflowTools } from '@/api/tools';
 
 import { docsAppend } from './docs';
 import { catalogRead, isWorkflow, type Submit } from './model';
@@ -158,7 +160,7 @@ function AssignmentResult({ item }: { item: Assignment }) {
             {task.position}. {task.alias} · {attempt?.verdict ?? 'pending'}
             {attempt?.outputs.map((output) => (
               <p key={output.id}>
-                {output.name} · {output.kind} · Output #{output.id}
+                {output.name} · {outputLabel(output.kind)} · Output #{output.id}
               </p>
             ))}
           </div>
@@ -181,7 +183,7 @@ function BriefResult({ brief }: { brief: Brief }) {
       <strong>
         {brief.position}. {brief.task.id} · {brief.task.description}
       </strong>
-      <p>{brief.instruction}</p>
+      <MarkdownPreview value={brief.instruction} />
       {brief.approval && <a href={runLink(brief.run)}>Review proposal in the run</a>}
       {brief.worktree && (
         <S.Links>
@@ -205,7 +207,15 @@ function BriefResult({ brief }: { brief: Brief }) {
       </details>
       <details>
         <summary>Expected outputs</summary>
-        <TextResult text={JSON.stringify(brief.task.outputs, null, 2)} />
+        <MarkdownPreview value={outputList(brief.task.outputs)} />
+        {Object.entries(brief.task.outputs).map(([name, output]) =>
+          output.type === 'data' ? (
+            <details key={name}>
+              <summary>{name} · JSON schema</summary>
+              <TextResult text={JSON.stringify(output.schema, null, 2)} />
+            </details>
+          ) : null,
+        )}
       </details>
     </>
   );
@@ -278,7 +288,8 @@ function Definition({ item, saved }: { item: Document; saved: boolean }) {
           <p>
             <b>Skills</b> {item.skills.join(', ') || 'None'}
           </p>
-          <p>Outputs · {Object.keys(item.outputs).join(', ')}</p>
+          <strong>Outputs</strong>
+          <MarkdownPreview value={outputList(item.outputs)} />
         </>
       )}
       <details>
@@ -320,18 +331,30 @@ function Appended({ id, result }: { id: string; result: Record<string, unknown> 
 
 type Props = { name: string; result: string; args: Record<string, unknown>; submit: Submit };
 
+function isWorkflowPage(data: Record<string, unknown>): data is WorkflowPage {
+  return (
+    typeof data.text === 'string' &&
+    (data.next == null || typeof data.next === 'number') &&
+    (data.kind === undefined || typeof data.kind === 'string')
+  );
+}
+
 function WorkflowResult({
+  name,
   data,
   args,
   submit,
-}: Pick<Props, 'args' | 'submit'> & { data: Record<string, unknown> }) {
-  const { text, next } = data;
-  if (typeof text === 'string')
+}: Omit<Props, 'result'> & { data: Record<string, unknown> }) {
+  if (isWorkflowPage(data)) {
+    const { text, next, kind } = data;
+    const offset = typeof args.offset === 'number' ? args.offset : 0;
+    if (name === workflowTools.output && kind === 'text' && offset === 0 && next == null)
+      return <MarkdownResult text={text} />;
     return (
       <>
-        <small>Byte offset {typeof args.offset === 'number' ? args.offset : 0}</small>
+        <small>Byte offset {offset}</small>
         <TextResult text={text} />
-        {typeof next === 'number' && (
+        {next != null && (
           <Button
             onClick={() => {
               submit({ ...args, offset: next });
@@ -342,6 +365,7 @@ function WorkflowResult({
         )}
       </>
     );
+  }
   return (
     <>
       {Array.isArray(data.stages) && <RunResult run={data as Run} />}
@@ -365,7 +389,7 @@ export function Output({ name, result, submit, args }: Props) {
   const catalog = catalogResult(name, data, submit);
   if (catalog) return catalog;
   if (object(data)) {
-    if (isWorkflow(name)) return <WorkflowResult {...{ data, args, submit }} />;
+    if (isWorkflow(name)) return <WorkflowResult {...{ name, data, args, submit }} />;
     if (name === docsAppend && typeof data.id === 'string')
       return <Appended id={data.id} result={data} />;
   }

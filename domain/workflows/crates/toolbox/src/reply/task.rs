@@ -44,94 +44,136 @@ impl Task<'_> {
     }
 
     pub(super) fn formats(&mut self, task: &Value) {
-        let mut schemas =
-            task["outputs"].entries().filter(|(_, output)| !output["schema"].is_null()).peekable();
+        let mut schemas = task["outputs"]
+            .entries()
+            .filter(|(_, output)| output["type"] == "data" && !output["schema"].is_null())
+            .peekable();
         if schemas.peek().is_none() {
             return;
         }
         self.out.heading("Output format");
         self.out.line("```text");
         for (name, output) in schemas {
-            self.schema(name, &output["schema"], 0);
+            self.schema(&format!("{name}: "), &output["schema"], 0);
         }
         self.out.line("```");
     }
 
-    fn schema(&mut self, label: &str, schema: &Value, depth: usize) {
-        let indent = "  ".repeat(depth);
-        if !schema.is_object() {
-            self.out.line(format!("{indent}{label}: {}", schema.plain()));
-            return;
+    fn scalar(schema: &Value) -> String {
+        match schema {
+            Value::Bool(false) => "forbidden".into(),
+            Value::Bool(true) | Value::Object(_) => "any value".into(),
+            _ => schema.plain(),
         }
-        let constraints = Self::constraints(schema);
-        self.out.line(format!("{indent}{label}: {constraints}"));
-        for (key, child) in schema[PROPERTIES].entries() {
-            self.schema(key, child, depth + 1);
-        }
-        if let Some(items) = schema.get("items") {
-            self.schema("Item", items, depth + 1);
-        }
-        self.conditions(schema, depth + 1);
     }
 
-    fn constraints(schema: &Value) -> String {
-        let kind = schema["type"].plain();
+    fn schema(&mut self, prefix: &str, schema: &Value, depth: usize) {
+        let indent = "  ".repeat(depth);
+        if !schema.is_object() || !schema.present() {
+            let rule = Self::scalar(schema);
+            self.out.line(format!("{indent}{prefix}{rule}"));
+            return;
+        }
+        let required = Self::field_requirements(schema);
         let mut parts = Vec::new();
-        if !kind.is_empty() {
-            parts.push(kind);
+        let mut children = Vec::new();
+        for (key, value) in schema.entries() {
+            match key {
+                PROPERTIES => (),
+                "type" => parts.insert(0, value.plain()),
+                "required" if required.is_some() => (),
+                _ => match Self::constraint(key, value) {
+                    Some(rule) => parts.push(rule),
+                    None => children.push((key, value)),
+                },
+            }
         }
-        parts.extend(schema.entries().filter_map(|(key, value)| Self::constraint(key, value)));
-        if parts.is_empty() {
-            return "match the conditions below".into();
+        let rules = parts.join(" · ");
+        if let [("items", item)] = children.as_slice()
+            && schema["type"] == "array"
+            && schema[PROPERTIES].is_null()
+            && item["type"].is_string()
+        {
+            self.schema(&format!("{prefix}{rules} → "), item, depth);
+            return;
         }
-        parts.join(" · ")
+        self.out.line(format!("{indent}{prefix}{rules}").trim_end());
+        self.fields(&schema[PROPERTIES], required, depth + 1);
+        children.sort_by_key(|(key, _)| *key == "else");
+        for (key, child) in children {
+            self.condition(key, child, depth + 1);
+        }
+    }
+
+    // A branch can require fields that are declared elsewhere.
+    fn field_requirements(schema: &Value) -> Option<&[Value]> {
+        let plain = schema.entries().all(|(key, _)| {
+            matches!(key, "type" | PROPERTIES | "required" | crate::Tool::EXTRA_FIELDS)
+        });
+        if schema["type"] != "object" || !plain {
+            return None;
+        }
+        let required = schema["required"].rows();
+        let declared = |name: &str| schema[PROPERTIES].get(name).is_some();
+        required.iter().all(|name| name.as_str().is_some_and(declared)).then_some(required)
+    }
+
+    fn fields(&mut self, fields: &Value, required: Option<&[Value]>, depth: usize) {
+        let mut groups: Vec<((&Value, &str), Vec<&str>)> = Vec::new();
+        for (name, field) in fields.entries() {
+            let presence = match required {
+                Some(keys) if keys.iter().any(|key| key == name) => "required: ",
+                Some(_) if field != false => "optional: ",
+                _ => "",
+            };
+            let group = (field, presence);
+            if let Some((_, names)) = groups.iter_mut().find(|(key, _)| *key == group) {
+                names.push(name);
+            } else {
+                groups.push((group, vec![name]));
+            }
+        }
+        for ((field, presence), names) in groups {
+            self.schema(&format!("{presence}{} — ", names.join(", ")), field, depth);
+        }
     }
 
     fn constraint(key: &str, value: &Value) -> Option<String> {
-        match key {
-            "type" | PROPERTIES | "items" => None,
-            crate::Tool::EXTRA_FIELDS if value == false => Some("no extra fields".into()),
-            "required" => Some(format!("required: {}", value.plain())),
-            "pattern" if value == "\\S" => Some("nonblank".into()),
-            "minLength" if value == 1 => Some("nonempty".into()),
-            "minItems" if value == 1 => Some("at least one item".into()),
-            "uniqueItems" if value == true => Some("distinct items".into()),
-            "enum" => Some(format!("one of {}", value.plain())),
-            "const" => Some(format!("must be {}", value.plain())),
-            _ if value.is_object() || value.rows().iter().any(Value::is_object) => None,
-            _ => Some(format!("{key}={}", value.plain())),
+        Some(match key {
+            crate::Tool::EXTRA_FIELDS if value == false => "no extra fields".into(),
+            "required" => format!("required: {}", value.plain()),
+            "pattern" if value == "\\S" => "nonblank".into(),
+            "minLength" if value == 1 => "nonempty".into(),
+            "minItems" if value == 1 => "at least one item".into(),
+            "uniqueItems" if value == true => "distinct items".into(),
+            "const" => format!("must be {value}"),
+            "enum" => format!("one of {value}"),
+            _ if value.is_object() || value.rows().iter().any(Value::is_object) => return None,
+            _ => format!("{key}={}", value.plain()),
+        })
+    }
+
+    fn condition(&mut self, key: &str, child: &Value, depth: usize) {
+        let label = Self::label(key);
+        if child.is_object() {
+            self.schema(&format!("{label}: "), child, depth);
+        } else {
+            self.out.line(format!("{}{label} of the following", "  ".repeat(depth)));
+            for (index, option) in child.rows().iter().enumerate() {
+                self.schema(&format!("Option {}: ", index + 1), option, depth + 1);
+            }
         }
     }
 
-    fn condition_label(key: &str) -> &str {
+    fn label(key: &str) -> &str {
         match key {
             "oneOf" => "exactly one",
             "anyOf" => "at least one",
             "allOf" => "all",
+            "items" => "Item",
             "contains" => "at least one matching item",
             crate::Tool::EXTRA_FIELDS => "other values",
             _ => key,
-        }
-    }
-
-    fn options(&mut self, label: &str, values: &[Value], depth: usize) {
-        self.out.line(format!("{}{label} of the following", "  ".repeat(depth)));
-        for (index, option) in values.iter().enumerate() {
-            self.schema(&format!("Option {}", index + 1), option, depth + 1);
-        }
-    }
-
-    fn conditions(&mut self, schema: &Value, depth: usize) {
-        for (key, value) in schema.entries() {
-            if matches!(key, PROPERTIES | "items") {
-                continue;
-            }
-            let label = Self::condition_label(key);
-            if value.is_object() {
-                self.schema(label, value, depth);
-            } else if value.rows().iter().any(Value::is_object) {
-                self.options(label, value.rows(), depth);
-            }
         }
     }
 }

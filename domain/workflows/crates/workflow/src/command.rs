@@ -5,6 +5,8 @@ use error::Error;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+type Renderer = fn(&serde_json::Value) -> String;
+
 /// Read a diff without sending the entire patch to the agent.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -52,7 +54,7 @@ impl Changes {
     }
 }
 impl ReadOutput {
-    /// Fetch one page of JSON or Git patch content.
+    /// Fetch one page of Markdown, structured evidence or a Git patch.
     ///
     /// # Errors
     /// Unknown output, invalid page or an unavailable object.
@@ -64,34 +66,40 @@ impl ReadOutput {
     ///
     /// # Errors
     /// The output is missing, altered or the requested range is invalid.
-    pub fn rendered(
-        &self,
-        project: &Project,
-        render: fn(&serde_json::Value) -> String,
-    ) -> Result<Page> {
+    pub fn rendered(&self, project: &Project, render: Renderer) -> Result<Page> {
         self.page(project, Some(render))
     }
 
-    fn page(
-        &self,
-        project: &Project,
-        render: Option<fn(&serde_json::Value) -> String>,
-    ) -> Result<Page> {
+    fn page(&self, project: &Project, render: Option<Renderer>) -> Result<Page> {
         let (kind, object) = crate::database::outputs::address(&project.db, self.output)?;
         if kind == "patch" {
-            let (base, result) = object.split_once("..").context("invalid patch reference")?;
-            return project
-                .git()?
-                .changes(base, result)?
-                .stream(false, |src| Page::read(src, self.offset, self.limit));
+            return self.patch(project, &object);
         }
-        if let Some(render) = render {
-            let value = crate::Artifact::verified_json(&project.root, &object)?;
-            let text = render(&value);
-            return Page::read(&mut text.as_bytes(), self.offset, self.limit);
+        let mut page = if let Some(render) = render {
+            let value = crate::Artifact::verified_json(&project.root, &object, &kind)?;
+            let text = Self::content(&kind, value, render);
+            Page::read(&mut text.as_bytes(), self.offset, self.limit)?
+        } else {
+            Page::file(&object_path(&project.root, &object)?, self.offset, self.limit)?
+        };
+        page.kind = (kind == "text").then_some(kind);
+        Ok(page)
+    }
+
+    // Markdown can itself be valid JSON. Preserve it exactly, including its whitespace.
+    fn content(kind: &str, value: serde_json::Value, render: Renderer) -> String {
+        match value {
+            serde_json::Value::String(raw) if kind == "text" => raw,
+            value => render(&value),
         }
-        let path = object_path(&project.root, &object)?;
-        Page::file(&path, self.offset, self.limit)
+    }
+
+    fn patch(&self, project: &Project, object: &str) -> Result<Page> {
+        let (base, result) = object.split_once("..").context("invalid patch reference")?;
+        project
+            .git()?
+            .changes(base, result)?
+            .stream(false, |src| Page::read(src, self.offset, self.limit))
     }
 }
 

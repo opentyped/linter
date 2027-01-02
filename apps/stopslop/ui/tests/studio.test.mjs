@@ -109,12 +109,28 @@ test('a new task checks the full ID within its own kind and preserves the group 
   await click('+ Add output');
   await type('report', field('Output name'));
   await type(report.description, field('Output description'));
+  assert.match(document.body.textContent, /Markdown/);
+  assert.doesNotMatch(document.body.textContent, /Inline JSON Schema/);
+  await select('Type', 'data');
+  const schema = field('Inline JSON Schema').closest('details');
+  const toggle = schema.querySelector('summary');
+  assert.equal(toggle.textContent, 'Validation schema');
+  assert.equal(schema.open, false);
+  schema.open = true;
   for (const invalid of ['{', '[]', '{}']) {
     await type(invalid, field('Inline JSON Schema'));
     assert.match(document.body.textContent, /nonempty JSON Schema object for report/);
     assert.ok(button('Save task').disabled);
   }
+  assert.equal(schema.open, true);
+  schema.open = false;
+  assert.match(toggle.textContent, /Invalid/);
+  assert.ok(button('Save task').disabled);
+  schema.open = true;
+  assert.equal(field('Inline JSON Schema').value, '{}');
   await type(JSON.stringify(report.schema), field('Inline JSON Schema'));
+  schema.open = false;
+  assert.equal(toggle.textContent, 'Validation schema');
   const checks = field('Additional checks');
   await act(async () => checks.focus());
   await change(checks, 'review');
@@ -270,6 +286,33 @@ test('existing workflows keep their ID and require nonempty stages with valid un
     assert.doesNotMatch(document.body.textContent, /Name already in use/);
     if (issue) assert.ok(document.body.textContent.includes(issue), issue);
     assert.equal(button('Save workflow').disabled, !!issue);
+  }
+});
+
+test('workflow checks that need a checkout require project context even for Markdown', async (t) => {
+  const render = mount(t, Editor);
+  const text = { type: 'text', description: 'Explain the result' };
+  const cases = [
+    ['blind', text, ['architecture'], true],
+    ['report', text, ['build'], true],
+    ['blind', text, ['tests'], true],
+    ['report', report, ['tests'], true],
+    ['project', text, ['architecture', 'build', 'tests'], false],
+    ['report', text, ['review'], false],
+  ];
+  for (const [key, [context, output, verify, blocked]] of cases.entries()) {
+    const stages = [{ ...stage, groups: [{ ...group, context }] }];
+    const tasks = [{ ...task, outputs: { report: { ...output, verify } } }];
+    await render({
+      key,
+      original: { ...workflow, stages },
+      kind: 'workflow',
+      catalog: { ...catalog, tasks },
+      dirty: t.mock.fn(),
+    });
+    await type('Edited', field('Workflow description'));
+    assert.equal(button('Save workflow').disabled, blocked, context + ' · ' + verify.join(', '));
+    if (blocked) assert.match(document.body.textContent, /ui\/check needs project context/);
   }
 });
 

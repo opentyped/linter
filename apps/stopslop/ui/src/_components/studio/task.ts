@@ -10,8 +10,26 @@ export const changedAssignment = 'Assignment changed. Refresh run status.';
 export const ownerApproval =
   'Only the owner can approve this proposal. Review every input before approving.';
 
+export const checkoutChecks = ['source', 'coverage', 'architecture', 'build', 'tests'] as const;
+
 export function requiresApproval(task: Schema['Task']) {
   return Object.values(task.outputs).some((output) => output.verify?.includes('approval'));
+}
+
+export function outputLabel(kind: string) {
+  return kind === 'text' ? 'Markdown' : kind;
+}
+
+export function outputList(outputs: Schema['Task']['outputs']) {
+  return Object.entries(outputs)
+    .map(([name, output]) => {
+      const format = [outputLabel(output.type), output.template, output.optional && 'optional']
+        .filter(Boolean)
+        .join(' · ');
+      const checks = output.verify?.length ? ' · Checks · ' + output.verify.join(', ') : '';
+      return `- \`${name}\` (${format}) — ${output.description}${checks}`;
+    })
+    .join('\n');
 }
 
 const doneLabels = ['- **Deliverable**', '- **Check**'] as const;

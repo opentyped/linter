@@ -15,25 +15,5 @@ example: |-
   - **Result** Both return `["Lee", "7"]` for the plain name. Only the CSV reader returns `["Lee, Kim", "7"]` for the quoted name. Both accept three columns, so the importer must check the count.
 outputs:
   comparison:
-    type: data
-    description: Compare each option on the same case. Include limits with the observed result and name any unmet need.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [trials, unmet]
-      anyOf:
-        - properties: {trials: {minItems: 1}}
-        - properties: {unmet: {minItems: 1}}
-      properties:
-        trials:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [option, scenario, result, cost]
-            properties:
-              option: {type: string, pattern: '\S'}
-              scenario: {type: string, pattern: '\S'}
-              result: {type: string, pattern: '\S'}
-              cost: {type: string, pattern: '\S'}
-        unmet: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Compare results and costs on the same inputs and flag any unmet requirement.

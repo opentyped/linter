@@ -22,29 +22,8 @@ done: |-
 example: |-
   - **Input** `src/delivery.rs` prices domestic delivery. The tariff promises $8 through 20 kg, but the brief omits the exact limit.
   - **Action** Quote 19, 20 and 21 kg under one tariff. Compare receipts with the checkout tests. A linked claim cites an older tariff, so recheck the current wording.
-  - **Result** Record $8 at 19 kg and `overweight` at 20 and 21 kg in `cases`. Flag the 20 kg result as a preexisting defect and cite the stale source alongside it. The revised blind brief requires $8 at 20 kg.
+  - **Result** The quote is $8 at 19 kg and `overweight` at 20 and 21 kg. The linked tariff is stale. The current tariff confirms a preexisting defect at 20 kg, so the revised brief requires $8 there.
 outputs:
   baseline:
-    type: data
-    description: Start each trace with the entrypoint. Include observed effects, classification and discrepancies in the result. Cite evidence.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [cases]
-      anyOf:
-        - properties: {cases: {minItems: 1}}
-        - required: [gaps]
-          properties: {gaps: {minItems: 1}}
-      properties:
-        cases:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [input, steps, result, evidence]
-            properties:
-              input: {type: string, pattern: '\S'}
-              steps: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              result: {type: string, pattern: '\S'}
-              evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        gaps: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Show how to reproduce each result and where it differs from the promise.

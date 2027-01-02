@@ -38,7 +38,7 @@ stages:
         objective: Agree on the graph's name and purpose. Choose a reusable ontology and identify which relationships explain each case. Keep both tasks read-only.
         tasks: [design/ontology, evaluate/overview]
         context: project
-        publish: [design/ontology.ontology, evaluate/overview.gaps]
+        publish: [design/ontology.ontology, design/ontology.choices, evaluate/overview.gaps]
   - name: claims
     title: Connect the graph and choose its overview
     description: Define any new ontology independently. Follow each promise to the responsible party and outcome.
@@ -67,4 +67,4 @@ stages:
         objective: Check that the graph is connected and fits its ontology. Verify the nodes and source of each related flow, replay its scenarios and check code links without edits.
         tasks: [evaluate/knowledge]
         context: project
-        publish: [evaluate/knowledge.review]
+        publish: [evaluate/knowledge.review, evaluate/knowledge.checks]

@@ -4,7 +4,7 @@ use crate::{
     database::submission::{Advance, Entry},
     integration::Integration,
     run::Evidence,
-    verify::Attempt,
+    verify::{Attempt, delivery::Delivery},
 };
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
@@ -228,7 +228,7 @@ impl Publication<'_> {
 impl Submit {
     fn verify(&self, attempt: &Attempt<'_>, task: &Task) -> Result<Evidence> {
         self.validate(task)?;
-        let mut delivery = attempt.prepare(task, &self.outputs, &self.omitted)?;
+        let mut delivery = Delivery::prepare(attempt, task, &self.outputs, &self.omitted)?;
         Integration::check_writer(attempt, task, &delivery.result, &mut delivery.queued)?;
         delivery.finish(task, &self.omitted)
     }

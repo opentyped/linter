@@ -269,16 +269,10 @@ fn restarted_reviews_give_blind_designers_only_the_new_requirements() -> Result<
 
     let id = &only_group(&next["stages"][0])?["id"];
     let brief = agent.claim(id, "analyst")?;
-    let requirements = json!({"outcomes":[{
-        "person":"Sender","decision":"Retry a transfer after a lost receipt",
-        "why":"Avoid paying twice","known":["Original transfer reference and amount"],
-        "input":"Resend $15 with the same reference","result":"Duplicate refused",
-        "effects":[],"failures":["Duplicate reference"],
-        "examples":["Send $15 as T7 twice. Only the first send debits $15."]
-    }],"constraints":["Reject duplicate transfers."],"exclusions":["Loans"]});
+    let requirements =
+        "A sender retries a lost receipt.\n\nSend **$15** as T7 twice. Debit only once.";
     let submit = json!({"assignment":id,"position":brief["position"],"outputs":{
-        "brief":requirements,"evidence":{"obligations":[{"outcome":"Reject duplicates.",
-            "sources":["bank.py:2"]}],"questions":[]}
+        "brief":requirements,"evidence":"Reject duplicates. See bank.py:2."
     }});
     let progress = agent.reply("workflow_submit", &submit)?;
     assert_eq!(progress["stages"][0]["status"], "complete");
@@ -287,29 +281,21 @@ fn restarted_reviews_give_blind_designers_only_the_new_requirements() -> Result<
     assert_eq!(groups[2]["status"], "waiting");
     drop(agent);
 
-    check_designers(&place, groups, &requirements)
+    check_designers(&place, groups, requirements)
 }
 
-fn check_designers(place: &std::path::Path, groups: &Value, requirements: &Value) -> Result<()> {
+fn check_designers(place: &std::path::Path, groups: &Value, requirements: &str) -> Result<()> {
     let mut fresh = Agent::at(place)?;
     let design = fresh.claim(&groups[0]["id"], "independent")?;
     assert_eq!(design["task"]["id"], "design/independent");
-    assert_eq!(design["request"], requirements.to_string());
+    assert_eq!(design["request"], requirements);
     assert!(design["worktree"].is_null());
     let inputs = design["inputs"].as_object().context("inputs")?;
     assert_eq!(inputs.len(), 1);
     assert!(inputs.contains_key("requirements.brief.describe/requirements.brief"));
     let search = json!({"assignment":design["assignment"],"query":"save"});
     fresh.refused("code_search", &search, "no project checkout")?;
-    let proposal = json!({"concepts":[{
-        "name":"Ledger","definition":"Record of accepted transfers",
-        "decision":"Accept each transfer reference once","state":["Posted transfers"],
-        "questions":["Has T7 already posted?"],"parts":[],"dependencies":[]
-    }],"order":["Ledger"],"flows":[{
-        "case":"Send $15 as T7 twice",
-        "pseudocode":"Atomically refuse an existing reference or post the transfer once",
-        "exits":["First send debits $15","Retry refused without another debit"]
-    }],"variants":[],"paths":["private-ledger"],"imports":[]});
+    let proposal = "Keep accepted transfers in private-ledger. Refuse T7 on a second submission.";
     let submit = json!({"assignment":design["assignment"], "position":design["position"],
                         "outputs":{"proposal":proposal}});
     let receipt = fresh.reply("workflow_submit", &submit)?;
@@ -358,11 +344,8 @@ fn blind_design_sees_only_the_last_published_revision_in_stage_order() -> Result
         let id = &only_group(&run["stages"][index])?["id"];
         agent.claim(id, "analyst")?;
         let submit = json!({"assignment":id, "position":1, "outputs":{
-            "brief":{"outcomes":[{"person":"Buyer","decision":"Claim refund",
-                "why":"Return a purchase","known":["Payment receipt"],"input":"Order number",
-                "result":delay,"effects":[],"failures":[],"examples":["Refund by transfer."]}],
-                "constraints":[],"exclusions":[]},
-            "evidence":{"obligations":[{"outcome":delay,"sources":["Return policy"]}],"questions":[]}
+            "brief":format!("A buyer requesting a refund waits {delay}."),
+            "evidence":"See the private return policy."
         }});
         run = agent.reply("workflow_submit", &submit)?;
         assert_eq!(run["stages"][index]["status"], "complete");
@@ -373,8 +356,7 @@ fn blind_design_sees_only_the_last_published_revision_in_stage_order() -> Result
     let inputs = design["inputs"].as_object().context("missing requirements")?;
     assert_eq!(inputs.len(), 1);
     assert!(inputs.contains_key("amended.terms.describe/requirements.brief"));
-    let request: Value = serde_json::from_str(design["request"].as_str().context("request")?)?;
-    assert_eq!(request["outcomes"][0]["result"], "Five days");
+    assert_eq!(design["request"], "A buyer requesting a refund waits Five days.");
     let outputs = &run["stages"][0]["assignments"][0]["tasks"][0]["attempts"][0]["outputs"];
     let old = outputs
         .as_array()

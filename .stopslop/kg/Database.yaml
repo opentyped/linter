@@ -3945,8 +3945,8 @@ references:
   399bd00ed19e1781e64a95b9a857d39c723befc73c4d263fa3e60d4bb42f1040:
     anchor:
       declaration: Artifact
-      fingerprint: 03151482c127cc4472f9e5e7b869239c86999da6fe49ad21b7994eadfe08b394
-      line: 100
+      fingerprint: a1e9da6d50109a234cd2a07f3450f00549a7d36ce306060faf949ac3a74e555c
+      line: 104
       path: domain/workflows/crates/workflow/src/output.rs
       repeated: false
       signature: ca70e5b2814630ed04cff4dcaed0b2615d5682a71b3587b4c72ee27b2a9d2312
@@ -4398,7 +4398,7 @@ references:
   a7cc18a3b0ddc46c448b0297953d20a08ee640a7420b629757f01379dd215cfb:
     anchor:
       declaration: read
-      fingerprint: e225364132a045492d877d24a6aa277d2b2643147cdd8f2bad5fef0eb2be8d9c
+      fingerprint: 990d8aa32417cfcedabb261a6c08bae5102f8b956303e2c1a36563d7bb8021b9
       line: 37
       path: domain/workflows/crates/workflow/src/database/stages.rs
       repeated: false

@@ -69,7 +69,7 @@ impl View {
             }
             Self::Brief { assignment } => {
                 link.assignment = assignment.parse().ok();
-                show::brief(&project.brief(&assignment)?, json, link)
+                show::brief(project.brief(&assignment)?, json, link)
             }
             Self::Diff { run, scope: Scope { stage, assignment }, summary, page } => {
                 link.run = Some(run);

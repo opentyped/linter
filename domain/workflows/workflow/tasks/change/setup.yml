@@ -23,22 +23,5 @@ outputs:
     optional: true
     verify: [scope]
   readiness:
-    type: data
-    description: Local initialization status, effective ignore rules and CI job order or missing prerequisites.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [storage, ignored, jobs, missing]
-      properties:
-        storage: {type: string, minLength: 1}
-        ignored:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, evidence]
-            properties:
-              path: {type: string, minLength: 1}
-              evidence: {type: string, minLength: 1}
-        jobs: {type: array, items: {type: string, minLength: 1}}
-        missing: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Report what was initialized, which paths are ignored and what CI still needs.

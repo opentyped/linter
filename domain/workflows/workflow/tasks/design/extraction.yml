@@ -1,4 +1,3 @@
-execution: [extraction]
 title: Decide which code to share
 description: Group candidate operations by domain and concept, then choose a shared owner or defer.
 when: A package review, design or refactor identifies portable operations.

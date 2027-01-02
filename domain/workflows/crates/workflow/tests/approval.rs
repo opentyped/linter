@@ -41,7 +41,11 @@ Two people cannot occupy one seat.
 const SPEC: &str = "layer \"core\" \"src\" { describe std \"Box office\" }\n";
 
 fn save(dir: &Path, id: &str, body: &str, revision: Option<&str>) -> Result<String> {
-    let template = if id == "goal" { "goal" } else { "use-case" };
+    let template = match id {
+        "goal" => "goal",
+        "desk/guide" => "process",
+        _ => "use-case",
+    };
     let input = json!({"id":id,"template":template,"body":body,"revision":revision});
     let result = docs::save(dir, serde_json::from_value(input)?)?;
     Ok(serde_json::to_value(result)?["revision"].as_str().context("missing revision")?.into())
@@ -110,6 +114,14 @@ fn project(root: &Path, publish: &Value, writers: &Value) -> Result<Project> {
     Ok(project)
 }
 
+fn draft_goal(draft: &Brief) -> Result<Submit> {
+    let case = json!({"id":"desk/seat","title":"Reserve a seat",
+        "what":"A clerk can reserve the last seat.",
+        "how":"Confirm the first request. Refuse the next.",
+        "why":"Two people cannot occupy one seat."});
+    submit(draft, json!({"goal":GOAL,"drafts":{"cases":[case]}}))
+}
+
 fn start(project: &Project, policy: &Value) -> Result<Run> {
     let run = Start {
         name: "seating".into(),
@@ -119,19 +131,16 @@ fn start(project: &Project, policy: &Value) -> Result<Run> {
     }
     .execute(project)?;
     let draft = claim(project, &run, 0)?;
-    let case = json!({"id":"desk/seat","title":"Reserve a seat",
-        "what":"A clerk can reserve the last seat.",
-        "how":"Confirm the first request. Refuse the next.",
-        "why":"Two people cannot occupy one seat."});
-    let drafting = submit(&draft, json!({"goal":{"text":GOAL},"drafts":{"cases":[case]}}))?
-        .execute(project)?;
+    let drafting = draft_goal(&draft)?.execute(project)?;
     assert_eq!(drafting.stages[0].assignments.len(), 1);
     assert_eq!(drafting.stages[0].status, "active");
     assert_eq!(drafting.stages[1].status, "queued");
     let policy_task = project.brief(&draft.assignment)?;
-    let ready =
-        submit(&policy_task, json!({"specification":policy,"coverage":{"rules":[],"gaps":[]}}))?
-            .execute(project)?;
+    let ready = submit(
+        &policy_task,
+        json!({"specification":policy,"coverage":"The existing rules cover this layer."}),
+    )?
+    .execute(project)?;
     approve(project, &ready)
 }
 
@@ -157,11 +166,7 @@ fn documents(brief: &Brief, goal: &str, case: &str) -> Result<Submit> {
 }
 
 fn policy(brief: &Brief) -> Result<Submit> {
-    submit(
-        brief,
-        json!({"checks":{"lock":"Checked digest and module list.",
-        "layers":[{"layer":"core","active":[],"missing":[]}],"ci":[]}}),
-    )
+    submit(brief, json!({"checks":"Checked the core rules, lock digest and module list."}))
 }
 
 fn install_documents(project: &Project, brief: &Brief, old: &str) -> Result<()> {
@@ -315,6 +320,164 @@ fn matching_revisions_need_no_rewrite_or_lock_refresh() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn setup_and_guidance_cannot_bypass_the_approved_proposal() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let project = repository(tmp.path())?;
+    for (task, name, summary, proposal) in [
+        ("change/setup", "setup", "readiness", "specification"),
+        ("change/instructions", "guidance", "decisions", "goal"),
+    ] {
+        let flow = json!({"id":"direct","description":"Prepare the desk.","stages":[
+            {"name":"save","groups":[{"name":"desk","objective":"Install.","tasks":[task]}]}
+        ]});
+        project.library().save(&serde_json::from_value(flow)?)?;
+        let run = Start {
+            name: "direct".into(),
+            request: "Set up the desk.".into(),
+            mode: None,
+            previous_run: None,
+        }
+        .execute(&project)?;
+        let brief = claim(&project, &run, 0)?;
+        let mut input = submit(&brief, json!({ (summary):"No changes needed." }))?;
+        input.omitted.insert(name.into(), "Already up to date.".into());
+        let error = input.execute(&project).unwrap_err();
+        assert!(
+            format!("{error:#}").contains(&format!("missing proposed {proposal}")),
+            "{error:#}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn approving_the_goal_does_not_authorize_unseen_or_rewritten_guidance() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let project = repository(tmp.path())?;
+    let guide = "# Reservations\n\n## Steps\nReserve once.\n\n## Checks\nVerify the seat number.\n";
+    for visible in [false, true] {
+        let mut publish = vec!["design/goal.goal", "design/goal.drafts"];
+        if visible {
+            publish.push("design/priorities.guidance");
+        }
+        let flow = json!({"id":"rules","description":"Update the reservation guide.","stages":[
+            {"name":"draft","groups":[{"name":"desk","objective":"Draft the guide.",
+                "tasks":["design/priorities","design/goal"],"publish":publish,"context":"report"}]},
+            {"name":"owner","groups":[{"name":"owner","objective":"Review the drafts.",
+                "tasks":["design/approval"],"context":"report"}]},
+            {"name":"save","groups":[{"name":"desk","objective":"Save only approved guidance.",
+                "tasks":["change/instructions"]}]}
+        ]});
+        project.library().save(&serde_json::from_value(flow)?)?;
+        let run = Start {
+            name: "rules".into(),
+            request: "Clarify reservations.".into(),
+            mode: None,
+            previous_run: None,
+        }
+        .execute(&project)?;
+        let plan = claim(&project, &run, 0)?;
+        submit(
+            &plan,
+            json!({"decisions":"Keep offline sales.",
+            "guidance":{"id":"desk/guide","text":guide}}),
+        )?
+        .execute(&project)?;
+        let owner = draft_goal(&project.brief(&plan.assignment)?)?.execute(&project)?;
+        let consent = claim(&project, &owner, 0)?;
+        let digest = consent.current.approval.context("missing approval digest")?;
+        let ready = Approve { assignment: consent.assignment, digest }.execute(&project)?;
+        let writer = claim(&project, &ready, 0)?;
+        let dir = checkout(&writer)?;
+        let revision = save(dir, "desk/guide", &guide.replace("once", "twice"), None)?;
+        let edits = submit(&writer, json!({"guidance":"desk/guide","decisions":"One seat."}))?;
+        let failed = edits.execute(&project).unwrap_err();
+        let reason = if visible { "exact approved guidance" } else { "publish guidance" };
+        assert!(format!("{failed:#}").contains(reason), "{failed:#}");
+        if visible {
+            save(dir, "desk/guide", guide, Some(&revision))?;
+            assert_eq!(edits.execute(&project)?.header.status, "review");
+        }
+    }
+    Ok(())
+}
+
+fn report_task(project: &Project, name: &str, task: &str) -> Result<Run> {
+    let flow = json!({"id":name,"description":"Review the reservation desk.","stages":[
+        {"name":"review","groups":[{"name":"desk","objective":"Check the desk policy.",
+             "tasks":[task]}]}
+    ]});
+    project.library().save(&serde_json::from_value(flow)?)?;
+    Start {
+        name: name.into(),
+        request: "Review the current desk.".into(),
+        mode: None,
+        previous_run: None,
+    }
+    .execute(project)
+}
+
+#[test]
+fn the_checker_records_baseline_evidence_and_blocks_new_findings_despite_a_clean_claim()
+-> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let project = repository(root)?;
+    let policy = SPEC.replace("layer ", "layer    ");
+    let formatted = spec::format(&policy)?;
+    assert_ne!(formatted, policy);
+    let write = |text: &str| -> Result<()> {
+        let pins = Lock::new(Sha256::of(text.as_bytes()), spec::DigestMap::default());
+        fs::write(root.join(Spec::FILE), text)?;
+        fs::write(root.join(Lock::FILE), pins.to_string())?;
+        Ok(())
+    };
+    write(&policy)?;
+    let deliver = |name: &str| -> Result<Run> {
+        let run = report_task(&project, name, "evaluate/compliance")?;
+        let brief = claim(&project, &run, 0)?;
+        submit(&brief, json!({"enforcement":"All checks passed."}))?.execute(&project)
+    };
+    let failed = deliver("desk").unwrap_err();
+    assert!(format!("{failed:#}").contains("stopslop fmt"), "{failed:#}");
+    let adopted = deliver("start_existing")?;
+    let result = &adopted.stages[0].assignments[0].tasks[0].attempts[0];
+    assert_eq!(result.outputs[0].kind, "text");
+    let check = &result.verification["checks"][0];
+    assert_eq!(check["clean"], false);
+    assert_eq!(check["findings"], 1);
+    assert_eq!(check["baseline"][0]["rule"], "spec");
+    assert_eq!(check["baseline"][0]["path"], Spec::FILE);
+    assert!(check["baseline"][0]["message"].as_str().is_some_and(|s| s.contains("stopslop fmt")));
+    write(&formatted)?;
+    let clean = deliver("desk")?;
+    let check = &clean.stages[0].assignments[0].tasks[0].attempts[0].verification["checks"][0];
+    assert_eq!(check["findings"], 0);
+    assert_eq!(check["clean"], true);
+
+    // Reusing the name on a custom record must not activate the old six-field report.
+    let mut local = project
+        .library()
+        .catalog()?
+        .tasks
+        .into_iter()
+        .find(|t| t.id == "evaluate/compliance")
+        .context("compliance task")?;
+    local.id = "check/receipts".into();
+    local.outputs.insert("enforcement".into(), serde_json::from_value(json!({
+        "type":"data","description":"How many cases ran?", "verify":["architecture"],
+        "schema":{"type":"object","required":["count"],"properties":{"count":{"type":"integer"}}}
+    }))?);
+    project.library().save(&workflow::Definition::Task(local))?;
+    let run = report_task(&project, "receipts", "check/receipts")?;
+    let brief = claim(&project, &run, 0)?;
+    let checked = submit(&brief, json!({"enforcement":{"count":2}}))?.execute(&project)?;
+    let result = &checked.stages[0].assignments[0].tasks[0].attempts[0];
+    assert_eq!(result.verification["checks"][0]["clean"], true);
+    Ok(())
+}
+
 fn propose_policy(project: &Project) -> Result<Run> {
     let run = Start {
         name: "boundary".into(),
@@ -324,7 +487,8 @@ fn propose_policy(project: &Project) -> Result<Run> {
     }
     .execute(project)?;
     let draft = claim(project, &run, 0)?;
-    let outputs = json!({"specification":{"text":SPEC},"coverage":{"rules":[],"gaps":[]}});
+    let outputs =
+        json!({"specification":{"text":SPEC},"coverage":"The existing rules cover this layer."});
     submit(&draft, outputs)?.execute(project)
 }
 
@@ -370,6 +534,13 @@ fn a_repeat_policy_proposal_skips_only_the_decision_and_still_verifies_both_file
             "tasks":["change/specification"]}]}
     ]});
     project.library().save(&serde_json::from_value(definition)?)?;
+    // A project may choose the name of the one approval output.
+    let mut approval =
+        project.library().catalog()?.inspect(Some("task"), Some("design/approval"))?;
+    let fields = approval["outputs"].as_object_mut().context("missing approval definition")?;
+    let output = fields.remove("consent").context("missing approval")?;
+    fields.insert("accepted".into(), output);
+    project.library().save(&serde_json::from_value(approval)?)?;
     install_policy(&project)?;
     let repeat = propose_policy(&project)?;
     assert_eq!(repeat.stages[1].status, "unchanged");

@@ -29,38 +29,5 @@ example: |-
   - **Result** `Created(R4)` maps to 201 and `Existing(R4)` to 200. The call with K10 returns `error(AlreadyExists, "Seat taken", reason = "seat_taken")`. The shared mapping gives HTTP 409 for `AlreadyExists`. No case needs a separate availability read.
 outputs:
   contracts:
-    type: data
-    description: Index signatures by path. Show a call, result and consumers per operation, including effects and failures where applicable.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [files, operations]
-      properties:
-        files:
-          type: array
-          minItems: 1
-          contains:
-            properties: {signatures: {minItems: 1}}
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, concept, signatures]
-            properties:
-              path: {type: string, pattern: '\S'}
-              concept: {type: string, pattern: '\S'}
-              imports: {type: array, items: {type: string, pattern: '\S'}}
-              signatures: {type: array, items: {type: string, pattern: '\S'}}
-        operations:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [signature, examples, result, consumers]
-            properties:
-              signature: {type: string, pattern: '\S'}
-              examples: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              result: {type: string, pattern: '\S'}
-              effects: {type: array, items: {type: string, pattern: '\S'}}
-              failures: {type: array, items: {type: string, pattern: '\S'}}
-              consumers: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Show each public signature with a caller, expected result and possible failure.

@@ -8090,7 +8090,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "Data, document, annotations or patch."
+            "description": "Text, data, document, annotations or patch."
           },
           "name": {
             "type": "string",
@@ -11905,7 +11905,7 @@
             "description": "An omitted optional result requires a reason."
           },
           "schema": {
-            "description": "Required for data. References must resolve within this schema."
+            "description": "Required for data only. References must resolve within this schema."
           },
           "template": {
             "type": [
@@ -11932,6 +11932,7 @@
         "type": "string",
         "description": "What a task must produce.",
         "enum": [
+          "text",
           "data",
           "patch",
           "document",
@@ -13393,6 +13394,13 @@
           "text"
         ],
         "properties": {
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set to `text` for Markdown. Diffs and structured evidence keep their original response shape."
+          },
           "next": {
             "type": [
               "integer",

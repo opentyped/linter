@@ -1,5 +1,5 @@
 //! Graph reports describe one identity from the chosen ontology through the final review.
-use crate::{Artifact, Catalog, Check, Run, Task, catalog::execution, embedded::Role};
+use crate::{Artifact, Catalog, Check, Kind, Run, Task};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use serde::Deserialize;
@@ -113,7 +113,7 @@ impl Selection {
 
 /// Editing code links can advance the graph revision. Its identity and ontology stay fixed.
 pub(super) fn model(root: &Path, run: &Run, dir: &Path, report: &Value) -> Result<()> {
-    let Some(output) = run.latest_output(execution()?.task(Role::Ontology)?, "ontology") else {
+    let Some(output) = run.evidence("ontology", Kind::Data)? else {
         return Ok(());
     };
     let selection = Selection::deserialize(output.read_json(root)?)?;

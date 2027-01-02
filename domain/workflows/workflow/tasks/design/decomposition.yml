@@ -24,33 +24,5 @@ example: |-
   - **Result** Parsing fails before any reservation. The `InvalidArgument` error flags the second label (`seats.1`) with “Invalid seat label”. A7 remains free and zero tickets print.
 outputs:
   split:
-    type: data
-    description: Original exits mapped to ordered calls and effects, with public examples and checks for uncertain steps.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [parts, exits, checks]
-      properties:
-        parts:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [owner, decision, example]
-            properties:
-              owner: {type: string, pattern: '\S'}
-              decision: {type: string, pattern: '\S'}
-              example: {type: string, pattern: '\S'}
-        exits:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [original, calls, effects]
-            properties:
-              original: {type: string, pattern: '\S'}
-              calls: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              effects: {type: array, items: {type: string, pattern: '\S'}}
-        checks: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Map each old exit to the new calls and a check for their effects.

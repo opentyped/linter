@@ -1,4 +1,3 @@
-execution: [edit, baseline]
 title: Implement the approved change
 description: Implement one authorized change and compare it with the baseline.
 when: A planned increment requires a source or configuration change.
@@ -26,7 +25,7 @@ instructions: |-
   6. Explain each difference. Record a reproducer for each new defect and keep its fix
      separate. If the requirement changes, stop and restart from the revised brief.
 done: |-
-  - **Deliverable** Link the decision to file rows, operations, examples and replay results. Scope each new defect separately.
+  - **Deliverable** Explain which files and operations changed, why, and how the examples compared with the baseline. Report new defects separately.
   - **Check** Permission and the independent decision preceded edits. Each extracted part's example passes, the composition covers every original exit and baseline differences are accounted for.
 example: |-
   - **Input** `src/parcel.rs` rejects 20 kg although the tariff includes it. The recorded independent decision separates weight validation from pricing. Permission covers only that split.
@@ -38,22 +37,5 @@ outputs:
     description: Authorized source or configuration changes and public examples for the selected increment.
     verify: [scope, build, tests]
   replay:
-    type: data
-    description: Put public examples with their operations and replay differences with test results. Scope new defects separately.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [decision, changes, tests]
-      properties:
-        decision: {type: string, minLength: 1}
-        changes:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, operations]
-            properties:
-              path: {type: string, minLength: 1}
-              operations: {type: array, items: {type: string, minLength: 1}}
-        tests: {type: array, items: {type: string, minLength: 1}}
-        defects: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Show how the approved change affected each example and flag any new defects.

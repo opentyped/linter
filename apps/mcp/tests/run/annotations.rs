@@ -339,7 +339,7 @@ fn package_notes_keep_their_link_after_the_evidence_stage() -> Result<()> {
     assert_eq!(saved["workflow_id"], run["id"]);
     let mut submit = json!({"assignment":id, "position":brief["position"],"outputs":{
         "notes":[saved["id"],saved["id"]],
-        "targets":{"links":[{"target":"bank.py:2","group":"std/io","id":saved["id"]}],
+        "targets":{"links":[{"target":"bank.py:2","id":saved["id"]}],
                    "unresolved":[], "omitted":[]}
     }});
     agent.refused("workflow_submit", &submit, "duplicate annotation")?;

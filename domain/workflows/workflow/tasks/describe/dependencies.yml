@@ -18,30 +18,5 @@ example: |-
   - **Result** `src/checkout.rs` and `src/invoice_job.rs` both reach `total`. Its `tax` call resolves to line 42 of `src/pricing.rs`. The helper matches by name only.
 outputs:
   maps:
-    type: data
-    description: Qualify each unit name by level. Compare declared and observed links, citing each. Include isolated units.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [units]
-      properties:
-        units:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [name, declared, observed]
-            if:
-              anyOf:
-                - properties: {declared: {minItems: 1}}
-                - properties: {observed: {minItems: 1}}
-            then:
-              required: [evidence]
-              properties: {evidence: {minItems: 1}}
-            properties:
-              name: {type: string, pattern: '\S'}
-              declared: {type: array, items: {type: string, pattern: '\S'}}
-              observed: {type: array, items: {type: string, pattern: '\S'}}
-              evidence: {type: array, items: {type: string, pattern: '\S'}}
-        unresolved: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Trace declared and actual dependencies from each entry point and flag uncertain links.

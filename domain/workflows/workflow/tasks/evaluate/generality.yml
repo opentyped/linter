@@ -1,4 +1,3 @@
-execution: [ledger]
 title: Identify reusable operations
 description: Decide who owns every signature and the operations inside it.
 when: A package review covers the whole project or a refactor covers a defined set of files.

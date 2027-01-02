@@ -1,9 +1,5 @@
 //! One task defines its instructions, evidence and output contracts.
-use crate::{
-    Artifact, Check, Kind, Output,
-    embedded::{Execution, Role},
-    paths::identifier,
-};
+use crate::{Artifact, Check, Kind, Output, paths::identifier};
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
 use schemars::JsonSchema;
@@ -92,7 +88,7 @@ impl Task {
         Ok(())
     }
 
-    pub(crate) fn validate(&self, skills: &BTreeSet<&str>, rules: &Execution) -> Result<()> {
+    pub(crate) fn validate(&self, skills: &BTreeSet<&str>, defaults: Tasks<'_>) -> Result<()> {
         identifier("id", &self.id, 2)?;
         let fields = [&self.description, &self.when, &self.instructions, &self.done];
         ensure!(
@@ -103,7 +99,7 @@ impl Task {
             ))
         );
         self.require_evidence()?;
-        self.validate_outputs(rules)?;
+        self.validate_outputs(defaults)?;
         self.validate_skills(skills)
     }
 
@@ -149,7 +145,7 @@ impl Task {
         Ok(())
     }
 
-    fn validate_outputs(&self, rules: &Execution) -> Result<()> {
+    fn validate_outputs(&self, defaults: Tasks<'_>) -> Result<()> {
         ensure!(
             !self.outputs.is_empty(),
             Error::invalid_argument(format!("{} needs at least one output", self.id))
@@ -162,22 +158,11 @@ impl Task {
             self.outputs.values().filter(|o| o.kind == Kind::Patch).count() <= 1,
             Error::invalid_argument("one task can produce at most one patch")
         );
-        self.validate_required_output(rules)
+        defaults.validate_output(self)
     }
 
-    fn validate_required_output(&self, rules: &Execution) -> Result<()> {
-        let approval = self.approval();
-        let single = self.outputs.len() == 1 && self.outputs.values().all(|o| !o.optional);
-        if approval || rules.has(Role::Consent, &self.id) {
-            let message = "approval needs one required consent output";
-            ensure!(approval && single, Error::invalid_argument(message));
-        }
-        if rules.has(Role::LeadReview, &self.id) {
-            let message = "consolidation needs one required handoff output";
-            let handoff = self.outputs.get("handoff").is_some_and(|o| o.kind == Kind::Data);
-            ensure!(single && handoff, Error::invalid_argument(message));
-        }
-        Ok(())
+    pub(crate) fn produces(&self, name: &str, kind: Kind) -> bool {
+        self.outputs.get(name).is_some_and(|output| output.kind == kind)
     }
 
     pub(crate) fn approval(&self) -> bool {
@@ -198,6 +183,80 @@ impl Task {
             .iter()
             .find(|task| task.id == id)
             .with_context(|| Error::failed_precondition(format!("missing task {id}")))
+    }
+}
+
+pub(crate) const POLICY_OUTPUT: &str = "specification";
+
+/// A borrowed list of task definitions. Names are local to the task that declares them.
+#[derive(Clone, Copy)]
+pub(crate) struct Tasks<'a>(pub &'a [Task]);
+
+impl<'a> Tasks<'a> {
+    pub(crate) fn declares(self, id: &str, name: &str, kind: Kind) -> bool {
+        Task::find(self.0, id).is_ok_and(|task| task.produces(name, kind))
+    }
+
+    pub(crate) fn approval(self, id: &str) -> bool {
+        Task::find(self.0, id).is_ok_and(Task::approval)
+    }
+
+    fn validate_output(self, task: &Task) -> Result<()> {
+        let single = task.outputs.len() == 1 && task.outputs.values().all(|o| !o.optional);
+        if task.approval() || self.approval(&task.id) {
+            ensure!(
+                task.approval() && single,
+                Error::invalid_argument("approval needs one required consent output")
+            );
+        }
+        if task.id == self.lead()? {
+            ensure!(
+                single && Self::handoff(task),
+                Error::invalid_argument("consolidation needs one required handoff output")
+            );
+        }
+        Ok(())
+    }
+
+    /// A package review needs its source evidence even after local edits to task prose.
+    pub(crate) fn check_evidence(self, task: &Task) -> Result<()> {
+        let Ok(shipped) = Task::find(self.0, &task.id) else { return Ok(()) };
+        for (name, output) in &shipped.outputs {
+            if matches!(output.kind, Kind::Data | Kind::Annotations) {
+                Self::check_output(task, name, output)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn check_output(task: &Task, name: &str, required: &Output) -> Result<()> {
+        let id = &task.id;
+        let present = task.outputs.get(name).is_some_and(|local| {
+            local.kind == required.kind && required.verify.iter().all(|c| local.verify.contains(c))
+        });
+        ensure!(
+            present,
+            Error::invalid_argument(format!("package review needs {id}.{name} and its checks"))
+        );
+        Ok(())
+    }
+
+    /// The implicit review takes exactly the same fields as the consolidation command.
+    fn handoff(task: &Task) -> bool {
+        let Some(out) = task.outputs.get("handoff") else { return false };
+        let Some(schema) = &out.schema else { return false };
+        task.outputs.len() == 1
+            && out.kind == Kind::Data
+            && ["/properties/decision", "/properties/action", "/properties/next"]
+                .iter()
+                .all(|key| schema.pointer(key).is_some())
+    }
+
+    pub(crate) fn lead(self) -> Result<&'a str> {
+        let mut reviews = self.0.iter().filter(|task| Self::handoff(task));
+        let lead = reviews.next().context("missing lead review task")?;
+        ensure!(reviews.next().is_none(), "multiple lead review tasks");
+        Ok(&lead.id)
     }
 }
 

@@ -117,17 +117,17 @@ reviewed:
   apps/stopslop/src/cli.rs: 1add20bc81abe1be
   apps/stopslop/src/cli/docs.rs: b28c8cd996cda1cc
   apps/stopslop/src/cli/project.rs: 5b3b413bad666e90
-  apps/stopslop/src/cli/render.rs: 56b8ef40c80edfda
+  apps/stopslop/src/cli/render.rs: e3573c5a53995c97
   apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
-  apps/stopslop/src/cli/workflow.rs: 1783defe41ced6d1
+  apps/stopslop/src/cli/workflow.rs: 4b3c094447ef14a4
   apps/stopslop/src/cli/workflow/owner.rs: fb346069a6dcb384
-  apps/stopslop/src/cli/workflow/view.rs: 2c54efc337c521dc
-  apps/stopslop/ui/openapi.json: ab8361581bb79d64
+  apps/stopslop/src/cli/workflow/view.rs: f099dcdbdfb3ec22
+  apps/stopslop/ui/openapi.json: 4444d63d55fb2249
   apps/stopslop/ui/src/_components/studio/runs.tsx: 1d0152c2ee0df3b3
   apps/stopslop/ui/src/_components/studio/runs/instructions.tsx: 6ed3c8618778b75e
-  apps/stopslop/ui/src/_components/studio/runs/output.tsx: 9a55146113255c20
+  apps/stopslop/ui/src/_components/studio/runs/output.tsx: 8c6a6b85bbbc1b88
   apps/stopslop/ui/src/_components/studio/runs/review.tsx: 333d4134d6e9f108
-  apps/stopslop/ui/src/api/http.ts: 3f1ce141f7d0930b
+  apps/stopslop/ui/src/api/http.ts: b7b6b9665fc9d491
   apps/stopslop/ui/src/api/routes.ts: a1b8447266079096
   apps/stopslop/ui/src/layout.tsx: 2c906455c7c02594
   apps/stopslop/ui/src/pages/tools/page.tsx: f4dcf4d63a93cd8d
@@ -153,11 +153,11 @@ reviewed:
   domain/workflows/crates/toolbox/src/search.rs: c0b07412e0182d7a
   domain/workflows/crates/toolbox/src/tool.rs: 46e5abd11b542555
   domain/workflows/crates/workflow/src/claim.rs: 16c084deef711b58
-  domain/workflows/crates/workflow/src/database.rs: 97069b51fe973017
-  domain/workflows/crates/workflow/src/lib.rs: a8bd146e4b639131
-  domain/workflows/crates/workflow/src/question.rs: 9db43a79620c4c18
-  domain/workflows/crates/workflow/src/start.rs: c9ffa7dddb186684
-  domain/workflows/crates/workflow/src/submission.rs: 9d7e1215b9a23b3e
+  domain/workflows/crates/workflow/src/database.rs: 5d4e83ba3b0e0b36
+  domain/workflows/crates/workflow/src/lib.rs: 0130ab8ac64d089e
+  domain/workflows/crates/workflow/src/question.rs: 1724893778fa64bd
+  domain/workflows/crates/workflow/src/start.rs: e68452b5abd176b7
+  domain/workflows/crates/workflow/src/submission.rs: 205e2aa49bb96387
 ---
 # Who can do what in Stopslop?
 
@@ -201,7 +201,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `workflow preview` | Preview instructions | — |
 | `workflow brief` | Inspect an assignment | — |
 | `workflow diff` | Inspect a diff | — |
-| `workflow output` | Read an output | — |
+| `workflow output` | Read an output | Use the numeric output ID from the run. A text result is the agent’s Markdown. |
 | `workflow start` | Start a run | Check workflow runs after a timeout. |
 | `workflow claim` | Claim an assignment | — |
 | `workflow submit` | Submit task evidence | — |
@@ -269,7 +269,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `workflow_status` | Read run status | See the current task, ready groups, blockers and next action for the main agent. |
 | `workflow_brief` | Inspect an assignment | Read the current task, a named skill or the worked example. Continue long instructions at the returned offset. |
 | `workflow_claim` | Claim an assignment | Return the delegate’s Markdown and any checkout path. The current task determines write access. |
-| `workflow_submit` | Submit task evidence | Submit the current position. A single group advances the stage after its final verified task. |
+| `workflow_submit` | Submit task evidence | Submit the current position. Give each text output one Markdown string. A single group advances after its final verified task. |
 | `workflow_consolidate` | Consolidate a stage | The main agent records one decision for parallel groups. |
 | `workflow_diff` | Inspect a diff | — |
 | `workflow_inputs` | Read an output | Search allowed input names for this assignment, newest first. |
@@ -317,7 +317,7 @@ Use the tables to find the operation behind a command, tool or route. Follow the
 | `POST /api/knowledge/notes` | Discuss a design | — |
 | `POST /api/knowledge/ontologies` | Define an ontology | — |
 | `GET /api/logs` | Inspect activity | — |
-| `POST /api/outputs/{id}/pages` | Read an output | — |
+| `POST /api/outputs/{id}/pages` | Read an output | Follow the offset when the response has another page. |
 | `GET /api/runs` | List runs | — |
 | `POST /api/runs` | Start a run | The browser skips this route. |
 | `GET /api/runs/{id}` | Read run status | — |

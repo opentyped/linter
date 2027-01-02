@@ -4,6 +4,7 @@ directory: '.'
 dependencies:
   files:
   - .stopslop/stopslop.spec
+  - apps/mcp/src/reply/code.rs
   - apps/stopslop/src/cli/render.rs
   - apps/stopslop/src/cli/search.rs
   - domain/indexing/crates/graph/Cargo.toml
@@ -25,7 +26,8 @@ dependencies:
   - domain/indexing/crates/store/src/logs/writer.rs
 reviewed:
   .stopslop/stopslop.spec: 70995cf826a53ec7
-  apps/stopslop/src/cli/render.rs: 56b8ef40c80edfda
+  apps/mcp/src/reply/code.rs: 158506a9b5cd704a
+  apps/stopslop/src/cli/render.rs: e3573c5a53995c97
   apps/stopslop/src/cli/search.rs: db8d7f7a2ccdb017
   domain/indexing/crates/graph/Cargo.toml: 2eeca92a8efecc4e
   domain/indexing/crates/graph/src/linking.rs: 06f49678b0de9939
@@ -91,6 +93,6 @@ Index the parsed project, resolve references using the available evidence and le
 
 ## Checks
 
-Check each occurrence before counting calls. In Go, `F[int](1)` invokes the generic function. Storing `F[int]` as a callback only refers to it. Keep possible mentions separate from confirmed calls. Rebuilding local state must preserve the project’s documents and annotations.
+Check each occurrence before counting calls. In Go, `F[int](1)` invokes the generic function. Storing `F[int]` as a callback only refers to it. Expand a search `Candidate` to check its relevance. A `Possible use` matches a name. Inspect the call site before counting a dependency. Rebuilding local state must preserve the project’s documents and annotations.
 
 For paged navigation, repeat the same request with the returned offset. MCP prints the continuation as `offset=…`. A structured client reads `next`.

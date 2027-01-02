@@ -24,37 +24,20 @@ instructions: |-
      results through one connected sketch. Ask about missing links. Never
      invent a relationship for connectivity.
 done: |-
-  - **Deliverable** One table. Show types, allowed edges, properties and roles first, followed by cases with conditions and expected results.
+  - **Deliverable** Sketch the types, allowed relationships, properties and roles. Show how each case’s conditions affect the expected result.
   - **Check** Each case fits the model. Distinguish an allowed edge from a permission and an obligation from an action that took place.
 example: |-
   - **Input** `.stopslop/documents/goal.md` stays with the main agent. The brief says checkout software records loans and a librarian must approve loans over 14 days before checkout.
   - **Action** Separate recording from approval. Try 14 and 15 days, then test a longer loan with approval.
-  - **Result** Return the sketch and cases together in `model`.
+  - **Result** The software records a loan. If it exceeds 14 days, a librarian must approve that loan before checkout. `Actor.kind` distinguishes software from a human. Recording a loan gives no proof of approval.
 
-  | relationship | case | expected |
-  | --- | --- | --- |
-  | Purpose and use | Who records and approves a loan? | Connect both actions to the same loan. |
-  | Types | Librarian, checkout software, loan | Two distinct Actors and a Loan |
-  | Actor → approve → Loan | Librarian approves a loan | The librarian acts on the same loan the software records. |
-  | Actor → record → Loan | Software records a loan | Recording gives no proof of approval. |
-  | Actor.kind (required text) | Librarian, checkout software | human, software |
-  | Checkout software records loans. | A loan opens | The software records it. |
-  | A librarian must approve a loan over 14 days before checkout. | 14 days without approval | This rule does not apply. |
-  | A librarian must approve a loan over 14 days before checkout. | 15 days, approval refused | Checkout would violate this rule. |
-  | A librarian must approve a loan over 14 days before checkout. | 15 days, no approval information | Did the librarian approve it? |
-  | A librarian must approve a loan over 14 days before checkout. | 21 days, prior approval | The approval rule is satisfied. |
+  | Loan | What does the approval rule imply? |
+  | --- | --- |
+  | 14 days without approval | The rule does not apply. |
+  | 15 days, approval refused | Checkout would violate the rule. |
+  | 15 days, approval unknown | Ask whether the librarian approved the loan. |
+  | 21 days, prior approval | The librarian’s approval satisfies the rule. |
 outputs:
   model:
-    type: data
-    description: Proposed types, allowed edges, properties and roles first. Then give each claim with its conditions, case and expected result.
-    schema:
-      type: array
-      minItems: 1
-      items:
-        type: object
-        additionalProperties: false
-        required: [relationship, case, expected]
-        properties:
-          relationship: {type: string, pattern: '\S'}
-          case: {type: string, pattern: '\S'}
-          expected: {type: string, pattern: '\S'}
+    type: text
+    description: Use contrasting cases to show which relationships and conditions change the outcome.

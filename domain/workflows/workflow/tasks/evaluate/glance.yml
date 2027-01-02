@@ -20,23 +20,5 @@ example: |-
   - **Result** Both readers expected delivery data. `printLabel` uses Oregon and `taxRegion` uses Nevada. Move delivery addresses and labels to `shop/shipping/` and invoice addresses and tax regions to `shop/billing/`. Orders link the two.
 outputs:
   tree:
-    type: data
-    description: Proposed package tree with reader predictions and placement decisions for each flagged concept.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [tree, placements, blocked]
-      properties:
-        tree: {type: array, items: {type: string, minLength: 1}}
-        placements:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [item, predictions, evidence, decision]
-            properties:
-              item: {type: string, minLength: 1}
-              predictions: {type: array, items: {type: string, minLength: 1}}
-              evidence: {type: array, items: {type: string, minLength: 1}}
-              decision: {type: string, minLength: 1}
-        blocked: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Sketch the package tree and explain each placement using reader predictions and actual calls.

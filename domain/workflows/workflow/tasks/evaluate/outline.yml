@@ -15,8 +15,8 @@ instructions: |-
      Compare both readings with the brief. Withhold bodies, history and earlier predictions.
   3. Exercise each part from a second caller using only the intended interface. Identify
      private helpers that move the caller's state around. Inline a step, move it onto its
-     owner or justify a separate contract. Explain any entry point without a second
-     caller or supporting file without signatures in exceptions.
+     owner or justify a separate contract. Explain why an entry point has only one
+     caller or a supporting file has no signatures.
   4. Redraft ambiguous paths and calls. Repeat each failed reading with a fresh reader.
      If a boundary changes, repeat the architecture and removal checks.
 done: |-
@@ -28,31 +28,6 @@ example: |-
   - **Result** The reader cannot identify the arguments. Move sending to receipts. A new reader uses `paid.remaining_after(25)` and predicts that 30 exceeds the remaining 25.
 outputs:
   verdicts:
-    type: data
-    description: Predictions from signatures alone, second-caller checks and reasons to retain private operations for each proposed path.
+    type: text
+    description: Judge each file’s signatures against the reader’s predictions and a second caller’s needs.
     verify: [review]
-    schema:
-      type: object
-      additionalProperties: false
-      required: [files]
-      properties:
-        files:
-          type: array
-          minItems: 1
-          contains:
-            properties: {signatures: {minItems: 1}}
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, concept, signatures, predictions, calls, exceptions, verdict]
-            anyOf:
-              - properties: {signatures: {minItems: 1}, calls: {minItems: 1}}
-              - properties: {exceptions: {minItems: 1}}
-            properties:
-              path: {type: string, pattern: '\S'}
-              concept: {type: string, pattern: '\S'}
-              signatures: {type: array, items: {type: string, pattern: '\S'}}
-              predictions: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              calls: {type: array, items: {type: string, pattern: '\S'}}
-              exceptions: {type: array, items: {type: string, pattern: '\S'}}
-              verdict: {type: string, pattern: '\S'}

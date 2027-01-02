@@ -7,54 +7,19 @@ instructions: |-
      methods, nested functions and callbacks. Count private and restricted functions together
      under private. Record their actual visibility, including access from a parent module.
      Rank by private share. A high count alone says nothing about the design.
-  2. Give each private function one row with its path, line and name. Trace its callers, inputs,
+  2. Identify each private function by path, line and qualified name. Trace its callers, inputs,
      decisions, effects and failures. Follow callbacks inside their enclosing function.
      Distinguish a step used once from an operation a caller could use on its own.
   3. Group functions that share state or enforce the same rule. Show a real call and a failure
      for each candidate. Check the existing types first. Keep visibility unchanged.
 done: |-
   - **Deliverable** Give the ranked module counts and a justified classification for every private function. List the helpers behind each proposed capability.
-  - **Check** Recount declarations from source. Each module’s private count must match its distinct helper rows. Explain exclusions and any visibility you could not establish.
+  - **Check** Recount declarations from source. Account for each private function once per module. Explain exclusions and any visibility you could not establish.
 example: |-
   - **Input** `src/csv/import.ts` exposes only `importRows` among four functions. Preview also needs to read quoted fields.
   - **Action** Trace `"a,b"` and the unclosed field `"a,b` through the helpers. Compare their inputs and effects with what preview needs.
   - **Result** Three of four functions are private. `readField` and `skipQuote` share bytes and position. For both callers, the cursor’s `nextField()` returns `a,b` or reports `InvalidArgument` with reason `unclosed_quote`. Only import needs `saveRow`.
 outputs:
   capabilities:
-    type: data
-    description: Count free-standing declarations per module. Identify each private or restricted function by path, line and name. Give a call and a failure for each candidate.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [modules, helpers]
-      properties:
-        modules:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, total, private]
-            properties:
-              path: {type: string, minLength: 1}
-              total: {type: integer, minimum: 0}
-              private: {type: integer, minimum: 0}
-        helpers:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [name, classification, reason]
-            properties:
-              name: {type: string, minLength: 1}
-              classification: {type: string, minLength: 1}
-              reason: {type: string, minLength: 1}
-        capabilities:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [operation, helpers, example]
-            properties:
-              operation: {type: string, minLength: 1}
-              helpers: {type: array, items: {type: string, minLength: 1}}
-              example: {type: string, pattern: '\S'}
+    type: text
+    description: Compare private function counts by module and show which helpers form a useful operation.

@@ -495,7 +495,7 @@ fn approval_requires_the_owner_even_with_the_exact_proposal_digest() -> Result<(
     let draft = agent.claim(writer, "designer")?;
     let proposal = r#"layer "low" "low" { describe std "Payments" }"#;
     let submit = json!({"assignment":writer,"position":draft["position"],"outputs":{
-        "specification":{"text":proposal},"coverage":{"rules":[],"gaps":["No source yet."]}
+        "specification":{"text":proposal},"coverage":"No source yet."
     }});
     let next = agent.reply("workflow_submit", &submit)?;
     assert_eq!(next["stages"][0]["status"], "complete");
@@ -589,7 +589,7 @@ fn plans_and_reviews_stop_before_the_first_write_or_approval() -> Result<()> {
         assert_eq!(agent.reply("workflow_status", &args)?, brief);
     }
     let invalid = json!({"name":"design", "mode":"review", "request":"Review bank.py"});
-    agent.refused("workflow_start", &invalid, "refactor")?;
+    agent.refused("workflow_start", &invalid, "read-only report")?;
     assert_eq!((std::fs::read(spec)?, std::fs::read(source)?), before);
     assert!(!place.join(".stopslop/stopslop.lock").try_exists()?);
     Ok(())

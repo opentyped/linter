@@ -1,4 +1,3 @@
-execution: [inventory]
 title: Map code to user outcomes
 description: Map each domain, package and file to a promised outcome.
 when: Problem discovery, a scope review or extraction needs coverage beyond recent changes.
@@ -11,8 +10,8 @@ instructions: |-
      what belongs there. A missing local caller alone cannot prove a public API is dead.
   3. Map each directory, including root, to its direct files, children and physical packages. Give each folder and package one sentence naming the concept, its callers, the decision it owns and the outcome served. Mark empty, mixed or unexplained owners explicitly.
   4. For extraction, list all public and private signatures with qualified names and ranges per package. Include helpers, methods, constructors, callbacks, interfaces and overloads. Count each overload declaration and implementation once at its defining range. Identify anonymous callbacks by parent and range. Treat re-exports as references.
-     In a package review always submit `counts`. Use one row per package, keyed by its owner path. Include root files under `.` when needed. List each file in that owner's paths.
-     For each signature supply `symbol` and `range`. Use the full defining range as `path:first-last` with one-based inclusive lines, for example `src/quote.rs:8-26`. For every other baseline file give its path and reason in `without_signatures`, including exclusions. Use an empty features list when costs are outside scope.
+     In a package review always submit `counts`. Use one row per package, keyed by its owner path. Include root files under `.` when needed. Put each file in exactly one owner’s `paths`. Stopslop checks coverage against Git.
+     For each signature supply `symbol` and `range`. Use the full defining range as `path:first-last` with one-based inclusive lines, for example `src/quote.rs:8-26`. For every other baseline file give its path and reason in `without_signatures`, including exclusions. Omit `features` unless you are reviewing costs.
   5. For a cost review, count handwritten lines by feature within each package. Split shared ranges and avoid double counting.
   6. Trace every promised outcome back to its files. Reconcile batches and recheck the snapshot. Record missing paths, unsupported syntax and untraced behavior.
 done: |-
@@ -25,14 +24,13 @@ example: |-
 outputs:
   inventory:
     type: data
-    description: List every baseline file once, including exclusions. Reconcile owner rows and gaps against that list.
+    description: List each baseline file once under its owner, including excluded files. Explain exclusions and open gaps.
     verify: [coverage]
     schema:
       type: object
       additionalProperties: false
-      required: [files, owners, exclusions, gaps]
+      required: [owners, exclusions, gaps]
       properties:
-        files: {type: array, uniqueItems: true, items: {type: string, minLength: 1}}
         owners:
           type: array
           items:

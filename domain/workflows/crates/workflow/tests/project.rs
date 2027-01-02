@@ -26,7 +26,61 @@ fn previews_add_a_coordinator_only_for_parallel_groups() -> Result<()> {
 }
 
 #[test]
-fn the_release_controls_execution_even_when_the_project_supplies_the_content() -> Result<()> {
+fn the_written_stages_are_the_schedule_even_for_a_single_edit() -> Result<()> {
+    let catalog = Catalog::builtin()?;
+    let workflow: workflow::Workflow = serde_json::from_value(json!({
+        "id":"refactor", "description":"Make one approved change.",
+        "stages":[{"name":"fix","groups":[{"name":"one","objective":"Update the caller.",
+        "tasks":["change/integration"]}]}]
+    }))?;
+    let preview = StagePreview::preview(catalog, &workflow, "fix", "full")?;
+    let [assignment] = preview.assignments.as_slice() else {
+        anyhow::bail!("unexpected assignments")
+    };
+    assert_eq!(assignment.task.id, "change/integration");
+    assert_eq!(assignment.position, 1);
+    StagePreview::preview(catalog, &workflow, "fix", "plan").unwrap_err();
+    Ok(())
+}
+
+#[test]
+fn package_evidence_cannot_skip_approval_or_edits_in_a_plan() -> Result<()> {
+    let catalog = Catalog::builtin()?;
+    let workflow: workflow::Workflow = serde_json::from_value(json!({
+        "id":"programs", "description":"Inspect reusable programs before editing.",
+        "stages":[
+            {"name":"review","groups":[{"name":"one","objective":"Inspect.",
+              "tasks":["describe/inventory","evaluate/generality","design/extraction"]}]},
+            {"name":"approve","groups":[{"name":"owner","objective":"Decide.",
+              "tasks":["design/approval"],"context":"report"}]},
+            {"name":"edit","groups":[{"name":"one","objective":"Edit.",
+              "tasks":["change/integration"]}]},
+            {"name":"check","groups":[{"name":"one","objective":"Verify the change.",
+              "tasks":["evaluate/report"]}]}
+        ]
+    }))?;
+    let preview = |mode| StagePreview::preview(catalog, &workflow, "check", mode);
+    assert!(preview("plan")?.assignments.is_empty());
+    assert_eq!(preview("full")?.assignments.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn narrative_answers_are_text_even_when_the_runner_verifies_the_result() -> Result<()> {
+    let catalog = Catalog::builtin()?;
+    for (id, name) in [("design/navigation", "navigation"), ("evaluate/compliance", "enforcement")]
+    {
+        let task = catalog.tasks.iter().find(|t| t.id == id).context("missing task")?;
+        let output = &task.outputs[name];
+        assert_eq!(output.kind, workflow::Kind::Text);
+        assert!(output.schema.is_none());
+        assert_eq!(output.verify.contains(&workflow::Check::Architecture), name == "enforcement");
+    }
+    Ok(())
+}
+
+#[test]
+fn copied_tasks_cannot_introduce_runner_permissions() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let root = Project::init(dir.path())?;
     let project = Project::open(&root)?;

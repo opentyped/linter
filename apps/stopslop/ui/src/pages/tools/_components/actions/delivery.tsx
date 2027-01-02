@@ -1,7 +1,9 @@
 import { Alert, Button, Checkbox, FormControlLabel, TextField } from '@mui/material';
 import { useState } from 'react';
 
+import { trimWhitespace } from '@/_components/markdown/whitespace';
 import type { Assignment, Brief, Output, StageState } from '@/_components/studio/model';
+import { outputLabel } from '@/_components/studio/task';
 import type { Consolidation, Schema } from '@/api/http';
 import { toolLabel, workflowTools } from '@/api/tools';
 
@@ -14,7 +16,8 @@ function reasonIssue(reason: string) {
   return !reason.trim() || new TextEncoder().encode(reason).length > 4096;
 }
 
-function annotationIds(text: string) {
+function annotationIds(value: string) {
+  const text = value.trim();
   if (text === '[]') return [];
   const ids = text.split(/[,\s]+/).map(Number);
   if (ids.every((id) => Number.isSafeInteger(id) && id > 0) && new Set(ids).size === ids.length)
@@ -23,19 +26,23 @@ function annotationIds(text: string) {
 
 function readJson(text: string): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    return JSON.parse(text.trim()) as unknown;
   } catch {
     return undefined;
   }
 }
 
 const inputs = {
+  text: {
+    hint: 'Write a nonblank Markdown response.',
+    parse: (text: string) => (trimWhitespace(text) ? text : undefined),
+  },
   annotations: {
     hint: 'Enter distinct annotation IDs separated by commas or spaces, or [] for no annotations.',
     parse: annotationIds,
   },
   data: { hint: 'Enter valid JSON matching the schema.', parse: readJson },
-  document: { hint: 'Enter the document ID.', parse: (text: string) => text || undefined },
+  document: { hint: 'Enter the document ID.', parse: (text: string) => text.trim() || undefined },
   patch: { hint: 'Git captures this patch from the assigned checkout.' },
 };
 
@@ -52,10 +59,11 @@ function Deliverable({
 }) {
   const { omit, value, reason } = { value: '', reason: '', ...draft };
   const { hint } = inputs[output.type];
+  const multiline = ['text', 'data'].includes(output.type);
   return (
     <S.Fields>
       <strong>
-        {name} · {output.template ?? output.type}
+        {name} · {output.template ?? outputLabel(output.type)}
       </strong>
       <p>{output.description}</p>
       {!!output.verify?.length && <small>Checks · {output.verify.join(', ')}</small>}
@@ -96,10 +104,11 @@ function Deliverable({
           required
           label={name}
           value={value}
-          multiline={output.type === 'data'}
-          minRows={output.type === 'data' ? 4 : undefined}
+          multiline={multiline}
+          minRows={multiline ? 4 : undefined}
+          maxRows={output.type === 'text' ? 10 : undefined}
           helperText={hint}
-          error={!!value && inputs[output.type].parse(value.trim()) === undefined}
+          error={!!value && inputs[output.type].parse(value) === undefined}
           onChange={(e) => {
             change({ ...draft, value: e.target.value });
           }}
@@ -123,7 +132,7 @@ function submission(brief: Brief, drafts: Map<string, Draft>, blocked?: string) 
       if (reasonIssue(reason)) return;
       omitted.set(name, reason);
     } else if (output.type !== 'patch') {
-      const data = inputs[output.type].parse(value.trim());
+      const data = inputs[output.type].parse(value);
       if (data === undefined) return;
       outputs.set(name, data);
     }

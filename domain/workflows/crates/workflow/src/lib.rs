@@ -12,6 +12,7 @@ mod database;
 mod definition;
 mod embedded;
 mod guidance;
+mod inputs;
 mod instruction;
 mod integration;
 mod output;

@@ -3,63 +3,28 @@ description: Decide which functions belong on a type and which are simpler as lo
 when: The private function inventory and actual callers are available.
 skills: [representation/code, structure/concepts, structure/responsibility, structure/isolation, structure/simplicity]
 instructions: |-
-  1. Start with the private declarations in the inventory. Follow one real call through each group.
-     Which value, collection or resource do the functions operate on? What must stay true between calls?
-  2. Use `move` for a method on an existing type. Use `extract` for a new type that owns a distinct rule,
-     state or lifetime. Name what a caller supplies once, what construction guarantees and which
-     operations become useful on their own. Keep independent reasons to change separate.
-  3. Use `inline` for a one-use step that only forwards arguments. Use `keep` when a function expresses
-     a complete operation with no useful receiver. Reject a type that only gives helpers a namespace.
-  4. Compare the old and proposed calls on a success and a refusal. Preserve visibility, errors,
-     effects and their order. Give a fresh reader the proposed signatures before explaining them.
-     Resolve incorrect predictions. Leave the code unchanged.
+  1. Trace one real call per group of private functions. What state do they share?
+     What must stay true between calls?
+  2. Move a function onto an existing type or extract a type that owns a distinct rule,
+     state or lifetime. Explain what construction guarantees. Inline a one-use forwarding
+     step. Keep a function standalone when a receiver adds nothing.
+  3. Ask a fresh reader to predict the results from the proposed signatures. Resolve
+     any mismatch. Compare the old and new calls on a success and a refusal. Preserve
+     visibility, errors and the order of effects. Leave the code unchanged.
 done: |-
-  - **Deliverable** One decision per group with the original declarations, proposed call, failure behavior and reason. For a method, name its owner, construction and guarantee.
-  - **Check** Match the groups to the inventory. Cover every private declaration exactly once. Explain why a simpler option loses something. An empty inventory needs no new type.
+  - **Deliverable** Give each group’s decision and reason, with a sample call and its failure behavior. List inspected paths separately.
+  - **Check** Account for each private function once by its qualified name in the inventory. If there are none, say so.
 example: |-
-  - **Input** `src/import/fields.ts` defines readField(bytes, position), skipQuote(bytes, position) and formatCount(n).
-  - **Action** Trace two reads of a quoted field followed by a plain one. Try an unclosed quote. Check whether formatting the count needs a cursor.
-  - **Result** Cursor holds the bytes and position. nextField() advances past one field or reports the unclosed quote. Quote handling stays inside the cursor. formatCount(n) stays free.
-    | Functions | Decision | Call | Reason |
-    | --- | --- | --- | --- |
-    | readField, skipQuote | extract | cursor.nextField() | One cursor owns the next unread position. |
-    | formatCount | keep | formatCount(3) | It uses only the supplied count. |
+  - **Input** `src/import/fields.ts` passes the same bytes and position to `readField` and `skipQuote`. It also defines `formatCount(n)`.
+  - **Action** Read a quoted field, then a plain one. Try an unclosed quote and format the field count.
+  - **Result** Extract a cursor for `fields.readField` and `fields.skipQuote` so one object tracks the next unread byte. `cursor.nextField()` advances one field or reports an unclosed quote. Keep `fields.formatCount(3)` standalone because it only needs the count.
 outputs:
   decisions:
+    type: text
+    description: Explain why you would move, extract, inline or keep each group of functions.
+    verify: [review]
+  sources:
     type: data
-    description: Inspected source paths and the decision for each group of functions. Use the same qualified names as the inventory.
-    verify: [source, review]
-    schema:
-      type: object
-      additionalProperties: false
-      required: [paths, groups]
-      properties:
-        paths:
-          type: array
-          minItems: 1
-          uniqueItems: true
-          items: {type: string, pattern: '\S'}
-        groups:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [functions, action, call, failure, reason]
-            properties:
-              functions:
-                type: array
-                minItems: 1
-                uniqueItems: true
-                items: {type: string, pattern: '\S'}
-              action: {enum: [move, extract, inline, keep]}
-              call: {type: string, pattern: '\S'}
-              failure: {type: string, pattern: '\S'}
-              reason: {type: string, pattern: '\S'}
-              owner: {type: string, pattern: '\S'}
-              construction: {type: string, pattern: '\S'}
-              guarantee: {type: string, pattern: '\S'}
-            if:
-              properties:
-                action: {enum: [move, extract]}
-            then:
-              required: [owner, construction, guarantee]
+    description: List each inspected source path once.
+    verify: [source]
+    schema: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}

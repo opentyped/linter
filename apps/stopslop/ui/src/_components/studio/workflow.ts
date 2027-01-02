@@ -2,13 +2,14 @@ import {
   type Catalog,
   type Group,
   nameLimit,
+  type Output,
   part,
   type Stage,
   type Task,
   type TaskRef,
   type Workflow,
 } from './model';
-import { requiresApproval } from './task';
+import { checkoutChecks, requiresApproval } from './task';
 
 export function coordinatorPosition(stage: Stage) {
   if (stage.groups.length < 2) return;
@@ -41,7 +42,7 @@ export const contextLabels = {
 export const contextDescriptions = {
   project: 'Source access in a checkout. Only tasks with write outputs can make changes.',
   blind: 'Only the requirements brief, assigned tasks and skills. No source access.',
-  report: 'Request and shared results, without a checkout.',
+  report: 'Group objective and shared results. No private request or project files.',
 };
 
 export function readableName(name: string) {
@@ -119,6 +120,11 @@ function validName(name: string) {
   return part.test(name) && name.length <= nameLimit;
 }
 
+function needsCheckout({ type, verify = [] }: Output) {
+  if (type !== 'data' && type !== 'text') return true;
+  return checkoutChecks.some((check) => verify.includes(check));
+}
+
 function taskProblem(group: Group, ref: TaskRef, { tasks, bindings }: Catalog) {
   const id = taskId(ref);
   const task = tasks.find((task) => task.id === id);
@@ -127,11 +133,12 @@ function taskProblem(group: Group, ref: TaskRef, { tasks, bindings }: Catalog) {
     return 'This task is reserved for lead review in stages with multiple groups.';
   if (typeof ref !== 'string' && !validName(ref.as))
     return 'Use lowercase letters, digits, - or _ in task aliases.';
-  if (id === bindings.independent && group.context !== 'blind') return id + ' needs blind context.';
+  if (id === bindings.independent && (group.context !== 'blind' || group.tasks.length !== 1))
+    return id + ' needs its own blind group.';
   if (
     group.context &&
     group.context !== 'project' &&
-    Object.values(task.outputs).some((output) => output.type !== 'data')
+    Object.values(task.outputs).some(needsCheckout)
   )
     return id + ' needs project context.';
 }

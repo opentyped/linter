@@ -1,4 +1,3 @@
-execution: [interview]
 title: Interview the owner about the Goal
 description: Establish who needs the project, what changes for them now and what success would make possible.
 when: Setting a project's first Goal or reassessing its scope with the owner.
@@ -8,7 +7,9 @@ skills:
   - purpose/value
   - process/asking
 instructions: |-
-  Use the supplied brief. Ask one unanswered question at a time before any code review.
+  Start with the group objective and any shared answers. Ask one unanswered question at a
+  time before reading code. If you have no contact with the owner, send the first open
+  question to the lead as a blocker. Never invent an answer.
 
   - Who is trying to do what? What happened the last time they tried?
   - What do they call the people and things involved? How are they connected?
@@ -30,15 +31,5 @@ example: |-
   - **Result** The theater funds a shared seat list. The first desk confirms A7. The second desk must refuse A7 for the same show. The till takes payment. Revisit online sales after a second venue commits. Future fees remain undecided.
 outputs:
   answers:
-    type: data
-    description: Include confirmed funding and limits with today's minimum. Say what would change an exclusion. Label future bets.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [case, minimum, exclusions, examples]
-      properties:
-        case: {type: string, pattern: '\S'}
-        minimum: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-        exclusions: {type: array, items: {type: string, pattern: '\S'}}
-        examples: {type: array, minItems: 2, uniqueItems: true, items: {type: string, pattern: '\S'}}
-        hypotheses: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Use a success and a refusal to show what the owner promises today.

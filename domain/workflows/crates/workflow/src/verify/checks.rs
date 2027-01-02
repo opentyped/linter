@@ -19,22 +19,10 @@ pub(super) fn coverage(
     check: Check,
     data: &Value,
 ) -> Result<Value> {
-    let field = check
-        .path_field()
-        .context(Error::invalid_argument("expected a source or coverage check"))?;
-    let supplied = data[field].as_array().with_context(|| {
-        Error::invalid_argument(format!("expected {field} as a list of repository paths"))
-    })?;
+    let supplied = paths(check, data)?;
     let in_scope = group.matcher()?;
     let mut missing: BTreeSet<_> = files.into_iter().filter(|p| in_scope(p)).collect();
-    for path in supplied {
-        let path =
-            path.as_str().with_context(|| Error::invalid_argument("expected a file path"))?;
-        ensure!(
-            missing.remove(path),
-            Error::invalid_argument(format!("unknown, repeated or out-of-scope file {path}"))
-        );
-    }
+    check_paths(&supplied, &mut missing)?;
     if let (Check::Coverage, Some(path)) = (check, missing.first()) {
         let message = format!("{} files missing from coverage, including {path}", missing.len());
         bail!(Error::invalid_argument(message));
@@ -42,26 +30,45 @@ pub(super) fn coverage(
     Ok(json!({"check":check, "verified":supplied.len()}))
 }
 
-pub(super) fn architecture(root: &Path) -> Result<Value> {
-    let arch = arch::Arch::open(root, &download::Cache::locate()?)?;
-    let report = arch::Checks::default().run(&arch, false)?;
-    if let Some(first) = report.findings.first() {
-        bail!(Error::failed_precondition(format!(
-            "architecture check found {} problems, first at {}. {}",
-            report.findings.len(),
-            first.path,
-            first.message
-        )));
+fn check_paths(supplied: &[&str], missing: &mut BTreeSet<String>) -> Result<()> {
+    for &path in supplied {
+        ensure!(
+            missing.remove(path),
+            Error::invalid_argument(format!("unknown, repeated or out-of-scope file {path}"))
+        );
     }
-    Ok(json!({"check":Check::Architecture,"findings":0,"external_rules_skipped":report.unasked}))
+    Ok(())
 }
 
-/// Only adoption can carry findings on unchanged files. Document issues always block.
-pub(super) fn compliance(root: &Path, data: &Value, adoption: Option<&[String]>) -> Result<Value> {
-    require_resolved(data)?;
+// Read either a simple path list, the flat list in older tasks, or the inventory's owner rows.
+pub(super) fn paths(check: Check, data: &Value) -> Result<Vec<&str>> {
+    let field = check
+        .path_field()
+        .context(Error::invalid_argument("expected a source or coverage check"))?;
+    if check == Check::Coverage
+        && data.get(field).is_none()
+        && let Some(owners) = data.get("owners").and_then(Value::as_array)
+    {
+        let mut files = Vec::new();
+        for row in owners {
+            files.extend(Vec::<&str>::deserialize(&row["paths"])?);
+        }
+        return Ok(files);
+    }
+    Vec::deserialize(data.get(field).unwrap_or(data)).with_context(|| {
+        Error::invalid_argument(format!("expected {field} as a list of repository paths"))
+    })
+}
+
+/// Keep findings from unchanged files only during adoption. Document issues always block.
+/// Older saved runs still require the submitted report to match the check.
+pub(super) fn architecture(
+    root: &Path,
+    adoption: Option<&[String]>,
+    legacy: Option<&Value>,
+) -> Result<Value> {
     let arch = arch::Arch::open(root, &download::Cache::locate()?)?;
     let report = arch::Checks::default().run(&arch, false)?;
-    check_skipped(&data["skipped"], &report.unasked)?;
     let changed = adoption.map(|paths| paths.iter().collect::<BTreeSet<_>>());
     let mut baseline = Vec::with_capacity(report.findings.len());
     for f in &report.findings {
@@ -72,13 +79,36 @@ pub(super) fn compliance(root: &Path, data: &Value, adoption: Option<&[String]>)
         );
         baseline.push((f.rule.as_str(), f.path.as_str(), f.message.as_str()));
     }
-    reconcile(baseline, &data["baseline"])?;
-    Ok(json!({
+    if let Some(data) = legacy {
+        verify_legacy_report(data, &mut baseline, &report.unasked)?;
+    }
+    Ok(architecture_result(baseline, &report.unasked))
+}
+
+fn verify_legacy_report(
+    data: &Value,
+    baseline: &mut [Finding<'_>],
+    skipped: &[String],
+) -> Result<()> {
+    require_resolved(data)?;
+    check_skipped(&data["skipped"], skipped)?;
+    reconcile(baseline, &data["baseline"])
+}
+
+fn architecture_result(baseline: Vec<Finding<'_>>, skipped: &[String]) -> Value {
+    let mut check = json!({
         "check":Check::Architecture,
-        "findings":report.findings.len(),
-        "clean":report.findings.is_empty() && report.unasked.is_empty(),
-        "external_rules_skipped":report.unasked
-    }))
+        "findings":baseline.len(),
+        "clean":baseline.is_empty() && skipped.is_empty(),
+        "external_rules_skipped":skipped
+    });
+    if !baseline.is_empty() {
+        check["baseline"] = baseline
+            .into_iter()
+            .map(|(rule, path, message)| json!({"rule": rule, "path": path, "message": message}))
+            .collect();
+    }
+    check
 }
 
 fn require_resolved(data: &Value) -> Result<()> {
@@ -115,7 +145,7 @@ fn identity(item: &Value) -> Option<Finding<'_>> {
 }
 
 // Sort borrowed fields so repeated findings count without copying or serializing their messages.
-fn reconcile(mut baseline: Vec<Finding<'_>>, reported: &Value) -> Result<()> {
+fn reconcile(baseline: &mut [Finding<'_>], reported: &Value) -> Result<()> {
     let count = baseline.len();
     let mismatch = || {
         Error::failed_precondition(format!(
@@ -127,7 +157,7 @@ fn reconcile(mut baseline: Vec<Finding<'_>>, reported: &Value) -> Result<()> {
         items.iter().map(identity).collect::<Option<Vec<_>>>().with_context(mismatch)?;
     baseline.sort_unstable();
     claimed.sort_unstable();
-    ensure!(baseline == claimed, mismatch());
+    ensure!(*baseline == claimed, mismatch());
     Ok(())
 }
 

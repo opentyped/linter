@@ -1,4 +1,3 @@
-execution: [notes]
 title: Link notes to source code
 description: Attach each verified finding or reusable operation to its current source.
 when: A full discovery or extraction review has evidence to preserve.
@@ -7,13 +6,13 @@ instructions: |-
   1. Edit only source annotations. Check every page for the path, related groups, earlier paths and stale targets. Verify the current symbol, one-based inclusive lines and file revision.
   2. For discovery, record only confirmed findings in `review/<concept>`. Cite the obligation, trigger, observed consequence and smallest verification. Prefer exact lines. Use a file or directory only when it owns the whole problem. Keep gaps without a target in the report.
   3. For extraction, mark each portable operation even with one use. Use `std/<concept>` or `external/<domain>`. Give the symbol, concept, destination path, contract, callers and local policy. Quote the exact expression on a shared line.
-     Copy the ledger span including any label into `links.target` and copy its group into `links.group`. The saved note must cover those exact lines in that file. Use each span and note ID once. Resolve missing evidence before submitting.
+     Use the ledger span including any label as `target`. The note must match the group and cover those exact lines. Use each span and note ID once. Resolve missing evidence before submitting.
   4. Link each new note to this run's ID. Reuse an equivalent current note. Recheck a stale or moved target before updating with both the annotation revision and reviewed source revision. Preserve its original workflow link. On conflict reread both.
   5. Restart pagination after edits. Check new notes by run and reused notes by ID. Map each finding or candidate to its note ID.
   6. For discovery, count reviewed files against all visible files. List each omitted path and
      explain why. Reconcile the finding count with this run's notes and each reused ID.
 done: |-
-  - **Deliverable** A map from verified source targets to new or reused note IDs, including groups and any unresolved targets. Report zero findings explicitly.
+  - **Deliverable** A map from verified source targets to new or reused note IDs, including any unresolved targets. Report zero findings explicitly.
   - **Check** Each supported operation or confirmed local problem has one current note. New links point to this run. Reused notes keep their history. Overlapping ranges identify different operations.
 example: |-
   - **Input** `domain/orders/quote.rs` has a bounded read on lines 9–12 and carrier weight on 13–19. Run 9 filed note 7 on the read under `orders/price.rs`.
@@ -25,7 +24,7 @@ outputs:
     description: IDs of current annotations for confirmed findings or portable ranges, including reused IDs. Return an empty list for zero findings.
   targets:
     type: data
-    description: Match each verified range and group to its note ID. Account for unresolved targets and omitted files.
+    description: Pair each target with its note ID. Account for unresolved targets and omitted files.
     schema:
       type: object
       additionalProperties: false
@@ -36,10 +35,9 @@ outputs:
           items:
             type: object
             additionalProperties: false
-            required: [target, group, id]
+            required: [target, id]
             properties:
               target: {type: string, minLength: 1}
-              group: {type: string, minLength: 1}
               id: {type: integer, minimum: 1}
         unresolved: {type: array, items: {type: string, minLength: 1}}
         omitted: {type: array, items: {type: string, minLength: 1}}

@@ -36,40 +36,5 @@ example: |-
   - **Result** The user needs both callers. Propose retiring only the wrapper. Keep the table, model and transaction. A failed profile write must still leave no user row.
 outputs:
   decisions:
-    type: data
-    description: Evidence for keeping, simplifying, investigating or proposing removal, with preservation tests and simpler file designs.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [items, files, gaps]
-      anyOf:
-        - properties: {items: {minItems: 1}}
-        - properties: {files: {minItems: 1}}
-        - properties: {gaps: {minItems: 1}}
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [item, decision, evidence, checks]
-            if:
-              properties: {decision: {const: propose removal}}
-            then:
-              properties: {checks: {minItems: 1}}
-            properties:
-              item: {type: string, pattern: '\S'}
-              decision: {type: string, enum: [keep, simplify, propose removal, investigate]}
-              evidence: {type: array, minItems: 1, items: {type: string, pattern: '\S'}}
-              checks: {type: array, items: {type: string, pattern: '\S'}}
-        files:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [path, burden, alternative]
-            properties:
-              path: {type: string, pattern: '\S'}
-              burden: {type: string, pattern: '\S'}
-              alternative: {type: string, pattern: '\S'}
-        gaps: {type: array, items: {type: string, pattern: '\S'}}
+    type: text
+    description: Explain what users would lose with each proposed cut and how to check what must survive.

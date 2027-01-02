@@ -218,13 +218,7 @@ impl Project {
     /// Unknown run or stage.
     pub fn preview_run(&self, run: i64, stage: &str) -> Result<StagePreview> {
         let (_, frozen) = history::load(&self.db, &self.root, Some(run))?;
-        let mut preview = StagePreview::frozen(
-            &frozen.catalog,
-            frozen.flow()?,
-            stage,
-            &frozen.mode,
-            frozen.review,
-        )?;
+        let mut preview = StagePreview::frozen(&frozen, stage)?;
         InstructionHistory(self).restore(run, stage, &mut preview)?;
         Ok(preview)
     }

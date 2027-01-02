@@ -1,4 +1,3 @@
-execution: [apply_policy]
 title: Apply the approved rules
 description: Apply the authorized policy or verify that the current policy and lock already match.
 when: A run needs to install an approved policy or verify that the current one covers the work.
@@ -29,22 +28,5 @@ outputs:
     description: Only the approved policy and lock changes. Omit with a reason if both files already match.
     verify: [scope]
   checks:
-    type: data
-    description: Policy and lock agreement, active checks and gaps by layer, and clean checkout results for CI.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [lock, layers, ci]
-      properties:
-        lock: {type: string, minLength: 1}
-        layers:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [layer, active, missing]
-            properties:
-              layer: {type: string, minLength: 1}
-              active: {type: array, items: {type: string, minLength: 1}}
-              missing: {type: array, items: {type: string, minLength: 1}}
-        ci: {type: array, items: {type: string, minLength: 1}}
+    type: text
+    description: Report whether the lock matches and which layers lack checks in a fresh checkout.

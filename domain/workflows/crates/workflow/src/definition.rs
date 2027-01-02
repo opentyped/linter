@@ -88,6 +88,22 @@ impl Skill {
         "workers",
     ];
 
+    /// The title may be a separate field or the first line of an older skill.
+    pub(crate) fn search_text(&self) -> (&str, String) {
+        let (heading, rest) = self.body.split_once('\n').unwrap_or((&self.body, ""));
+        let title = self.title.as_deref().unwrap_or_else(|| heading.trim_start_matches('#').trim());
+        let instructions = if self.title.is_some() { &self.body } else { rest };
+        let mut body = match &self.description {
+            Some(description) => format!("{description}\n\n{instructions}"),
+            None => instructions.to_owned(),
+        };
+        if !self.tags.is_empty() {
+            body.push_str("\n\n");
+            body.push_str(&self.tags.join(" "));
+        }
+        (title, body)
+    }
+
     pub(crate) fn tag_choices() -> String {
         format!("choose from {}", Self::TAGS.join(", "))
     }

@@ -21,30 +21,5 @@ example: |-
   - **Result** Status alone passes on a double debit. Extend the scenario to assert one charge ID, one persisted row and a single debit after both requests. Discard its records.
 outputs:
   coverage:
-    type: data
-    description: Compare actual and missing effects by outcome. Cite isolation failures in the relevant test recommendation.
-    schema:
-      type: object
-      additionalProperties: false
-      required: [outcomes]
-      properties:
-        outcomes:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [outcome, tests, effects]
-            properties:
-              outcome: {type: string, minLength: 1}
-              tests: {type: array, items: {type: string, minLength: 1}}
-              effects: {type: array, items: {type: string, minLength: 1}}
-        recommendations:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [test, action, reason]
-            properties:
-              test: {type: string, minLength: 1}
-              action: {type: string, minLength: 1}
-              reason: {type: string, minLength: 1}
+    type: text
+    description: Show which failures the tests catch or miss and recommend the smallest change to coverage.

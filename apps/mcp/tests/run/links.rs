@@ -113,13 +113,11 @@ fn audit(agent: &mut Agent, stage: &Value, document: &Value) -> Result<Value> {
     let append = json!({"assignment":id,"id":document["id"],"body":"Replace the key."});
     agent.refused("docs_append", &append, "read-only")?;
     let mut submit = json!({"assignment":id,"position":brief["position"],
-                            "outputs":{"audit":brief["task"]["example"]}});
+                            "outputs":{"audit":"  \n  "}});
     agent.refused("workflow_submit", &submit, "audit")?;
-    submit["outputs"]["audit"] = json!({"documents":[{
-        "id":document["id"], "revision":document["revision"], "words":document["words"],
-        "disposition":"Keep retry instructions.", "changes":[], "risks":[],
-        "guarantees":["Reuse the original key."]
-    }],"changes":[]});
+    submit["outputs"]["audit"] = json!({"documents":[]});
+    agent.refused("workflow_submit", &submit, "audit")?;
+    submit["outputs"]["audit"] = json!("Keep the retry instructions. Reuse the original key.");
     agent.reply("workflow_submit", &submit)
 }
 

@@ -1,4 +1,3 @@
-execution: {sequence: design, setup: empty}
 description: Establish the goal and enforceable architecture of a project without source.
 stages:
   - name: interview
